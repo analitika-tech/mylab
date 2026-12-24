@@ -676,9 +676,9 @@ What the operator installs for playbook runs is in `/var/lib/mylab-ansible`, a v
 | GET | `/api/v1/docs/versions`, `/api/v1/docs/{version}/nav`, `/api/v1/docs/{version}/pages/{path}`, `/api/v1/docs/{version}/files/{path}`, `/api/v1/docs/{version}/search` | public | DOC-01 |
 | GET | `/api/v1/company-docs`, `/api/v1/company-docs/{path}` (a page, or an image), `/api/v1/company-docs/search` (the platform's and every project's that the caller reads) | authenticated | DOC-03 |
 | GET | `P/company-docs`, `P/company-docs/{path}` | `project.read` | DOC-03 |
-| GET / POST | `P/stacks` | `stacks.read` / `stacks.create` | DEP-01 |
+| GET / POST | `P/stacks` | `stacks.read` / `stacks.create`, plus `deployments.create` when `deploy: true` | DEP-01, #244 |
 | GET / PATCH / DELETE | `P/stacks/{stack_id}` | `stacks.read` / `.update` / `.delete` | DEP-01 |
-| GET / POST | `P/stacks/{stack_id}/revisions` | `stacks.read` / `stacks.update` | DEP-01 |
+| GET / POST | `P/stacks/{stack_id}/revisions` | `stacks.read` / `stacks.update`, plus `deployments.create` when `deploy: true` | DEP-01, #244 |
 | GET | `P/stacks/{stack_id}/revisions/{number}` | `stacks.read` | DEP-01 |
 | POST | `P/stacks/{stack_id}/revisions/{number}/restore` | `stacks.update`, plus `deployments.create` when `deploy: true` | DEP-01, DEP-05 |
 | POST | `P/stacks/validate` | `stacks.read` | DEP-02 |
@@ -716,10 +716,10 @@ What the operator installs for playbook runs is in `/var/lib/mylab-ansible`, a v
 | POST | `…/workloads/{kind}/{name}/restart` | `deployments.create`; `x-cluster-type: kubernetes`; 409 `nothing_to_restart` | DEP-12 |
 | GET / POST | `P/namespaces` | `namespaces.read` / `namespaces.manage`; `x-cluster-type: kubernetes` | K8S-04 |
 | GET / PATCH / DELETE | `P/namespaces/{namespace_id}` | `namespaces.read` / `namespaces.manage` / `namespaces.manage`, DELETE with `?confirm=<name>`; `x-cluster-type: kubernetes` | K8S-04 |
-| GET / POST | `P/resources` | `resources.read` / `resources.create`; `x-cluster-type: kubernetes` | K8S-05 |
+| GET / POST | `P/resources` | `resources.read` / `resources.create`, plus `deployments.create` when `deploy: true`; `x-cluster-type: kubernetes` | K8S-05, #244 |
 | POST | `P/resources/validate` | `resources.read`; `x-cluster-type: kubernetes` | K8S-05 |
 | GET / PATCH / DELETE | `P/resources/{resource_id}` | `resources.read` / `.update` / `.delete`; `x-cluster-type: kubernetes` | K8S-05 |
-| GET / POST | `P/resources/{resource_id}/revisions` | `resources.read` / `resources.update`; `x-cluster-type: kubernetes` | K8S-05 |
+| GET / POST | `P/resources/{resource_id}/revisions` | `resources.read` / `resources.update`, plus `deployments.create` when `deploy: true`; `x-cluster-type: kubernetes` | K8S-05, #244 |
 | GET | `P/resources/{resource_id}/revisions/{number}` | `resources.read`; `x-cluster-type: kubernetes` | K8S-05 |
 | POST | `P/resources/{resource_id}/revisions/{number}/restore` | `resources.update`, plus `deployments.create` when `deploy: true`; `x-cluster-type: kubernetes` | K8S-05, #253 |
 | GET | `P/resources/{resource_id}/deployments` | `deployments.read`; `x-cluster-type: kubernetes` | K8S-06 |

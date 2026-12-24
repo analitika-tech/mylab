@@ -145,18 +145,42 @@ func fieldError(label, message string) string {
 }
 
 // sentence returns phrase, such as the detail of an API's problem, as a
-// sentence: capitalized, with a full stop.
+// sentence: capitalized, with a full stop. A phrase that starts with a name
+// written in lowercase, such as metrics-server's error, keeps it as named.
 func sentence(phrase string) string {
 	phrase = strings.TrimSpace(phrase)
 	if phrase == "" {
 		return ""
 	}
-	r, size := utf8.DecodeRuneInString(phrase)
-	phrase = string(unicode.ToUpper(r)) + phrase[size:]
+	if !startsWithLowercaseName(phrase) {
+		r, size := utf8.DecodeRuneInString(phrase)
+		phrase = string(unicode.ToUpper(r)) + phrase[size:]
+	}
 	if !strings.HasSuffix(phrase, ".") {
 		phrase += "."
 	}
 	return phrase
+}
+
+// lowercaseNames are the names that the API's messages may start with and
+// that are written in lowercase even at the start of a sentence, such as a
+// component's.
+var lowercaseNames = []string{"metrics-server"}
+
+// startsWithLowercaseName reports whether phrase starts with one of
+// lowercaseNames, as a whole word: "metrics-server doesn't answer" or
+// "metrics-server's figures", but not "metrics-servers".
+func startsWithLowercaseName(phrase string) bool {
+	for _, name := range lowercaseNames {
+		rest, ok := strings.CutPrefix(phrase, name)
+		if !ok {
+			continue
+		}
+		if r, _ := utf8.DecodeRuneInString(rest); rest == "" || !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' {
+			return true
+		}
+	}
+	return false
 }
 
 // retryIn says when to try again, d from now: "in 42 seconds", "in 2

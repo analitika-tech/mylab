@@ -821,6 +821,12 @@ func TestSentence(t *testing.T) {
 		" the setup token is wrong ": "The setup token is wrong.",
 		"done.":                      "Done.",
 		"ünicode":                    "Ünicode.",
+		// A name written in lowercase stays as named, as a whole word.
+		"metrics-server doesn't answer: timeout": "metrics-server doesn't answer: timeout.",
+		"metrics-server's figures are missing":   "metrics-server's figures are missing.",
+		"metrics-server":                         "metrics-server.",
+		"metrics-servers are many":               "Metrics-servers are many.",
+		"metrics are missing":                    "Metrics are missing.",
 	} {
 		if got := sentence(phrase); got != want {
 			t.Errorf("sentence(%q) = %q, want %q", phrase, got, want)

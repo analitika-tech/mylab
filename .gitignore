@@ -27,5 +27,7 @@ test/e2e/.work/
 test/e2e/out/
 
 # Personal configurations of the tools that contributors use, such as
-# opencode's: each keeps their own, out of the repository (REL-11).
+# opencode's and Claude Code's: each keeps their own, out of the repository
+# (REL-11).
 opencode.json
+.claude/

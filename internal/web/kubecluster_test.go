@@ -180,6 +180,28 @@ func TestKubeClusterPage(t *testing.T) {
 	}
 }
 
+// metrics-server's error, when it doesn't answer, shows as the cluster
+// gives it, with the component's name in lowercase as it's written: in
+// the Resources notice that no node has metrics, and on each node card.
+func TestKubeClusterMetricsServerError(t *testing.T) {
+	api := newFakeAPI().withAdmin()
+	shop, kube, _, _ := withKubeClusterLab(api)
+	kube.nodes[0]["metrics"] = nil
+	kube.metricsError = "metrics-server doesn't answer: the server is currently unable to handle the request"
+	rec := signedInAs(t, api, adminEmail).get(kubeClusterURL(shop))
+	checkPage(t, "GET the Kubernetes Cluster page without metrics-server", rec, http.StatusOK,
+		"No node has metrics. metrics-server doesn't answer: the server is currently unable to handle the request.",
+		"No metrics")
+	body := html.UnescapeString(rec.Body.String())
+	if n := strings.Count(body, "metrics-server doesn't answer: the server is currently unable to handle the request."); n != 3 {
+		t.Errorf("GET the Kubernetes Cluster page without metrics-server: metrics-server's error shows %d times, "+
+			"want 3: the Resources notice and both node cards", n)
+	}
+	if strings.Contains(body, "Metrics-server") {
+		t.Error("GET the Kubernetes Cluster page without metrics-server: Metrics-server, want metrics-server as it's named")
+	}
+}
+
 // A node card's one block of metrics (#224): the worker's, with a bar for
 // each filesystem (#216), for those who may read the workers once it
 // reports them; else metrics-server's, without storage, which the card
