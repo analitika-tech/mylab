@@ -194,7 +194,7 @@ deleted.
 | `ansible_failed` | `ansible-playbook` exited with another status than 0: its output says why, and the run shows the exit code |
 | `timeout` | the run took longer than its timeout |
 | `verification_failed` | a built-in's check after its playbook failed, such as `worker-install`'s check that every worker connected |
-| `master_restarted` | the master stopped while the run was in progress |
+| `master_restarted` | the master stopped while the run was queued or running. A queued run doesn't start once the master begins to stop |
 | `output_persist_failed` | the master couldn't store the output, so it cancelled the run |
 | `runner_error` | the master couldn't execute the run: its log says why |
 

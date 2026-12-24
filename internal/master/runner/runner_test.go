@@ -349,8 +349,8 @@ func TestRunTimeout(t *testing.T) {
 	}
 }
 
-// Stop cancels the runs in flight and those that wait for a uid, waits for
-// their cleanup, and refuses new runs.
+// Stop fails the runs that wait for a uid, cancels the runs in flight, waits
+// for their cleanup, and refuses new runs.
 func TestStop(t *testing.T) {
 	r, _ := startTestRunner(t, Config{UIDs: []int{20001}})
 	running, w := goRun(t.Context(), r, testJob(t, "print started\nsleep 1h\n"), "started")
@@ -394,6 +394,45 @@ func TestStop(t *testing.T) {
 	if err := r.Stop(t.Context()); err != nil {
 		t.Errorf("a second Stop = %v", err)
 	}
+}
+
+// A uid that a run frees while the runner stops goes to no run that waits
+// for one: Stop has failed them already, so that no run starts once Stop
+// begins (#263).
+func TestStopFreesNoUIDToAWaitingRun(t *testing.T) {
+	r, _ := startTestRunner(t, Config{UIDs: []int{20001}})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	running, w := goRun(ctx, r, testJob(t, "print started\nsleep 1h\n"), "started")
+	w.await(t, running)
+	job := testJob(t, "exit 0\n")
+	job.RunID = "019ae182-3c00-7a1b-8c2d-3e4f5a6b7c8e"
+	job.Started = func() { t.Error("the waiting run started") }
+	waiting, _ := goRun(t.Context(), r, job, "")
+	awaitWaiters(t, r.pool, 1)
+
+	// The running run ends within Stop, before Stop cancels it, as a run
+	// that ends by itself may: its Run returns once its uid is free.
+	r.beforeCancel = func() {
+		r.beforeCancel = nil // for the Stop of the test's cleanup
+		cancel()
+		if res := <-running; res != (Result{ExitCode: -1, Cancelled: true}) {
+			t.Errorf("the running run's Run = %+v, want it cancelled", res)
+		}
+		r.pool.mu.Lock()
+		free := slices.Clone(r.pool.free)
+		r.pool.mu.Unlock()
+		if !slices.Equal(free, []int{20001}) {
+			t.Errorf("the free uids are %v, want the freed uid 20001, which no run that waited got", free)
+		}
+	}
+	if err := r.Stop(t.Context()); err != nil {
+		t.Fatalf("Stop = %v", err)
+	}
+	if res := <-waiting; res != (Result{ExitCode: -1, Cancelled: true, Err: ErrShuttingDown}) {
+		t.Errorf("the waiting run's Run = %+v, want it cancelled with ErrShuttingDown", res)
+	}
+	checkCleanedUp(t, r)
 }
 
 // Stop gives up on the runs that are still ending when its context is done.

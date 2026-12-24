@@ -189,6 +189,10 @@ type Runner struct {
 	termGrace     time.Duration
 	helperTimeout time.Duration
 	outputGrace   time.Duration
+	// beforeCancel, when set, is called by Stop once it refuses runs and
+	// has failed those that wait for a uid, before it cancels the runs in
+	// flight: tests end a run there.
+	beforeCancel func()
 
 	// uid and gid are the master's own.
 	uid, gid int
@@ -395,14 +399,23 @@ func (r *Runner) Check() error {
 	return r.pool.available()
 }
 
-// Stop refuses new runs, cancels the runs in flight and those waiting for a
-// uid, and waits until the runs in flight are cleaned up, or ctx is done.
+// Stop refuses new runs and fails those waiting for a uid, then cancels the
+// runs in flight, and waits until they're cleaned up, or ctx is done. No run
+// starts once Stop begins: the uids that the runs in flight free go to no
+// run (#263).
 func (r *Runner) Stop(ctx context.Context) error {
+	// The queue closes as the runner refuses runs, before it cancels any:
+	// a run's cancellation frees its uid, which would go to a run that
+	// waits, and that run's context learns of the stop only later, in a
+	// goroutine of context.AfterFunc's.
 	r.mu.Lock()
 	r.stopping = true
-	r.mu.Unlock()
-	r.stopAll(ErrShuttingDown)
 	r.pool.close()
+	r.mu.Unlock()
+	if r.beforeCancel != nil {
+		r.beforeCancel()
+	}
+	r.stopAll(ErrShuttingDown)
 
 	done := make(chan struct{})
 	go func() {
