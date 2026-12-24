@@ -181,8 +181,20 @@ EOF
 	log "every service is healthy, and the client gets 200 from https://mylab.test/readyz"
 }
 
-# collect writes the services' logs, the workers' journals and Caddy's
-# access log to $out, after a failure.
+# disk prints how full Docker's disk is, where this machine has it, and
+# what of Docker's fills it: the kubelets of the environment's clusters
+# delete unused images once their disk, Docker's, is 85% full.
+disk() {
+	local root
+	root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" || root=
+	if [[ -n "$root" && -d "$root" ]]; then
+		df -h "$root"
+	fi
+	docker system df
+}
+
+# collect writes the services' logs, the workers' journals, Caddy's access
+# log, ext-k8s's state and Docker's disk to $out, after a failure.
 collect() {
 	[[ -f "$dir/.env" ]] || return 0
 	mkdir -p "$out"
@@ -193,7 +205,22 @@ collect() {
 			>"$out/journal-$vm.log" 2>&1 || true
 	done
 	compose exec -T caddy cat /var/log/caddy/access.log >"$out/caddy-access.log" 2>/dev/null || true
-	log "the services' logs, the workers' journals and Caddy's access log are in $out"
+	# ext-k8s, area 27's cluster: its node, pods and events, the workers'
+	# pods, described, with their logs, and the images its containerd has.
+	local cmd
+	for cmd in "kubectl get nodes -o wide" "kubectl get pods -A -o wide" \
+		"kubectl get events -A --sort-by=.lastTimestamp" "kubectl -n mylab-system describe pods" \
+		'for pod in $(kubectl -n mylab-system get pods -o name); do
+			echo "$pod:"; kubectl -n mylab-system logs "$pod" --all-containers --timestamps
+			echo "$pod, before its last restart:"; kubectl -n mylab-system logs "$pod" --all-containers --timestamps --previous
+		done' \
+		"crictl images"; do
+		printf '$ %s\n' "$cmd"
+		compose exec -T ext-k8s sh -c "$cmd" 2>&1 || true
+		echo
+	done >"$out/ext-k8s.log"
+	disk >"$out/disk.log" 2>&1 || true
+	log "the services' logs, the workers' journals, Caddy's access log, ext-k8s's state and Docker's disk are in $out"
 }
 
 # setting NAME prints a setting of the environment's .env, which up wrote.
@@ -215,6 +242,10 @@ run() {
 			go test -tags e2e -count=1 -v -timeout 140m -run "^TestE2E\$/${E2E_RUN:-}" ./test/e2e/ 2>&1 |
 			tee "$out/go-test.log"
 	) || status=$?
+	# How full the suite left the disk, with the whole environment on it:
+	# a runner's must keep room.
+	log "Docker's disk at the end of the suite:"
+	disk >&2 || true
 	if [[ $status -ne 0 ]]; then
 		collect
 	fi

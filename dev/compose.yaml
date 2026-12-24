@@ -389,7 +389,10 @@ services:
     hostname: ext-k8s
     privileged: true
     cgroup: private
-    command: [server, --tls-san=127.0.0.1, --tls-san=ext-k8s, --disable=traefik, --disable=metrics-server]
+    # Its kubelet never garbage-collects images, as the suite's: once
+    # Docker's disk is 85% full, it would delete the worker's image, which
+    # no registry has, while no pod runs it.
+    command: [server, --tls-san=127.0.0.1, --tls-san=ext-k8s, --disable=traefik, --disable=metrics-server, --kubelet-arg=image-gc-high-threshold=100]
     tmpfs:
       - /run
       - /var/run

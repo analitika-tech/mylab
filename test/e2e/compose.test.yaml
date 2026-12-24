@@ -308,7 +308,13 @@ services:
     privileged: true
     # A cgroup namespace of its own, for its kubelet, as vm-5's k3s.
     cgroup: private
-    command: [server, --tls-san=ext-k8s, --disable=traefik, --disable=metrics-server]
+    # Its kubelet never garbage-collects images: the worker's, which env.sh
+    # imports, and no registry has, isn't used until area 27, and a kubelet
+    # deletes unused images once its disk is 85% full. Its disk is the
+    # host's, which the suite fills to about that on a runner of 30 GB: on
+    # such a runner, the kubelet deleted the worker's image, and area 27's
+    # pods failed to pull it.
+    command: [server, --tls-san=ext-k8s, --disable=traefik, --disable=metrics-server, --kubelet-arg=image-gc-high-threshold=100]
     tmpfs:
       - /run
       - /var/run

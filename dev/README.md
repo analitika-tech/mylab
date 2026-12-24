@@ -1270,7 +1270,9 @@ kubeadm cluster has none. It also:
 - builds the worker's image, `mylab-worker:<the served worker's VERSION>`, which
   `make worker-image` builds too, and loads it into `ext-k8s`'s containerd,
   since no registry has it; the lab's master names it
-  (`MYLAB_WORKER_IMAGE: mylab-worker`);
+  (`MYLAB_WORKER_IMAGE: mylab-worker`). Its kubelet never garbage-collects
+  images: once Docker's disk is 85% full, it would delete that one while no
+  pod runs it;
 - lets `ext-k8s`'s pods resolve `master`, the host of the lab master's
   `MYLAB_WORKER_URL`, with a CoreDNS server block of its own, as a
   customer's DNS would (`LAB_MASTER` and `LAB_WORKER_HOST` name another
@@ -1501,7 +1503,7 @@ e2e exec vm-1 docker stack ls
 open http://127.0.0.1:8025                          # Mailpit: the invites and the sign-in links
 ```
 
-**The recording** goes to `test/e2e/out/`, which git ignores: `labctl.jsonl`, every `labctl` call with its user, arguments, exit code, stdout and stderr, and stdin only by its length and SHA-256; `api.jsonl`, every API call of the harness's, without the secrets in their bodies; `go-test.log`; `version.json` and the image's `worker-SHA256SUMS` and `cli-SHA256SUMS`, which a release checks its pushed image against; and `caddy-access.log`, which the coverage step reads. After a failure, it also gets `compose.log`, the services' logs, and `journal-vm-N.log`, each VM's journal of `mylab-worker` and `docker`.
+**The recording** goes to `test/e2e/out/`, which git ignores: `labctl.jsonl`, every `labctl` call with its user, arguments, exit code, stdout and stderr, and stdin only by its length and SHA-256; `api.jsonl`, every API call of the harness's, without the secrets in their bodies; `go-test.log`; `version.json` and the image's `worker-SHA256SUMS` and `cli-SHA256SUMS`, which a release checks its pushed image against; and `caddy-access.log`, which the coverage step reads. After a failure, it also gets `compose.log`, the services' logs; `journal-vm-N.log`, each VM's journal of `mylab-worker` and `docker`; `ext-k8s.log`, area 27's cluster's node, pods and events, the workers' pods, described, with their logs, and the images that its containerd has; and `disk.log`, how full Docker's disk is, and what of Docker's fills it, which the end of every run also prints.
 
 **The scenario's areas**, in order, each a subtest of `TestE2E` that checks at least one refusal: 1 install and platform, 2 setup and sign-in, 3 the account, 4 projects, 5 roles, 6 invites and users, 7 members, 8 SSH keys, 9 servers, 10 registries, 11 variables, 12 playbooks, 13 platform playbooks, 14 the cluster and workers, 25 a Kubernetes cluster that k3s-cluster forms, 26 its namespaces and resources, 27 a connected Kubernetes cluster, ext-k8s (K8S-11), 15 stacks and deployments, 16 services, logs and sessions, 17 webhooks, 18 permissions, 19 inventory and audit, 20 isolation, 21 restart, 22 no secret in what users see, 23 the clean-up, and 24 the coverage step. The suite stops at the first that fails.
 
