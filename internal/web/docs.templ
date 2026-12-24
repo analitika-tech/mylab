@@ -1,0 +1,351 @@
+package web
+
+// docsLayout is the docs' layout (UI-36, P31, docs/GUIDE.md), as Read the
+// Docs's theme lays docs out, under the app's header: on the left, a column
+// that scrolls on its own, with the docs' title and version, search, the
+// navigation and the version switcher; the page in the middle; and from xl
+// up, on the right, "On this page", the page's headings. Below lg, the left
+// column is behind Menu, a disclosure at the top of the page, and the
+// headings are above the content, folded. Neither needs a script. The
+// columns aren't printed.
+templ docsLayout(p page, v docsView) {
+	@frame(p) {
+		<div class="flex min-w-0 flex-1">
+			<aside class="docs-sidebar max-lg:hidden print:hidden" aria-label="Docs">
+				@docsSidebar(v, "side")
+			</aside>
+			<div class="flex min-w-0 flex-1 justify-center gap-8 xl:pr-8">
+				<main class="w-full max-w-3xl min-w-0 px-4 py-8 sm:px-8">
+					<details class="docs-menu panel mb-8 lg:hidden print:hidden">
+						<summary>
+							Menu
+							@icon(iconChevronDown, "docs-chevron size-4 shrink-0 text-muted")
+						</summary>
+						@docsSidebar(v, "menu")
+					</details>
+					<div class="space-y-8">
+						{ children... }
+					</div>
+				</main>
+				if toc := v.toc(); len(toc) > 0 {
+					<aside class="docs-toc max-xl:hidden print:hidden" aria-label="On this page">
+						<p class="docs-caption mb-2">On this page</p>
+						@docsTOC(toc)
+					</aside>
+				}
+			</div>
+		</div>
+	}
+}
+
+// docsSidebar is the left column's content: for a signed-in user, the
+// switch to the company docs (UI-42); the docs' title and the version
+// that's read, the search field, which searches it, the
+// navigation, and the version switcher. where names the copy, "side" or
+// "menu", in its elements' ids, which have a colon, as no heading's has.
+templ docsSidebar(v docsView, where string) {
+	<div class="space-y-4 py-4">
+		if v.company {
+			<div class="px-4">
+				@docsSwitch(false)
+			</div>
+		}
+		<div class="px-4">
+			<a href={ templ.SafeURL(docsVersionPath(v.version.Slug)) } class="block text-heading-compact-01 text-fg hover:underline">{ v.title() }</a>
+			<p class="text-label-01 text-muted">{ v.version.Version }</p>
+		</div>
+		<form method="get" action={ templ.SafeURL(docsSearchPath(v.version.Slug, "")) } role="search" class="px-4">
+			<label for={ "docs:search-" + where } class="sr-only">Search the docs</label>
+			<input
+				id={ "docs:search-" + where }
+				name="q"
+				type="search"
+				class="field"
+				placeholder="Search docs"
+				if v.search != nil {
+					value={ v.search.q }
+				}
+			/>
+		</form>
+		<nav aria-label="Docs navigation" class="space-y-2">
+			for _, sec := range v.nav.Sections {
+				<div>
+					<p class="docs-caption px-4">{ sec.Title }</p>
+					@docsNavPages(v, sec.Pages, 0)
+				</div>
+			}
+		</nav>
+		@docsSwitcher(v)
+	</div>
+}
+
+// docsNavPages is a list of pages of the navigation, at depth, each with
+// its children, nested. The page that's read is current, and lists its ##
+// headings below it.
+templ docsNavPages(v docsView, pages []apiDocsNavPage, depth int) {
+	<ul>
+		for _, np := range pages {
+			<li>
+				<a
+					href={ templ.SafeURL(docsPagePath(v.version.Slug, np.Path)) }
+					class={ "docs-link", docsIndent(depth) }
+					if np.Path == v.path && v.page != nil {
+						aria-current="page"
+					}
+				>{ np.Title }</a>
+				if np.Path == v.path && v.page != nil {
+					if secs := v.sections(); len(secs) > 0 {
+						<ul>
+							for _, h := range secs {
+								<li><a href={ templ.SafeURL("#" + h.ID) } class={ "docs-link text-muted", docsIndent(depth + 1) }>{ h.Text }</a></li>
+							}
+						</ul>
+					}
+				}
+				if len(np.Pages) > 0 {
+					@docsNavPages(v, np.Pages, depth+1)
+				}
+			</li>
+		}
+	</ul>
+}
+
+// docsSwitcher is the version switcher, at the bottom of the left column: a
+// disclosure, "v: 0.3.1", whose list links to what the page shows in each
+// version. The master's own version is "this instance", and a development
+// build's "dev build".
+templ docsSwitcher(v docsView) {
+	<details class="docs-switcher print:hidden">
+		<summary>
+			<span class="min-w-0 flex-1 truncate">v: { v.version.Version }</span>
+			@icon(iconChevronSort, "size-4 shrink-0 text-muted")
+		</summary>
+		<ul aria-label="Versions of the docs">
+			for _, ver := range v.versions {
+				<li>
+					<a
+						href={ templ.SafeURL(v.switchPath(ver.Slug)) }
+						class="docs-link pl-8"
+						if ver.Slug == v.version.Slug {
+							aria-current="true"
+						}
+					>{ versionLabel(ver) }</a>
+				</li>
+			}
+		</ul>
+	</details>
+}
+
+// docsTOC lists a page's ## and ### headings, each a link to it: "On this
+// page".
+templ docsTOC(toc []apiDocsHeading) {
+	<ul class="space-y-1">
+		for _, h := range toc {
+			<li>
+				<a
+					href={ templ.SafeURL("#" + h.ID) }
+					class={ "link block text-body-compact-01", templ.KV("pl-4", h.Level == 3) }
+				>{ h.Text }</a>
+			</li>
+		}
+	</ul>
+}
+
+// docsPageView is a page of the docs: its breadcrumbs and View source, the
+// notice of an earlier version's docs, its title, its headings, folded,
+// below xl, its content or its Markdown, then Previous and Next, and the
+// footer with the master's build.
+templ docsPageView(p page, v docsView) {
+	@docsLayout(p, v) {
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			@docsBreadcrumbs(v)
+			if v.source {
+				<a href={ templ.SafeURL(docsPagePath(v.version.Slug, v.path)) } class="link text-body-compact-01 print:hidden">View page</a>
+			} else {
+				<a href={ templ.SafeURL(docsPagePath(v.version.Slug, v.path) + "?view=" + sourceView) } class="link text-body-compact-01 print:hidden">View source</a>
+			}
+		</div>
+		@docsVersionNotice(v)
+		<div class="space-y-4">
+			<h1 class="text-heading-04">{ v.page.Title }</h1>
+			if v.page.Description != "" {
+				<p class="max-w-2xl text-muted">{ v.page.Description }</p>
+			}
+		</div>
+		if v.source {
+			<div class="space-y-4">
+				@copyExactButton("docs:markdown", "the Markdown")
+				<pre id="docs:markdown" class="panel overflow-x-auto p-4 font-mono text-code-01">{ v.markdown }</pre>
+			</div>
+		} else {
+			if toc := v.toc(); len(toc) > 0 {
+				<details class="docs-menu panel xl:hidden print:hidden">
+					<summary>
+						On this page
+						@icon(iconChevronDown, "docs-chevron size-4 shrink-0 text-muted")
+					</summary>
+					<div class="px-4 pb-4">
+						@docsTOC(toc)
+					</div>
+				</details>
+			}
+			<script type="module" src={ staticPath("copy-button.js") }></script>
+			<script type="module" src={ staticPath("doc-tabs.js") }></script>
+			<article aria-label={ v.page.Title } class="doc">
+				@templ.Raw(v.html)
+			</article>
+		}
+		@docsPager(v)
+		@docsFooter(v)
+	}
+}
+
+// docsBreadcrumbs leads to the page from the docs' index: Docs, the page's
+// section, the pages above it, and the page, which is current.
+templ docsBreadcrumbs(v docsView) {
+	<nav aria-label="Breadcrumbs" class="min-w-0">
+		<ol class="flex flex-wrap items-center gap-x-2 text-body-compact-01 text-muted">
+			<li><a href={ templ.SafeURL(docsVersionPath(v.version.Slug)) } class="link">Docs</a></li>
+			for _, b := range v.page.Breadcrumbs {
+				<li aria-hidden="true">›</li>
+				<li>
+					if b.Path == "" {
+						{ b.Title }
+					} else {
+						<a href={ templ.SafeURL(docsPagePath(v.version.Slug, b.Path)) } class="link">{ b.Title }</a>
+					}
+				</li>
+			}
+			<li aria-hidden="true">›</li>
+			<li aria-current="page" class="text-fg">{ v.page.Title }</li>
+		</ol>
+	</nav>
+}
+
+// docsVersionNotice says, on an earlier version's page, which version the
+// docs are of, with a link to the page in the master's own; and on the
+// index of a development build's docs, that they can describe what no
+// release has yet.
+templ docsVersionNotice(v docsView) {
+	if v.earlier() {
+		@notice(noticeWarning, "") {
+			You're reading the docs of { v.version.Version }. This instance runs { v.current.Version }.
+			<a href={ templ.SafeURL(docsPagePath(v.current.Slug, v.path)) } class="link">Read this page in { v.current.Version }</a>.
+		}
+	} else if v.version.Dev && v.path == "index" {
+		@notice(noticeInfo, "") {
+			These docs describe a development build, { v.version.Version }, which can have changes that no release has yet.
+		}
+	}
+}
+
+// docsPager links to the pages before and after this one in the
+// navigation's order, with their titles. It isn't printed.
+templ docsPager(v docsView) {
+	if v.page.Previous != nil || v.page.Next != nil {
+		<nav aria-label="Previous and next pages" class="grid gap-4 border-t border-line pt-8 sm:grid-cols-2 print:hidden">
+			if prev := v.page.Previous; prev != nil {
+				<a href={ templ.SafeURL(docsPagePath(v.version.Slug, prev.Path)) } rel="prev" class="docs-pager">
+					<span class="text-label-01 text-muted">← Previous</span>
+					<span class="text-heading-compact-01 text-accent">{ prev.Title }</span>
+				</a>
+			} else {
+				<span class="max-sm:hidden"></span>
+			}
+			if next := v.page.Next; next != nil {
+				<a href={ templ.SafeURL(docsPagePath(v.version.Slug, next.Path)) } rel="next" class="docs-pager sm:items-end sm:text-right">
+					<span class="text-label-01 text-muted">Next →</span>
+					<span class="text-heading-compact-01 text-accent">{ next.Title }</span>
+				</a>
+			}
+		</nav>
+	}
+}
+
+// docsFooter is the line with the master's version, commit and build day,
+// then the licence and the source code's link, as every page's footer has
+// them (sourceFooter).
+templ docsFooter(v docsView) {
+	if f := v.footer(); f != "" {
+		<footer class="text-label-01 text-muted">
+			if v.build.Source != "" {
+				{ f } · @sourceLinks(v.build.Source)
+			} else {
+				{ f }
+			}
+		</footer>
+	}
+}
+
+// docsSearchPage is a search of the version's docs: the field, which keeps
+// the words, then the sections that they found, each with its page's title,
+// its heading and its snippet, a link to the heading.
+templ docsSearchPage(p page, v docsView) {
+	@docsLayout(p, v) {
+		@docsVersionNotice(v)
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Search</h1>
+			<form method="get" action={ templ.SafeURL(docsSearchPath(v.version.Slug, "")) } role="search" class="flex max-w-xl gap-px">
+				<label for="docs:search-page" class="sr-only">Search the docs of { v.version.Version }</label>
+				<input id="docs:search-page" name="q" type="search" value={ v.search.q } class="field"/>
+				<button type="submit" class="btn btn-primary btn-sm h-10 pr-4">Search</button>
+			</form>
+		</div>
+		if v.search.q == "" {
+			<p class="text-muted">Type the words to find in the docs of { v.version.Version }.</p>
+		} else if len(v.search.results) == 0 {
+			<p class="text-muted">Nothing in the docs of { v.version.Version } matches “{ v.search.q }”.</p>
+		} else {
+			<ol class="space-y-6" aria-label="Results">
+				for _, res := range v.search.results {
+					<li class="space-y-1">
+						<a href={ templ.SafeURL(v.resultPath(res)) } class="link text-heading-compact-01">{ resultLabel(res) }</a>
+						<p class="docs-snippet max-w-2xl text-muted">
+							@templ.Raw(snippetHTML(res.Snippet))
+						</p>
+					</li>
+				}
+			</ol>
+		}
+		@docsFooter(v)
+	}
+}
+
+// docsNotFoundPage is the 404 page of a page that the version lacks, in
+// the docs' layout: a link to the version's index, and a search of it for
+// the page's title.
+templ docsNotFoundPage(p page, v docsView) {
+	@docsLayout(p, v) {
+		@docsVersionNotice(v)
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Page not found</h1>
+			<p class="max-w-2xl text-muted">The docs of { v.version.Version } have no page at this address.</p>
+			<ul class="list-disc space-y-1 pl-6">
+				<li><a href={ templ.SafeURL(docsVersionPath(v.version.Slug)) } class="link">Go to the first page of the docs of { v.version.Version }</a></li>
+				<li><a href={ templ.SafeURL(docsSearchPath(v.version.Slug, v.missing)) } class="link">Search them for “{ v.missing }”</a></li>
+			</ul>
+		</div>
+		@docsFooter(v)
+	}
+}
+
+// docsUnknownVersionPage is the 404 page of a version of the docs that the
+// master doesn't serve, in the app's layout, with the versions that it
+// does.
+templ docsUnknownVersionPage(p page, slug string, versions []apiDocsVersion) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Docs not found</h1>
+			if len(versions) == 0 {
+				<p class="max-w-2xl text-muted">This instance serves no docs: its log says why.</p>
+			} else {
+				<p class="max-w-2xl text-muted">This instance has no docs of “{ slug }”. It has these:</p>
+				<ul class="list-disc space-y-1 pl-6">
+					for _, ver := range versions {
+						<li><a href={ templ.SafeURL(docsVersionPath(ver.Slug)) } class="link">{ versionLabel(ver) }</a></li>
+					}
+				</ul>
+			}
+		</div>
+	}
+}

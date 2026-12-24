@@ -1,0 +1,388 @@
+# The end-to-end suite's environment (E2E-03): an override of
+# deploy/compose.yaml, so that the suite runs the production compose file, in
+# production mode. test/e2e/env.sh lays out a copy of deploy/ with
+# deploy/layout.sh, adds the suite's files under its e2e/, and starts it:
+#
+#   docker compose -p mylab-e2e --env-file <dir>/.env \
+#     -f <dir>/compose.yaml -f test/e2e/compose.test.yaml up -d --wait
+#
+# Compose resolves this file's relative paths from <dir>, the first file's.
+#
+# - master: the image under test, which trusts the suite's CA, sends mail
+#   to Mailpit with STARTTLS, and scales the alerts' durations by 0.1.
+# - caddy: deploy/Caddyfile's site for mylab.test, with the suite's
+#   certificate, and an access log in JSON, which the coverage step reads.
+#   The VMs and the client find it as mylab.test.
+# - mailpit and registry: as the dev lab's (dev/compose.yaml).
+# - receiver: a webhook for the alerts' notifications (ALR-03), which keeps
+#   each POST's body as a file of its /hooks, and a stub for the URL checks
+#   (ALR-04), whose status the suite sets.
+# - forgejo: the forge of GitOps (GIT-01), Forgejo, whose SSH server on 2222
+#   the master's syncs fetch from, and whose webhooks post to
+#   https://mylab.test, trusting the suite's CA. Area 36 makes its user,
+#   repository, deploy key and webhook, through its CLI and API.
+# - vm-1 to vm-4: the dev lab's systemd "VMs" with sshd and Docker Engine.
+#   vm-1 to vm-3 become project e2e's cluster; vm-4 is project e2e-b's, and
+#   never joins a cluster.
+# - vm-5 and vm-6: the same "VMs" without a container runtime, of
+#   dev/vm.Dockerfile's target bare (WRK-08): worker-install runs first on
+#   them, and k3s-cluster forms the Kubernetes project's cluster on them
+#   (K8S-02), with a cgroup namespace of their own, and k3s's data on a
+#   volume.
+# - vm-7: the same without a container runtime, a database server, in no
+#   cluster (RES-09), which area 43 adds.
+# - client: where labctl runs, downloaded from the master, as users install
+#   it.
+#
+# Every published port is on 127.0.0.1, and nothing mounts the host's Docker
+# socket. The images are pinned by digest, or built from this repository.
+
+# The VMs differ only in their name, address and volumes.
+x-vm: &vm
+  image: mylab-e2e-vm:local
+  pull_policy: never
+  # systemd runs as PID 1, and Docker Engine runs inside: both need a
+  # privileged container that shares the host's cgroup namespace.
+  privileged: true
+  cgroup: host
+  tmpfs:
+    - /run
+    - /run/lock
+  # The image's unit mylab-lab-ssh.service installs this file as root's
+  # authorized keys. It has none: the suite adds each project's key.
+  configs:
+    - source: vm-authorized-keys
+      target: /etc/mylab-lab/lab_ed25519.pub
+  healthcheck:
+    test: [CMD-SHELL, systemctl is-active --quiet ssh.service && docker info >/dev/null]
+    start_period: 2m
+    start_interval: 2s
+    interval: 30s
+    timeout: 10s
+    retries: 3
+  stop_grace_period: 30s
+  restart: unless-stopped
+
+services:
+  master:
+    image: ${E2E_IMAGE:-mylab-platform:e2e}
+    environment:
+      # The image's own roots and the suite's CA, which Mailpit's
+      # certificate is from.
+      SSL_CERT_FILE: /etc/mylab-e2e/ca-bundle.crt
+      # The worker's image that env.sh loads into ext-k8s, tagged with the
+      # master's version (K8S-11).
+      MYLAB_WORKER_IMAGE: mylab-worker
+      # The alerts' rules hold for a tenth of their durations, and the
+      # attention items are evaluated every 5 s, so that area 29 needn't
+      # wait them out (ALR-01): service_down fires after 18 s.
+      MYLAB_ALERTS_DURATION_SCALE: "0.1"
+      MYLAB_ALERTS_INTERVAL: 5s
+    volumes:
+      - ./e2e/ca-bundle.crt:/etc/mylab-e2e/ca-bundle.crt:ro
+    depends_on: [mailpit]
+
+  caddy:
+    ports: !override
+      - 127.0.0.1:${E2E_HTTPS_PORT:-8443}:443
+    volumes:
+      - ./e2e/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./e2e/certs:/etc/caddy/e2e:ro
+      # The access log, which a restart of the deployment keeps.
+      - caddy-logs:/var/log/caddy
+    networks:
+      mylab:
+        aliases: [mylab.test]
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    environment:
+      # STARTTLS with the suite's certificate, which the master must use:
+      # production refuses plain SMTP. Any credentials are accepted.
+      MP_SMTP_TLS_CERT: /certs/mailpit.crt
+      MP_SMTP_TLS_KEY: /certs/mailpit.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+    volumes:
+      - ./e2e/certs:/certs:ro
+    # The API, which the suite reads the invites and sign-in links from.
+    ports:
+      - 127.0.0.1:${E2E_MAIL_PORT:-8025}:8025
+    networks: [mylab]
+    restart: unless-stopped
+
+  # busybox's httpd, whose CGI script /cgi-bin/hook keeps each POST's body
+  # as a file of /hooks, which the suite reads with docker compose exec. The
+  # master posts to it at http://receiver/cgi-bin/hook, a private address,
+  # which its webhooks may connect to. /cgi-bin/status answers with the
+  # status that /srv/status holds, 200 at first, for the URL checks (ALR-04).
+  # Compose turns each $$ into a $.
+  receiver:
+    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    entrypoint: [sh, -c]
+    command:
+      - |
+        mkdir -p /srv/cgi-bin /hooks
+        echo ok > /srv/index.html
+        cat > /srv/cgi-bin/hook <<'EOF'
+        #!/bin/sh
+        head -c "$${CONTENT_LENGTH:-0}" > "/hooks/$$(date +%s)-$$$$.json"
+        printf 'Status: 204 No Content\r\n\r\n'
+        EOF
+        echo 200 > /srv/status
+        cat > /srv/cgi-bin/status <<'EOF'
+        #!/bin/sh
+        s=$$(cat /srv/status)
+        printf 'Status: %s Stub\r\nContent-Type: text/plain\r\n\r\n%s\n' "$$s" "$$s"
+        EOF
+        chmod 555 /srv/cgi-bin/hook /srv/cgi-bin/status
+        exec httpd -f -p 80 -h /srv
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [mylab]
+    restart: unless-stopped
+
+  # The company's pinned Forgejo, with SQLite. Its webhooks may post to
+  # private addresses, as mylab.test's is, which a forge refuses by default.
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.2-rootless@sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04
+    environment:
+      SSL_CERT_FILE: /etc/mylab-e2e/ca-bundle.crt
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__server__DOMAIN: forgejo
+      FORGEJO__server__ROOT_URL: http://forgejo:3000/
+      FORGEJO__server__SSH_DOMAIN: forgejo
+      FORGEJO__server__SSH_PORT: "2222"
+      FORGEJO__server__SSH_LISTEN_PORT: "2222"
+      FORGEJO__server__START_SSH_SERVER: "true"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__webhook__ALLOWED_HOST_LIST: "*"
+      FORGEJO__repository__DEFAULT_BRANCH: main
+      FORGEJO__log__LEVEL: Warn
+    volumes:
+      - ./e2e/ca-bundle.crt:/etc/mylab-e2e/ca-bundle.crt:ro
+      - forgejo-data:/var/lib/gitea
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:3000/api/healthz]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [mylab]
+    restart: unless-stopped
+
+  registry:
+    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    environment:
+      REGISTRY_AUTH: htpasswd
+      REGISTRY_AUTH_HTPASSWD_REALM: mylab-e2e
+      REGISTRY_AUTH_HTPASSWD_PATH: /run/secrets/e2e_htpasswd
+      REGISTRY_LOG_LEVEL: info
+      OTEL_TRACES_EXPORTER: none
+    secrets: [e2e_htpasswd]
+    volumes:
+      - registry-data:/var/lib/registry
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:5000/]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [mylab]
+    restart: unless-stopped
+
+  # Fixed addresses, at the top of the subnet, since a Swarm breaks when a
+  # node's address changes.
+  vm-1:
+    <<: *vm
+    hostname: vm-1
+    networks:
+      mylab:
+        ipv4_address: ${E2E_NET:-10.241.0}.251
+    volumes:
+      - vm-1-docker:/var/lib/docker
+      - vm-1-containerd:/var/lib/containerd
+
+  vm-2:
+    <<: *vm
+    hostname: vm-2
+    networks:
+      mylab:
+        ipv4_address: ${E2E_NET:-10.241.0}.252
+    volumes:
+      - vm-2-docker:/var/lib/docker
+      - vm-2-containerd:/var/lib/containerd
+
+  vm-3:
+    <<: *vm
+    hostname: vm-3
+    networks:
+      mylab:
+        ipv4_address: ${E2E_NET:-10.241.0}.253
+    volumes:
+      - vm-3-docker:/var/lib/docker
+      - vm-3-containerd:/var/lib/containerd
+
+  vm-4:
+    <<: *vm
+    hostname: vm-4
+    networks:
+      mylab:
+        ipv4_address: ${E2E_NET:-10.241.0}.254
+    volumes:
+      - vm-4-docker:/var/lib/docker
+      - vm-4-containerd:/var/lib/containerd
+
+  # Without a container runtime: their health is sshd's alone.
+  vm-5:
+    <<: *vm
+    image: mylab-e2e-vm-bare:local
+    # A cgroup namespace of its own, for k3s's kubelet (K8S-02).
+    cgroup: private
+    hostname: vm-5
+    healthcheck:
+      test: [CMD-SHELL, systemctl is-active --quiet ssh.service]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      mylab:
+        ipv4_address: ${E2E_NET:-10.241.0}.245
+    # k3s's data, which can't live on the container's overlay root.
+    volumes:
+      - vm-5-rancher:/var/lib/rancher
+
+  vm-6:
+    <<: *vm
+    image: mylab-e2e-vm-bare:local
+    # A cgroup namespace of its own, for k3s's kubelet (K8S-02).
+    cgroup: private
+    hostname: vm-6
+    healthcheck:
+      test: [CMD-SHELL, systemctl is-active --quiet ssh.service]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      mylab:
+        ipv4_address: ${E2E_NET:-10.241.0}.246
+    # k3s's data, which can't live on the container's overlay root.
+    volumes:
+      - vm-6-rancher:/var/lib/rancher
+
+  # A database server, in no cluster (RES-09): nothing runs a cluster on it.
+  vm-7:
+    <<: *vm
+    image: mylab-e2e-vm-bare:local
+    hostname: vm-7
+    healthcheck:
+      test: [CMD-SHELL, systemctl is-active --quiet ssh.service]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      mylab:
+        ipv4_address: ${E2E_NET:-10.241.0}.247
+
+  # A customer's existing Kubernetes cluster (K8S-11): k3s's own image,
+  # which the suite never forms, and area 27 connects. Its containerd pulls
+  # from the suite's registry over plain HTTP, and has the worker's image,
+  # which env.sh loads, since nothing publishes it.
+  ext-k8s:
+    image: rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956
+    hostname: ext-k8s
+    privileged: true
+    # A cgroup namespace of its own, for its kubelet, as vm-5's k3s.
+    cgroup: private
+    command: [server, --tls-san=ext-k8s, --disable=traefik, --disable=metrics-server]
+    tmpfs:
+      - /run
+      - /var/run
+    configs:
+      - source: ext-k8s-registries
+        target: /etc/rancher/k3s/registries.yaml
+    healthcheck:
+      test: [CMD, kubectl, get, --raw=/readyz]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks: [mylab]
+    # k3s's data, which can't live on the container's overlay root.
+    volumes:
+      - ext-k8s-rancher:/var/lib/rancher/k3s
+    restart: unless-stopped
+
+  client:
+    image: mylab-e2e-client:local
+    pull_policy: never
+    hostname: client
+    init: true
+    # Trusts the suite's CA, then waits for the suite's commands.
+    command: [sh, -c, "update-ca-certificates >/dev/null && exec sleep infinity"]
+    volumes:
+      - ./e2e/certs/ca.crt:/usr/local/share/ca-certificates/mylab-e2e.crt:ro
+    healthcheck:
+      test: [CMD, test, -s, /etc/ssl/certs/mylab-e2e.pem]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+    networks: [mylab]
+    restart: unless-stopped
+
+networks:
+  mylab:
+    ipam:
+      # Docker hands out the others' addresses from the bottom half.
+      config: !override
+        - subnet: ${E2E_NET:-10.241.0}.0/24
+          ip_range: ${E2E_NET:-10.241.0}.0/25
+
+configs:
+  # Not empty: Compose mounts an empty one as a directory.
+  vm-authorized-keys:
+    content: |
+      # root's authorized keys: the end-to-end suite adds each project's.
+  # ext-k8s's containerd trusts the suite's registry, which serves plain
+  # HTTP, as the VMs' do (dev/vm/k3s-registries.yaml).
+  ext-k8s-registries:
+    content: |
+      mirrors:
+        "registry:5000":
+          endpoint:
+            - "http://registry:5000"
+
+secrets:
+  e2e_htpasswd:
+    file: ./e2e/htpasswd
+
+volumes:
+  caddy-logs:
+  forgejo-data:
+  registry-data:
+  vm-1-docker:
+  vm-1-containerd:
+  vm-2-docker:
+  vm-2-containerd:
+  vm-3-docker:
+  vm-3-containerd:
+  vm-4-docker:
+  vm-4-containerd:
+  vm-5-rancher:
+  vm-6-rancher:
+  ext-k8s-rancher:

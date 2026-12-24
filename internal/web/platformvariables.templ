@@ -1,0 +1,216 @@
+package web
+
+// overrideNotice is the note that says whose value wins, when a project and
+// the platform both have a variable with a name.
+templ overrideNotice() {
+	@notice(noticeInfo, "") {
+		{ overrideNote }
+	}
+}
+
+// platformVariableNotes are the three notes about platform variables, above
+// what they're about: what a change does to the projects, whose value wins,
+// and what the platform playbooks' scope does (RES-10).
+templ platformVariableNotes() {
+	<div class="max-w-2xl space-y-4">
+		@notice(noticeWarning, "") {
+			{ platformChangeNote }
+		}
+		@overrideNotice()
+		@notice(noticeInfo, "") {
+			{ scopeNote }
+		}
+	</div>
+}
+
+// platformVariableListPage is the list of the platform's variables, under
+// Administration, as a project's list is, with the notes and Create variable.
+templ platformVariableListPage(p page, variables []apiVariable) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Variables</h1>
+				<p class="text-muted">
+					The platform's environment variables, which every project can use wherever its own work: its stacks and playbooks reference them by name. The master keeps their values encrypted, and no page shows a secret one.
+				</p>
+			</div>
+			<a href={ templ.SafeURL(newAdminVariablePath) } class="btn btn-primary">Create variable</a>
+		</div>
+		@platformVariableNotes()
+		if len(variables) == 0 {
+			<p class="text-muted">The platform has no variables yet. Create one for each value that several projects need, such as an SMTP host.</p>
+		} else {
+			@variableTable(variables, adminVariablePath)
+		}
+	}
+}
+
+// newPlatformVariablePage is the form that creates a platform variable, below
+// the notes, with what its post failed with, if it did.
+templ newPlatformVariablePage(p page, f variableForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create variable</h1>
+			<p class="max-w-2xl text-muted">
+				Every project's stacks and playbooks can reference a platform variable by its name. The master keeps its value encrypted, and no page shows a secret one.
+			</p>
+		</div>
+		@platformVariableNotes()
+		<div class="max-w-md space-y-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<form method="post" action={ templ.SafeURL(f.action) } class="panel space-y-8 p-4">
+				@variableInputs(f)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(adminVariablesPath) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Create variable</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// platformVariablePage is a platform variable's page, under Administration:
+// what it is, without its value when it's secret; its form, below the notes,
+// with what its post failed with, if it did; and the link to the form that
+// deletes it.
+templ platformVariablePage(p page, v platformVariableView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.variable.Name }</h1>
+			<p class="max-w-2xl text-muted">{ v.intro() }</p>
+		</div>
+		@variableDetails(v.variable, &v.form)
+		@notesBox(v.notes)
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Edit variable</h2>
+			@platformVariableNotes()
+			<div class="max-w-md space-y-4">
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@variableInputs(v.form)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</div>
+		</section>
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Delete variable</h2>
+			<p class="text-muted">{ deletePlatformVariableWarning }</p>
+			<a href={ templ.SafeURL(adminVariablePath(v.variable.Name) + "/delete") } class="btn btn-danger-ghost">Delete variable</a>
+		</section>
+	}
+}
+
+// deletePlatformVariablePage is the form that deletes a platform variable,
+// below the notes, with what its post failed with, if it did.
+templ deletePlatformVariablePage(p page, v deletePlatformVariableView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete variable</h1>
+			<p class="max-w-2xl text-muted">{ deletePlatformVariableWarning }</p>
+		</div>
+		@platformVariableNotes()
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(adminVariablePath(v.variable.Name) + "/delete") } class="panel space-y-8 p-4">
+				@staticField("Variable", v.variable.Name, v.variable.summary())
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(adminVariablePath(v.variable.Name)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete variable</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// platformVariablesSection is the platform's variables on a project's
+// Variables page, read-only, below the project's own, with the notes: each
+// one's name, marked Platform, its value, its description, and what it is in
+// the project.
+templ platformVariablesSection(v platformVariablesView) {
+	<section class="space-y-4" aria-labelledby="platform-variables">
+		<div class="max-w-2xl space-y-4">
+			<h2 id="platform-variables" class="text-heading-03">Platform variables</h2>
+			<p class="text-muted">
+				The variables that the platform's admins keep for every project. The project's stacks and playbooks reference them by name, as they do the project's own.
+			</p>
+		</div>
+		@platformVariableNotes()
+		if v.failed != nil {
+			@alertNotice(*v.failed)
+		} else if len(v.variables) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col" class="min-w-48">Value</th>
+							<th scope="col" class="min-w-48">Description</th>
+							<th scope="col" class="min-w-48">In this project</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range v.variables {
+							<tr>
+								<td>
+									<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<span class="font-mono text-code-02 wrap-anywhere">{ x.Name }</span>
+										<span class="tag">Platform</span>
+									</span>
+								</td>
+								<td class="max-w-md">
+									@variableValue(x.apiVariable, "line-clamp-3")
+								</td>
+								<td class="max-w-md">
+									<span class="line-clamp-3 whitespace-pre-wrap wrap-anywhere">{ orDash(x.Description) }</span>
+								</td>
+								<td>
+									@platformVariableInProject(v, x)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+// platformVariableInProject is what the platform variable x is in the
+// project: Overridden, with the link to the project's own, or the link to
+// create it, for those who may; and the link to the variable's page in
+// Administration, for those who manage the platform's. It's "—" for one that
+// has none of them.
+templ platformVariableInProject(v platformVariablesView, x apiProjectPlatformVariable) {
+	if !x.Overridden && !v.canCreate && !v.canManage {
+		—
+	} else {
+		<span class="flex flex-wrap items-center gap-x-4 gap-y-1">
+			if x.Overridden {
+				<span class="tag">Overridden</span>
+				<a href={ templ.SafeURL(v.project.variablePath(x.Name)) } class="link">The project's own<span class="sr-only">{ " " + x.Name }</span></a>
+			} else if v.canCreate {
+				<a href={ templ.SafeURL(v.project.newVariableNamed(x.Name)) } class="link">Create the project's own<span class="sr-only">{ " " + x.Name }</span></a>
+			}
+			if v.canManage {
+				<a href={ templ.SafeURL(adminVariablePath(x.Name)) } class="link">Edit in Administration<span class="sr-only">{ " " + x.Name }</span></a>
+			}
+		</span>
+	}
+}
+
+// variableUsed is a variable that a run or a deployment used, in a list of
+// them: its name, the version of its value, whether it's secret, and whether
+// it's the platform's.
+templ variableUsed(x apiVariableUsed) {
+	<li class="tag font-mono">{ x.label() }</li>
+}

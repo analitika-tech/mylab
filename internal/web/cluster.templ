@@ -1,0 +1,357 @@
+package web
+
+import "strconv"
+
+// clusterPageView is the Cluster page (UI-28): its live region, which the
+// overview stream's snapshots replace whole, rendered first from the
+// cluster's views alone, and the drawer of a service, when one is open,
+// over it. keep-open.js keeps the stacks that the user closed closed
+// across the snapshots.
+templ clusterPageView(p page, d clusterData, drawer *serviceDrawer) {
+	@layout(p) {
+		if drawer != nil {
+			@serviceDrawerAside(*drawer)
+		}
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Cluster</h1>
+			<p class="text-muted">
+				{ clusterIntro + " A snapshot every 5 seconds refreshes this page." }
+			</p>
+		</div>
+		<script type="module" src={ staticPath("keep-open.js") }></script>
+		<script type="module" src={ staticPath("copy-button.js") }></script>
+		@liveRegion(d.project.clusterEventsPath(), liveEnded, "", "") {
+			<div id={ clusterBodyID } sse-swap={ snapshotEventName } class="space-y-12">
+				@clusterBody(d)
+			</div>
+		}
+	}
+}
+
+// clusterBody is the Cluster page's sections: the resources, for those who
+// may read the workers; the stacks, with their services; and the nodes,
+// each with its worker's vitals and addresses.
+templ clusterBody(d clusterData) {
+	if d.showsVitals() {
+		{{ res, none := d.resourcesView() }}
+		@resourcesSection(res, none)
+	}
+	@stacksSection(d)
+	@nodesSection(d)
+	if d.down == nil {
+		@observedLine(d.observed())
+	}
+}
+
+// resourcesSection is the cluster's CPU, memory and storage, as usage
+// bars, with the note that says what they cover, the storage's bar how
+// many filesystems it counts; or, in their place, none: why there are no
+// figures. A Kubernetes project's Cluster page has it too (UI-55).
+templ resourcesSection(res *resources, none string) {
+	<section aria-labelledby="cluster-resources" class="max-w-2xl space-y-4">
+		<h2 id="cluster-resources" class="text-heading-03">Resources</h2>
+		if res == nil {
+			<p class="text-muted">{ none }</p>
+		} else {
+			<div class="panel space-y-4 p-4">
+				@usageBar(res.cpu)
+				@usageBar(res.memory)
+				if res.storage != nil {
+					@usageBar(*res.storage)
+				}
+				<p class="helper">{ res.note }</p>
+			</div>
+		}
+	</section>
+}
+
+// stacksSection is the cluster's stacks, each a disclosure, open unless
+// the user closed it, with its health, its services and its replicas, its
+// definition, and its services; then the services of no stack; or why the
+// cluster couldn't answer.
+templ stacksSection(d clusterData) {
+	<section aria-labelledby="cluster-stacks" class="space-y-4">
+		<h2 id="cluster-stacks" class="text-heading-03">Stacks</h2>
+		if d.down != nil {
+			<div class="max-w-2xl">
+				@alertNotice(*d.down)
+			</div>
+		} else if groups := d.stackGroups(); len(groups) == 0 {
+			<p class="text-muted">The cluster has no stacks, and no services.</p>
+		} else {
+			<keep-open name="stacks" class="block space-y-2">
+				for _, g := range groups {
+					@stackDisclosure(d, g)
+				}
+			</keep-open>
+			@truncatedNote(d.stacks.Truncated || d.services.Truncated)
+		}
+	</section>
+}
+
+// stackDisclosure is a stack, or the services of no stack: its name and
+// health, which open its services, each with Logs at the end of its row,
+// for those who may read them (UI-56).
+templ stackDisclosure(d clusterData, g stackGroup) {
+	<details id={ g.key() } data-key={ g.key() } class="filters panel group" open>
+		<summary>
+			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
+			if g.stack != nil {
+				<span class="font-mono wrap-anywhere">{ g.stack.Name }</span>
+				@healthLabel(g.stack.Health)
+			} else {
+				No stack
+			}
+		</summary>
+		<div class="space-y-4 border-t border-line p-4">
+			if g.stack != nil {
+				<dl class="flex flex-wrap gap-x-8 gap-y-2 text-body-compact-01">
+					<div class="flex gap-x-2">
+						<dt class="text-muted">Services</dt>
+						<dd>{ strconv.Itoa(g.stack.Services) }</dd>
+					</div>
+					<div class="flex gap-x-2">
+						<dt class="text-muted">Replicas</dt>
+						<dd>{ strconv.Itoa(g.stack.Replicas.Running) + " of " + strconv.Itoa(g.stack.Replicas.Desired) + " running" }</dd>
+					</div>
+					<div class="flex gap-x-2">
+						<dt class="text-muted">Definition</dt>
+						<dd>
+							if g.stack.Definition == nil {
+								<span class="text-muted">None in the project</span>
+							} else if d.canReadStacks {
+								<a href={ templ.SafeURL(d.project.stackPath(g.stack.Definition.ID)) } class="link font-mono">{ g.stack.Definition.Name }</a>
+							} else {
+								<span class="font-mono">{ g.stack.Definition.Name }</span>
+							}
+						</dd>
+					</div>
+				</dl>
+			}
+			if len(g.services) == 0 {
+				<p class="text-muted">The stack has no services left: only its networks, configs or secrets.</p>
+			} else {
+				<div class="overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th scope="col" class="min-w-40">Service</th>
+								<th scope="col" class="min-w-48">Image</th>
+								<th scope="col">Mode</th>
+								<th scope="col">Replicas</th>
+								<th scope="col">Health</th>
+								<th scope="col">Update</th>
+								if d.canLogs {
+									<th scope="col"><span class="sr-only">Actions</span></th>
+								}
+							</tr>
+						</thead>
+						<tbody>
+							for _, svc := range g.services {
+								<tr>
+									<td class="font-mono wrap-anywhere">
+										<a href={ templ.SafeURL(d.project.servicePath(svc.ID, false)) } class="link">{ svc.Name }</a>
+									</td>
+									<td class="font-mono text-code-02 wrap-anywhere">{ svc.Image }</td>
+									<td class="whitespace-nowrap">{ svc.modeLabel() }</td>
+									<td class="whitespace-nowrap">{ svc.replicasText() }</td>
+									<td class="whitespace-nowrap">
+										@healthLabel(svc.Health)
+									</td>
+									<td class="whitespace-nowrap">
+										if svc.Update != nil {
+											{{ st, label := updateOf(*svc.Update) }}
+											@statusLabel(st, label)
+										} else {
+											—
+										}
+									</td>
+									if d.canLogs {
+										<td class="py-0 text-right whitespace-nowrap">
+											<a href={ templ.SafeURL(d.project.logsPath(svc.ID)) } class="btn btn-sm btn-ghost">
+												Logs<span class="sr-only">{ " of " + svc.Name }</span>
+											</a>
+										</td>
+									}
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	</details>
+}
+
+// nodesSection is a card per node, side by side, then per connected
+// worker whose host isn't a node; while the cluster can't answer, why, and
+// a card per connected worker, with its vitals.
+templ nodesSection(d clusterData) {
+	<section aria-labelledby="cluster-nodes" class="space-y-4">
+		<h2 id="cluster-nodes" class="text-heading-03">Nodes</h2>
+		if d.down != nil {
+			<p class="text-muted">{ nodesUnavailable }</p>
+		}
+		if cards := d.nodeCards(); len(cards) == 0 {
+			if d.down == nil {
+				<p class="text-muted">The cluster has no nodes.</p>
+			}
+		} else {
+			<div class="@container">
+				<div class="grid gap-4 @md:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4">
+					for _, c := range cards {
+						@nodeCardView(c)
+					}
+				</div>
+			</div>
+			if d.down == nil {
+				@truncatedNote(d.nodes.Truncated)
+			}
+		}
+	</section>
+}
+
+// nodeCardView is a node's card: its host name, its role, and its
+// availability and state when they aren't active and ready; its worker's
+// CPU and memory bars, and a bar for each filesystem, by its path, as the
+// worker's page has them (#216), or why there are none; its addresses: the
+// Swarm address, then the host interfaces, each with its name, MAC and
+// addresses, each copyable, with Docker's bridges and loopback under N
+// more; and links to its server and worker, and its engine's version.
+templ nodeCardView(c nodeCard) {
+	<article id={ c.id() } aria-labelledby={ c.id() + "-name" } class="panel min-w-0 space-y-4 p-4">
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+			<h3 id={ c.id() + "-name" } class="font-mono text-heading-compact-01 wrap-anywhere">{ c.name() }</h3>
+			if role := c.role(); role != "" {
+				<span class="tag">{ role }</span>
+			}
+			if c.notInCluster {
+				@statusLabel(statusWarning, "Not in the cluster")
+			}
+			for _, note := range c.stateNotes() {
+				@statusLabel(statusWarning, note)
+			}
+		</div>
+		if c.node != nil && c.node.Message != "" {
+			<p class="helper wrap-anywhere">{ c.node.Message }</p>
+		}
+		if c.showsVitals {
+			if why := c.vitalsReason(); why != "" {
+				<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-compact-01">
+					@statusLabel(statusInactive, "No vitals")
+					<span class="text-muted">{ why }</span>
+				</div>
+			} else {
+				<div class="space-y-3">
+					for _, u := range c.bars() {
+						@usageBar(u)
+					}
+				</div>
+			}
+		}
+		@nodeAddresses(c)
+		<dl class="flex flex-wrap gap-x-6 gap-y-1 text-body-compact-01">
+			if c.node != nil {
+				<div class="flex gap-x-2">
+					<dt class="text-muted">Server</dt>
+					<dd>
+						if c.node.Server == nil {
+							<span class="text-muted">None</span>
+						} else if c.canServers {
+							<a href={ templ.SafeURL(c.project.serverPath(c.node.Server.ID)) } class="link">{ c.node.Server.Name }</a>
+						} else {
+							{ c.node.Server.Name }
+						}
+					</dd>
+				</div>
+			}
+			if id := c.workerID(); id != "" && c.canWorker {
+				<div class="flex gap-x-2">
+					<dt class="text-muted">Worker</dt>
+					<dd><a href={ templ.SafeURL(c.project.workerPath(id)) } class="link">{ c.workerLinkText() }</a></dd>
+				</div>
+			}
+			if c.node != nil {
+				<div class="flex gap-x-2">
+					<dt class="text-muted">Engine</dt>
+					<dd class="font-mono text-code-02">{ c.node.EngineVersion }</dd>
+				</div>
+			}
+		</dl>
+	</article>
+}
+
+// nodeAddresses are a node's addresses: its Swarm address, then its
+// worker's interfaces, host ones first, the others under N more.
+templ nodeAddresses(c nodeCard) {
+	{{ host, others := c.interfaces() }}
+	if (c.node != nil && c.node.Address != "") || len(host) > 0 || len(others) > 0 {
+		<div class="space-y-2">
+			<p class="label">Addresses</p>
+			if c.node != nil && c.node.Address != "" {
+				<div class="space-y-1">
+					<p class="text-body-compact-01">Swarm address</p>
+					@copyableAddress(c.id()+"-swarm-address", c.node.Address)
+				</div>
+			}
+			@interfaceList(c.id(), host, others)
+		</div>
+	}
+}
+
+// interfaceList is a host's network interfaces (WRK-07): the host ones,
+// each with its name, whether it's down, its MAC and its addresses, each
+// copyable, then Docker's bridges, loopback, and the host ones that are
+// down without addresses, under N more. Its element IDs start with prefix.
+templ interfaceList(prefix string, host, others []apiInterface) {
+	if len(host) > 0 {
+		<ul class="space-y-2">
+			for i, iface := range host {
+				@interfaceItem(prefix+"-if-"+strconv.Itoa(i), iface)
+			}
+		</ul>
+	}
+	if len(others) > 0 {
+		<details class="space-y-2">
+			<summary class="link cursor-pointer list-none text-body-compact-01">
+				{ moreInterfaces(others) }
+			</summary>
+			<ul class="space-y-2">
+				for i, iface := range others {
+					@interfaceItem(prefix+"-if-"+strconv.Itoa(len(host)+i), iface)
+				}
+			</ul>
+		</details>
+	}
+}
+
+// interfaceItem is a network interface: its name, whether it's down, its
+// MAC, and its addresses, each copyable, whose element IDs start with id.
+templ interfaceItem(id string, iface apiInterface) {
+	<li class="space-y-1">
+		<p class="flex flex-wrap items-center gap-x-3 text-body-compact-01">
+			<span class="font-mono">{ iface.Name }</span>
+			if !iface.Up {
+				@statusLabel(statusInactive, "Down")
+			}
+			if iface.MAC != "" {
+				<span class="font-mono text-code-02 text-muted">{ iface.MAC }</span>
+			}
+		</p>
+		if len(iface.Addresses) == 0 {
+			<p class="helper">No addresses.</p>
+		}
+		for j, a := range iface.Addresses {
+			@copyableAddress(id+"-"+strconv.Itoa(j), a)
+		}
+	</li>
+}
+
+// copyableAddress is an address, with a copy button, whose script the
+// page loads.
+templ copyableAddress(id, address string) {
+	<div class="flex flex-wrap items-center gap-x-2">
+		<span id={ id } class="font-mono text-code-02 break-all">{ address }</span>
+		@copyButtonElement(id, address)
+	</div>
+}

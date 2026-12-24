@@ -1,0 +1,47 @@
+package web
+
+import "time"
+
+// inventoryPage is a project's inventory: the document that the API made for
+// this request, rendered, or as its Markdown, with the ways to take the
+// Markdown along. The preview's page has the Markdown too, hidden, which its
+// copy button copies.
+templ inventoryPage(p page, v inventoryView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Inventory</h1>
+			<p class="max-w-2xl text-muted">
+				What the project has, the state that it's in, and what needs attention, as a document that you can hand to an agent. It has no secrets, and nothing that you may not see.
+			</p>
+			if v.alerts {
+				<p class="max-w-2xl text-muted">
+					Its Attention is what needs attention now. What lasts fires an alert, which the project's <a href={ templ.SafeURL(v.project.alertsPath()) } class="link">Alerts</a> page lists, with its history and your silences; some items, such as a stack that runs but isn't managed, never fire one.
+				</p>
+			}
+			<p id="inventory-generated" class="text-muted">
+				Generated <time datetime={ v.generated.Format(time.RFC3339) }>{ fullTime(v.generated) }</time>, when the page loaded. <a href={ templ.SafeURL(v.path()) } class="link">Refresh</a>
+			</p>
+		</div>
+		<div class="space-y-6">
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+				@linkSwitch("View", v.views())
+				<a href={ templ.SafeURL(v.download()) } download={ v.fileName() } class="btn btn-ghost btn-sm">Download</a>
+				@copyExactButton("inventory-markdown", "the Markdown")
+			</div>
+			if v.source {
+				<pre id="inventory-markdown" class="panel overflow-x-auto p-4 font-mono text-code-01">{ v.markdown }</pre>
+			} else {
+				@document("Project inventory", v.html)
+				<pre id="inventory-markdown" hidden>{ v.markdown }</pre>
+			}
+		</div>
+	}
+}
+
+// document is a rendered Markdown document (docs/GUIDE.md), named label:
+// html is what renderMarkdown returned, and nothing else.
+templ document(label, html string) {
+	<article aria-label={ label } class="document">
+		@templ.Raw(html)
+	</article>
+}

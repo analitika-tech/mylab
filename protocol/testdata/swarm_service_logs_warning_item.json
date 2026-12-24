@@ -1,0 +1,1 @@
+{"lines":[],"warnings":[{"node_id":"zamfsamcynkb625cun5cuyfz3","node_hostname":"vm-2","tasks":[{"id":"ivn5ve6yfkdmpxeha5kbwllb0","container_id":"c073a0328509e055f68bfc3487abbbacb8144ece81eb2d8ea784bf36a17effad"}],"reason":"node_unavailable","message":"Docker can't reach the node: node zamfsamcynkb625cun5cuyfz3 is not available"}]}

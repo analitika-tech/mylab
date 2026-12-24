@@ -1,0 +1,47 @@
+# waiter, as a Kubernetes resource (#221): a busybox Deployment in shop
+# whose pod stays in Init, in its init container wait, until wait has the
+# file /tmp/go, which a terminal in it creates, as an init container that
+# waits for data before an app's first start does. proxy, before it, is a
+# native sidecar, an init container with restartPolicy: Always, which runs
+# while wait does, and beside the app container app after. The scripts exit
+# on SIGTERM, which a shell as PID 1 ignores otherwise.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: waiter
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: waiter
+  template:
+    metadata:
+      labels:
+        app: waiter
+    spec:
+      terminationGracePeriodSeconds: 5
+      initContainers:
+        - name: proxy
+          image: registry:5000/busybox:1.38.0
+          restartPolicy: Always
+          command: [sh, -c, 'trap "exit 143" TERM; while true; do sleep 1; done']
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+        - name: wait
+          image: registry:5000/busybox:1.38.0
+          command: [sh, -c, 'until [ -f /tmp/go ]; do sleep 2; done']
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+      containers:
+        - name: app
+          image: registry:5000/busybox:1.38.0
+          command: [sh, -c, 'trap "exit 143" TERM; while true; do sleep 1; done']
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi

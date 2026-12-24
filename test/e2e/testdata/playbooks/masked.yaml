@@ -1,0 +1,7 @@
+- name: Print a secret
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Print DB_PASSWORD
+      ansible.builtin.debug:
+        msg: "the password is {{ mylab_vars.DB_PASSWORD }}"

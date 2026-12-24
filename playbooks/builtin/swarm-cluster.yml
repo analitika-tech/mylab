@@ -1,0 +1,779 @@
+# swarm-cluster: forms the project's Docker Swarm from its servers, or brings
+# it up to date with them (RUN-04). The servers whose cluster role is manager
+# are the swarm's managers, and the others its workers. Running it again
+# changes nothing that's already as it should be.
+#
+# It uses only ansible.builtin modules and the docker CLI, so the hosts need
+# no Python packages. It changes nothing until every host passes the checks
+# of "Check the swarm": a host in another swarm fails the run, by name.
+# Check mode reports what it would change, and changes nothing.
+#
+# It runs after worker-install (WRK-08): on a host with the worker, it adds
+# mylab-worker to the docker group, and restarts the worker, which gets the
+# group only then; the run's verification waits until the worker reconnects
+# with Docker. A host without the worker is formed all the same, and the
+# output says to run worker-install.
+#
+# Before it changes the swarm, "Check the network" checks the paths that
+# Swarm needs between the hosts, with Python's standard library, which
+# Ansible needs anyway (RUN-06): from every host to every manager's
+# 2377/tcp, and between every two hosts 7946/tcp and udp and 4789/udp, with
+# the address that each would advertise. It fails with every blocked path at
+# once, and a dry run checks too.
+#
+# The inventory gives each host mylab_server_id and mylab_cluster_role, and
+# every host mylab_project_id; the run gives install_docker and
+# reset_failed_joins, its parameters.
+
+- name: Prepare the hosts
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Wait for the connection
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Look for Docker
+      ansible.builtin.command:
+        argv: [docker, version, --format, "{{ '{{.Server.Version}}' }}"]
+      register: docker_version
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Install Docker Engine from Docker's apt repository
+      when:
+        - docker_version.rc != 0
+        - install_docker | bool
+        - ansible_facts.distribution in ['Debian', 'Ubuntu']
+      block:
+        - name: Install the packages that the repository needs
+          ansible.builtin.apt:
+            name: [ca-certificates, curl]
+            update_cache: true
+
+        - name: Create the directory of apt's keys
+          ansible.builtin.file:
+            path: /etc/apt/keyrings
+            state: directory
+            mode: "0755"
+
+        - name: Download Docker's apt key
+          ansible.builtin.get_url:
+            url: "https://download.docker.com/linux/{{ ansible_facts.distribution | lower }}/gpg"
+            dest: /etc/apt/keyrings/docker.asc
+            mode: "0644"
+
+        - name: Add Docker's apt repository
+          ansible.builtin.copy:
+            dest: /etc/apt/sources.list.d/docker.sources
+            mode: "0644"
+            content: |
+              Types: deb
+              URIs: https://download.docker.com/linux/{{ ansible_facts.distribution | lower }}
+              Suites: {{ ansible_facts.distribution_release }}
+              Components: stable
+              Signed-By: /etc/apt/keyrings/docker.asc
+
+        - name: Install Docker Engine
+          ansible.builtin.apt:
+            name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+            update_cache: true
+
+        - name: Start Docker
+          ansible.builtin.systemd_service:
+            name: docker
+            state: started
+            enabled: true
+
+    - name: Refuse a host without Docker
+      when:
+        - docker_version.rc != 0
+        - not (install_docker | bool and ansible_facts.distribution in ['Debian', 'Ubuntu'])
+      ansible.builtin.fail:
+        msg: >-
+          Docker Engine isn't installed on {{ inventory_hostname }}: install it, or run swarm-cluster with
+          install_docker true, which installs it from Docker's apt repository on Debian and Ubuntu only.
+
+    - name: Stop the dry run of a host on which Docker would be installed
+      when: ansible_check_mode and docker_version.rc != 0
+      ansible.builtin.meta: end_host
+
+    - name: Read the swarm state
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{json .Swarm}}' }}"]
+      register: swarm_info
+      changed_when: false
+      check_mode: false
+
+    - name: Keep the swarm state, and the address to advertise
+      ansible.builtin.set_fact:
+        swarm: "{{ swarm_info.stdout | from_json }}"
+        # The server's address when it's an IP address, which a DNS name of
+        # the master's never is; otherwise the address of the host's
+        # default route.
+        advertise_addr: >-
+          {{ ansible_host if (ansible_host is match('^[0-9.]+$') or ':' in ansible_host)
+             else ansible_facts.default_ipv4.address }}
+
+- name: Check the swarm
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Refuse a project without managers
+      run_once: true
+      when: groups['managers'] | select('in', ansible_play_hosts) | list | length == 0
+      ansible.builtin.fail:
+        msg: The project has no server whose cluster role is manager, which a swarm needs.
+
+    - name: Choose the leader, the first manager that's an active manager already, or else the first manager
+      run_once: true
+      ansible.builtin.set_fact:
+        leader: >-
+          {{ ((groups['managers'] | select('in', ansible_play_hosts) | map('extract', hostvars)
+               | selectattr('swarm.ControlAvailable') | map(attribute='inventory_hostname') | list)
+              + (groups['managers'] | select('in', ansible_play_hosts) | list)) | first }}
+
+    - name: Read the nodes of the leader's swarm
+      run_once: true
+      delegate_to: "{{ leader }}"
+      when: hostvars[leader].swarm.ControlAvailable
+      ansible.builtin.command:
+        argv: [docker, node, ls, --format, "{{ '{{.ID}}' }}"]
+      register: swarm_nodes
+      changed_when: false
+      check_mode: false
+
+    - name: Find the hosts left in a failed join, which reset_failed_joins resets
+      run_once: true
+      ansible.builtin.set_fact:
+        # error or pending, and not a node of the leader's swarm: never an
+        # active or a locked one (RUN-06).
+        failed_joins: >-
+          {{ ansible_play_hosts | map('extract', hostvars)
+             | selectattr('swarm.LocalNodeState', 'in', ['error', 'pending'])
+             | rejectattr('swarm.NodeID', 'in', (swarm_nodes.stdout_lines | default([])) | select | list)
+             | map(attribute='inventory_hostname') | list }}
+
+    - name: Say which hosts a dry run would reset
+      run_once: true
+      when:
+        - ansible_check_mode
+        - reset_failed_joins | bool
+        - failed_joins | length > 0
+      ansible.builtin.debug:
+        msg: "check mode: would run docker swarm leave --force on {{ failed_joins | join(', ') }}"
+
+    - name: Reset the hosts left in a failed join
+      when:
+        - not ansible_check_mode
+        - reset_failed_joins | bool
+        - inventory_hostname in failed_joins
+      ansible.builtin.command:
+        argv: [docker, swarm, leave, --force]
+
+    - name: Read the swarm state of the hosts reset
+      when:
+        - not ansible_check_mode
+        - reset_failed_joins | bool
+        - inventory_hostname in failed_joins
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{json .Swarm}}' }}"]
+      register: swarm_info
+      changed_when: false
+
+    - name: Keep the swarm state of the hosts reset
+      when:
+        - not ansible_check_mode
+        - reset_failed_joins | bool
+        - inventory_hostname in failed_joins
+      ansible.builtin.set_fact:
+        swarm: "{{ swarm_info.stdout | from_json }}"
+
+    - name: Find the hosts whose state is neither inactive nor active, and those in another swarm
+      run_once: true
+      ansible.builtin.set_fact:
+        # A dry run counts the hosts that it would reset as reset.
+        unsettled: >-
+          {{ ansible_play_hosts | map('extract', hostvars)
+             | rejectattr('swarm.LocalNodeState', 'in', ['inactive', 'active'])
+             | map(attribute='inventory_hostname')
+             | reject('in', failed_joins if ansible_check_mode and reset_failed_joins | bool else []) | list }}
+        # Every active host is in another swarm when the leader manages none.
+        foreign: >-
+          {{ ansible_play_hosts | map('extract', hostvars)
+             | selectattr('swarm.LocalNodeState', 'equalto', 'active')
+             | rejectattr('swarm.NodeID', 'in', swarm_nodes.stdout_lines | default([]))
+             | map(attribute='inventory_hostname') | list }}
+
+    - name: Refuse hosts whose swarm state is neither inactive nor active
+      run_once: true
+      when: unsettled | length > 0
+      vars:
+        resettable: "{{ unsettled | select('in', failed_joins) | list }}"
+      ansible.builtin.fail:
+        msg: >-
+          {{ unsettled | join(', ') }}: the swarm state is
+          {{ unsettled | map('extract', hostvars, ['swarm', 'LocalNodeState']) | join(', ') }}, neither inactive nor
+          active.
+          {% if resettable %}{{ resettable | join(', ') }}: left in a failed join. Run swarm-cluster again with
+          reset_failed_joins true, which runs docker swarm leave --force on {{ 'it' if resettable | length == 1
+          else 'them' }}.{% else %}Fix it on the host, as docker info shows it, then run swarm-cluster again.{% endif %}
+
+    - name: Refuse hosts in another swarm
+      run_once: true
+      when: foreign | length > 0
+      ansible.builtin.fail:
+        msg: >-
+          {{ foreign | join(', ') }}: in another swarm than the one that the project's managers manage. Run
+          docker swarm leave on {{ 'it' if foreign | length == 1 else 'them' }}, with --force for a manager, then
+          run swarm-cluster again.
+
+    - name: Warn about an even number of managers
+      run_once: true
+      when: groups['managers'] | length is even
+      ansible.builtin.debug:
+        msg: >-
+          Warning: the project has {{ groups['managers'] | length }} managers. Raft tolerates as many failed
+          managers with one fewer, so an odd number is better.
+
+- name: Check the network
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Make the network check's directory
+      ansible.builtin.command:
+        argv: [mktemp, -d, /tmp/mylab-netcheck.XXXXXX]
+      register: netcheck_dir
+      changed_when: false
+      check_mode: false
+
+    - name: Check the paths between the hosts
+      block:
+        - name: Write the network check
+          ansible.builtin.copy:
+            dest: "{{ netcheck_dir.stdout }}/netcheck.py"
+            mode: "0600"
+            content: |
+              """swarm-cluster's network check (RUN-06), with Python's standard library only.
+
+              listen DIR PORTS: binds each port of PORTS, [[port, "tcp" | "udp"], ...], that
+              nothing holds yet, writes DIR/listen.json, and accepts connections and records
+              the datagrams' senders until DIR/stop appears, or for a minute at most; then
+              writes DIR/received.json. probe SPEC: connects to each other host's TCP ports,
+              3 s at most, and sends its UDP ports datagrams, all at once, and prints the
+              results. stop DIR: stops the listener, and prints what it received. evaluate:
+              reads every host's report on stdin, and prints the problems, the fixes, the
+              warnings and the paths that it couldn't check.
+              """
+
+              import json
+              import os
+              import select
+              import shutil
+              import socket
+              import subprocess
+              import sys
+              import threading
+              import time
+
+              MAGIC = b"mylab-netcheck "
+              LIFETIME = 60
+              PROBE_TIMEOUT = 3
+
+
+              def write(path, value):
+                  tmp = path + ".tmp"
+                  with open(tmp, "w", encoding="utf-8") as f:
+                      json.dump(value, f)
+                  os.replace(tmp, path)
+
+
+              def family(addr):
+                  return socket.AF_INET6 if ":" in addr else socket.AF_INET
+
+
+              def firewall():
+                  """The firewall whose rules a fix names: ufw when it's active, firewalld
+                  when it runs, else ""."""
+                  if shutil.which("ufw"):
+                      try:
+                          out = subprocess.run(["ufw", "status"], capture_output=True, text=True, timeout=5).stdout
+                          if "Status: active" in out:
+                              return "ufw"
+                      except (OSError, subprocess.SubprocessError):
+                          pass
+                  if shutil.which("systemctl"):
+                      try:
+                          if subprocess.run(["systemctl", "is-active", "--quiet", "firewalld"], timeout=5).returncode == 0:
+                              return "firewalld"
+                      except (OSError, subprocess.SubprocessError):
+                          pass
+                  return ""
+
+
+              def listen(d, ports):
+                  state = {"bound": [], "held": [], "time": time.time(), "hostname": socket.gethostname(),
+                           "firewall": firewall()}
+                  socks = []
+                  for port, proto in ports:
+                      key = "%d/%s" % (port, proto)
+                      bound = False
+                      for fam, addr in ((socket.AF_INET, "0.0.0.0"), (socket.AF_INET6, "::")):
+                          try:
+                              s = socket.socket(fam, socket.SOCK_STREAM if proto == "tcp" else socket.SOCK_DGRAM)
+                          except OSError:
+                              continue
+                          try:
+                              if fam == socket.AF_INET6:
+                                  s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                              if proto == "tcp":
+                                  # Only TCP: a UDP socket with it could share a port
+                                  # that Docker holds.
+                                  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                              s.bind((addr, port))
+                              if proto == "tcp":
+                                  s.listen(64)
+                              socks.append((s, key, proto))
+                              bound = True
+                          except OSError:
+                              s.close()
+                              if fam == socket.AF_INET:
+                                  break
+                      state["bound" if bound else "held"].append(key)
+                  write(os.path.join(d, "listen.json"), state)
+
+                  received = {}
+                  stop = os.path.join(d, "stop")
+                  deadline = time.time() + LIFETIME
+                  stopping = None
+                  while time.time() < deadline:
+                      if stopping is None and os.path.exists(stop):
+                          # The datagrams in flight arrive within a moment.
+                          stopping = time.time() + 0.5
+                      if stopping is not None and time.time() > stopping:
+                          break
+                      if not socks:
+                          time.sleep(0.2)
+                          continue
+                      ready, _, _ = select.select([s for s, _, _ in socks], [], [], 0.2)
+                      for s in ready:
+                          key, proto = next((k, p) for x, k, p in socks if x is s)
+                          try:
+                              if proto == "tcp":
+                                  conn, _ = s.accept()
+                                  conn.close()
+                                  continue
+                              data, _ = s.recvfrom(512)
+                          except OSError:
+                              continue
+                          if data.startswith(MAGIC):
+                              name = data[len(MAGIC):].decode("utf-8", "replace")
+                              senders = received.setdefault(key, [])
+                              if name not in senders:
+                                  senders.append(name)
+                  for s, _, _ in socks:
+                      s.close()
+                  write(os.path.join(d, "received.json"), received)
+
+
+              def probe(spec):
+                  me, addrs, managers = spec["self"], spec["addrs"], spec["managers"]
+                  targets = []
+                  for host in sorted(addrs):
+                      if host == me:
+                          continue
+                      if host in managers:
+                          targets.append((host, 2377, "tcp"))
+                      targets += [(host, 7946, "tcp"), (host, 7946, "udp"), (host, 4789, "udp")]
+                  results = [None] * len(targets)
+
+                  def one(i, host, port, proto):
+                      addr = addrs[host]
+                      r = {"to": host, "addr": addr, "port": port, "proto": proto}
+                      try:
+                          if proto == "tcp":
+                              c = socket.create_connection((addr, port), timeout=PROBE_TIMEOUT)
+                              c.close()
+                              r["result"] = "ok"
+                          else:
+                              s = socket.socket(family(addr), socket.SOCK_DGRAM)
+                              for _ in range(3):
+                                  s.sendto(MAGIC + me.encode(), (addr, port))
+                                  time.sleep(0.1)
+                              s.close()
+                              r["result"] = "sent"
+                      except socket.timeout:
+                          r["result"] = "timed out"
+                      except ConnectionRefusedError:
+                          r["result"] = "refused"
+                      except OSError as e:
+                          r["result"] = e.strerror or str(e)
+                      results[i] = r
+
+                  threads = [threading.Thread(target=one, args=(i,) + t) for i, t in enumerate(targets)]
+                  for t in threads:
+                      t.start()
+                  for t in threads:
+                      t.join()
+                  print(json.dumps(results))
+
+
+              def stop(d):
+                  open(os.path.join(d, "stop"), "w").close()
+                  path = os.path.join(d, "received.json")
+                  for _ in range(100):
+                      if os.path.exists(path):
+                          break
+                      time.sleep(0.1)
+                  try:
+                      with open(path, encoding="utf-8") as f:
+                          print(f.read())
+                  except OSError:
+                      print("{}")
+
+
+              def fix(fw, src_addr, port, proto):
+                  if fw == "ufw":
+                      return "ufw allow from %s to any port %d proto %s" % (src_addr, port, proto)
+                  fam = "ipv6" if ":" in src_addr else "ipv4"
+                  return ("firewall-cmd --permanent --add-rich-rule='rule family=\"%s\" source address=\"%s\" port port=\"%d\" "
+                          "protocol=\"%s\" accept' && firewall-cmd --reload" % (fam, src_addr, port, proto))
+
+
+              def evaluate(report):
+                  hosts, leader = report["hosts"], report["leader"]
+                  problems, fixes, warnings, unchecked = [], [], [], []
+
+                  by_addr = {}
+                  for name in sorted(hosts):
+                      by_addr.setdefault(hosts[name]["addr"], []).append(name)
+                  for addr, names in sorted(by_addr.items()):
+                      if len(names) > 1:
+                          problems.append("%s: the same address to advertise, %s" % (", ".join(names), addr))
+                  for name in sorted(hosts):
+                      h = hosts[name]
+                      if h["addr"] not in h["own"]:
+                          problems.append("%s: the address to advertise, %s, isn't one of its own interfaces' (%s): it's behind "
+                                          "NAT, or its default route is wrong" % (name, h["addr"], ", ".join(h["own"]) or "none"))
+
+                  for src in sorted(hosts):
+                      for p in hosts[src]["probes"]:
+                          dst, key = p["to"], "%d/%s" % (p["port"], p["proto"])
+                          d = hosts[dst]
+                          if p["proto"] == "tcp":
+                              if p["result"] == "ok":
+                                  continue
+                              why = p["result"]
+                          else:
+                              if key in d["listen"]["held"]:
+                                  unchecked.append("%s to %s %s" % (src, dst, key))
+                                  continue
+                              if src in d["received"].get(key, []):
+                                  continue
+                              why = "no datagram arrived" if p["result"] == "sent" else p["result"]
+                          problems.append("%s to %s (%s) %s: %s" % (src, dst, p["addr"], key, why))
+                          if d["listen"]["firewall"]:
+                              fixes.append("on %s: %s" % (dst, fix(d["listen"]["firewall"], hosts[src]["addr"], p["port"],
+                                                                   p["proto"])))
+
+                  by_name = {}
+                  for name in sorted(hosts):
+                      by_name.setdefault(hosts[name]["listen"]["hostname"], []).append(name)
+                  for hostname, names in sorted(by_name.items()):
+                      if len(names) > 1:
+                          warnings.append("%s have the same host name, %s, which stacks' node.hostname constraints can't tell "
+                                          "apart" % (", ".join(names), hostname))
+                  t0 = hosts[leader]["listen"]["time"]
+                  for name in sorted(hosts):
+                      off = hosts[name]["listen"]["time"] - t0
+                      if abs(off) > 60:
+                          warnings.append("%s's clock is %d s %s the leader's, %s" % (name, abs(off), "ahead of" if off > 0 else
+                                                                                      "behind", leader))
+                  print(json.dumps({"problems": problems, "fixes": fixes, "warnings": warnings, "unchecked": unchecked}))
+
+
+              def main():
+                  cmd = sys.argv[1]
+                  if cmd == "listen":
+                      listen(sys.argv[2], json.loads(sys.argv[3]))
+                  elif cmd == "probe":
+                      probe(json.loads(sys.argv[2]))
+                  elif cmd == "stop":
+                      stop(sys.argv[2])
+                  elif cmd == "evaluate":
+                      evaluate(json.load(sys.stdin))
+                  else:
+                      sys.exit("unknown command " + cmd)
+
+
+              main()
+
+          changed_when: false
+          check_mode: false
+
+        - name: Listen on Swarm's ports where nothing listens yet, for a minute at most
+          ansible.builtin.command:
+            argv:
+              - python3
+              - "{{ netcheck_dir.stdout }}/netcheck.py"
+              - listen
+              - "{{ netcheck_dir.stdout }}"
+              - "{{ (([[2377, 'tcp']] if mylab_cluster_role == 'manager' else [])
+                    + [[7946, 'tcp'], [7946, 'udp'], [4789, 'udp']]) | to_json }}"
+          async: 90
+          poll: 0
+          changed_when: false
+          check_mode: false
+
+        - name: Wait for the listeners
+          ansible.builtin.wait_for:
+            path: "{{ netcheck_dir.stdout }}/listen.json"
+            timeout: 30
+          check_mode: false
+
+        - name: Read what each host listens on
+          ansible.builtin.command:
+            argv: [cat, "{{ netcheck_dir.stdout }}/listen.json"]
+          register: netcheck_listen
+          changed_when: false
+          check_mode: false
+
+        - name: Probe every other host's ports, at most 3 s each, at once
+          ansible.builtin.command:
+            argv:
+              - python3
+              - "{{ netcheck_dir.stdout }}/netcheck.py"
+              - probe
+              - >-
+                {{ {'self': inventory_hostname,
+                    'addrs': dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'advertise_addr'))),
+                    'managers': groups['managers'] | select('in', ansible_play_hosts) | list} | to_json }}
+          register: netcheck_probes
+          changed_when: false
+          check_mode: false
+
+        - name: Stop the listeners, and read which hosts' datagrams arrived
+          ansible.builtin.command:
+            argv: [python3, "{{ netcheck_dir.stdout }}/netcheck.py", stop, "{{ netcheck_dir.stdout }}"]
+          register: netcheck_received
+          changed_when: false
+          check_mode: false
+
+        - name: Keep each host's part of the report
+          ansible.builtin.set_fact:
+            netcheck_report:
+              addr: "{{ advertise_addr }}"
+              own: "{{ ansible_facts.all_ipv4_addresses | default([]) + ansible_facts.all_ipv6_addresses | default([]) }}"
+              listen: "{{ netcheck_listen.stdout | from_json }}"
+              probes: "{{ netcheck_probes.stdout | from_json }}"
+              received: "{{ netcheck_received.stdout | from_json }}"
+
+        - name: Find the blocked paths, and the hosts' other problems
+          run_once: true
+          delegate_to: "{{ leader }}"
+          ansible.builtin.command:
+            argv: [python3, "{{ hostvars[leader].netcheck_dir.stdout }}/netcheck.py", evaluate]
+            stdin: >-
+              {{ {'leader': leader,
+                  'hosts': dict(ansible_play_hosts | zip(ansible_play_hosts | map('extract', hostvars, 'netcheck_report')))}
+                 | to_json }}
+          register: netcheck
+          changed_when: false
+          check_mode: false
+      always:
+        - name: Remove the network check's directory
+          ansible.builtin.file:
+            path: "{{ netcheck_dir.stdout }}"
+            state: absent
+          changed_when: false
+          check_mode: false
+
+    - name: Say what the network check warns of, and the paths that it couldn't check
+      run_once: true
+      vars:
+        found: "{{ netcheck.stdout | from_json }}"
+      when: found.warnings | length > 0 or found.unchecked | length > 0
+      ansible.builtin.debug:
+        msg: >-
+          {{ (found.warnings | map('regex_replace', '^', 'Warning: ') | list
+              + ([('Not checked, as Docker holds the port already: ' ~ found.unchecked | join(', '))]
+                 if found.unchecked else [])) | join('\n') }}
+
+    - name: Refuse a network that blocks Swarm's paths
+      run_once: true
+      vars:
+        found: "{{ netcheck.stdout | from_json }}"
+      when: found.problems | length > 0
+      ansible.builtin.fail:
+        msg: >-
+          {{ (['The network blocks what Swarm needs, so nothing was changed: ' ~ found.problems | join('; ') ~ '.']
+              + (['A firewall on these hosts would let them through with: ' ~ found.fixes | join('; ') ~ '.']
+                 if found.fixes else [])
+              + ['Open 2377/tcp from every server to the managers, and 7946/tcp and udp and 4789/udp between every '
+                 ~ 'two servers, then run swarm-cluster again.']) | join(' ') }}
+
+- name: Form the swarm
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Start the swarm on the leader
+      run_once: true
+      delegate_to: "{{ leader }}"
+      when: hostvars[leader].swarm.LocalNodeState == 'inactive'
+      ansible.builtin.command:
+        argv: >-
+          {{ ['true'] if ansible_check_mode
+             else ['docker', 'swarm', 'init', '--advertise-addr', hostvars[leader].advertise_addr] }}
+      check_mode: false
+
+    - name: Read the join tokens on the leader
+      run_once: true
+      delegate_to: "{{ leader }}"
+      when: not ansible_check_mode or hostvars[leader].swarm.LocalNodeState == 'active'
+      no_log: true
+      ansible.builtin.command:
+        argv: [docker, swarm, join-token, -q, "{{ item }}"]
+      loop: [manager, worker]
+      register: join_tokens
+      changed_when: false
+      check_mode: false
+
+    - name: Join the swarm
+      when:
+        - swarm.LocalNodeState == 'inactive'
+        - inventory_hostname != leader
+      # The command holds the join token: its result stays hidden, and the
+      # next task says how it failed, without the token (RUN-06).
+      no_log: true
+      ansible.builtin.command:
+        argv: >-
+          {{ ['true'] if ansible_check_mode
+             else ['docker', 'swarm', 'join', '--advertise-addr', advertise_addr, '--token',
+                   join_tokens.results[0 if mylab_cluster_role == 'manager' else 1].stdout,
+                   (hostvars[leader].swarm.NodeAddr or hostvars[leader].advertise_addr) ~ ':2377'] }}
+      register: swarm_join
+      failed_when: false
+      check_mode: false
+
+    - name: Say why the join failed
+      when: swarm_join.rc | default(0) != 0
+      vars:
+        docker_said: >-
+          {{ ((swarm_join.stderr | default('')) ~ ' ' ~ (swarm_join.stdout | default('')))
+             | regex_replace('SWMTKN-[A-Za-z0-9-]+', '[token]') | regex_replace('\s+', ' ') | trim
+             | regex_replace('[.]+$', '') }}
+      ansible.builtin.fail:
+        msg: >-
+          {{ inventory_hostname }} couldn't join the swarm of {{ leader }} at
+          {{ hostvars[leader].swarm.NodeAddr or hostvars[leader].advertise_addr }}:2377: docker swarm join exited
+          with {{ swarm_join.rc }}: {{ docker_said }}. Its swarm state may now be error or pending: run
+          swarm-cluster again with reset_failed_joins true, once the cause is fixed.
+
+    - name: Read the swarm state again
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{json .Swarm}}' }}"]
+      register: swarm_info
+      changed_when: false
+      check_mode: false
+
+    - name: Keep the swarm state
+      ansible.builtin.set_fact:
+        swarm: "{{ swarm_info.stdout | from_json }}"
+
+    - name: Read the node's spec on the leader
+      delegate_to: "{{ leader }}"
+      when: swarm.NodeID != ''
+      ansible.builtin.command:
+        argv: [docker, node, inspect, --format, "{{ '{{json .Spec}}' }}", "{{ swarm.NodeID }}"]
+      register: node_spec
+      changed_when: false
+      check_mode: false
+
+    - name: Promote or demote the node to its server's cluster role
+      delegate_to: "{{ leader }}"
+      when:
+        - swarm.NodeID != ''
+        - (node_spec.stdout | from_json).Role != mylab_cluster_role
+      ansible.builtin.command:
+        argv: >-
+          {{ ['true'] if ansible_check_mode
+             else ['docker', 'node', 'promote' if mylab_cluster_role == 'manager' else 'demote', swarm.NodeID] }}
+      check_mode: false
+
+    - name: Label the node with its server and its project
+      delegate_to: "{{ leader }}"
+      when:
+        - swarm.NodeID != ''
+        - >-
+          ((node_spec.stdout | from_json).Labels | default({}, true)).get('mylab.server_id') != mylab_server_id
+          or ((node_spec.stdout | from_json).Labels | default({}, true)).get('mylab.project_id') != mylab_project_id
+      ansible.builtin.command:
+        argv: >-
+          {{ ['true'] if ansible_check_mode
+             else ['docker', 'node', 'update', '--label-add', 'mylab.server_id=' ~ mylab_server_id,
+                   '--label-add', 'mylab.project_id=' ~ mylab_project_id, swarm.NodeID] }}
+      check_mode: false
+
+    - name: List the swarm's nodes on the leader
+      run_once: true
+      delegate_to: "{{ leader }}"
+      when: hostvars[leader].swarm.ControlAvailable or not ansible_check_mode
+      ansible.builtin.command:
+        argv: [docker, node, ls, --format, "{{ '{{.ID}} {{.Hostname}}' }}"]
+      register: all_nodes
+      changed_when: false
+      check_mode: false
+
+    - name: Warn about the nodes that aren't the project's servers, which are left alone
+      run_once: true
+      vars:
+        others: >-
+          {{ all_nodes.stdout_lines | default([])
+             | reject('match', '^(' ~ (ansible_play_hosts | map('extract', hostvars, ['swarm', 'NodeID'])
+                                       | select | join('|')) ~ ') ') | list }}
+      when: others | length > 0
+      ansible.builtin.debug:
+        msg: "Warning: nodes of the swarm that aren't the project's servers, left alone: {{ others | join('; ') }}"
+
+- name: Give the workers Docker
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Look for the worker
+      ansible.builtin.stat:
+        path: /etc/systemd/system/mylab-worker.service
+      register: worker_unit
+
+    - name: Say that the host has no worker
+      when: not worker_unit.stat.exists
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} has no myLab worker: run the worker-install built-in, which installs it."
+
+    - name: Add the worker to the docker group
+      when: worker_unit.stat.exists
+      ansible.builtin.user:
+        name: mylab-worker
+        groups: [docker]
+        append: true
+      register: worker_group
+
+    - name: Restart the worker, which gets the docker group only then
+      when:
+        - worker_unit.stat.exists
+        - worker_group is changed or docker_version.rc != 0
+      ansible.builtin.systemd_service:
+        name: mylab-worker
+        state: restarted

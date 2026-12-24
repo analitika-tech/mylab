@@ -1,0 +1,1 @@
+{"collected_at":"2026-12-08T10:00:00Z","uptime_seconds":null,"cpu":{"cores":4,"percent":12.5,"load1":0.5,"load5":0.25,"load15":0.125},"memory":null,"swap":null,"filesystems":null,"missing_volumes":null,"network":null,"interfaces":null,"interfaces_omitted":null,"containers":null,"errors":[{"collector":"containers","message":"docker: the engine doesn't answer"}]}

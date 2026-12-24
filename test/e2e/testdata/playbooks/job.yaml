@@ -1,0 +1,7 @@
+- name: A job's run
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Say what it keeps
+      ansible.builtin.debug:
+        msg: "the job ran, keeping {{ retain_days | default('1') }} days"

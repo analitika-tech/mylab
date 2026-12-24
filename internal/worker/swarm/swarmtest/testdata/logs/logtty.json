@@ -1,0 +1,70 @@
+[
+    {
+        "ID": "uptkkp4jkafua2zq588s5d64q",
+        "Version": {
+            "Index": 1929
+        },
+        "CreatedAt": "2026-12-08T16:45:53.760065256Z",
+        "UpdatedAt": "2026-12-08T16:45:53.760065256Z",
+        "Spec": {
+            "Name": "logtty",
+            "Labels": {},
+            "TaskTemplate": {
+                "ContainerSpec": {
+                    "Image": "registry:5000/busybox:1.38.0",
+                    "Args": [
+                        "sh",
+                        "-c",
+                        "echo tty line; echo tty err >&2; sleep 3600"
+                    ],
+                    "Init": false,
+                    "TTY": true,
+                    "StopGracePeriod": 10000000000,
+                    "DNSConfig": {},
+                    "Isolation": "default"
+                },
+                "Resources": {
+                    "Limits": {},
+                    "Reservations": {}
+                },
+                "RestartPolicy": {
+                    "Condition": "none",
+                    "Delay": 5000000000,
+                    "MaxAttempts": 0
+                },
+                "Placement": {
+                    "Constraints": [
+                        "node.hostname==vm-1"
+                    ]
+                },
+                "ForceUpdate": 0,
+                "Runtime": "container"
+            },
+            "Mode": {
+                "Replicated": {
+                    "Replicas": 1
+                }
+            },
+            "UpdateConfig": {
+                "Parallelism": 1,
+                "FailureAction": "pause",
+                "Monitor": 5000000000,
+                "MaxFailureRatio": 0,
+                "Order": "stop-first"
+            },
+            "RollbackConfig": {
+                "Parallelism": 1,
+                "FailureAction": "pause",
+                "Monitor": 5000000000,
+                "MaxFailureRatio": 0,
+                "Order": "stop-first"
+            },
+            "EndpointSpec": {
+                "Mode": "vip"
+            }
+        },
+        "Endpoint": {
+            "Spec": {}
+        }
+    }
+]

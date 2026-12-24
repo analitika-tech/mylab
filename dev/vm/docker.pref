@@ -1,0 +1,5 @@
+Explanation: The lab VMs stay on Docker Engine 29 (dev/vm.Dockerfile).
+Explanation: CONTRIBUTING.md says how to move to the next major version.
+Package: docker-ce docker-ce-cli
+Pin: version 5:29.*
+Pin-Priority: 1001

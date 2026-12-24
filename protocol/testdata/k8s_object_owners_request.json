@@ -1,0 +1,1 @@
+{"project_id":"p1","objects":[{"group":"apiextensions.k8s.io","kind":"CustomResourceDefinition","namespace":"","name":"widgets.example.com"},{"group":"","kind":"ConfigMap","namespace":"shop","name":"a"}]}

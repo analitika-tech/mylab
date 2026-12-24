@@ -1,0 +1,13 @@
+Subject: Your myLab sign-in link
+
+To sign in to myLab, open this link:
+
+{{.FrontendURL}}/sign-in#token={{.Token}}
+
+The link works once, until {{.ExpiresAt}}. A newer link replaces it.
+
+To sign in from an API client, send this token to POST /api/v1/auth/sign-in-links/redeem:
+
+{{.Token}}
+
+If you didn't ask to sign in to myLab, ignore this email.

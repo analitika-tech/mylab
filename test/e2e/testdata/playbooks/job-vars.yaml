@@ -1,0 +1,7 @@
+- name: A job's run with a variable
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Print E2E_JOB_TARGET
+      ansible.builtin.debug:
+        msg: "backing up to {{ mylab_vars.E2E_JOB_TARGET }}"

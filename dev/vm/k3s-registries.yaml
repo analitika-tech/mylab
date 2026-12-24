@@ -1,0 +1,7 @@
+# The lab's registry, which serves plain HTTP, for k3s's containerd: the
+# counterpart of daemon.json's insecure-registries, for the VMs of the bare
+# image, where k3s-cluster installs k3s (K8S-06). Lab-only.
+mirrors:
+  "registry:5000":
+    endpoint:
+      - "http://registry:5000"

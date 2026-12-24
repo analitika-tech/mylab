@@ -1,0 +1,281 @@
+package web
+
+// userListPage is the list of users, in a table, under the switch of their
+// statuses, which filters it, with Invite user for those who may invite.
+// Each user's name links to their page.
+templ userListPage(p page, v userListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Users</h1>
+				<p class="text-muted">{ v.intro() }</p>
+			</div>
+			if v.canInvite {
+				<a href="/admin/invites/new" class="btn btn-primary">Invite user</a>
+			}
+		</div>
+		@linkSwitch("Status", v.statusLinks())
+		if len(v.users) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col" class="min-w-48">Email</th>
+							<th scope="col">Platform roles</th>
+							<th scope="col">Status</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, u := range v.users {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(u.path()) } class="link">{ u.name() }</a>
+									if v.isViewer(u) {
+										<span class="tag tag-sm">You</span>
+									}
+								</td>
+								<td class="wrap-anywhere">{ u.Email }</td>
+								<td>
+									@roleTags(u.PlatformRoles)
+								</td>
+								<td class="whitespace-nowrap">
+									@statusLabel(userStatus(u.Status), userStatusLabel(u.Status))
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// userPage is a user's page: who they are, and the projects in which they
+// hold roles; then, for a viewer who may change them, the forms that do,
+// each with what its post failed with, if it did, and the link to the form
+// that removes them. Why the user can't change, or a post's failure whose
+// form the page no longer has, shows above.
+templ userPage(p page, v userView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.user.name() }</h1>
+			if v.user.emailHint() != "" {
+				<p class="max-w-2xl text-muted wrap-anywhere">{ v.user.emailHint() }</p>
+			}
+			if v.selfNote() != "" {
+				<p class="max-w-2xl text-muted">{ v.selfNote() }</p>
+			}
+		</div>
+		if v.notice != nil || v.strayFailure() != nil {
+			<div class="max-w-2xl space-y-4">
+				if v.strayFailure() != nil {
+					@alertNotice(*v.strayFailure())
+				}
+				if v.notice != nil {
+					@alertNotice(*v.notice)
+				}
+			</div>
+		}
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div class="sm:col-span-2">
+				<dt class="label">Email</dt>
+				<dd class="text-body-compact-01 wrap-anywhere">{ v.user.Email }</dd>
+			</div>
+			<div>
+				<dt class="label">Status</dt>
+				<dd class="text-body-compact-01">
+					@statusLabel(userStatus(v.user.Status), userStatusLabel(v.user.Status))
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Platform roles</dt>
+				<dd class="text-body-compact-01">
+					@roleTags(v.user.PlatformRoles)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Signs in with</dt>
+				<dd class="text-body-compact-01">{ v.user.signInMethods() }</dd>
+			</div>
+			<div>
+				<dt class="label">Two-factor authentication</dt>
+				<dd class="text-body-compact-01">
+					if v.user.MFAEnabled {
+						On
+					} else {
+						Off
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Created (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.user.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Last sign-in (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.user.lastSignIn())
+				</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">ID</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.user.ID }</dd>
+			</div>
+		</dl>
+		<section class="max-w-2xl space-y-4">
+			<h2 class="text-heading-03">Projects</h2>
+			<p class="text-muted">{ v.projectsIntro() }</p>
+			if len(v.user.Projects) > 0 {
+				<div class="panel overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th scope="col" class="min-w-48">Project</th>
+								<th scope="col">Roles</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, proj := range v.user.Projects {
+								<tr>
+									<td class="wrap-anywhere">
+										<a href={ templ.SafeURL(projectPath(proj.ProjectID)) } class="link">{ proj.ProjectName }</a>
+									</td>
+									<td>
+										@roleTags(proj.Roles)
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+		@userTokensSection(v)
+		@notesBox(v.notes)
+		if v.canChange {
+			@userForms(v)
+		}
+	}
+}
+
+// userForms are the forms of a user's page, for a viewer who may change
+// the user: their display name, their platform roles, and, unless they're
+// the viewer, Disable or Enable, and the link to the form that removes
+// them. An active user's sessions may end too.
+templ userForms(v userView) {
+	<section class="max-w-md space-y-4">
+		<h2 class="text-heading-03">Profile</h2>
+		if v.failedAt(userSectionProfile) != nil {
+			@alertNotice(*v.failedAt(userSectionProfile))
+		}
+		<form method="post" action={ templ.SafeURL(v.user.path()) } class="panel space-y-8 p-4">
+			@textField(v.displayName)
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-primary">Save</button>
+			</div>
+		</form>
+	</section>
+	<section class="max-w-md space-y-4">
+		<h2 class="text-heading-03">Platform roles</h2>
+		if v.failedAt(userSectionRoles) != nil {
+			@alertNotice(*v.failedAt(userSectionRoles))
+		}
+		<form method="post" action={ templ.SafeURL(v.user.platformRolesPath()) } class="panel space-y-8 p-4">
+			@roleChoicesField(*v.roles)
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-primary">Save</button>
+			</div>
+		</form>
+	</section>
+	if v.user.Status == userActive {
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Sign out everywhere</h2>
+			<p class="text-muted">{ v.signOutIntro() }</p>
+			if v.failedAt(userSectionSessions) != nil {
+				@alertNotice(*v.failedAt(userSectionSessions))
+			}
+			<form method="post" action={ templ.SafeURL(v.user.signOutPath()) }>
+				<button type="submit" class="btn btn-danger-ghost">Sign out everywhere</button>
+			</form>
+		</section>
+	}
+	if v.user.MFAEnabled && !v.self && v.user.Status != userRemoved {
+		<section id="mfa" class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Reset MFA</h2>
+			<p class="text-muted">For a user who lost their authenticator app and their recovery codes: they sign in without a code again, and are emailed. Make sure that it's them who asks.</p>
+			if v.failedAt(userSectionMFA) != nil {
+				@alertNotice(*v.failedAt(userSectionMFA))
+			}
+			<form method="post" action={ templ.SafeURL(v.user.mfaResetPath()) } class="panel space-y-8 p-4">
+				<div class="flex gap-2">
+					<span class="relative flex h-5 shrink-0 items-center">
+						<input id="confirm-mfa-reset" name="confirm" value="yes" type="checkbox" class="peer checkbox" required/>
+						@icon(iconCheckmark, "pointer-events-none absolute top-0.5 left-0 hidden size-4 text-page peer-checked:block")
+					</span>
+					<label for="confirm-mfa-reset" class="text-body-compact-01">I've checked that it's them who asks</label>
+				</div>
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-danger">Reset MFA</button>
+				</div>
+			</form>
+		</section>
+	}
+	if !v.self {
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">{ v.statusTitle() }</h2>
+			<p class="text-muted">{ v.statusIntro() }</p>
+			if v.failedAt(userSectionStatus) != nil {
+				@alertNotice(*v.failedAt(userSectionStatus))
+			}
+			<form method="post" action={ templ.SafeURL(v.user.path()) }>
+				<input type="hidden" name="status" value={ v.nextStatus() }/>
+				if v.user.Status == userDisabled {
+					<button type="submit" class="btn btn-primary">{ v.statusTitle() }</button>
+				} else {
+					<button type="submit" class="btn btn-danger-ghost">{ v.statusTitle() }</button>
+				}
+			</form>
+		</section>
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Remove user</h2>
+			<p class="text-muted">{ removeUserIntro }</p>
+			<a href={ templ.SafeURL(v.user.removePath()) } class="btn btn-danger-ghost">Remove user</a>
+		</section>
+	}
+}
+
+// removeUserPage is the form that removes a user, once their email address
+// is typed, with what its post failed with, if it did; or, for a user whom
+// the viewer may not remove, why.
+templ removeUserPage(p page, v removeUserView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Remove user</h1>
+			<p class="max-w-2xl text-muted">{ removeUserIntro }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.blocked != nil {
+				@alertNotice(*v.blocked)
+			} else {
+				if v.failed != nil {
+					@alertNotice(*v.failed)
+				}
+				<form method="post" action={ templ.SafeURL(v.user.removePath()) } class="panel space-y-8 p-4">
+					@staticField("User", v.user.name(), v.user.emailHint())
+					@staticField("Platform roles", v.user.roleList(), "")
+					@staticField("Projects", v.user.projectList(), v.projectsHint())
+					@textField(v.confirm)
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.user.path()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost">Remove user</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

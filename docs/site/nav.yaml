@@ -1,0 +1,75 @@
+# The served docs' navigation (DOC-01): every page of docs/site, once, in
+# order, in sections. A page's children nest below it, three levels at
+# most. CONTRIBUTING.md says how to add a page. The sections of a project's
+# pages follow the web UI's side navigation: Provisioning, Deployments,
+# Monitoring and Administration.
+format: 1
+title: myLab
+sections:
+  - title: Getting started
+    pages:
+      - index.md
+      - getting-started/concepts.md
+  - title: Guides
+    pages:
+      - path: guides/playbooks.md
+        pages:
+          - guides/swarm-cluster.md
+          - guides/k3s-cluster.md
+          - guides/postgres-server.md
+          - guides/connect-a-cluster.md
+          - guides/deploy-to-kubernetes.md
+          - guides/worker-install.md
+          - guides/platform-playbook-servers.md
+          - guides/provision-from-ci.md
+      - guides/server-commands.md
+      - guides/gitops.md
+      - guides/notes.md
+  - title: Provisioning
+    pages:
+      - provisioning/servers.md
+      - provisioning/workers.md
+      - provisioning/playbooks.md
+      - provisioning/runs.md
+      - provisioning/jobs.md
+  - title: Deployments
+    pages:
+      - deployments/stacks.md
+      - deployments/namespaces.md
+      - deployments/resources.md
+  - title: Monitoring
+    pages:
+      - monitoring/cluster.md
+      - monitoring/logs-and-terminals.md
+      - monitoring/inventory.md
+      - monitoring/alerts.md
+  - title: Administration
+    pages:
+      - administration/projects.md
+      - administration/webhooks.md
+  - title: Platform administration
+    pages:
+      - admin/playbooks.md
+  - title: Your account
+    pages:
+      - account/tokens.md
+      - account/mfa.md
+  - title: Command line
+    pages:
+      - cli/install.md
+      - cli/login.md
+      - cli/usage.md
+      - cli/docs.md
+  - title: Operating myLab
+    pages:
+      - operations/install.md
+      - operations/upgrade.md
+      - operations/backup.md
+      - operations/keys.md
+      - operations/ansible.md
+      - operations/running.md
+      - operations/configuration.md
+      - operations/troubleshooting.md
+  - title: Reference
+    pages:
+      - reference/licences.md

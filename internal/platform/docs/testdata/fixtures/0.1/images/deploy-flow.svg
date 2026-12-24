@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 60" width="320" height="60" role="img">
+  <title>The flow of a deploy: the master, a worker, the cluster</title>
+  <rect x="1" y="15" width="80" height="30" fill="none" stroke="#7aa2f7" stroke-width="2"/>
+  <text x="41" y="35" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#7aa2f7">master</text>
+  <path d="M81 30h38" stroke="#7aa2f7" stroke-width="2"/>
+  <rect x="120" y="15" width="80" height="30" fill="none" stroke="#7aa2f7" stroke-width="2"/>
+  <text x="160" y="35" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#7aa2f7">worker</text>
+  <path d="M200 30h38" stroke="#7aa2f7" stroke-width="2"/>
+  <rect x="239" y="15" width="80" height="30" fill="none" stroke="#7aa2f7" stroke-width="2"/>
+  <text x="279" y="35" font-family="sans-serif" font-size="12" text-anchor="middle" fill="#7aa2f7">cluster</text>
+</svg>

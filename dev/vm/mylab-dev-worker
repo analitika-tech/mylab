@@ -1,0 +1,21 @@
+#!/bin/sh
+# The dev lab's worker reload (DEV-01): installs the worker that the lab's
+# master built, from the volume mounted at /opt/mylab-dev/worker, over the
+# one that worker-install installed, and restarts it. mylab-dev-worker.path
+# runs it when the build changes, and mylab-dev-worker.service at boot.
+# Before worker-install, there's no worker to replace, and it does nothing.
+set -eu
+
+src="/opt/mylab-dev/worker/linux/$(dpkg --print-architecture)/mylab-worker"
+dest=/usr/local/bin/mylab-worker
+
+[ -f /etc/systemd/system/mylab-worker.service ] || exit 0
+[ -f "$src" ] || exit 0
+if cmp -s "$src" "$dest"; then
+	exit 0
+fi
+install -m 0755 -o root -g root "$src" "$dest.new"
+mv -f "$dest.new" "$dest"
+echo "mylab-dev-worker: installed the lab's build of the worker, and restarting it"
+# --no-block: at boot, the worker waits for this unit to end.
+systemctl --no-block try-restart mylab-worker.service

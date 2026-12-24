@@ -1,0 +1,1 @@
+{"objects":[{"group":"apiextensions.k8s.io","kind":"CustomResourceDefinition","namespace":"","name":"widgets.example.com","managed":true,"project_id":"p2","resource_id":"r9"}],"not_permitted":[{"group":"rbac.authorization.k8s.io","kind":"ClusterRole"}]}

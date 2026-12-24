@@ -1,0 +1,726 @@
+package web
+
+import "strconv"
+
+// kubeClusterPageView is a Kubernetes project's Cluster page (UI-38): its
+// live region, which the overview stream's snapshots replace whole,
+// rendered first from the cluster's views alone, and a pod's or a
+// workload's drawer, when one is open, over it. keep-open.js keeps the
+// namespaces that the user opened or closed so across the snapshots.
+templ kubeClusterPageView(p page, d kubeData, drawer templ.Component) {
+	@layout(p) {
+		if drawer != nil {
+			@drawer
+		}
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Cluster</h1>
+			<p class="text-muted">
+				{ clusterIntroKube + " A snapshot every 5 seconds refreshes this page." }
+			</p>
+		</div>
+		<script type="module" src={ staticPath("keep-open.js") }></script>
+		<script type="module" src={ staticPath("copy-button.js") }></script>
+		@liveRegion(d.project.clusterEventsPath(), liveEnded, "", "") {
+			<div id={ clusterBodyID } sse-swap={ snapshotEventName } class="space-y-12">
+				@kubeBody(d)
+			</div>
+		}
+	}
+}
+
+// kubeBody is the Kubernetes Cluster page's sections: the cluster's
+// resources, over the nodes' metrics (UI-55), its health, its namespaces,
+// each with its tables, and its nodes; or, while the cluster can't answer,
+// why, in their place.
+templ kubeBody(d kubeData) {
+	if d.down != nil {
+		<section aria-labelledby="kube-health" class="max-w-2xl space-y-4">
+			<h2 id="kube-health" class="text-heading-03">Health</h2>
+			@alertNotice(*d.down)
+			<p class="text-muted">The namespaces and the nodes come back with the cluster's next answer.</p>
+		</section>
+	} else {
+		{{ res, none := d.resourcesView() }}
+		@resourcesSection(res, none)
+		@kubeHealth(d)
+		@kubeNamespaces(d)
+		@kubeNodes(d)
+		<p class="helper">
+			{ "Observed " }
+			@relativeTime(d.observed.at)
+			if d.observed.server != "" {
+				{ " by " + d.observed.server + "'s worker." }
+			}
+		</p>
+	}
+}
+
+// kubeHealth is the cluster's health: its version, its nodes ready of
+// total, the API server's readiness, etcd, and each control-plane node
+// with its etcd member.
+templ kubeHealth(d kubeData) {
+	<section aria-labelledby="kube-health" class="max-w-2xl space-y-4">
+		<h2 id="kube-health" class="text-heading-03">Health</h2>
+		if d.health.Error != nil {
+			@alertNotice(alert{kind: noticeWarning, title: "The API server isn't ready.", message: sentence(*d.health.Error)})
+		}
+		<dl class="panel grid gap-4 p-4 sm:grid-cols-2">
+			<div>
+				<dt class="label">Version</dt>
+				<dd class="font-mono text-code-02">{ d.health.ServerVersion }</dd>
+				if !d.health.VersionSupported {
+					<dd class="mt-1">
+						@statusLabel(statusWarning, "Unsupported version")
+					</dd>
+					<dd class="helper">myLab supports the client's Kubernetes version and the two before it.</dd>
+				}
+			</div>
+			<div>
+				<dt class="label">Nodes</dt>
+				<dd class="text-body-compact-01">
+					{{ nst, nlabel := d.health.healthNodes() }}
+					@statusLabel(nst, nlabel)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">API server</dt>
+				<dd class="text-body-compact-01">
+					{{ rst, rlabel := checkStatus(d.health.Ready) }}
+					@statusLabel(rst, rlabel)
+				</dd>
+				if m := checkMessage(d.health.Ready); m != "" {
+					<dd class="helper wrap-anywhere">{ m }</dd>
+				}
+			</div>
+			<div>
+				<dt class="label">etcd</dt>
+				<dd class="text-body-compact-01">
+					{{ est, elabel := checkStatus(d.health.Etcd) }}
+					@statusLabel(est, elabel)
+				</dd>
+				if m := checkMessage(d.health.Etcd); m != "" {
+					<dd class="helper wrap-anywhere">{ m }</dd>
+				}
+			</div>
+			if len(d.health.ControlPlane) > 0 {
+				<div class="sm:col-span-2">
+					<dt class="label">Control plane</dt>
+					<dd>
+						<ul class="space-y-1">
+							for _, cp := range d.health.ControlPlane {
+								<li class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-compact-01">
+									<span class="font-mono text-code-02 wrap-anywhere">{ cp.Name }</span>
+									{{ cst, clabel := readyStatus(cp.Ready) }}
+									@statusLabel(cst, clabel)
+									if cp.Etcd != nil {
+										{{ cest, celabel := checkStatus(cp.Etcd) }}
+										<span class="text-muted">etcd</span>
+										@statusLabel(cest, celabel)
+									}
+								</li>
+							}
+						</ul>
+					</dd>
+				</div>
+			}
+		</dl>
+	</section>
+}
+
+// kubeNamespaces is every namespace of the cluster, the managed ones
+// first, each a disclosure, open at first for those that myLab manages.
+templ kubeNamespaces(d kubeData) {
+	<section aria-labelledby="kube-namespaces" class="space-y-4">
+		<h2 id="kube-namespaces" class="text-heading-03">Namespaces</h2>
+		if views := d.namespaceViews(); len(views) == 0 {
+			<p class="text-muted">The cluster has no namespaces that the workers can list.</p>
+		} else {
+			<keep-open name="namespaces" class="block space-y-2">
+				for _, n := range views {
+					@kubeNamespace(d, n)
+				}
+			</keep-open>
+			@truncatedNote(d.truncated)
+		}
+	</section>
+}
+
+// kubeNamespace is a namespace's disclosure, built like a stack's (UI-55):
+// its name, whether myLab manages it, and its one status, Terminating in
+// place of the others; inside, a line of facts and its tables, or why its
+// tree couldn't be read.
+templ kubeNamespace(d kubeData, n kubeNamespaceView) {
+	<details id={ namespaceKey(n.ns.Name) } data-key={ namespaceKey(n.ns.Name) } class="filters panel group" open?={ n.ns.Managed }>
+		<summary class="h-auto min-h-12 flex-wrap gap-y-1 py-2">
+			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
+			<span class="font-mono wrap-anywhere">{ n.ns.Name }</span>
+			if n.ns.Managed {
+				<span class="tag">Managed by myLab</span>
+			} else {
+				<span class="tag">Not managed</span>
+			}
+			if n.ns.Phase == "Terminating" {
+				@statusLabel(statusPending, "Terminating")
+			} else if h := n.health(); h != "" {
+				@healthLabel(h)
+			}
+		</summary>
+		<div class="space-y-6 border-t border-line p-4">
+			if n.tree.failed != nil {
+				@alertNotice(*n.tree.failed)
+			} else if t := n.tree.tree; t != nil {
+				@kubeNamespaceFacts(d, n, *t)
+				@kubeTreeView(d, n, *t)
+			}
+		</div>
+	</details>
+}
+
+// kubeNamespaceFacts is a namespace's line of facts, as a stack's: its
+// workloads, its pods, with those that aren't ready as a warning, and the
+// project's resources that manage its objects, each linking to its page
+// for those who may read resources.
+templ kubeNamespaceFacts(d kubeData, n kubeNamespaceView, t apiKubeTree) {
+	<dl class="flex flex-wrap gap-x-8 gap-y-2 text-body-compact-01">
+		<div class="flex gap-x-2">
+			<dt class="text-muted">Workloads</dt>
+			<dd>{ strconv.Itoa(n.workloadCount()) }</dd>
+		</div>
+		{{ pods, notReady := n.podCounts() }}
+		<div class="flex flex-wrap items-center gap-x-2">
+			<dt class="text-muted">Pods</dt>
+			<dd>{ strconv.Itoa(pods) }</dd>
+			if notReady > 0 {
+				<dd>
+					@statusLabel(statusWarning, strconv.Itoa(notReady)+" not ready")
+				</dd>
+			}
+		</div>
+		<div class="flex min-w-0 flex-wrap gap-x-2">
+			<dt class="text-muted">Resources</dt>
+			if refs := t.resources(); len(refs) == 0 {
+				<dd class="text-muted">
+					if n.ns.Managed {
+						None
+					} else {
+						None: myLab doesn't manage it
+					}
+				</dd>
+			} else {
+				for i, r := range refs {
+					<dd class="font-mono wrap-anywhere">
+						@kubeResourceName(d, &r)
+						if i < len(refs)-1 {
+							,
+						}
+					</dd>
+				}
+			}
+		</div>
+	</dl>
+}
+
+// kubeTreeView is a namespace's tables (UI-55), as a stack's services:
+// its workloads, one a row, each opening its drawer, which lists its pods;
+// its Services, with their addresses; its Ingresses; its other objects;
+// and its pods of no workload. A tree that the answer's limits cut short
+// says so, and the kinds that the workers couldn't list are under it.
+templ kubeTreeView(d kubeData, n kubeNamespaceView, t apiKubeTree) {
+	if len(t.Workloads)+len(t.Services)+len(t.Ingresses)+len(t.Objects)+len(t.Standalone) == 0 {
+		<p class="text-muted">The namespace is empty.</p>
+	} else if len(t.Workloads) == 0 {
+		<p class="text-muted">The namespace has no workloads.</p>
+	} else {
+		@kubeWorkloadsTable(d, t)
+	}
+	if len(t.Services) > 0 {
+		<section class="space-y-3">
+			<h3 class="text-heading-compact-01">Services</h3>
+			@kubeServicesTable(d, t)
+		</section>
+	}
+	if len(t.Ingresses) > 0 {
+		<section class="space-y-3">
+			<h3 class="text-heading-compact-01">Ingresses</h3>
+			<div class="overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-40">Ingress</th>
+							<th scope="col">Class</th>
+							<th scope="col" class="min-w-48">Rules</th>
+							<th scope="col">Resource</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, in := range t.Ingresses {
+							<tr>
+								<td class="font-mono wrap-anywhere">
+									<a href={ templ.SafeURL(d.project.objectPath(t.Namespace, "networking.k8s.io", "Ingress", in.Name)) } class="link">{ in.Name }</a>
+								</td>
+								<td class="whitespace-nowrap">
+									if in.Class != nil {
+										{ *in.Class }
+									} else {
+										—
+									}
+								</td>
+								<td class="font-mono text-code-02 wrap-anywhere">
+									for _, path := range in.Paths {
+										@ingressRule(in, path)
+									}
+								</td>
+								<td class="font-mono text-code-02 wrap-anywhere">
+									@kubeResourceName(d, in.Resource)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	}
+	if len(t.Objects) > 0 {
+		<section class="space-y-3">
+			<h3 class="text-heading-compact-01">Other objects</h3>
+			<div class="overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col">Kind</th>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col">Resource</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, o := range t.sortedObjects() {
+							<tr>
+								<td class="whitespace-nowrap">{ o.Kind }</td>
+								<td class="font-mono text-code-02 wrap-anywhere">
+									<a href={ templ.SafeURL(d.project.objectPath(t.Namespace, o.Group, o.Kind, o.Name)) } class="link">{ o.Name }</a>
+								</td>
+								<td class="font-mono text-code-02 wrap-anywhere">
+									@kubeResourceName(d, o.Resource)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	}
+	if len(t.Standalone) > 0 {
+		<section class="space-y-3">
+			<h3 class="text-heading-compact-01">Pods of no workload</h3>
+			@kubePodsTable(d, namespaceKey(t.Namespace), t.Namespace, t.Standalone, d.canLogs, false)
+		</section>
+	}
+	if t.Truncated {
+		<p class="helper">{ n.leftOut() }</p>
+	}
+	if len(t.Unlisted) > 0 {
+		<details class="space-y-2">
+			<summary class="link cursor-pointer list-none text-label-01">{ unlistedSummary(len(t.Unlisted)) }</summary>
+			<ul class="space-y-1">
+				for _, u := range t.Unlisted {
+					<li class="helper wrap-anywhere">{ u }</li>
+				}
+			</ul>
+		</details>
+	}
+}
+
+// kubeWorkloadsTable is a namespace's workloads, one a row, by kind, then
+// by name: its name, which opens its drawer, its kind, its images, one a
+// line, its pods ready of desired, a Job's completions or a CronJob's
+// active Jobs, its status in a Swarm service's words, with the first pod
+// that isn't ready's reason, and a CronJob's schedule, and its resource;
+// then Logs, every pod's lines, for those who may read them (UI-56). A
+// CronJob's Jobs are in its drawer.
+templ kubeWorkloadsTable(d kubeData, t apiKubeTree) {
+	<div class="overflow-x-auto">
+		<table class="table">
+			<thead>
+				<tr>
+					<th scope="col" class="min-w-40">Workload</th>
+					<th scope="col">Kind</th>
+					<th scope="col" class="min-w-48">Image</th>
+					<th scope="col">Pods</th>
+					<th scope="col" class="min-w-40">Status</th>
+					<th scope="col">Resource</th>
+					if d.canLogs {
+						<th scope="col"><span class="sr-only">Actions</span></th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, w := range t.sortedWorkloads() {
+					<tr>
+						<td class="font-mono wrap-anywhere">
+							<a href={ templ.SafeURL(d.project.workloadPath(t.Namespace, w.Kind, w.Name)) } class="link">{ w.Name }</a>
+						</td>
+						<td class="whitespace-nowrap">{ w.Kind }</td>
+						<td class="font-mono text-code-02 wrap-anywhere">
+							for _, img := range w.Images {
+								<span class="block">{ img }</span>
+							}
+							if len(w.Images) == 0 {
+								—
+							}
+						</td>
+						<td>
+							<span class="whitespace-nowrap">{ w.podsCount() }</span>
+							if w.Kind == "Job" {
+								completed
+							}
+						</td>
+						<td>
+							<span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+								@healthLabel(w.health())
+								if reason := w.notReadyReason(); reason != "" {
+									<span class="whitespace-nowrap text-muted">{ reason }</span>
+								}
+								if w.Schedule != nil {
+									<span class="font-mono text-code-02 whitespace-nowrap text-muted">{ *w.Schedule }</span>
+								}
+							</span>
+						</td>
+						<td class="font-mono text-code-02 wrap-anywhere">
+							@kubeResourceName(d, w.Resource)
+						</td>
+						if d.canLogs {
+							<td class="py-0 text-right whitespace-nowrap">
+								if hasWorkloadLogs(w.Kind) {
+									<a href={ templ.SafeURL(d.project.workloadLogsPath(t.Namespace, w.Kind, w.Name)) } class="btn btn-sm btn-ghost">
+										Logs<span class="sr-only">{ " of " + w.Name }</span>
+									</a>
+								}
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// ingressRule is a rule of an Ingress, a line: its host and path, which is
+// a link that opens the app in a new tab (UI-53), https:// or http:// by
+// the Ingress's TLS hosts, with Carbon's launch icon after it, or text
+// when there's nothing to open, then the Service and port that it leads
+// to, as text.
+templ ingressRule(in apiKubeIngress, path apiKubeIngressPath) {
+	<span class="block">
+		if u := in.ruleURL(path); u != "" {
+			<a href={ templ.SafeURL(u) } target="_blank" rel="noopener noreferrer" class="link inline-flex items-center gap-1">
+				{ path.Host + path.Path }<span class="sr-only">{ " (opens in a new tab)" }</span>
+				@icon(iconLaunch, "size-4 shrink-0")
+			</a>
+		} else {
+			{ orDash(path.Host) + path.Path }
+		}
+		{ "→ " + path.Service + ":" + path.Port }
+	</span>
+}
+
+// kubeServicesTable is a namespace's Services: each one's name, which
+// links to its YAML, its type, its cluster IP, or None for a headless
+// one, and its DNS name with each of its ports, each copyable (UI-54), its
+// ports, one a line, how many pods it selects, None as a warning, and its
+// resource.
+templ kubeServicesTable(d kubeData, t apiKubeTree) {
+	<div class="overflow-x-auto">
+		<table class="table">
+			<thead>
+				<tr>
+					<th scope="col" class="min-w-40">Service</th>
+					<th scope="col">Type</th>
+					<th scope="col">Cluster IP</th>
+					<th scope="col" class="min-w-48">DNS name</th>
+					<th scope="col">Ports</th>
+					<th scope="col">Pods</th>
+					<th scope="col">Resource</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, s := range t.Services {
+					<tr>
+						<td class="font-mono wrap-anywhere">
+							<a href={ templ.SafeURL(d.project.objectPath(t.Namespace, "", "Service", s.Name)) } class="link">{ s.Name }</a>
+						</td>
+						<td class="whitespace-nowrap">{ s.Type }</td>
+						<td class="whitespace-nowrap">
+							if ip := s.clusterIP(); ip != "" {
+								@copyableAddress(serviceAddressID(t.Namespace, s.Name, "ip"), ip)
+							} else {
+								None
+							}
+						</td>
+						<td>
+							for i, name := range t.dnsNames(s) {
+								@copyableAddress(serviceAddressID(t.Namespace, s.Name, "dns-"+strconv.Itoa(i)), name)
+							}
+						</td>
+						<td class="font-mono text-code-02 whitespace-nowrap">
+							for _, port := range s.portTexts() {
+								<span class="block">{ port }</span>
+							}
+							if len(s.Ports) == 0 {
+								—
+							}
+						</td>
+						<td class="whitespace-nowrap">
+							if len(s.Pods) == 0 {
+								@statusLabel(statusWarning, "None")
+							} else {
+								{ strconv.Itoa(len(s.Pods)) }
+							}
+						</td>
+						<td class="font-mono text-code-02 wrap-anywhere">
+							@kubeResourceName(d, s.Resource)
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// kubePodsTable is a workload's pods, in its drawer, as a service's tasks
+// are, or a namespace's of no workload (UI-55): each one's name, which
+// opens its drawer, its status, why it isn't ready or its phase, its ready
+// containers, restarts, node, IP, copyable, whose element ID starts with
+// idPrefix, and age, its full time in its title; with logs, Logs, its own
+// lines (UI-56). On a panel of its own in a drawer.
+templ kubePodsTable(d kubeData, idPrefix, namespace string, pods []apiKubePod, logs, panel bool) {
+	<div class={ "overflow-x-auto", templ.KV("panel", panel) }>
+		<table class="table">
+			<thead>
+				<tr>
+					<th scope="col" class="min-w-48">Pod</th>
+					<th scope="col">Status</th>
+					<th scope="col">Ready</th>
+					<th scope="col">Restarts</th>
+					<th scope="col">Node</th>
+					<th scope="col">IP</th>
+					<th scope="col">Age</th>
+					if logs {
+						<th scope="col"><span class="sr-only">Actions</span></th>
+					}
+				</tr>
+			</thead>
+			<tbody>
+				for _, p := range pods {
+					<tr>
+						<td class="font-mono text-code-02 wrap-anywhere">
+							<a href={ templ.SafeURL(d.project.podPath(namespace, p.Name)) } class="link">{ p.Name }</a>
+						</td>
+						<td class="whitespace-nowrap">
+							{{ st, label := p.statusOf() }}
+							@statusLabel(st, label)
+						</td>
+						<td class="whitespace-nowrap">{ p.readyRatio() }</td>
+						<td class="whitespace-nowrap">{ strconv.Itoa(p.Restarts) }</td>
+						<td class="font-mono text-code-02 whitespace-nowrap">{ orDash(p.Node) }</td>
+						<td class="whitespace-nowrap">
+							if p.IP != "" {
+								@copyableAddress(podIPID(idPrefix, p.Name), p.IP)
+							} else {
+								—
+							}
+						</td>
+						<td class="whitespace-nowrap" title={ fullTime(p.CreatedAt) }>{ age(p.CreatedAt, d.now()) }</td>
+						if logs {
+							<td class="py-0 text-right whitespace-nowrap">
+								<a href={ templ.SafeURL(d.project.podLogsPath(namespace, p.Name, "", false)) } class="btn btn-sm btn-ghost">
+									Logs<span class="sr-only">{ " of " + p.Name }</span>
+								</a>
+							</td>
+						}
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// kubeJobsTable is a CronJob's Jobs, in its drawer (UI-55): each one's
+// name, which opens its drawer, its status, its completions, and its age.
+templ kubeJobsTable(d kubeData, namespace string, jobs []apiKubeWorkload) {
+	<div class="panel overflow-x-auto">
+		<table class="table">
+			<thead>
+				<tr>
+					<th scope="col" class="min-w-48">Job</th>
+					<th scope="col">Status</th>
+					<th scope="col">Pods</th>
+					<th scope="col">Age</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, j := range jobs {
+					<tr>
+						<td class="font-mono text-code-02 wrap-anywhere">
+							<a href={ templ.SafeURL(d.project.workloadPath(namespace, j.Kind, j.Name)) } class="link">{ j.Name }</a>
+						</td>
+						<td class="whitespace-nowrap">
+							{{ st, label := j.jobStatus() }}
+							@statusLabel(st, label)
+						</td>
+						<td class="whitespace-nowrap">{ j.podsText() }</td>
+						<td class="whitespace-nowrap" title={ fullTime(j.CreatedAt) }>{ age(j.CreatedAt, d.now()) }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// kubeResourceName is the resource that manages an object, in a table's
+// cell: its name, which links to its page for those who may read
+// resources, or — for an object of none.
+templ kubeResourceName(d kubeData, r *apiKubeResourceRef) {
+	if r == nil {
+		<span class="font-sans">—</span>
+	} else if d.canResources && r.Name != nil {
+		<a href={ templ.SafeURL(d.project.resourcePath(r.ID)) } class="link">{ *r.Name }</a>
+	} else {
+		{ resourceLabel(r) }
+	}
+}
+
+// kubeNodeAddresses are a node's addresses, each copyable: its Kubernetes
+// addresses, each with its type, InternalIP first; its pods' ranges; and
+// its host's interfaces, host ones first, the others under N more, as the
+// Swarm card's (#224).
+templ kubeNodeAddresses(c kubeNodeCard) {
+	<div class="space-y-2">
+		<p class="label">Addresses</p>
+		for i, a := range c.addresses() {
+			<div class="space-y-1">
+				<p class="text-body-compact-01">{ a.label }</p>
+				@copyableAddress(c.id()+"-address-"+strconv.Itoa(i), a.address)
+			</div>
+		}
+		if len(c.node.PodCIDRs) > 0 {
+			<div class="space-y-1">
+				<p class="text-body-compact-01">Pod range</p>
+				for i, cidr := range c.node.PodCIDRs {
+					@copyableAddress(c.id()+"-pods-"+strconv.Itoa(i), cidr)
+				}
+			</div>
+		}
+		{{ host, others := c.interfaces() }}
+		@interfaceList(c.id(), host, others)
+	</div>
+}
+
+// kubeNodes is a card per node, side by side, one column on a phone.
+templ kubeNodes(d kubeData) {
+	<section aria-labelledby="kube-nodes" class="space-y-4">
+		<h2 id="kube-nodes" class="text-heading-03">Nodes</h2>
+		if cards := d.nodeCards(); len(cards) == 0 {
+			<p class="text-muted">The cluster has no nodes.</p>
+		} else {
+			<div class="@container">
+				<div class="grid gap-4 @md:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4">
+					for _, c := range cards {
+						@kubeNodeCardView(c)
+					}
+				</div>
+			</div>
+		}
+	</section>
+}
+
+// kubeNodeCardView is a Kubernetes node's card: its name, its role,
+// Control plane or Agent, and its conditions that aren't as they should
+// be, with their messages; one block of metrics, its worker's, with a bar
+// for each filesystem (#216), for those who may read the workers, or else
+// metrics-server's, with their source, or why there are none (#224), and
+// why there's no storage then; its addresses, each copyable: its
+// Kubernetes addresses, its pods' ranges, and its host's interfaces, for
+// those who may read the workers; and its server and worker.
+templ kubeNodeCardView(c kubeNodeCard) {
+	<article id={ c.id() } aria-labelledby={ c.id() + "-name" } class="panel min-w-0 space-y-4 p-4">
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+			<h3 id={ c.id() + "-name" } class="font-mono text-heading-compact-01 wrap-anywhere">{ c.node.Name }</h3>
+			<span class="tag">{ c.role() }</span>
+			if c.ready() {
+				@statusLabel(statusSuccess, "Ready")
+			}
+		</div>
+		if notes := c.conditionNotes(); len(notes) > 0 {
+			<ul class="space-y-1">
+				for _, n := range notes {
+					<li class="text-body-compact-01">
+						@statusLabel(statusWarning, n.label)
+						if n.message != "" {
+							<span class="block helper wrap-anywhere">{ n.message }</span>
+						}
+					</li>
+				}
+			</ul>
+		}
+		<div class="space-y-3">
+			{{ bars, source := c.usage() }}
+			<div class="flex flex-wrap items-baseline gap-x-3">
+				<p class="label">Metrics</p>
+				if source != "" {
+					<p class="helper">{ source }</p>
+				}
+			</div>
+			if len(bars) > 0 {
+				for _, u := range bars {
+					@usageBar(u)
+				}
+				if why := c.noStorageReason(); source == fromMetricsServer && why != "" {
+					<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-compact-01">
+						@statusLabel(statusInactive, "No storage")
+						<span class="text-muted">{ why }</span>
+					</div>
+				}
+			} else {
+				<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-compact-01">
+					@statusLabel(statusInactive, "No metrics")
+					<span class="text-muted">{ c.noMetricsReason() }</span>
+				</div>
+			}
+		</div>
+		if c.hasAddresses() {
+			@kubeNodeAddresses(c)
+		}
+		<dl class="flex flex-wrap gap-x-6 gap-y-1 text-body-compact-01">
+			<div class="flex gap-x-2">
+				<dt class="text-muted">Server</dt>
+				<dd>
+					if c.node.Server == nil {
+						<span class="text-muted">None</span>
+					} else if c.canServers {
+						<a href={ templ.SafeURL(c.project.serverPath(c.node.Server.ID)) } class="link">{ c.node.Server.Name }</a>
+					} else {
+						{ c.node.Server.Name }
+					}
+				</dd>
+			</div>
+			if c.node.Worker != nil && c.canWorkers {
+				<div class="flex gap-x-2">
+					<dt class="text-muted">Worker</dt>
+					<dd>
+						<a href={ templ.SafeURL(c.project.workerPath(c.node.Worker.ID)) } class="link">
+							if c.node.Worker.Connected {
+								Connected
+							} else {
+								Disconnected
+							}
+						</a>
+					</dd>
+				</div>
+			}
+			<div class="flex gap-x-2">
+				<dt class="text-muted">Kubelet</dt>
+				<dd class="font-mono text-code-02">{ c.node.KubeletVersion }</dd>
+			</div>
+		</dl>
+	</article>
+}

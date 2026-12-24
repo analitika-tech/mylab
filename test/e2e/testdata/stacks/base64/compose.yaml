@@ -1,0 +1,8 @@
+services:
+  printer:
+    image: registry:5000/busybox:1.38.0
+    command: [sh, -c, "v=$$(cat /run/secrets/b64); printf %s \"$$v\" | base64; printf x%s \"$$v\" | base64; printf xy%s \"$$v\" | base64; exec sleep 86400"]
+    secrets: [b64]
+secrets:
+  b64:
+    environment: B64_SECRET

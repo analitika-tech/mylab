@@ -1,0 +1,120 @@
+package web
+
+// sessionListPage is the list of a project's container sessions, newest
+// first: the filter, a GET form, so that a filtered view is a link, with
+// the user's select for those who see everyone's; then the sessions, each
+// with when it started, who opened it, its service and task, its server,
+// its program, its status and how it ended, how long it lasted, its
+// traffic, and End, while it's active; then the links to the next page and
+// back to the first.
+templ sessionListPage(p page, v sessionListView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Container sessions</h1>
+			<p class="text-muted">{ v.intro() }</p>
+		</div>
+		<form method="get" action={ templ.SafeURL(v.project.containerSessionsPath()) } class="panel flex flex-wrap items-end gap-4 p-4">
+			<div class="w-48">
+				@selectBox(v.statusField())
+			</div>
+			if v.canManage {
+				<div class="w-56">
+					@selectBox(v.userField())
+				</div>
+			}
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-secondary">Filter</button>
+				if v.filter.filtered() {
+					<a href={ templ.SafeURL(v.project.containerSessionsPath()) } class="btn btn-ghost">Clear</a>
+				}
+			</div>
+		</form>
+		if len(v.list) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="whitespace-nowrap">Started</th>
+							if v.canManage {
+								<th scope="col" class="min-w-48">User</th>
+							}
+							<th scope="col" class="min-w-48">Container</th>
+							<th scope="col">Server</th>
+							<th scope="col">Program</th>
+							<th scope="col">Status</th>
+							<th scope="col">Took</th>
+							<th scope="col">Traffic</th>
+							<th scope="col"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, cs := range v.list {
+							<tr>
+								<td class="whitespace-nowrap">
+									@relativeTime(cs.StartedAt)
+								</td>
+								if v.canManage {
+									<td class="wrap-anywhere">
+										{ v.userName(cs.UserID) }
+									</td>
+								}
+								<td class="wrap-anywhere">
+									if cs.Pod != nil {
+										if v.canMonitor {
+											<a href={ templ.SafeURL(v.project.podPath(cs.Pod.Namespace, cs.Pod.Name)) } class="link font-mono text-code-02">{ cs.Pod.Name }</a>
+										} else {
+											<span class="font-mono text-code-02">{ cs.Pod.Name }</span>
+										}
+										<span class="block helper">{ "Namespace " + cs.Pod.Namespace + ", container " + cs.Pod.Container }</span>
+									} else {
+										if v.canMonitor {
+											<a href={ templ.SafeURL(v.project.servicePath(cs.Service.ID, false)) } class="link font-mono text-code-02">{ cs.Service.Name }</a>
+										} else {
+											<span class="font-mono text-code-02">{ cs.Service.Name }</span>
+										}
+										<span class="block helper">{ "Task " + shortID(cs.TaskID) }</span>
+									}
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">{ orDash(cs.serverName()) }</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ cs.Program }</td>
+								<td class="whitespace-nowrap">
+									{{ st, label := cs.statusOf() }}
+									@statusLabel(st, label)
+									if l := v.endLabel(cs); l != "" {
+										<span class="block helper">{ l }</span>
+									}
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">{ orDash(cs.duration()) }</td>
+								<td class="whitespace-nowrap">{ orDash(cs.traffic()) }</td>
+								<td class="py-0 text-right whitespace-nowrap">
+									if cs.active() {
+										<form method="post" action={ templ.SafeURL(v.project.containerSessionEndPath(cs.ID)) }>
+											for _, h := range v.filter.hidden() {
+												@hiddenInput(h[0], h[1])
+											}
+											<button type="submit" class="btn btn-sm btn-danger-ghost">
+												End<span class="sr-only">{ v.rowName(cs) }</span>
+											</button>
+										</form>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if v.next != "" || v.filter.cursor != "" {
+			<nav aria-label="Pages" class="flex gap-px">
+				if v.filter.cursor != "" {
+					<a href={ templ.SafeURL(v.newestPath()) } class="btn btn-secondary">Newest sessions</a>
+				}
+				if v.next != "" {
+					<a href={ templ.SafeURL(v.olderPath()) } class="btn btn-secondary">Older sessions</a>
+				}
+			</nav>
+		}
+	}
+}

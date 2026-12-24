@@ -1,0 +1,18 @@
+# An override that gives the master a previous key-encryption key besides
+# the current one (DESIGN §6.2): while the KEK is replaced, and to read a
+# restored backup whose keys an older KEK wraps. docs/site/operations/keys.md uses it:
+#
+#   COMPOSE_FILE=compose.yaml:compose.previous-kek.yaml docker compose up -d
+#
+# The previous KEK is the file ./secrets/mylab_kek_previous, owned by uid
+# 10001 with mode 0600, as the current one is.
+
+services:
+  master:
+    environment:
+      MYLAB_KEK_PREVIOUS_FILES: /run/secrets/mylab_kek_previous
+    secrets: [mylab_kek_previous]
+
+secrets:
+  mylab_kek_previous:
+    file: ./secrets/mylab_kek_previous

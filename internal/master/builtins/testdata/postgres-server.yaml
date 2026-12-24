@@ -1,0 +1,40 @@
+# A project's parameters of postgres-server, as a file that labctl's
+# --extra-vars-file sends: secrets as references to mylab_vars, which the
+# built-in reads as secret references (RUN-11).
+listen_interface: ens3
+
+tls_names:
+  - db.example.com
+
+clients:
+  - name: app-server-1
+    address: 192.0.2.77
+  - name: app-server-2
+    address: 192.0.2.74
+  - name: office
+    address: 198.51.100.0/24
+
+ssh_from:
+  - any
+
+databases:
+  - name: app
+    password: "{{ mylab_vars.APP_DB_PASSWORD }}"
+    max_db_connections: 5
+  - name: shop
+    password: "{{ mylab_vars.SHOP_DB_PASSWORD }}"
+    max_db_connections: 20
+  - name: wiki
+    password: "{{ mylab_vars.WIKI_DB_PASSWORD }}"
+    max_db_connections: 20
+
+backup:
+  repo: s3
+  cipher_pass: "{{ mylab_vars.PGBACKREST_CIPHER_PASS }}"
+  s3:
+    endpoint: s3.example.com
+    region: us-east-1
+    bucket: pgbackrest
+    uri_style: path
+    key: "{{ mylab_vars.PGBACKREST_S3_KEY }}"
+    key_secret: "{{ mylab_vars.PGBACKREST_S3_KEY_SECRET }}"

@@ -1,0 +1,11 @@
+- name: Print a secret in base64
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Print B64_SECRET in base64, after 0, 1 and 2 bytes, and URL-safe without padding
+      ansible.builtin.debug:
+        msg:
+          - "{{ mylab_vars.B64_SECRET | b64encode }}"
+          - "{{ ('x' ~ mylab_vars.B64_SECRET) | b64encode }}"
+          - "{{ ('xy' ~ mylab_vars.B64_SECRET) | b64encode }}"
+          - "{{ ('x' ~ mylab_vars.B64_SECRET) | b64encode | replace('+', '-') | replace('/', '_') | replace('=', '') }}"

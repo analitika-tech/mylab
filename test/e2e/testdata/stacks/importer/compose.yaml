@@ -1,0 +1,6 @@
+services:
+  import:
+    image: registry:5000/busybox:1.38.0
+    command: [sh, -c, "echo imported"]
+    deploy:
+      mode: replicated-job

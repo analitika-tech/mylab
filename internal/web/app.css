@@ -1,0 +1,688 @@
+@import "tailwindcss";
+
+/*
+ * myLab design tokens: Carbon's rules with Tokyo Night colors. docs/GUIDE.md
+ * describes them. Colors: Tokyo Night and Tokyo Night Light (MIT, © 2018-present
+ * Enkia), some adjusted for contrast. light-dark(light, dark) follows the
+ * color-scheme that data-theme sets in the base layer.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-page: light-dark(#e6e7ed, #1a1b26);
+  --color-surface: light-dark(#d6d8df, #16161e);
+  --color-field: light-dark(#e6e7ed, #14141b);
+  --color-hover: light-dark(#e1e2e8, #202330);
+  --color-line: light-dark(#c1c2c7, #363b54);
+  --color-line-strong: light-dark(#707280, #787c99);
+  --color-fg: light-dark(#343b58, #a9b1d6);
+  --color-muted: light-dark(#5c5e63, #959cbd);
+  --color-accent: light-dark(#2959aa, #7aa2f7);
+  --color-button: light-dark(#2959aa, #3d59a1);
+  --color-button-secondary: light-dark(#707280, #3b3e52);
+  --color-danger: light-dark(#8c4351, #f7768e);
+  --color-warning: light-dark(#815513, #e0af68);
+  --color-success: light-dark(#385f0d, #9ece6a);
+  --color-info: light-dark(#0f4b6e, #7dcfff);
+
+  /*
+   * Carbon v11: square, except tags (pills), the content switcher (4px),
+   * checkboxes (2px) and radio buttons (circles). Carbon's v12 flag rounds
+   * fields, tags and notifications to 4px and makes buttons pills.
+   */
+  --radius-*: initial;
+  --radius-box: 0px;
+  --radius-field: 0px;
+  --radius-button: 0px;
+  --radius-checkbox: 0.125rem;
+  --radius-radio: 9999px;
+  --radius-switch: 0.25rem;
+  --radius-tag: 1rem;
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Carbon's type tokens, by Carbon's names. */
+  --text-*: initial;
+  --text-label-01: 0.75rem;
+  --text-label-01--line-height: 1rem;
+  --text-label-01--letter-spacing: 0.02rem;
+  --text-body-compact-01: 0.875rem;
+  --text-body-compact-01--line-height: 1.125rem;
+  --text-body-compact-01--letter-spacing: 0.01rem;
+  --text-body-01: 0.875rem;
+  --text-body-01--line-height: 1.25rem;
+  --text-body-01--letter-spacing: 0.01rem;
+  --text-heading-compact-01: 0.875rem;
+  --text-heading-compact-01--line-height: 1.125rem;
+  --text-heading-compact-01--letter-spacing: 0.01rem;
+  --text-heading-compact-01--font-weight: 600;
+  --text-heading-03: 1.25rem;
+  --text-heading-03--line-height: 1.75rem;
+  --text-heading-04: 1.75rem;
+  --text-heading-04--line-height: 2.25rem;
+  --text-code-01: 0.75rem;
+  --text-code-01--line-height: 1rem;
+  --text-code-01--letter-spacing: 0.02rem;
+  --text-code-02: 0.875rem;
+  --text-code-02--line-height: 1.25rem;
+  --text-code-02--letter-spacing: 0.02rem;
+}
+
+@layer base {
+  /*
+   * The header stays at the top of the window (UI-45): --header-height is
+   * its height, one 48px row from sm up, and two below, with its border.
+   * What sticks below it starts there, and a heading that an anchor reaches
+   * shows below it.
+   */
+  :root {
+    color-scheme: light dark;
+    --header-height: calc(3rem + 1px);
+    scroll-padding-top: var(--header-height);
+  }
+  @media (width < 40rem) {
+    :root {
+      --header-height: calc(6rem + 1px);
+    }
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+  svg {
+    fill: currentColor;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /*
+   * The shell: Carbon's UI shell. The header stays at the top of the
+   * window, above the content, and below the drawers (z-20), and isn't
+   * printed. Its name is 16px in and 32px before what follows; its actions
+   * are 16px each side, muted, and fg on hover. Focus outlines are inside,
+   * since the header clips nothing.
+   */
+  .shell-header {
+    @apply sticky top-0 z-15 flex min-h-12 flex-wrap items-center border-b border-line bg-surface print:hidden;
+  }
+  .shell-name {
+    @apply flex h-12 items-center pr-8 pl-4 text-heading-compact-01 text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .shell-action {
+    @apply flex h-12 items-center px-4 text-body-compact-01 text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+
+  /*
+   * Side navigation: 256px of surface, 16px above the links. Links are 32px,
+   * semibold and muted, with a 16px icon 24px before the label. The current
+   * page's link is fg on hover's fill, with a 3px accent bar at its left.
+   * From md up, its links stick below the header, as tall as the window
+   * below it at most, and scroll on their own (UI-45). Below md, it stacks
+   * above the content, full width, and scrolls with it. It isn't printed.
+   */
+  .sidenav {
+    @apply border-b border-line bg-surface md:w-64 md:shrink-0 md:border-r md:border-b-0 print:hidden;
+  }
+  .sidenav-items {
+    @apply py-4;
+  }
+  @media (width >= 48rem) {
+    .sidenav-items {
+      position: sticky;
+      top: var(--header-height);
+      max-height: calc(100vh - var(--header-height));
+      overflow-y: auto;
+    }
+  }
+  .sidenav-divider {
+    @apply mx-4 my-2 border-line;
+  }
+  .sidenav-title {
+    @apply flex h-8 items-center px-4 text-label-01 text-muted;
+  }
+  .sidenav-link {
+    @apply relative flex min-h-8 items-center gap-6 px-4 text-heading-compact-01 text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .sidenav-link[aria-current="page"] {
+    @apply bg-hover text-fg;
+  }
+  .sidenav-link[aria-current="page"]::before {
+    content: "";
+    @apply absolute inset-y-0 left-0 w-0.75 bg-accent;
+  }
+
+  /*
+   * The project switcher, at the top of a project's side navigation: a
+   * disclosure whose 48px summary shows the project, without the browser's
+   * marker. Its links are the side navigation's, indented 32px, as Carbon's
+   * side navigation indents a menu's items.
+   */
+  .sidenav-switcher > summary {
+    @apply flex min-h-12 cursor-pointer list-none items-center gap-4 px-4 py-1.5 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .sidenav-switcher > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .panel {
+    @apply rounded-box border border-line bg-surface;
+  }
+  .label {
+    @apply mb-2 block text-label-01 text-muted;
+  }
+  .helper {
+    @apply mt-1 text-label-01 text-muted;
+  }
+  .error {
+    @apply mt-1 text-label-01 text-danger;
+  }
+
+  /* Links in the content: accent, underlined under the pointer and in focus. */
+  .link {
+    @apply text-accent hover:underline focus-visible:underline focus-visible:outline-1 focus-visible:outline-accent;
+  }
+
+  /* Fields: filled, 1px bottom border, 2px focus and invalid outlines. */
+  .field {
+    @apply block h-10 w-full appearance-none rounded-field border-b border-line-strong bg-field px-4 text-body-compact-01 text-fg placeholder:text-muted;
+  }
+  .field:focus {
+    @apply outline-2 -outline-offset-2 outline-accent;
+  }
+  .field[aria-invalid="true"],
+  select.field {
+    @apply pr-10;
+  }
+  /* An invalid select has the error's icon before its chevron. */
+  select.field[aria-invalid="true"] {
+    @apply pr-16;
+  }
+  .field[aria-invalid="true"]:not(:focus) {
+    @apply outline-2 -outline-offset-2 outline-danger;
+  }
+  /* A text area: as tall as its rows, 40px at least, and taller by hand. */
+  textarea.field {
+    @apply h-auto min-h-10 resize-y py-2.75;
+  }
+
+  /*
+   * Checkboxes: a 16px box with a 1px fg border; checked, it's filled with fg,
+   * and the checkbox component's checkmark shows over it. 2px focus outline,
+   * 1px off the box.
+   */
+  .checkbox {
+    @apply size-4 shrink-0 cursor-pointer appearance-none rounded-checkbox border border-fg checked:bg-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent;
+  }
+
+  /*
+   * Radio buttons: an 18px circle with a 1px fg border, as Carbon's; checked,
+   * the radio component's 8px fg dot shows in its middle. 2px focus outline,
+   * 1px off the circle.
+   */
+  .radio {
+    @apply size-4.5 shrink-0 cursor-pointer appearance-none rounded-radio border border-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent;
+  }
+
+  /*
+   * Buttons: 48px, 16px left and 64px right; ghost buttons 16px both sides.
+   * Hovering darkens a solid fill by 15%, only where hover exists, as
+   * Tailwind's hover: does.
+   */
+  .btn {
+    @apply inline-flex h-12 items-center rounded-button pr-16 pl-4 text-body-compact-01 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+  .btn-sm {
+    @apply h-8;
+  }
+  .btn-primary {
+    @apply bg-button text-white;
+    @variant hover {
+      background-color: color-mix(in oklab, var(--color-button) 85%, black);
+    }
+  }
+  .btn-secondary {
+    @apply bg-button-secondary text-white;
+    @variant hover {
+      background-color: color-mix(in oklab, var(--color-button-secondary) 85%, black);
+    }
+  }
+  .btn-ghost {
+    @apply pr-4 text-accent hover:bg-hover;
+  }
+  .btn-danger-ghost {
+    @apply pr-4 text-danger hover:bg-danger hover:text-page;
+  }
+  /*
+   * A busy button, whose form busy-form posted: it shows the wait cursor,
+   * and its text says what's under way, such as "Probing…".
+   */
+  .btn[aria-disabled="true"] {
+    @apply cursor-wait;
+  }
+  /*
+   * A disabled button or checkbox, which can't be used now, such as Run
+   * where a project's settings refuse commands: at half its opacity, with
+   * the not-allowed cursor. WCAG asks no contrast of a disabled control.
+   */
+  .btn:disabled,
+  .checkbox:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  /*
+   * A dialog, which asks before something that's hard to undo, such as a
+   * command as root on several servers: a panel over the page, 448px wide
+   * at most, 16px in from a phone's edges, with the page dimmed behind it.
+   */
+  .dialog {
+    @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-box border border-line bg-surface p-0 text-fg backdrop:bg-page/80;
+  }
+
+  .tag {
+    @apply inline-flex h-6 items-center rounded-tag bg-line px-2 text-label-01 whitespace-nowrap text-fg;
+  }
+  /* A small tag, 18px, fits a checkbox's 20px row. */
+  .tag-sm {
+    @apply h-4.5;
+  }
+  .status {
+    @apply inline-flex items-center gap-2;
+  }
+
+  /* Inline notifications: 3px left border, 10% tint, 48px for one line. */
+  .notice {
+    @apply flex gap-4 rounded-box border border-l-3 pr-4 pl-3.25 text-body-compact-01;
+  }
+  .notice > svg {
+    @apply mt-3.25 size-5 shrink-0;
+  }
+  .notice > p {
+    @apply py-3.5;
+  }
+  .notice-error {
+    @apply border-danger/40 border-l-danger bg-danger/10;
+  }
+  .notice-warning {
+    @apply border-warning/40 border-l-warning bg-warning/10;
+  }
+  .notice-success {
+    @apply border-success/40 border-l-success bg-success/10;
+  }
+  .notice-info {
+    @apply border-info/40 border-l-info bg-info/10;
+  }
+
+  /* Data table: Carbon's 40px rows; body text is secondary, primary on hover.
+     Relative, so that its sr-only text, which is absolute, scrolls with it
+     in its panel rather than widening the page on a narrow screen. */
+  .table {
+    @apply relative w-full text-body-compact-01;
+  }
+  .table th {
+    @apply h-10 bg-line px-4 text-left text-heading-compact-01;
+  }
+  .table td {
+    @apply h-10 px-4 pt-1.75 pb-1.5;
+  }
+  .table tbody tr {
+    @apply border-t border-line text-muted hover:bg-hover hover:text-fg;
+  }
+
+  /*
+   * A rendered document (markdown.go), such as a project's inventory: its
+   * headings start at h2, below the page's h1. Its tables are data tables, each
+   * on a panel that scrolls. A cell stays on one line, unless it's a sentence,
+   * which wraps at its words. A code span in a cell is as wide as its text, up
+   * to 24rem, and then wraps anywhere, so that an ID stays on one line.
+   */
+  .document {
+    @apply space-y-4;
+  }
+  .document h2,
+  .document h3 {
+    @apply text-heading-03;
+  }
+  .document h3 {
+    @apply pt-8;
+  }
+  .document h4 {
+    @apply pt-2 text-heading-compact-01;
+  }
+  .document p,
+  .document ul {
+    @apply max-w-2xl;
+  }
+  .document ul {
+    @apply list-disc space-y-1 pl-6;
+  }
+  .document code {
+    @apply font-mono text-code-02 wrap-anywhere;
+  }
+  .document th,
+  .document td {
+    @apply align-top whitespace-nowrap;
+  }
+  .document th {
+    @apply align-middle;
+  }
+  .document td code {
+    @apply inline-block w-max max-w-96 align-top whitespace-normal;
+  }
+
+  /*
+   * An audit log's events: a list whose rows are disclosures, which open in
+   * place, with a table's columns, .event-cols, which the header above them
+   * has too. Each row is a grid of its own, so the columns are fixed, but
+   * the actor's, which takes what's left: 118px in a panel as wide as main,
+   * and 6rem in the list's min-w-202. The action's fits the actions of 15
+   * characters, such as session.revoked, and a longer one breaks after its
+   * dot. A row is 40px at least, as a table's, muted, and fg on hover or
+   * once open. The browser's marker is hidden: the row's chevron points
+   * right, and down once open.
+   */
+  .event-cols {
+    @apply grid gap-x-4 px-4;
+    grid-template-columns: 1rem 10.5rem minmax(0, 1fr) 9rem 4rem 5rem 7rem;
+  }
+  /*
+   * The alerts' table (UI-40): a list whose rows are a grid of a table's
+   * columns from md up, and stack their cells on a phone, each with its
+   * label. The header row above them has the same columns.
+   */
+  .alert-cols {
+    @apply gap-x-4 gap-y-1 px-4;
+  }
+  @media (width >= 48rem) {
+    .alert-cols {
+      grid-template-columns: 6.5rem minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) 6.5rem 8rem 5.5rem;
+    }
+    /* A project's Alerts page (UI-44) has no Project column. */
+    .alert-cols.alert-cols-project {
+      grid-template-columns: 6.5rem minmax(0, 2fr) minmax(0, 1.4fr) 6.5rem 8rem 5.5rem;
+    }
+  }
+  /*
+   * The GitOps pages' lists (UI-42), as the alerts' table: a grid of a
+   * table's columns from lg up, whose rows stack their cells below, each
+   * with its label. lg, since they sit beside the side navigation.
+   */
+  .git-repo-cols,
+  .git-binding-cols,
+  .git-delivery-cols {
+    @apply gap-x-4 gap-y-1 px-4;
+  }
+  @media (width >= 64rem) {
+    .git-repo-cols {
+      grid-template-columns: minmax(0, 1fr) 8rem 12rem;
+    }
+    .git-binding-cols {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 7rem 8.5rem;
+    }
+    .git-delivery-cols {
+      grid-template-columns: 8.5rem 7rem minmax(0, 1fr) minmax(0, 1.4fr) 7rem;
+    }
+  }
+  /*
+   * The notes' lists (UI-41), as the GitOps pages': a grid of a table's
+   * columns from lg up, whose rows stack their cells below, each with its
+   * label. A scope's list has no Scope column.
+   */
+  .note-cols {
+    @apply gap-x-4 gap-y-1 px-4;
+  }
+  @media (width >= 64rem) {
+    .note-cols {
+      grid-template-columns: minmax(0, 1.7fr) 6rem minmax(7rem, 1fr) minmax(0, 1.5fr) 9rem 5.5rem;
+    }
+    .note-cols.note-cols-scoped {
+      grid-template-columns: minmax(0, 2fr) minmax(7rem, 1fr) minmax(0, 1.5fr) 9rem 5.5rem;
+    }
+  }
+  .silence-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .event > summary {
+    @apply min-h-10 cursor-pointer list-none items-center py-2.5 text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .event[open] > summary {
+    @apply text-fg;
+  }
+
+  /*
+   * A list's filters: a disclosure whose 48px summary is its title, with a
+   * chevron that points right, and down once open, in place of the
+   * browser's marker.
+   */
+  .filters > summary {
+    @apply flex h-12 cursor-pointer list-none items-center gap-4 px-4 text-heading-compact-01 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .event > summary::-webkit-details-marker,
+  .filters > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /*
+   * Content switcher: inverse outline; the selected item is inverted. Its
+   * items are buttons, pressed when selected, or links, each to a page, the
+   * current one selected.
+   */
+  .switch {
+    @apply flex h-8 overflow-hidden rounded-switch border border-fg text-body-compact-01;
+  }
+  .switch button {
+    @apply px-4 text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .switch button[aria-pressed="true"] {
+    @apply bg-fg text-page;
+  }
+  .switch a {
+    @apply flex items-center px-4 text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .switch a[aria-current="page"] {
+    @apply bg-fg text-page;
+  }
+
+  /*
+   * The docs (UI-36): Read the Docs's layout in the design system. The left
+   * column is 288px of surface; its captions are labels in capitals, and
+   * its links the side navigation's, without icons, indented by depth. "On
+   * this page" is 224px, on the right from xl. Both stick below the header,
+   * as tall as the window below it at most, and scroll on their own
+   * (UI-45). Menu and the folded "On this page" are disclosures whose 48px
+   * summaries have a chevron, down, and up once open.
+   */
+  .docs-sidebar {
+    @apply sticky w-72 shrink-0 self-start overflow-y-auto border-r border-line bg-surface;
+    top: var(--header-height);
+    height: calc(100vh - var(--header-height));
+  }
+  .docs-toc {
+    @apply sticky w-56 shrink-0 self-start overflow-y-auto py-8;
+    top: var(--header-height);
+    max-height: calc(100vh - var(--header-height));
+  }
+  .docs-caption {
+    @apply flex h-8 items-center text-label-01 text-muted uppercase;
+  }
+  .docs-link {
+    @apply relative flex min-h-8 items-center py-1 pr-4 text-body-compact-01 text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .docs-link[aria-current] {
+    @apply bg-hover text-heading-compact-01 text-fg;
+  }
+  .docs-link[aria-current]::before {
+    content: "";
+    @apply absolute inset-y-0 left-0 w-0.75 bg-accent;
+  }
+  .docs-switcher {
+    @apply border-t border-line pt-2;
+  }
+  .docs-switcher > summary {
+    @apply flex min-h-10 cursor-pointer list-none items-center gap-4 px-4 text-body-compact-01 text-fg hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .docs-menu > summary {
+    @apply flex h-12 cursor-pointer list-none items-center justify-between gap-4 px-4 text-heading-compact-01 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .docs-menu[open] > summary .docs-chevron {
+    @apply rotate-180;
+  }
+  .docs-switcher > summary::-webkit-details-marker,
+  .docs-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+  .docs-pager {
+    @apply flex flex-col gap-1 rounded-box border border-line bg-surface p-4 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  }
+  .docs-snippet mark,
+  .doc mark {
+    @apply bg-warning/25 text-fg;
+  }
+  /*
+   * The company docs (UI-42): a folder without a page, in the navigation,
+   * is a disclosure whose summary is a link's, with a chevron at its
+   * right, which points right, and down once open.
+   */
+  .docs-folder > summary {
+    @apply relative flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 py-1 pr-4 text-body-compact-01 text-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .docs-folder > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /*
+   * A page of the docs, as the API renders it: its headings, each with a
+   * link to itself, which shows on hover and on focus; its code blocks on a
+   * panel that scrolls, with the copy button below; its tables, the data
+   * table on a panel; its notices, whose body holds blocks; and its images,
+   * no wider than the page.
+   */
+  .doc {
+    @apply space-y-4;
+  }
+  .doc h2 {
+    @apply scroll-mt-4 pt-8 text-heading-03;
+  }
+  .doc h3,
+  .doc h4,
+  .doc h5,
+  .doc h6 {
+    @apply scroll-mt-4 pt-4 text-heading-compact-01;
+  }
+  .doc ul {
+    @apply list-disc space-y-1 pl-6;
+  }
+  .doc ol {
+    @apply list-decimal space-y-1 pl-6;
+  }
+  .doc li > ul,
+  .doc li > ol {
+    @apply mt-1;
+  }
+  .doc a:not(.doc-anchor) {
+    @apply text-accent hover:underline focus-visible:underline focus-visible:outline-1 focus-visible:outline-accent;
+  }
+  .doc code {
+    @apply font-mono text-code-02 wrap-anywhere;
+  }
+  .doc :not(pre) > code {
+    @apply bg-surface px-1;
+  }
+  .doc-code {
+    @apply space-y-2;
+  }
+  .doc pre {
+    @apply overflow-x-auto rounded-box border border-line bg-surface p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .doc pre code {
+    @apply text-code-01 wrap-normal whitespace-pre;
+  }
+  .doc-anchor {
+    @apply ml-2 text-muted opacity-0 hover:text-accent focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-accent;
+  }
+  .doc :is(h2, h3, h4, h5, h6):hover > .doc-anchor {
+    @apply opacity-100;
+  }
+  .doc img {
+    @apply h-auto max-w-full;
+  }
+  .doc blockquote {
+    @apply border-l-3 border-line pl-4 text-muted;
+  }
+  .doc hr {
+    @apply border-line;
+  }
+  .doc td {
+    @apply align-top;
+  }
+  .doc-notice > div {
+    @apply min-w-0 space-y-2 py-3.5;
+  }
+  .doc-notice-title {
+    @apply text-heading-compact-01;
+  }
+  .doc input[type=checkbox] {
+    @apply mr-2 align-middle;
+  }
+
+  /*
+   * A group of tabs (doc-tabs.js): Carbon's line tabs. Each tab is 40px,
+   * muted, over a 2px line; the selected one is fg and semibold, over the
+   * accent. The list scrolls sideways when it's wider than the page.
+   * Without the script, the list stays hidden, and each panel shows under
+   * its label.
+   */
+  .doc-tabs {
+    @apply block space-y-4;
+  }
+  .doc-tablist {
+    @apply flex overflow-x-auto;
+  }
+  .doc-tablist > [role=tab] {
+    @apply h-10 shrink-0 cursor-pointer border-b-2 border-line px-4 text-body-compact-01 whitespace-nowrap text-muted hover:border-line-strong hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+  }
+  .doc-tablist > [role=tab][aria-selected=true] {
+    @apply border-accent text-heading-compact-01 text-fg;
+  }
+  .doc-tab {
+    @apply space-y-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent;
+  }
+  .doc-tab-label {
+    @apply text-heading-compact-01;
+  }
+
+  /* Code that chroma highlighted, in the design system's colors. */
+  .hl-comment {
+    @apply text-muted italic;
+  }
+  .hl-keyword,
+  .hl-heading {
+    @apply text-accent;
+  }
+  .hl-string,
+  .hl-inserted {
+    @apply text-success;
+  }
+  .hl-number,
+  .hl-attribute {
+    @apply text-warning;
+  }
+  .hl-function,
+  .hl-builtin {
+    @apply text-info;
+  }
+  .hl-tag,
+  .hl-variable,
+  .hl-deleted {
+    @apply text-danger;
+  }
+  .hl-prompt {
+    @apply text-muted select-none;
+  }
+}

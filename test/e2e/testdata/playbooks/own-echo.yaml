@@ -1,0 +1,7 @@
+- name: Print a project's token
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Print PP_TOKEN, which the output masks
+      ansible.builtin.debug:
+        msg: "the token is {{ mylab_vars.PP_TOKEN }}"

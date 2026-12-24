@@ -1,0 +1,16 @@
+services:
+  app:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    volumes:
+      - data:/data
+    deploy:
+      placement:
+        constraints: [node.hostname == vm-3]
+volumes:
+  data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/e2e-data/data

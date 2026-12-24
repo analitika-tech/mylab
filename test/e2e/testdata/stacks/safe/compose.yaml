@@ -1,0 +1,13 @@
+services:
+  app:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    healthcheck:
+      test: [CMD, "true"]
+      interval: 10s
+    deploy:
+      replicas: 2
+      update_config:
+        order: start-first
+        failure_action: rollback
+        monitor: 30s

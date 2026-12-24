@@ -1,0 +1,350 @@
+package web
+
+import "strconv"
+
+// playbookListPage is the list of the project's playbooks, in a table: each
+// one's name, tagged Git while git manages it, and Missing from git once
+// its file is gone (UI-42), its version, the variables that it references,
+// and when it last changed, with Create playbook for those who may create
+// one.
+templ playbookListPage(p page, v playbookListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Playbooks</h1>
+				<p class="text-muted">
+					The Ansible playbooks that the project runs on its servers. The master validates each one as it's saved, and again before each run.
+				</p>
+			</div>
+			<div class="flex flex-wrap gap-px">
+				<a href={ templ.SafeURL(v.project.platformPlaybooksPath()) } class="btn btn-secondary">Platform playbooks</a>
+				<a href={ templ.SafeURL(v.project.builtinsPath()) } class="btn btn-secondary">Built-in playbooks</a>
+				if v.canCreate {
+					<a href={ templ.SafeURL(v.project.newPlaybookPath()) } class="btn btn-primary">Create playbook</a>
+				}
+			</div>
+		</div>
+		if len(v.playbooks) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col">Version</th>
+							<th scope="col" class="min-w-48">Variables</th>
+							<th scope="col" class="whitespace-nowrap">Updated (UTC)</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, pb := range v.playbooks {
+							<tr>
+								<td class="wrap-anywhere">
+									<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<a href={ templ.SafeURL(v.project.playbookPath(pb.ID)) } class="link">{ pb.Name }</a>
+										@gitTags(pb.ManagedByGit, pb.MissingFromGit)
+									</span>
+								</td>
+								<td class="font-mono text-code-02">{ strconv.FormatInt(pb.Version, 10) }</td>
+								<td>
+									@variableNames(pb.VariablesReferenced)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(pb.UpdatedAt)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// variableNames shows the names of the variables that a playbook
+// references, each in code, or "—" for none.
+templ variableNames(names []string) {
+	if len(names) == 0 {
+		—
+	} else {
+		<ul class="flex flex-wrap gap-1">
+			for _, name := range names {
+				<li class="tag font-mono wrap-anywhere">{ name }</li>
+			}
+		</ul>
+	}
+}
+
+// newPlaybookPage is the form that creates a playbook, with what its post
+// failed with, or what its validation found, if it did.
+templ newPlaybookPage(p page, v newPlaybookView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create playbook</h1>
+			<p class="max-w-2xl text-muted">
+				The master validates the playbook as it's saved: no play may target the master itself, nor run anything there. Validate checks it the same way, and saves nothing.
+			</p>
+		</div>
+		<div class="space-y-4">
+			@playbookFormNotices(v.form)
+			<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+				@playbookInputs(v.form)
+				<div class="flex flex-wrap gap-px">
+					<a href={ templ.SafeURL(v.project.playbooksPath()) } class="btn btn-secondary">Cancel</a>
+					@validateButton(v.form)
+					<button type="submit" class="btn btn-primary">Create playbook</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// playbookFormNotices are what a playbook's form's post failed with, or
+// what its validation found, if anything: the notice, then the errors and
+// the warnings, by position, which the content's code editor shows too.
+templ playbookFormNotices(f playbookForm) {
+	if f.notice != nil {
+		@alertNotice(*f.notice)
+	}
+	if f.problems != nil {
+		<div id={ contentProblemsID } class="space-y-4">
+			@playbookProblemList("Errors", "playbook-errors", "error", f.problems.errors)
+			@playbookProblemList("Warnings", "playbook-warnings", "warning", f.problems.warnings)
+		</div>
+	}
+}
+
+// playbookProblemList lists problems of severity, error or warning, titled
+// title, unless there are none: each one's position, its location in the
+// playbook, and its message, with the way to create the variable that a
+// warning is about, if the viewer may. id names the list, by its title. A
+// position links to the content, and carries the problem as data, for its
+// code editor, which shows it as a marker, and moves its cursor there when
+// the link is clicked.
+templ playbookProblemList(title, id, severity string, problems []playbookProblem) {
+	if len(problems) > 0 {
+		<section aria-labelledby={ id } class="space-y-2">
+			<h2 id={ id } class="text-heading-compact-01">{ title } ({ strconv.Itoa(len(problems)) })</h2>
+			<div class="panel max-h-96 overflow-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="whitespace-nowrap">Position</th>
+							<th scope="col" class="min-w-48">Location</th>
+							<th scope="col" class="min-w-64">Message</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, pr := range problems {
+							<tr>
+								<td class="whitespace-nowrap">
+									<a
+										href="#content"
+										class="link"
+										data-line={ strconv.Itoa(pr.Line) }
+										data-column={ strconv.Itoa(pr.Column) }
+										data-severity={ severity }
+										data-message={ pr.message() }
+									>{ pr.position() }</a>
+								</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ pr.Location }</td>
+								<td>
+									{ pr.message() }
+									if pr.createVariable != "" {
+										{ " " }
+										<a href={ templ.SafeURL(pr.createVariable) } class="link">Create variable<span class="sr-only">{ " " + pr.variable }</span></a>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	}
+}
+
+// playbookInputs are the fields of a playbook's form: its name, its
+// description and its content, in a code editor, which shows the problems
+// that the page lists. On a playbook's page, the form has the playbook's
+// ID, which Validate posts, and a button that copies the content.
+templ playbookInputs(f playbookForm) {
+	if f.playbookID != "" {
+		<input type="hidden" name="playbook_id" value={ f.playbookID }/>
+	}
+	<div class="max-w-md space-y-8">
+		@textField(f.name)
+		@textArea(f.description)
+		if f.platformOnly != nil {
+			@textField(*f.platformOnly)
+		}
+	</div>
+	<div class="space-y-2">
+		@codeEditor("playbook", f.document(), f.problemsID()) {
+			@textArea(f.content)
+		}
+		if f.playbookID != "" {
+			@copyButton(f.content.id, "content")
+		}
+	</div>
+}
+
+// validateButton is a playbook's form's Validate, which posts the form to
+// its validation, unless the viewer may not validate.
+templ validateButton(f playbookForm) {
+	if f.validate != "" {
+		<button type="submit" formaction={ templ.SafeURL(f.validate) } class="btn btn-secondary">Validate</button>
+	}
+}
+
+// playbookPage is a playbook's page: where git keeps it, if it came from
+// git (UI-42), with Detach or Attach; what the playbook is; for those who
+// may change it, its form, with its content, and what its post failed
+// with, or what its validation found, if it did; and for those who may
+// delete it, the link to the form that does. While git manages it, it has
+// neither: only Detach.
+templ playbookPage(p page, v playbookView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04 wrap-anywhere">{ v.playbook.Name }</h1>
+				@gitSourceBadge(v.git)
+				<p class="text-muted">
+					The master validates the playbook as it's saved, and again before each run. Each run keeps its own copy of the playbook, so a change never changes their history.
+				</p>
+			</div>
+			if v.canRun || v.canReadRuns || v.jobs != nil && v.jobs.schedule != "" {
+				<div class="flex flex-wrap gap-px">
+					if v.canReadRuns {
+						<a href={ templ.SafeURL(v.playbook.project.runsOf(v.playbook.ID)) } class="btn btn-secondary">Runs</a>
+					}
+					@scheduleButton(v.jobs)
+					if v.canRun {
+						<a href={ templ.SafeURL(v.playbook.project.runPlaybookPath(v.playbook.ID)) } class="btn btn-primary">Run playbook</a>
+					}
+				</div>
+			}
+		</div>
+		if v.git != nil {
+			@gitSourceSection(*v.git, detachPlaybookNotAllowed)
+		}
+		@playbookDetails(v.playbook.apiPlaybook, v.description(), "") {
+			<dd class="text-body-compact-01">
+				@variableNames(v.playbook.VariablesReferenced)
+			</dd>
+			<dd class="helper">The variables that the content references. Its runs fail while neither the project nor the platform has them.</dd>
+		}
+		@playbookJobsSection(v.jobs)
+		@notesBox(v.notes)
+		if v.form != nil {
+			<section class="space-y-4">
+				<h2 class="text-heading-03">Edit playbook</h2>
+				@playbookFormNotices(*v.form)
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@playbookInputs(*v.form)
+					<div class="flex flex-wrap gap-px">
+						@validateButton(*v.form)
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</section>
+		} else {
+			<section class="space-y-4">
+				<h2 class="text-heading-03">Content</h2>
+				<div class="panel space-y-2 p-4">
+					<pre id="content" class="max-h-[40rem] overflow-auto font-mono text-code-02">{ "\n" + v.playbook.Content }</pre>
+					@copyButton("content", "content")
+				</div>
+			</section>
+		}
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete playbook</h2>
+				<p class="text-muted">{ deletePlaybookWarning }</p>
+				<a href={ templ.SafeURL(v.playbook.deletePath()) } class="btn btn-danger-ghost">Delete playbook</a>
+			</section>
+		}
+	}
+}
+
+// playbookDetails is what a playbook is: its description, unless it's "", as
+// for those who can change it, whose form has it; the variables that it
+// references, which are the children; its content's hash, with a button that
+// copies it; its version; which servers its runs target, unless it's ""; its
+// ID; and when it was created and last changed.
+templ playbookDetails(pb apiPlaybook, description, servers string) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		if description != "" {
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ description }</dd>
+			</div>
+		}
+		if servers != "" {
+			<div class="sm:col-span-2">
+				<dt class="label">Servers</dt>
+				<dd class="text-body-compact-01">{ servers }</dd>
+			</div>
+		}
+		<div class="sm:col-span-2">
+			<dt class="label">Variables</dt>
+			{ children... }
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">Content hash (SHA-256)</dt>
+			<dd id="content-hash" class="font-mono text-code-02 wrap-anywhere">{ pb.ContentHash }</dd>
+			<dd class="mt-2">
+				@copyButton("content-hash", "content hash")
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Version</dt>
+			<dd class="font-mono text-code-02">{ strconv.FormatInt(pb.Version, 10) }</dd>
+			<dd class="helper">1 at first, and 1 more on each change of the content.</dd>
+		</div>
+		<div>
+			<dt class="label">ID</dt>
+			<dd id="playbook-id" class="font-mono text-code-02 wrap-anywhere">{ pb.ID }</dd>
+			<dd class="mt-2">
+				@copyButton("playbook-id", "ID")
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(pb.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Updated (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(pb.UpdatedAt)
+			</dd>
+		</div>
+	</dl>
+}
+
+// deletePlaybookPage is the form that deletes a playbook, with what its
+// post failed with, if it did.
+templ deletePlaybookPage(p page, v deletePlaybookView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete playbook</h1>
+			<p class="max-w-2xl text-muted">{ deletePlaybookWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			@jobLinks(v.jobs)
+			<form method="post" action={ templ.SafeURL(v.playbook.deletePath()) } class="panel space-y-8 p-4">
+				@staticField("Playbook", v.playbook.Name, v.playbook.summary())
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.playbook.path()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete playbook</button>
+				</div>
+			</form>
+		</div>
+	}
+}

@@ -1,0 +1,149 @@
+# myLab
+
+myLab is one place to run your own servers and the applications on them. A team signs in and sees every project: its servers, what runs on them, and what needs attention. From the same place they set servers up, form clusters, deploy, read logs, open terminals and fix what's broken. Every action is recorded with who did it and when.
+
+It's self-hosted: on your own hardware, at a hosting provider, or both. Your data and your encryption key stay with you. It's free software, under the [GNU AGPL v3](LICENSE).
+
+## Why we built it
+
+We run our own servers, and the knowledge of how they ran was spread out. Some of it lived in scripts on someone's laptop, some in a wiki that had fallen behind, and the rest in chat history and in the heads of one or two people. Day to day, that worked. During an outage, it didn't:
+
+- an application was down until someone happened to notice it;
+- every look at a server meant writing and running another one-off script;
+- the logs of half the servers couldn't be read;
+- deployments waited forever, without saying why.
+
+We wanted one tool for the whole job, for a team without a platform team of its own. The big platforms assume one, and the server panels stop at a single machine. So myLab is built around a few ideas:
+
+- **One place:** servers, applications, people, permissions, history and knowledge, instead of a dozen tools and a wiki.
+- **Self-hosted:** it runs where you decide, and encrypts its secrets with a key that only you hold.
+- **Start simple, grow when it's worth it:** Docker Swarm first, Kubernetes beside it, project by project, including clusters that you already run.
+- **Accountable:** every change, and every refused attempt, has a name and a time in the audit log.
+- **Knowledge next to the infrastructure:** notes and your own docs, from git, sit beside the things they describe, so they don't drift into an old wiki.
+- **API first:** the web UI and the command line are clients of the same API, which scripts, CI and AI assistants can use too.
+
+## What it does
+
+- **Projects and access:** each project has its own servers, members and roles, and its own audit log. People get in by invitation, with an emailed sign-in link, MFA, and personal access tokens for automation.
+- **Servers:** register servers with their SSH keys, and run Ansible playbooks against them, by hand or on a schedule. Built-in playbooks install myLab's agent, form a Docker Swarm or a k3s cluster, and set up a PostgreSQL server.
+- **Deployments:** Compose stacks on Swarm, and resources, files of Kubernetes objects, on Kubernetes. Every change is a revision you can roll back to, and a git repository can drive them (GitOps).
+- **Live view:** each cluster's nodes and services, logs, terminals in running containers, and commands on servers, from the browser or the command line.
+- **Attention and alerts:** each project's inventory lists what's wrong, such as a server gone, a failed deployment or a full disk. Alerts reach each person the way they chose.
+- **Notes and docs:** notes tie knowledge to what it's about, with dates that raise alerts in time. Your company's docs, from git, are searchable in myLab.
+
+## How it works
+
+myLab is three programs:
+
+- **`mylab-master`**, the server. It holds all state in SQLite, serves the API, the web UI and the docs, and runs Ansible. It never talks to Docker.
+- **`mylab-worker`**, the agent on each managed server, or inside a Kubernetes cluster. It connects out to the master, reports the host's health, and runs the master's typed commands against the local Docker Engine or the cluster's API.
+- **`labctl`**, the command line, for Linux, macOS and Windows. It signs in with a device login, approved in the browser.
+
+The master runs as one container, behind Caddy, which gets its TLS certificate. Secrets are encrypted with keys that are wrapped by your key-encryption key (KEK), so a backup is useless without the KEK.
+
+## Running it
+
+### Try it on your machine
+
+The dev lab runs everything in containers: the master, three Debian "VMs" with Docker Engine that stand in for your servers, a mail catcher, a registry and a forge. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`. `make lab-up` builds and starts the lab, with the master on <http://localhost:8080>, and `make lab-seed-data` gives it users, projects, servers, workers, a swarm and a stack:
+
+```sh
+git clone https://github.com/analitika-tech/myLab.git && cd myLab
+make lab-up
+make lab-seed-data
+```
+
+Sign in at <http://localhost:8080> as `admin@lab.test`, with the password `correct horse battery staple`. Emails go to Mailpit, on <http://localhost:8025>. `make lab-stop` stops the lab and keeps its state, and `make lab-down` deletes it. [`dev/README.md`](dev/README.md) has the rest.
+
+### Install it on a server
+
+You need a Linux server with Docker Engine and Compose, a domain whose DNS points at it, ports 80 and 443 open, and an SMTP account for the emails. `deploy/` is the whole deployment, and `/opt/mylab` its directory. Paste each block on its own: a command that may ask you something, such as `sudo` or the password, ends its block, so that it never takes the next lines as your answer.
+
+```sh
+git clone --depth 1 --branch <release> https://github.com/analitika-tech/myLab.git /tmp/mylab
+sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
+```
+
+The secrets go in the deployment's `secrets/`, where Compose reads them: a new key-encryption key (KEK), then the SMTP password, which the second block asks for without showing what you type:
+
+```sh
+cd /opt/mylab
+mkdir -m 0700 secrets && (umask 077 && openssl rand -base64 32 >secrets/mylab_kek)
+```
+
+```sh
+(umask 077; trap 'stty echo; echo' EXIT; trap 'exit 130' INT; stty -echo; printf 'SMTP password: '; IFS= read -r password && printf '%s\n' "$password" >secrets/smtp_password)
+```
+
+Give them to uid 10001, the master's, and check them: `ls -l` shows both as `-rw-------`, owned by `10001 10001`.
+
+```sh
+sudo chown 10001:10001 secrets/* && ls -l secrets/
+```
+
+Fill in `.env`, with the version, the domain and the mail server, in your editor, or nano when `EDITOR` names none, and start it:
+
+```sh
+cp .env.example .env && ${EDITOR:-nano} .env
+```
+
+```sh
+docker compose up -d
+```
+
+Then take the setup token from `docker compose logs master`, open `https://<your domain>/setup`, and create the first admin. Keep a copy of `secrets/mylab_kek` somewhere safe: without it, the secrets in the database and in its backups are lost. It's uid 10001's, so reading it takes `sudo`:
+
+```sh
+sudo cat secrets/mylab_kek
+```
+
+The public images come with the first public release. Until then, build the image on the server, with `make image` in `/tmp/mylab`, and set `MYLAB_IMAGE=mylab-platform` and `MYLAB_VERSION=dev` in `.env`.
+
+[Install the master](docs/site/operations/install.md), in the served docs, goes through it step by step. The pages after it cover upgrades, backups, keys and troubleshooting.
+
+### Use it
+
+Every master serves `labctl` for each platform, and its own docs. Its **Command line** page gives the command for your machine, such as, on Linux:
+
+```sh
+curl -fsSo labctl https://<your domain>/api/v1/cli/downloads/linux/amd64 && sudo install -m 0755 labctl /usr/local/bin/ && rm labctl
+```
+
+Then sign in, which you approve in the browser, and create a project:
+
+```sh
+labctl login https://<your domain>
+labctl project create web
+```
+
+From there, [Concepts](docs/site/getting-started/concepts.md) explains projects, servers, clusters and stacks, and the guides take you from new servers to a deployed stack.
+
+### Build it from source
+
+You need Go, which fetches the toolchain that `go.mod` pins, and GNU Make. `make build` builds `bin/mylab-master`, `bin/mylab-worker` and `bin/labctl`, `make image` the platform image, `mylab-platform:dev`, and `make check` runs the checks of what your branch changes:
+
+```sh
+make build
+make image
+make check
+```
+
+`make` lists every target.
+
+## Status
+
+myLab is young and moving fast. Releases so far are release candidates, while we work toward 1.0, which will promise compatibility within 1.x for the API, the worker protocol and `labctl`. We use it for our own infrastructure: Swarm and Kubernetes clusters, a database server, and the runners that build myLab itself.
+
+## Documentation
+
+- **The served docs,** which every master serves at `/docs`, and `labctl docs` in the terminal, are in [`docs/site/`](docs/site/index.md).
+- **The design** and the rules the code follows: [`docs/DESIGN.md`](docs/DESIGN.md). The web UI's design system: [`docs/GUIDE.md`](docs/GUIDE.md).
+- **The API:** [`api/openapi.json`](api/openapi.json), and `/api/v1/docs` on a master in development.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). The issues are on the maintainers' Forgejo: an issue number in a commit message, such as `Closes #233`, is that forge's.
+
+## Licence
+
+myLab is free software, under the [GNU Affero General Public License, version 3](LICENSE). Copyright © 2026 the myLab authors. [`NOTICE`](NOTICE) lists the Go modules that its binaries link, with their licences, and [`packaging/THIRD-PARTY.md`](packaging/THIRD-PARTY.md) what its images carry beside them. [Licences](docs/site/reference/licences.md), in the served docs, says what the licence lets you do, and asks of you.

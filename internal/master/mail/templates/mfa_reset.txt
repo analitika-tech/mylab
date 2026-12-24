@@ -1,0 +1,9 @@
+Subject: Your myLab account's MFA was reset
+
+{{.ResetBy}} reset the multi-factor authentication of your myLab account, at {{.ResetAt}}. Your authenticator app and your recovery codes no longer work for it, and you sign in without a code.
+
+Add your authenticator app again on your account page:
+
+{{.FrontendURL}}/account
+
+If you didn't ask for this, tell your myLab admin.

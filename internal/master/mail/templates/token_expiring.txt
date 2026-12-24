@@ -1,0 +1,9 @@
+Subject: Your myLab token {{.Name}} expires soon
+
+Your personal access token {{.Name}} expires at {{.ExpiresAt}}. From then on, the scripts and CI jobs that use it get 401 token_expired.
+
+To keep them working, create a new token on your account page, or with labctl token create, and replace the old one where it's used:
+
+{{.FrontendURL}}/account
+
+A token can't be extended. If you no longer need this one, there's nothing to do: it stops working by itself.

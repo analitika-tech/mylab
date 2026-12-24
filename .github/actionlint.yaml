@@ -1,0 +1,6 @@
+# actionlint's configuration (make actionlint).
+self-hosted-runner:
+  # The organization's self-hosted runners on c1 (CONTRIBUTING.md, CI),
+  # beside the labels that GitHub gives every self-hosted runner.
+  labels:
+    - c1

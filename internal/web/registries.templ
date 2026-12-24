@@ -1,0 +1,235 @@
+package web
+
+// registryListPage is the list of the project's registries, in a table,
+// with Add registry for those who may add one. An http:// registry says
+// that it's insecure.
+templ registryListPage(p page, v registryListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Registries</h1>
+				<p class="text-muted">
+					The container registries that the project's deploys sign in to, to pull images. The master keeps their passwords encrypted, and no page shows one.
+				</p>
+			</div>
+			if v.canAdd {
+				<a href={ templ.SafeURL(v.project.newRegistryPath()) } class="btn btn-primary">Add registry</a>
+			}
+		</div>
+		if len(v.registries) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col" class="min-w-48">URL</th>
+							<th scope="col">Username</th>
+							<th scope="col">Connection</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, g := range v.registries {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.registryPath(g.ID)) } class="link">{ g.Name }</a>
+								</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ g.URL }</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ g.Username }</td>
+								<td class="whitespace-nowrap">
+									@connectionLabel(g.Insecure)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// connectionLabel shows how a registry's credentials go over the network:
+// Insecure, over http://, or else Encrypted.
+templ connectionLabel(insecure bool) {
+	if insecure {
+		@statusLabel(statusWarning, "Insecure")
+	} else {
+		@statusLabel(statusSuccess, "Encrypted")
+	}
+}
+
+// newRegistryPage is the form that adds a registry, with how the test of
+// its credentials went, or what its post failed with, if it did. Its two
+// buttons post it: Test credentials, the first, which Enter presses too,
+// posts test, and saves nothing; Add registry adds the registry. The set
+// wraps where the form is too narrow for both, as on a phone.
+templ newRegistryPage(p page, v newRegistryView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Add registry</h1>
+			<p class="max-w-2xl text-muted">
+				Test credentials signs in to the registry with them, and saves nothing. Add registry saves the registry, without a test.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.form.notice != nil {
+				@alertNotice(*v.form.notice)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@registryInputs(v.form)
+					<div class="flex flex-wrap gap-px">
+						<button type="submit" name="test" class="btn btn-secondary" data-busy="Testing…">Test credentials</button>
+						<button type="submit" class="btn btn-primary" data-busy="Adding…">Add registry</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// registryInputs are the fields of a registry's form. Its password is
+// always empty: no page shows one.
+templ registryInputs(f registryForm) {
+	@textField(f.name)
+	@textArea(f.description)
+	@textField(f.url)
+	@textField(f.username)
+	@textField(f.password)
+}
+
+// registryPage is a registry's page: Test registry; what the post of Test
+// registry failed with, if it did; what the registry is, without its
+// password; for those who may change it, its form, with what its post
+// failed with, if it did; and for those who may delete it, the link to the
+// form that does.
+templ registryPage(p page, v registryView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04 wrap-anywhere">{ v.registry.Name }</h1>
+				<p class="text-muted">
+					The project's deploys sign in to the registry with its credentials. Test registry signs in with them now, to check that the registry still accepts them.
+				</p>
+			</div>
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.registry.testPath()) }>
+					<button type="submit" class="btn btn-primary" data-busy="Testing…">Test registry</button>
+				</form>
+			}
+		</div>
+		if v.failed != nil {
+			<div class="max-w-2xl">
+				@alertNotice(*v.failed)
+			</div>
+		}
+		@registryDetails(v)
+		@notesBox(v.notes)
+		if v.form != nil {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Edit registry</h2>
+				<p class="text-muted">Saving doesn't test the registry: Test registry does, once it's saved.</p>
+				if v.form.notice != nil {
+					@alertNotice(*v.form.notice)
+				}
+				@busyForm() {
+					<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+						@registryInputs(*v.form)
+						<div class="flex gap-px">
+							<button type="submit" class="btn btn-primary" data-busy="Saving…">Save</button>
+						</div>
+					</form>
+				}
+			</section>
+		}
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete registry</h2>
+				<p class="text-muted">{ deleteRegistryWarning }</p>
+				<a href={ templ.SafeURL(v.registry.deletePath()) } class="btn btn-danger-ghost">Delete registry</a>
+			</section>
+		}
+	}
+}
+
+// registryDetails is what a registry is: its description, for those who
+// can't change it, whose form has it; its URL, its host, and how its
+// credentials go over the network; its username, and whether it has a
+// password, which no page shows; its ID; and when it was created and last
+// changed.
+templ registryDetails(v registryView) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		if v.form == nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.registry.Description) }</dd>
+			</div>
+		}
+		<div class="sm:col-span-2">
+			<dt class="label">URL</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.registry.URL }</dd>
+		</div>
+		<div>
+			<dt class="label">Host</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.registry.Host }</dd>
+		</div>
+		<div>
+			<dt class="label">Connection</dt>
+			<dd class="text-body-compact-01">
+				@connectionLabel(v.registry.Insecure)
+			</dd>
+			<dd class="helper">{ v.registry.connectionHint() }</dd>
+		</div>
+		<div>
+			<dt class="label">Username</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.registry.Username }</dd>
+		</div>
+		<div>
+			<dt class="label">Password</dt>
+			<dd class="text-body-compact-01">{ passwordState(v.registry.HasPassword) }</dd>
+			<dd class="helper">The master keeps it encrypted, and no page shows it.</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">ID</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.registry.ID }</dd>
+		</div>
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.registry.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Updated (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.registry.UpdatedAt)
+			</dd>
+		</div>
+	</dl>
+}
+
+// deleteRegistryPage is the form that deletes a registry, with what its
+// post failed with, if it did.
+templ deleteRegistryPage(p page, v deleteRegistryView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete registry</h1>
+			<p class="max-w-2xl text-muted">{ deleteRegistryWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.registry.deletePath()) } class="panel space-y-8 p-4">
+					@staticField("Registry", v.registry.Name, v.registry.summary())
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.registry.path()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost" data-busy="Deleting…">Delete registry</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

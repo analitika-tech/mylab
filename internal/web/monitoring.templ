@@ -1,0 +1,315 @@
+package web
+
+import "strconv"
+
+// clusterIntro says what the cluster's pages are: live views.
+const clusterIntro = "The project's Swarm, live: each view is what a manager's worker answers now, never what it answered before."
+
+// observedLine says when, and by which server's worker, a view was
+// observed.
+templ observedLine(o observedView) {
+	<p class="helper">
+		{ "Observed " }
+		@relativeTime(o.at)
+		{ " by " + o.server + "'s worker." }
+	</p>
+}
+
+// truncatedNote says that the cluster's answer left items out, if it did.
+templ truncatedNote(truncated bool) {
+	if truncated {
+		<p class="helper">The answer reached its size limit: some items are left out.</p>
+	}
+}
+
+// healthLabel shows a stack's or a service's health, with its icon.
+templ healthLabel(health string) {
+	{{ st, label := healthOf(health) }}
+	@statusLabel(st, label)
+}
+
+// serviceDrawerAside is a service's drawer, over the Cluster page: its
+// name, with links to its logs and its terminal, for those who may open
+// them, a link that closes it, back to the Cluster page, and its region,
+// which refreshes itself.
+templ serviceDrawerAside(d serviceDrawer) {
+	<aside id={ serviceDrawerID } aria-labelledby="service-title" class="fixed inset-0 z-20 my-0 overflow-y-auto border-line bg-surface p-6 sm:top-12 sm:left-auto sm:w-xl sm:border-l">
+		<div class="space-y-6">
+			<div class="flex items-start justify-between gap-4">
+				<div class="min-w-0 space-y-1">
+					<p class="label">Service</p>
+					<h2 id="service-title" class="font-mono text-heading-03 wrap-anywhere">{ d.name() }</h2>
+					if d.canLogs || d.canSession || d.canRefresh || d.canRestart {
+						<p class="flex flex-wrap gap-x-4">
+							if d.canLogs {
+								<a href={ templ.SafeURL(d.project.logsPath(d.id)) } class="link">Logs</a>
+							}
+							if d.canSession {
+								<a href={ templ.SafeURL(d.project.serviceTerminalPath(d.id)) } class="link">Terminal</a>
+							}
+							if d.canRefresh {
+								<a href={ templ.SafeURL(d.project.refreshPath(d.id)) } class="link">Pull latest image</a>
+							}
+							if d.canRestart {
+								<a href={ templ.SafeURL(d.project.restartPath(d.id)) } class="link">Restart</a>
+							}
+						</p>
+					}
+				</div>
+				<a href={ templ.SafeURL(d.closePath()) } class="btn btn-ghost shrink-0">
+					@icon(iconClose, "size-4")
+					<span class="sr-only">Close the service's drawer</span>
+				</a>
+			</div>
+			if d.alerts != nil {
+				@targetAlertsSection(*d.alerts)
+			}
+			@servicePanel(d)
+			if d.webhook != nil {
+				@serviceWebhook(d, *d.webhook)
+			}
+		</div>
+	</aside>
+}
+
+// servicePanel is a service's drawer's region, which gets itself again
+// every serviceRefresh: the service's health, replicas, update, mode,
+// image and stack, what its spec says, and its tasks, current or with the
+// finished ones, each running one with a link to its terminal, for those
+// who may open one; or why the cluster couldn't answer.
+templ servicePanel(d serviceDrawer) {
+	<div id={ servicePanelID } hx-get={ d.panelPath() } hx-trigger={ d.trigger() } hx-swap="outerHTML" class="space-y-6">
+		if d.down != nil {
+			@alertNotice(*d.down)
+		} else {
+			<dl class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<dt class="label">Health</dt>
+					<dd class="text-body-compact-01">
+						@healthLabel(d.detail.Health)
+					</dd>
+				</div>
+				<div>
+					<dt class="label">Replicas</dt>
+					<dd class="text-body-compact-01">{ d.detail.replicasText() }</dd>
+				</div>
+				<div class="sm:col-span-2">
+					<dt class="label">Update</dt>
+					if d.detail.Update != nil {
+						<dd class="text-body-compact-01">
+							{{ st, label := updateOf(*d.detail.Update) }}
+							@statusLabel(st, label)
+						</dd>
+						if d.detail.Update.Message != "" {
+							<dd class="helper wrap-anywhere">{ d.detail.Update.Message }</dd>
+						}
+					} else {
+						<dd class="text-body-compact-01">Never updated</dd>
+					}
+				</div>
+				<div>
+					<dt class="label">Mode</dt>
+					<dd class="text-body-compact-01">{ d.detail.modeLabel() }</dd>
+				</div>
+				<div>
+					<dt class="label">Stack</dt>
+					<dd class="font-mono text-code-02">
+						if d.detail.stackName() != "" {
+							<a href={ templ.SafeURL(d.project.stackAnchorPath(d.detail.stackName())) } class="link">{ d.detail.stackName() }</a>
+						} else {
+							—
+						}
+					</dd>
+				</div>
+				<div class="sm:col-span-2">
+					<dt class="label">Image</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">{ d.detail.Image }</dd>
+					@imageDigest("service-image-digest", d.detail.ImageDigest)
+				</div>
+				if d.showsPrevious() {
+					<div class="sm:col-span-2">
+						<dt class="label">Previous image</dt>
+						<dd class="font-mono text-code-02 wrap-anywhere">{ *d.detail.PreviousImage }</dd>
+						@imageDigest("service-previous-digest", d.detail.PreviousImageDigest)
+						<dd class="helper">What a rollback returns to.</dd>
+					</div>
+				}
+				if len(d.detail.Ports) > 0 {
+					<div class="sm:col-span-2">
+						<dt class="label">Ports</dt>
+						for _, port := range d.detail.Ports {
+							<dd class="font-mono text-code-02">{ port.text() }</dd>
+						}
+					</div>
+				}
+				@specList("Networks", d.detail.Networks)
+				if len(d.detail.Configs) > 0 {
+					<div class="sm:col-span-2">
+						<dt class="label">Configs</dt>
+						for _, f := range d.detail.Configs {
+							<dd class="font-mono text-code-02 wrap-anywhere">{ f.Name + " → " + f.Target }</dd>
+						}
+					</div>
+				}
+				if len(d.detail.Secrets) > 0 {
+					<div class="sm:col-span-2">
+						<dt class="label">Secrets</dt>
+						for _, f := range d.detail.Secrets {
+							<dd class="font-mono text-code-02 wrap-anywhere">{ f.Name + " → " + f.Target }</dd>
+						}
+					</div>
+				}
+				if len(d.detail.Mounts) > 0 {
+					<div class="sm:col-span-2">
+						<dt class="label">Mounts</dt>
+						for _, m := range d.detail.Mounts {
+							<dd class="font-mono text-code-02 wrap-anywhere">{ m.text() }</dd>
+						}
+					</div>
+				}
+				@specList("Environment", d.detail.EnvNames)
+				@specCommand("Command", d.detail.Command)
+				@specCommand("Arguments", d.detail.Args)
+				@specLines("Constraints", d.detail.Constraints)
+			</dl>
+			<section aria-labelledby="service-tasks" class="space-y-4">
+				<div class="flex flex-wrap items-center justify-between gap-4">
+					<h3 id="service-tasks" class="text-heading-compact-01">Tasks</h3>
+					@linkSwitch("Which tasks", d.historyLinks())
+				</div>
+				if len(d.tasks.Items) == 0 {
+					<p class="text-muted">The service has no tasks.</p>
+				} else {
+					<div class="panel overflow-x-auto">
+						<table class="table">
+							<thead>
+								<tr>
+									<th scope="col">Task</th>
+									<th scope="col">State</th>
+									<th scope="col">Image</th>
+									<th scope="col">Node</th>
+									<th scope="col">Since</th>
+									<th scope="col" class="min-w-48">Message</th>
+									if d.canSession {
+										<th scope="col"><span class="sr-only">Actions</span></th>
+									}
+								</tr>
+							</thead>
+							<tbody>
+								for _, t := range d.tasks.Items {
+									<tr>
+										<td class="font-mono text-code-02 whitespace-nowrap">
+											{ d.detail.taskName(t) }
+											<span class="block helper" title={ t.idTitle() }>{ shortID(t.ID) }</span>
+										</td>
+										<td class="whitespace-nowrap">
+											{{ st, label := taskStateOf(t.State) }}
+											@statusLabel(st, label)
+											if t.DesiredState != "" && t.DesiredState != t.State {
+												<span class="block helper">{ "Desired: " + t.DesiredState }</span>
+											}
+										</td>
+										<td class="whitespace-nowrap">
+											if t.ImageDigest != nil {
+												<span class="font-mono text-code-02" title={ *t.ImageDigest }>{ shortDigest(*t.ImageDigest) }</span>
+											} else {
+												<span class="text-muted">Not pinned</span>
+											}
+											if d.oldImage(t) {
+												<span class="tag">Old image</span>
+											}
+										</td>
+										<td class="font-mono text-code-02 whitespace-nowrap">{ t.NodeHostname }</td>
+										<td class="whitespace-nowrap">
+											@relativeTime(t.UpdatedAt)
+										</td>
+										<td class="wrap-anywhere">
+											if t.Error != "" {
+												<span class="text-danger">{ t.Error }</span>
+											} else {
+												{ t.Message }
+											}
+										</td>
+										if d.canSession {
+											<td class="py-0 text-right whitespace-nowrap">
+												if t.State == "running" && t.DesiredState == "running" {
+													<a href={ templ.SafeURL(d.project.taskTerminalPath(t.ID, d.id)) } class="btn btn-sm btn-ghost">
+														Terminal<span class="sr-only">{ " in " + d.detail.taskName(t) }</span>
+													</a>
+												}
+											</td>
+										}
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+					@truncatedNote(d.tasks.Truncated)
+				}
+			</section>
+			<p class="helper">
+				{ "Observed " }
+				@relativeTime(d.detail.ObservedAt)
+				{ " by " + d.detail.Source.ServerName + "'s worker. Refreshes every " + strconv.Itoa(int(serviceRefresh.Seconds())) + " seconds." }
+			</p>
+		}
+	</div>
+}
+
+// imageDigest is an image's digest, after the image (MON-04): shortened to
+// sha256: and 12 hex characters, with the full digest in its title, and a
+// copy button that copies it, to compare with the registry or to docker
+// pull <image>@<digest>; or Not pinned. The element with the id holds the
+// full digest, which the button copies; the page loads its script.
+templ imageDigest(id string, digest *string) {
+	if digest == nil {
+		<dd class="text-body-compact-01 text-muted">Not pinned</dd>
+	} else {
+		<dd class="flex flex-wrap items-center gap-x-2">
+			<span class="font-mono text-code-02" title={ *digest }>{ shortDigest(*digest) }</span>
+			<span id={ id } hidden>{ *digest }</span>
+			@copyButtonElement(id, "digest")
+		</dd>
+	}
+}
+
+// specList is a part of a service's spec that's a list of names, such as
+// its networks, each a tag in code, which wraps when it's too long for
+// the drawer, unless it's empty.
+templ specList(label string, items []string) {
+	if len(items) > 0 {
+		<div class="sm:col-span-2">
+			<dt class="label">{ label }</dt>
+			<dd class="flex flex-wrap gap-1 font-mono text-code-02">
+				for _, item := range items {
+					<span class="tag h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere">{ item }</span>
+				}
+			</dd>
+		</div>
+	}
+}
+
+// specCommand is a service's command or its arguments, as one shell
+// command line, which wraps anywhere, unless it's empty.
+templ specCommand(label string, args []string) {
+	if len(args) > 0 {
+		<div class="sm:col-span-2">
+			<dt class="label">{ label }</dt>
+			<dd class="font-mono text-code-02 whitespace-pre-wrap wrap-anywhere">{ shellJoin(args) }</dd>
+		</div>
+	}
+}
+
+// specLines is a part of a service's spec that's a list of expressions,
+// such as its constraints, each a line of code, which wraps anywhere,
+// unless it's empty.
+templ specLines(label string, items []string) {
+	if len(items) > 0 {
+		<div class="sm:col-span-2">
+			<dt class="label">{ label }</dt>
+			for _, item := range items {
+				<dd class="font-mono text-code-02 wrap-anywhere">{ item }</dd>
+			}
+		</div>
+	}
+}

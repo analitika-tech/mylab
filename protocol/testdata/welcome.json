@@ -1,0 +1,1 @@
+{"protocol_version":1,"master_version":"1.4.0","worker_id":"019ae182-3c00-7a1b-8c2d-000000000001","server_id":"019ae182-3c00-7a1b-8c2d-000000000002","project_id":"019ae182-3c00-7a1b-8c2d-000000000003","telemetry_interval_ms":5000,"limits":{"max_concurrent_requests":64,"max_message_bytes":1048576,"max_stream_payload_bytes":65536,"initial_credits":16}}

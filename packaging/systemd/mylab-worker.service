@@ -1,0 +1,43 @@
+# The myLab worker (DESIGN §6.8). worker-install (WRK-06) installs it, with
+# the binary at /usr/local/bin/mylab-worker and the static system user
+# mylab-worker: a stable owner of the state directory, which a
+# DynamicUser= wouldn't be. It needs no container runtime (WRK-08): the
+# cluster's built-in playbook gives the user access to the runtime, which
+# a restart gives the worker, and the worker picks the runtime up itself.
+[Unit]
+Description=myLab worker
+Documentation=https://github.com/analitika-tech/myLab/blob/main/docs/DESIGN.md#68-worker-host
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/mylab-worker run
+
+# Identity and state: state.json, the worker's credential, in
+# /var/lib/mylab-worker, which systemd passes as $STATE_DIRECTORY.
+User=mylab-worker
+StateDirectory=mylab-worker
+StateDirectoryMode=0700
+
+# Restart, except after exit code 3: the master revoked the worker, which
+# only worker-install's new registration fixes.
+Restart=always
+RestartSec=5s
+RestartPreventExitStatus=3
+
+# Hardening.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

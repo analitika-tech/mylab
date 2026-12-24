@@ -1,0 +1,246 @@
+package web
+
+import "strconv"
+
+// vitalsPanel shows a host's vitals (docs/GUIDE.md): when its worker last
+// reported, and whether that's stale, or why there's no report; the CPU's
+// use, as text, with the load averages and the cores beside it, over the
+// CPU chart; the memory, swap and storage bars; and the host's uptime,
+// network traffic and containers. A field whose collector failed shows
+// Unavailable, with why. A panel that polls, htmx gets fresh every
+// interval, in place: the CPU chart stays (hx-preserve), with its points,
+// and gets the new report's from a cpu-point (static/cpu-chart.js). The
+// host's network interfaces (WRK-07) close it, as the Cluster page's node
+// cards list them, each address with a copy button.
+templ vitalsPanel(v vitalsView) {
+	<script type="module" src={ staticPath("cpu-chart.js") }></script>
+	<script type="module" src={ staticPath("copy-button.js") }></script>
+	@vitalsRegion(v)
+}
+
+// vitalsRegion is the vitals panel without its script: what a poll gets,
+// and swaps in place of the panel, so the page keeps one script element.
+templ vitalsRegion(v vitalsView) {
+	<div
+		id={ v.id }
+		class="panel space-y-6 p-4"
+		if v.poll != "" {
+			hx-get={ v.poll }
+			hx-trigger={ v.trigger() }
+			hx-swap="outerHTML"
+		}
+	>
+		@vitalsReported(v)
+		<div class="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+			<div class="min-w-0 space-y-2">
+				<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+					if p := v.cpuPercent(); p != "" {
+						<p class="text-heading-compact-01">{ "CPU " + p }</p>
+					} else {
+						<div class="flex flex-wrap items-center gap-x-4">
+							<p class="text-heading-compact-01">CPU</p>
+							@statusLabel(statusWarning, "Unavailable")
+						</div>
+					}
+					if v.report != nil && v.report.CPU != nil {
+						<dl class="flex flex-wrap gap-x-4 text-label-01">
+							for _, f := range v.cpuDetails() {
+								<div class="flex gap-x-1">
+									<dt class="text-muted">{ f.label }</dt>
+									<dd class="font-mono">{ f.value }</dd>
+								</div>
+							}
+						</dl>
+					}
+				</div>
+				if v.report != nil && v.report.CPU == nil {
+					<p class="helper wrap-anywhere">{ v.failed(collectorCPU) }</p>
+				}
+				@cpuChart(v.chartID(), v.intervalSeconds())
+				for _, pt := range v.points() {
+					<cpu-point
+						hidden
+						for={ v.chartID() }
+						if pt.key != "" {
+							data-key={ pt.key }
+						}
+						data-age-ms={ strconv.FormatInt(pt.ageMS, 10) }
+						if pt.percent != nil {
+							data-percent={ strconv.FormatFloat(*pt.percent, 'f', -1, 64) }
+						}
+					></cpu-point>
+				}
+			</div>
+			if v.report != nil {
+				<div class="min-w-0 space-y-4">
+					<div class="space-y-2">
+						for _, u := range v.memoryBars() {
+							@usageBar(u)
+						}
+					</div>
+					for _, u := range v.storageBars() {
+						@usageBar(u)
+					}
+					if len(v.report.MissingVolumes) > 0 {
+						@missingVolumes(v.report.MissingVolumes)
+					}
+				</div>
+			}
+		</div>
+		if v.report != nil {
+			<dl class="grid gap-4 sm:grid-cols-3">
+				for _, f := range v.facts() {
+					<div class="min-w-0">
+						<dt class="label">{ f.label }</dt>
+						if f.unavailable != "" {
+							<dd class="text-body-compact-01">
+								@statusLabel(statusWarning, "Unavailable")
+							</dd>
+							<dd class="helper wrap-anywhere">{ f.unavailable }</dd>
+						} else {
+							<dd class="text-body-compact-01">{ f.value }</dd>
+						}
+					</div>
+				}
+			</dl>
+			if v.report.Interfaces != nil {
+				{{ host, others := splitInterfaces(v.report.Interfaces) }}
+				<div class="space-y-2">
+					<p class="label">Network interfaces</p>
+					@interfaceList(v.id, host, others)
+					if v.report.InterfacesOmitted != nil && *v.report.InterfacesOmitted > 0 {
+						<p class="helper">{ plural(*v.report.InterfacesOmitted, "more interface was", "more interfaces were") + " left out of the report." }</p>
+					}
+				</div>
+			} else if why := v.failed(collectorInterfaces); v.hasError(collectorInterfaces) {
+				@vitalsUnavailable("Network interfaces", why, false)
+			}
+		}
+	</div>
+}
+
+// vitalsReported says when the worker reported the panel's vitals, as a
+// relative time, and marks them stale once they're older than two
+// intervals; while there's no report, it says why.
+templ vitalsReported(v vitalsView) {
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-compact-01">
+		if v.report == nil {
+			@statusLabel(statusWarning, "Unavailable")
+			<span class="text-muted">{ v.reason }</span>
+		} else {
+			<span class="text-muted">
+				{ "Reported " }
+				@relativeTime(v.report.ReceivedAt)
+			</span>
+			if v.stale() {
+				@statusLabel(statusWarning, "Stale")
+				<span class="text-muted">{ v.staleText() }</span>
+			}
+		}
+	</div>
+}
+
+// vitalsUnavailable shows a bar of the vitals whose field has no value:
+// its label, Unavailable, and why. A mono label is a path.
+templ vitalsUnavailable(label, reason string, mono bool) {
+	<div>
+		<div class="flex flex-wrap items-center justify-between gap-x-4 text-body-compact-01">
+			if mono {
+				<span class="font-mono text-code-02 wrap-anywhere">{ label }</span>
+			} else {
+				<span>{ label }</span>
+			}
+			@statusLabel(statusWarning, "Unavailable")
+		</div>
+		<p class="helper wrap-anywhere">{ reason }</p>
+	</div>
+}
+
+// missingVolumes lists the stacks' bind volumes whose directory is
+// missing on the host (#204), as the alert volume_missing does.
+templ missingVolumes(vols []apiMissingVolume) {
+	<div class="space-y-2">
+		<div class="flex flex-wrap items-center justify-between gap-x-4 text-body-compact-01">
+			<span>Missing volumes</span>
+			@statusLabel(statusFailed, "Missing")
+		</div>
+		<ul class="space-y-1 text-body-compact-01">
+			for _, mv := range vols {
+				<li class="wrap-anywhere">
+					<span class="font-mono text-code-02">{ mv.Name }</span>
+					{ " of the stack " + mv.Stack + ": " }
+					<span class="font-mono text-code-02">{ mv.Device }</span>
+					{ " doesn't exist" }
+				</li>
+			}
+		</ul>
+	</div>
+}
+
+// usageBar is a usage bar (docs/GUIDE.md): its label and its text, "3.1 GiB
+// of 8 GiB (39 %)", always visible, over a progress bar that's filled as
+// far, in accent, warning's color from 80 %, and danger's from 90 %, which
+// a status says in words too. A bar whose field is null shows
+// Unavailable, with why, instead.
+templ usageBar(u usage) {
+	if u.unavailable != "" {
+		@vitalsUnavailable(u.label, u.unavailable, u.path)
+	} else {
+		<div>
+			<div class="mb-1 flex flex-wrap items-center justify-between gap-x-4 text-body-compact-01">
+				<span
+					id={ u.labelID() }
+					if u.path {
+						class="font-mono text-code-02 wrap-anywhere"
+					}
+				>{ u.label }</span>
+				<span class="flex flex-wrap items-center gap-x-2">
+					if s := u.level(); s != nil {
+						@statusLabel(*s, u.levelLabel())
+					}
+					<span>{ u.text() }</span>
+				</span>
+			</div>
+			<div
+				role="progressbar"
+				aria-labelledby={ u.labelID() }
+				aria-valuenow={ strconv.Itoa(u.percent()) }
+				aria-valuemin="0"
+				aria-valuemax="100"
+				aria-valuetext={ u.valueText() }
+			>
+				<svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" class={ "block w-full", templ.KV("h-1", u.thin), templ.KV("h-2", !u.thin) }>
+					<rect width="100" height="1" class="fill-line"></rect>
+					<rect width={ strconv.Itoa(u.percent()) } height="1" class={ u.fillClass() }></rect>
+				</svg>
+			</div>
+			if u.detail != "" {
+				<p class="helper mt-1 wrap-anywhere">{ u.detail }</p>
+			}
+		</div>
+	}
+}
+
+// cpuChart is the CPU chart (static/cpu-chart.js), with the ID id: the CPU's
+// use over the last five minutes on a fixed 0 to 100 % axis, which the
+// script draws in its SVG from the points that cpu-point elements give it.
+// Reports come every interval seconds, so a longer wait between two points
+// breaks the line. It's decorative, since the panel says the CPU's use in
+// words, and htmx keeps it across swaps (hx-preserve), with its points.
+templ cpuChart(id, interval string) {
+	<cpu-chart id={ id } hx-preserve="true" interval={ interval } aria-hidden="true" class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 text-label-01 text-muted">
+		<svg viewBox="0 0 300 100" preserveAspectRatio="none" class="block h-24 w-full border-b border-line-strong bg-field">
+			<path d="M0 25H300M0 50H300M0 75H300" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke" class="text-line"></path>
+			<path data-area d="" fill="currentColor" fill-opacity="0.15" class="text-accent"></path>
+			<path data-line d="" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" class="text-accent"></path>
+		</svg>
+		<div class="flex flex-col justify-between">
+			<span>100 %</span>
+			<span>0 %</span>
+		</div>
+		<div class="flex justify-between">
+			<span>5 min ago</span>
+			<span>Now</span>
+		</div>
+	</cpu-chart>
+}

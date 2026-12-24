@@ -1,0 +1,1 @@
+{"namespace":"web","pod":"api-7d9-a","container":"app","command":["sh"],"tty":true,"size":{"cols":120,"rows":40}}

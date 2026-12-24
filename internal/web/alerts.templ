@@ -1,0 +1,560 @@
+package web
+
+import "strings"
+
+// alertsPage is the alerts page (UI-40), at /alerts since UI-45: the live
+// table of the viewer's alerts, under its filters, which save as the
+// viewer's own view. The table
+// loads again, alone, whenever an alert that the filters select changes,
+// or the viewer's silences do; live-status says while the stream
+// reconnects.
+templ alertsPage(p page, v alertsView) {
+	@layout(p) {
+		<script type="module" src={ staticPath("live-status.js") }></script>
+		<div class="space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<h1 class="text-heading-04">Alerts</h1>
+				<a href={ templ.SafeURL(settingsAlerts) } class="btn btn-sm btn-ghost">Silences and notifications</a>
+			</div>
+			<p class="max-w-2xl text-muted">
+				if v.isAdmin {
+					What needs attention in every project, firing first, then what resolved in the last day.
+				} else {
+					What needs attention in the projects that you may see, firing first, then what resolved in the last day.
+				}
+				{ " Silences and filters are yours alone: they change nothing for anyone else." }
+			</p>
+		</div>
+		@alertsFilters(v)
+		@liveRegion(v.stream(), "", v.table(), alertsTableID) {
+			<div hidden hx-trigger={ "sse:" + alertsChanged + " delay:500ms" } hx-get={ v.table() } hx-target={ "#" + alertsTableID } hx-swap="outerHTML"></div>
+			<live-status class="block min-h-5 text-label-01 text-muted" aria-live="polite"></live-status>
+			@alertsTable(v)
+		}
+	}
+}
+
+// alertsFilters is the table's filters: a form that saves them as the
+// viewer's view, in a disclosure that's open while one is set.
+templ alertsFilters(v alertsView) {
+	<details class="filters panel" open?={ v.filter.set() }>
+		<summary>
+			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 [details[open]>summary>&]:rotate-0")
+			Filters
+		</summary>
+		<form method="post" action={ templ.SafeURL(alertsViewPath) } class="space-y-6 border-t border-line p-4">
+			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				for _, f := range v.filterFields() {
+					@selectBox(f)
+				}
+			</div>
+			<p class="helper">They're kept for you, and restored on your next visit.</p>
+			<div class="flex flex-wrap gap-4">
+				<button type="submit" name="clear" value="1" class="btn btn-secondary">Clear</button>
+				<button type="submit" class="btn btn-primary">Apply filters</button>
+			</div>
+		</form>
+	</details>
+}
+
+// alertsTable is the table's region: a list of rows with a table's columns
+// from md up, and on a phone each row's cells stacked, each with its
+// label. It replaces itself whole when it loads again.
+templ alertsTable(v alertsView) {
+	<div id={ alertsTableID } class="space-y-2">
+		if len(v.rows) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel">
+				<div class={ v.cols() + " hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 md:grid" } aria-hidden="true">
+					<span>Severity</span>
+					<span>Alert</span>
+					if v.project == nil {
+						<span>Project</span>
+					}
+					<span>Target</span>
+					<span>Since</span>
+					<span>State</span>
+					<span></span>
+				</div>
+				<ul aria-label="Alerts">
+					for _, a := range v.rows {
+						@alertListRow(a, v)
+					}
+				</ul>
+			</div>
+			<p class="text-label-01 text-muted">
+				{ "Loaded " }
+				@relativeTime(v.loaded)
+				<span>.</span>
+			</p>
+		}
+	</div>
+}
+
+// alertListRow is a row of the table. Each cell starts with its column's
+// name, which shows on a phone, and only screen readers read from md up. On
+// the alerts page, the project's name links to the project's Alerts page.
+templ alertListRow(a alertRow, v alertsView) {
+	<li id={ "alert-" + a.ID } class={ v.cols() + " grid border-t border-line py-3 text-muted first:border-t-0 md:items-center md:py-2" }>
+		<span class="flex items-center gap-2">
+			<span class="text-label-01 md:sr-only">Severity</span>
+			@severityLabel(a.Severity)
+		</span>
+		<span class="min-w-0">
+			<span class="text-label-01 md:sr-only">Alert</span>
+			<a href={ templ.SafeURL(a.path()) } class="link block text-fg wrap-anywhere">{ a.Summary }</a>
+		</span>
+		if v.project == nil {
+			<span class="min-w-0 wrap-anywhere">
+				<span class="text-label-01 md:sr-only">Project </span>
+				if a.projectHref != "" {
+					<a href={ templ.SafeURL(a.projectHref) } class="link">{ a.project }</a>
+				} else {
+					{ a.project }
+				}
+			</span>
+		}
+		<span class="min-w-0 wrap-anywhere">
+			<span class="text-label-01 md:sr-only">Target </span>
+			if a.targetHref != "" {
+				<a href={ templ.SafeURL(a.targetHref) } class="link">{ a.targetLabel() }</a>
+			} else {
+				{ a.targetLabel() }
+			}
+		</span>
+		<span class="text-label-01 whitespace-nowrap md:text-body-compact-01">
+			<span class="md:sr-only">Since </span>
+			@relativeTime(a.since())
+		</span>
+		<span class="flex flex-wrap items-center gap-2">
+			<span class="text-label-01 md:sr-only">State</span>
+			@stateLabel(a.State)
+			if a.Silenced {
+				<span class="tag tag-sm">Silenced</span>
+			}
+		</span>
+		<span class="md:text-right">
+			if a.State != "resolved" && !a.Silenced {
+				@silenceMenu(a.apiAlert, v.next)
+			}
+		</span>
+	</li>
+}
+
+// severityLabel shows an alert's severity.
+templ severityLabel(severity string) {
+	{{ s, label := severityStatus(severity) }}
+	@statusLabel(s, label)
+}
+
+// stateLabel shows an alert's state.
+templ stateLabel(state string) {
+	{{ s, label := stateStatus(state) }}
+	@statusLabel(s, label)
+}
+
+// silenceMenu is an alert's silence menu: a disclosure whose form silences
+// the alert for the viewer alone, for a while, until it resolves, or
+// always, with a comment, and goes back to next.
+templ silenceMenu(a apiAlert, next string) {
+	<details class="silence-menu relative inline-block text-left">
+		<summary class="btn btn-sm btn-ghost list-none">
+			Silence<span class="sr-only">{ " " + a.Summary }</span>
+		</summary>
+		<form method="post" action={ templ.SafeURL(a.silencePath()) } class="panel z-10 mt-1 w-full space-y-4 p-4 text-fg shadow-lg sm:absolute sm:right-0 sm:w-80">
+			<input type="hidden" name="next" value={ next }/>
+			@radioGroup(radioField{id: "silence-" + a.ID, name: "for", label: "Silence it for you", choices: silenceChoices, value: "1h"})
+			@textField(formField{id: "silence-comment-" + a.ID, name: "comment", label: "Comment (optional)", kind: "text", hint: "Why, for you."})
+			<button type="submit" class="btn btn-primary w-full">Silence</button>
+		</form>
+	</details>
+}
+
+// thresholdMenu is a vitals alert's threshold menu: a disclosure whose form
+// sets the viewer's threshold of the alert's rule on its target (ALR-05),
+// which opens to the right, as the page's actions are on its left.
+templ thresholdMenu(v alertDetailView) {
+	<details class="threshold-menu relative inline-block text-left">
+		<summary class="btn btn-sm btn-ghost list-none">
+			Set your threshold<span class="sr-only">{ " of " + v.Rule + " on " + v.targetLabel() }</span>
+		</summary>
+		<form method="post" action={ templ.SafeURL(v.thresholdPath()) } class="panel z-10 mt-1 w-full space-y-4 p-4 text-fg shadow-lg sm:absolute sm:left-0 sm:w-80">
+			<p class="text-muted">For you alone: the { v.Rule } alerts of { v.targetLabel() } stay hidden from you until their value has been above it that long.</p>
+			@textField(thresholdForm{}.aboveField("-" + v.ID))
+			@textField(thresholdForm{}.forField("-" + v.ID))
+			<button type="submit" class="btn btn-primary w-full">Set threshold</button>
+		</form>
+	</details>
+}
+
+// navCountBadge is the navigation's count of the viewer's firing alerts
+// that none of their silences matches, with its highest severity's icon:
+// empty while there are none.
+templ navCountBadge(c navCount) {
+	<span id={ alertsCountID } class="ml-auto">
+		@navCountTag(c)
+	</span>
+}
+
+// navCountTag is the count's tag, while there are firing alerts.
+templ navCountTag(c navCount) {
+	if c.n > 0 {
+		<span class="tag tag-sm gap-1">
+			@icon(c.status().icon, "size-3 "+c.status().class)
+			<span aria-hidden="true">{ c.label() }</span>
+			<span class="sr-only">{ c.sr() }</span>
+		</span>
+	}
+}
+
+// navCountOOB replaces the navigation's count, out of band, as the table
+// loads again: the element itself, whose class keeps it at the link's end,
+// rather than a wrapper of it, which htmx would put in its place.
+templ navCountOOB(c navCount) {
+	<span id={ alertsCountID } class="ml-auto" hx-swap-oob="true">
+		@navCountTag(c)
+	</span>
+}
+
+// alertsFailed is the table's region when the alerts can't be read.
+templ alertsFailed(a alert) {
+	<div id={ alertsTableID }>
+		@alertNotice(a)
+	</div>
+}
+
+// alertDetailPage is an alert's page: what it says, its project and target,
+// its history, and the viewer's silences that match it.
+templ alertDetailPage(p page, v alertDetailView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<p><a href={ templ.SafeURL(alertsPath) } class="link">Alerts</a></p>
+			<h1 class="text-heading-04 wrap-anywhere">{ v.Summary }</h1>
+			<div class="flex flex-wrap items-center gap-4">
+				@severityLabel(v.Severity)
+				@stateLabel(v.State)
+				if v.Silenced {
+					<span class="tag">Silenced for you</span>
+				}
+				if v.hidden {
+					<span class="tag">Hidden by your threshold</span>
+				}
+			</div>
+		</div>
+		<section class="panel space-y-4 p-4" aria-labelledby="alert-about">
+			<h2 id="alert-about" class="text-heading-compact-02">About</h2>
+			<dl class="grid gap-x-8 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
+				<dt class="text-label-01 text-muted">Rule</dt>
+				<dd class="font-mono text-code-02">{ v.Rule }</dd>
+				<dt class="text-label-01 text-muted">Project</dt>
+				<dd class="wrap-anywhere">{ v.project }</dd>
+				<dt class="text-label-01 text-muted">Target</dt>
+				<dd class="wrap-anywhere">
+					if v.targetHref != "" {
+						<a href={ templ.SafeURL(v.targetHref) } class="link">{ v.targetLabel() }</a>
+					} else {
+						{ v.targetLabel() }
+					}
+				</dd>
+				<dt class="text-label-01 text-muted">Started (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.StartedAt)
+				</dd>
+				if v.FiredAt != nil {
+					<dt class="text-label-01 text-muted">Fired (UTC)</dt>
+					<dd class="font-mono text-code-02">
+						@timestamp(*v.FiredAt)
+					</dd>
+				}
+				if v.ResolvedAt != nil {
+					<dt class="text-label-01 text-muted">Resolved (UTC)</dt>
+					<dd class="font-mono text-code-02">
+						@timestamp(*v.ResolvedAt)
+					</dd>
+				}
+				if v.threshold != nil {
+					<dt class="text-label-01 text-muted">Your threshold</dt>
+					<dd>
+						{ thresholdText(*v.threshold) }
+						if v.hidden {
+							<span class="block text-muted">It hides this alert from you: it's left out of your Alerts, and of your notifications, until its value has been above your threshold that long.</span>
+						}
+						<a href={ templ.SafeURL(settingsAlerts + "#thresholds-title") } class="link">Your thresholds</a>
+					</dd>
+				}
+				<dt class="text-label-01 text-muted">ID</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.ID }</dd>
+			</dl>
+			<div class="flex flex-wrap gap-2">
+				if v.State != "resolved" && !v.Silenced {
+					@silenceMenu(v.apiAlert, v.next)
+				}
+				if v.thresholdMenu() {
+					@thresholdMenu(v)
+				}
+			</div>
+		</section>
+		<section class="space-y-4" aria-labelledby="alert-history">
+			<h2 id="alert-history" class="text-heading-03">History</h2>
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col">At (UTC)</th>
+							<th scope="col">State</th>
+							<th scope="col">Severity</th>
+							<th scope="col">Value</th>
+							<th scope="col" class="min-w-48">Summary</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, h := range v.history {
+							<tr>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(h.At)
+								</td>
+								<td>
+									@stateLabel(h.State)
+								</td>
+								<td>
+									@severityLabel(h.Severity)
+								</td>
+								<td class="font-mono text-code-02">{ valueText(h.Value) }</td>
+								<td class="wrap-anywhere">{ h.Summary }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+		<section class="space-y-4" aria-labelledby="alert-silences">
+			<h2 id="alert-silences" class="text-heading-03">Your silences of it</h2>
+			if len(v.silences) == 0 {
+				<p class="text-muted">None of your silences matches this alert.</p>
+			} else {
+				<ul class="space-y-2">
+					for _, sil := range v.silences {
+						<li class="panel flex flex-wrap items-center justify-between gap-4 p-4">
+							<span>
+								<span class="block">Ends: { silenceEnds(sil) }</span>
+								if sil.Comment != "" {
+									<span class="block text-muted wrap-anywhere">{ sil.Comment }</span>
+								}
+							</span>
+							<form method="post" action={ templ.SafeURL(silenceEndPath(sil.ID)) }>
+								<input type="hidden" name="next" value={ v.next }/>
+								<button type="submit" class="btn btn-sm btn-danger-ghost">End<span class="sr-only">{ " the silence" }</span></button>
+							</form>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+	}
+}
+
+// settingsAlertsPage is Settings → Alerts: the viewer's silences, to end or
+// change, and their notification rules, to add, test and delete, with a
+// webhook's last error.
+templ settingsAlertsPage(p page, v settingsAlertsView, projects []apiProject) {
+	@layout(p) {
+		<div class="space-y-4">
+			<p><a href={ templ.SafeURL(alertsPath) } class="link">Alerts</a></p>
+			<h1 class="text-heading-04">Alert settings</h1>
+			<p class="max-w-2xl text-muted">Your silences, your thresholds and your notification rules. They're yours alone: they change nothing for anyone else, and go with your account.</p>
+		</div>
+		<section class="space-y-4" aria-labelledby="silences-title">
+			<h2 id="silences-title" class="text-heading-03">Silences</h2>
+			if len(v.silences) == 0 {
+				<p class="text-muted">You have no silences. Silence an alert from its menu on the Alerts page.</p>
+			} else {
+				<div class="panel overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th scope="col" class="min-w-48">Silences</th>
+								<th scope="col">Ends</th>
+								<th scope="col" class="min-w-48">Comment</th>
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, sil := range v.silences {
+								<tr>
+									<td class="wrap-anywhere">{ v.silenceMatchers(sil) }</td>
+									<td class="whitespace-nowrap">{ silenceEnds(sil) }</td>
+									<td class="wrap-anywhere">
+										if sil.Comment == "" {
+											—
+										} else {
+											{ sil.Comment }
+										}
+									</td>
+									<td class="py-0 text-right whitespace-nowrap">
+										<details class="relative inline-block text-left">
+											<summary class="btn btn-sm btn-ghost list-none">Change<span class="sr-only">{ " the silence of " + v.silenceMatchers(sil) }</span></summary>
+											<form method="post" action={ templ.SafeURL(silencePath(sil.ID)) } class="panel z-10 mt-1 w-64 space-y-4 p-4 text-fg shadow-lg sm:absolute sm:right-0">
+												@radioGroup(radioField{id: "extend-" + sil.ID, name: "for", label: "End it", value: "1d", choices: []radioChoice{
+													{value: "1h", label: "In an hour"}, {value: "8h", label: "In 8 hours"}, {value: "1d", label: "In a day"},
+													{value: "7d", label: "In a week"}, {value: "always", label: "Never"},
+												}})
+												<button type="submit" class="btn btn-primary w-full">Change</button>
+											</form>
+										</details>
+										<form method="post" action={ templ.SafeURL(silenceEndPath(sil.ID)) } class="inline">
+											<input type="hidden" name="next" value={ settingsAlerts }/>
+											<button type="submit" class="btn btn-sm btn-danger-ghost">End<span class="sr-only">{ " the silence of " + v.silenceMatchers(sil) }</span></button>
+										</form>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+		<section class="space-y-4" aria-labelledby="thresholds-title">
+			<h2 id="thresholds-title" class="text-heading-03">Thresholds</h2>
+			<p class="max-w-2xl text-muted">Your own levels of the cpu, memory and disk rules: their alerts stay hidden from you, on Alerts and in your notifications, until their value has been above your threshold for its duration. The most specific applies: a server's, then a project's, then every server's. Set one for a server from its alert's page.</p>
+			if len(v.thresholds) == 0 {
+				<p class="text-muted">You have no thresholds: the rules' own apply.</p>
+			} else {
+				<div class="panel overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th scope="col" class="min-w-48">Applies to</th>
+								<th scope="col">Shows</th>
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, t := range v.thresholds {
+								<tr>
+									<td class="wrap-anywhere">{ v.thresholdMatchers(t) }</td>
+									<td class="whitespace-nowrap">{ thresholdText(t) }</td>
+									<td class="py-0 text-right whitespace-nowrap">
+										<form method="post" action={ templ.SafeURL(thresholdPath(t.ID) + "/delete") } class="inline">
+											<input type="hidden" name="next" value={ settingsAlerts }/>
+											<button type="submit" class="btn btn-sm btn-danger-ghost">Delete<span class="sr-only">{ " the threshold of " + v.thresholdMatchers(t) }</span></button>
+										</form>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+			<form method="post" action={ templ.SafeURL(thresholdsPath) } class="panel max-w-2xl space-y-6 p-4" aria-labelledby="set-threshold-title">
+				<h3 id="set-threshold-title" class="text-heading-compact-02">Set a threshold</h3>
+				if v.thresholdForm.err != "" {
+					@notice(noticeError, "Threshold not set.") {
+						{ v.thresholdForm.err }
+					}
+				}
+				<div class="grid gap-4 sm:grid-cols-2">
+					@selectBox(v.thresholdForm.ruleField())
+					@selectBox(v.thresholdForm.projectField(projects))
+				</div>
+				@textField(v.thresholdForm.aboveField(""))
+				@textField(v.thresholdForm.forField(""))
+				<p class="text-muted">One of the same rule and project replaces yours.</p>
+				<button type="submit" class="btn btn-primary">Set threshold</button>
+			</form>
+		</section>
+		<section class="space-y-4" aria-labelledby="rules-title">
+			<h2 id="rules-title" class="text-heading-03">Notifications</h2>
+			<p class="max-w-2xl text-muted">Nothing is sent unless you add a rule. A rule sends the alerts that you may read, unless one of your silences matches them, or one of your thresholds hides them.</p>
+			if len(v.rules) == 0 {
+				<p class="text-muted">You have no notification rules.</p>
+			} else {
+				<div class="panel overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th scope="col">Sends</th>
+								<th scope="col" class="min-w-48">Alerts</th>
+								<th scope="col">On</th>
+								<th scope="col">Last sent (UTC)</th>
+								<th scope="col">Last error</th>
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, n := range v.rules {
+								<tr>
+									<td class="wrap-anywhere">
+										if n.Channel == "webhook" {
+											Webhook <span class="font-mono text-code-02">{ str(n.WebhookHost) }</span>
+										} else {
+											Email
+										}
+									</td>
+									<td class="wrap-anywhere">
+										{ v.ruleMatchers(n) }
+									</td>
+									<td class="whitespace-nowrap">{ strings.Join(n.On, ", ") }</td>
+									<td class="font-mono text-code-02 whitespace-nowrap">
+										if n.LastSentAt != nil {
+											@timestamp(*n.LastSentAt)
+										} else {
+											—
+										}
+									</td>
+									<td class="wrap-anywhere">
+										if n.LastError != nil {
+											<span class="block">
+												@statusLabel(statusFailed, *n.LastError)
+											</span>
+											if n.LastErrorAt != nil {
+												<span class="font-mono text-code-02">
+													@timestamp(*n.LastErrorAt)
+												</span>
+											}
+										} else {
+											—
+										}
+									</td>
+									<td class="py-0 text-right whitespace-nowrap">
+										<form method="post" action={ templ.SafeURL(rulePath(n.ID) + "/test") } class="inline">
+											<button type="submit" class="btn btn-sm btn-ghost">Test<span class="sr-only">{ " the rule " + n.ID }</span></button>
+										</form>
+										<form method="post" action={ templ.SafeURL(rulePath(n.ID) + "/delete") } class="inline">
+											<button type="submit" class="btn btn-sm btn-danger-ghost">Delete<span class="sr-only">{ " the rule " + n.ID }</span></button>
+										</form>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+			<form method="post" action={ templ.SafeURL(settingsAlerts + "/rules") } class="panel max-w-2xl space-y-6 p-4" aria-labelledby="add-rule-title">
+				<h3 id="add-rule-title" class="text-heading-compact-02">Add a notification rule</h3>
+				if v.form.err != "" {
+					@notice(noticeError, "Rule not added.") {
+						{ v.form.err }
+					}
+				}
+				@radioGroup(v.form.channelField())
+				@textField(v.form.urlField())
+				<div class="grid gap-4 sm:grid-cols-2">
+					@selectBox(v.form.projectField(projects))
+					@selectBox(v.form.ruleField())
+					@selectBox(v.form.severityField())
+				</div>
+				<fieldset class="space-y-2">
+					<legend class="label">When</legend>
+					@checkbox(checkField{id: "rule-on-fired", name: "on_fired", value: "1", checked: v.form.onFired}) {
+						An alert fires, or its severity goes up
+					}
+					@checkbox(checkField{id: "rule-on-resolved", name: "on_resolved", value: "1", checked: v.form.onResolved}) {
+						An alert resolves
+					}
+				</fieldset>
+				<button type="submit" class="btn btn-primary">Add rule</button>
+			</form>
+		</section>
+	}
+}

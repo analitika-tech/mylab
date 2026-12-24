@@ -1,0 +1,108 @@
+package web
+
+// kubeLogsPage is a pod's container's logs, or a workload's pods': the
+// filter, a GET form, so that a view is a link, with a picker of the pod's
+// containers, when it has several, and Previous; then, unless the filter
+// has errors, the viewer, which follows the logs' stream, and, for a pod,
+// a link that downloads them, with the same filter, as text.
+templ kubeLogsPage(p page, v kubeLogsView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Logs of " }
+				<span class="font-mono">{ v.title }</span>
+			</h1>
+			<p class="text-muted">
+				if v.pod != "" {
+					{ "The output of the pod's container, in " + v.namespace + ", from the cluster, masked: no secret variable or registry password shows in it. Kubernetes keeps a container's stdout and stderr as one log. Nothing is stored." }
+				} else {
+					{ "The output of every pod of the workload, in " + v.namespace + ", each line with its pod and container, masked. Kubernetes keeps a container's stdout and stderr as one log. Nothing is stored." }
+				}
+			</p>
+			if v.drawer != "" {
+				<p>
+					<a href={ templ.SafeURL(v.drawer) } class="link">
+						if v.pod != "" {
+							The pod
+						} else {
+							The workload
+						}
+					</a>
+				</p>
+			}
+		</div>
+		<div class="space-y-4">
+			if v.invalid {
+				<div class="max-w-2xl">
+					@alertNotice(alert{kind: noticeError, title: "Logs not shown.", message: fixBelow(v.fieldErrors())})
+				</div>
+			}
+			<form method="get" action={ templ.SafeURL(v.base) } class="panel grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-3">
+				if v.container != nil {
+					@selectBox(*v.container)
+				}
+				if v.containerT != nil {
+					@textField(*v.containerT)
+				}
+				@textField(v.tail)
+				@textField(v.since)
+				@selectBox(v.follow)
+				if v.previous != nil {
+					<div class="pt-7">
+						@checkbox(*v.previous) {
+							Previous container
+						}
+					</div>
+				}
+				<div class="flex items-end gap-px">
+					<button type="submit" class="btn btn-primary">Show logs</button>
+				</div>
+			</form>
+		</div>
+		if !v.invalid {
+			<section aria-labelledby="logs-title" class="space-y-4">
+				<div class="flex flex-wrap items-baseline justify-between gap-4">
+					<h2 id="logs-title" class="text-heading-03">
+						if v.filter.previous {
+							Lines of the previous container
+						} else {
+							Lines
+						}
+					</h2>
+					if v.pod != "" {
+						<a href={ templ.SafeURL(v.downloadPath()) } class="link" download>Download as text</a>
+					}
+				</div>
+				<script type="module" src={ staticPath("log-viewer.js") }></script>
+				@liveRegion(v.eventsPath(), logEndEvent, "", "") {
+					<log-viewer max-lines="10000" class="block space-y-2">
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+							<button type="button" class="btn btn-secondary btn-sm" data-action="pause" aria-pressed="false" hidden>Pause</button>
+							<button type="button" class="btn btn-ghost btn-sm" data-action="end" hidden>Scroll to end</button>
+							<p class="helper" data-count></p>
+							<p class="sr-only" role="status" data-status></p>
+						</div>
+						<div id={ logLinesID } data-lines sse-swap={ logLinesEvent } hx-swap="beforeend" role="log" aria-live="off" aria-label="Log lines" tabindex="0" class="panel h-[32rem] overflow-auto p-4 font-mono text-code-02"></div>
+					</log-viewer>
+					<div id={ logStatusID } sse-swap={ logEndEvent }></div>
+				}
+			</section>
+		}
+	}
+}
+
+// kubeLogLines are a batch of a pod's or a workload's log lines, which the
+// viewer appends: each one's time, a workload's line's pod and container,
+// and its text, without the terminal's escape sequences, as text that
+// templ escapes, never HTML.
+templ kubeLogLines(lines []apiLogLine, pods bool) {
+	for _, l := range lines {
+		<div class="whitespace-pre-wrap wrap-anywhere">
+			<span class="text-muted">{ l.time() }</span>
+			if pods {
+				<span class="text-info">{ l.Pod + "/" + l.Container }</span>
+			}
+			{ plainText(l.Text) }
+		</div>
+	}
+}

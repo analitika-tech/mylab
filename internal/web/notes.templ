@@ -1,0 +1,826 @@
+package web
+
+import (
+	"strconv"
+	"time"
+)
+
+// notesListPage is a list of notes (UI-41): the board, of every note that
+// the viewer may read, or a scope's, the platform's or a project's, with
+// New note for those who may add one. Its search and its filters are a form
+// that gets the list, and the list shows a page at a time.
+templ notesListPage(p page, v notesListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">{ v.title() }</h1>
+				<p class="text-muted">{ v.intro() }</p>
+			</div>
+			if v.canManage {
+				<a href={ templ.SafeURL(v.scope.newPath()) } class="btn btn-primary">New note</a>
+			}
+		</div>
+		<div class="space-y-4">
+			@notesFilters(v)
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			} else {
+				@notesList(v)
+			}
+		</div>
+	}
+}
+
+// notesFilters is the list's search, and its other filters in a
+// disclosure, which is open while one is set: one form, which gets the
+// list.
+templ notesFilters(v notesListView) {
+	<form method="get" action={ templ.SafeURL(v.basePath()) } class="space-y-4" role="search">
+		@notesSearchField(v.q)
+		<details class="filters panel group" open?={ v.filtersOpen() }>
+			<summary>
+				@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
+				Filters
+			</summary>
+			<div class="space-y-8 border-t border-line p-4">
+				<div class="grid gap-x-4 gap-y-8 sm:grid-cols-2">
+					if v.scope == nil {
+						if v.platform {
+							@selectBox(v.scopeField)
+						}
+						@selectBox(v.projectField)
+					}
+					@textField(v.label)
+					@selectBox(v.states)
+					@selectBox(v.due)
+					@selectBox(v.sort)
+				</div>
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.clearPath()) } class="btn btn-secondary">Clear</a>
+					<button type="submit" class="btn btn-primary">Apply filters</button>
+				</div>
+			</div>
+		</details>
+	</form>
+}
+
+// notesSearchField is the list's search: its field, with Search beside it,
+// as the docs' search page has, then its hint or its error.
+templ notesSearchField(f formField) {
+	<div class="max-w-2xl">
+		<label for={ f.id } class="label">{ f.label }</label>
+		<div class="flex gap-px">
+			<div class="relative min-w-0 grow">
+				<input
+					id={ f.id }
+					name={ f.name }
+					type="search"
+					value={ f.value }
+					class="field"
+					if f.err != "" {
+						aria-invalid="true"
+					}
+					aria-describedby={ f.describedBy() }
+				/>
+				if f.err != "" {
+					@icon(iconWarningFilled, "pointer-events-none absolute top-3 right-4 size-4 text-danger")
+				}
+			</div>
+			<button type="submit" class="btn btn-primary btn-sm h-10 pr-4">Search</button>
+		</div>
+		if f.err != "" {
+			<p id={ f.errID() } class="error">{ f.err }</p>
+		} else {
+			<p id={ f.hintID() } class="helper">{ f.hint }</p>
+		}
+	</div>
+}
+
+// notesList is the page's notes: a list with a table's columns from lg up,
+// and on a phone each row's cells stacked, each with its label; then the
+// links to the next page and back to the first.
+templ notesList(v notesListView) {
+	if len(v.notes) == 0 {
+		<p class="text-muted">{ v.empty() }</p>
+	} else {
+		<div class="panel">
+			<div class={ v.cols() + " hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid" } aria-hidden="true">
+				<span>Note</span>
+				if v.scope == nil {
+					<span>Scope</span>
+				}
+				<span>Labels</span>
+				<span>References</span>
+				<span>Due (UTC)</span>
+				<span>State</span>
+			</div>
+			<ul aria-label="Notes">
+				for _, n := range v.notes {
+					@noteRow(v, n)
+				}
+			</ul>
+		</div>
+	}
+	if v.morePath() != "" || v.firstPath() != "" {
+		<div class="flex flex-wrap gap-4">
+			if v.firstPath() != "" {
+				<a href={ templ.SafeURL(v.firstPath()) } class="btn btn-sm btn-ghost">Newest notes</a>
+			}
+			if v.morePath() != "" {
+				<a href={ templ.SafeURL(v.morePath()) } class="btn btn-sm btn-ghost">More notes</a>
+			}
+		</div>
+	}
+}
+
+// noteRow is a note's row: its title, which links to its page, and when it
+// last changed; on the board, its scope, which links to the scope's list;
+// its labels; its references; its date; and its state.
+templ noteRow(v notesListView, n apiNote) {
+	<li id={ "note-" + n.ID } class={ v.cols() + " grid border-t border-line py-3 text-muted first:border-t-0 lg:py-2.5" }>
+		<span class="min-w-0">
+			<span class="text-label-01 lg:sr-only">Note</span>
+			<a href={ templ.SafeURL(v.scopeOfNote(n).notePath(n.ID)) } class="link block wrap-anywhere">{ n.Title }</a>
+			<span class="block text-label-01">
+				{ "Changed " }
+				@relativeTime(n.UpdatedAt)
+			</span>
+		</span>
+		if v.scope == nil {
+			<span class="min-w-0 wrap-anywhere">
+				<span class="text-label-01 lg:sr-only">Scope </span>
+				<a href={ templ.SafeURL(v.scopeOfNote(n).path()) } class="link">{ v.scopeName(n) }</a>
+			</span>
+		}
+		<span class="min-w-0">
+			<span class="text-label-01 lg:sr-only">Labels</span>
+			@noteLabels(n.Labels)
+		</span>
+		<span class="min-w-0">
+			<span class="text-label-01 lg:sr-only">References</span>
+			@noteRefsShort(n, v.scopeOfNote(n).projectID())
+		</span>
+		<span class="min-w-0">
+			<span class="text-label-01 lg:sr-only">Due (UTC)</span>
+			@noteDue(n, v.now)
+		</span>
+		<span>
+			<span class="text-label-01 lg:sr-only">State </span>
+			@noteState(n.State)
+		</span>
+	</li>
+}
+
+// noteDue is a note's date in a list, or "—": when it's due, in UTC, and
+// relative to now, Overdue or Due soon for an open note, and how often it
+// repeats.
+templ noteDue(n apiNote, now time.Time) {
+	if n.DueAt == nil {
+		<span class="block">—</span>
+	} else {
+		<span class="block font-mono text-code-02 whitespace-nowrap text-fg">
+			@timestamp(*n.DueAt)
+		</span>
+		<span class="block text-label-01">
+			@relativeTime(*n.DueAt)
+		</span>
+		if st, label, ok := n.dueStatus(now); ok {
+			@statusLabel(st, label)
+		}
+		if n.Repeat != nil {
+			<span class="block text-label-01">{ "Repeats " + repeatText(n.Repeat) }</span>
+		}
+	}
+}
+
+// noteState is a note's state, as a status.
+templ noteState(state string) {
+	{{ st, label := noteStateStatus(state) }}
+	@statusLabel(st, label)
+}
+
+// noteLabels is a note's labels, as tags, or "—": a label longer than its
+// column is cut short, with an ellipsis.
+templ noteLabels(labels []string) {
+	if len(labels) == 0 {
+		<span class="block">—</span>
+	} else {
+		<span class="flex flex-wrap gap-1">
+			for _, l := range labels {
+				<span class="tag tag-sm max-w-full"><span class="truncate">{ l }</span></span>
+			}
+		</span>
+	}
+}
+
+// noteRefsShort is a row's references: the first three, then how many
+// more there are, or "—".
+templ noteRefsShort(n apiNote, projectID string) {
+	if len(n.Refs) == 0 {
+		<span class="block">—</span>
+	} else {
+		<ul class="space-y-0.5">
+			for i, r := range n.Refs {
+				if i < 3 {
+					<li class="wrap-anywhere">
+						@noteRef(r, projectID, nil)
+					</li>
+				}
+			}
+			if len(n.Refs) > 3 {
+				<li>{ "and " + strconv.Itoa(len(n.Refs)-3) + " more" }</li>
+			}
+		</ul>
+	}
+}
+
+// noteRef is a reference: its type, then its name, which links to the
+// resource's page; a deleted one's type and ID struck through, with
+// Deleted; a hidden one's type alone, with Hidden. A platform note's worker
+// or join token names its project too, from projects, when it has it.
+templ noteRef(r apiNoteRef, projectID string, projects map[string]apiProject) {
+	switch {
+	case r.Hidden:
+		<span>{ refTypeLabel(r.Type) }</span>
+		<span class="text-muted">Hidden</span>
+	case r.Deleted:
+		<del>{ refTypeLabel(r.Type) + " " }<span class="font-mono text-code-01">{ r.ID }</span></del>
+		<span class="text-muted">Deleted</span>
+	default:
+		<span>{ refTypeLabel(r.Type) }</span>
+		if path := refPath(r, projectID); path != "" {
+			<a href={ templ.SafeURL(path) } class="link">{ r.name() }</a>
+		} else {
+			<span class="text-fg">{ r.name() }</span>
+		}
+		if r.ProjectID != nil {
+			if p, ok := projects[*r.ProjectID]; ok {
+				<span class="text-muted">{ "in " + p.Name }</span>
+			}
+		}
+	}
+}
+
+// notePage is a note's page: its title, state, scope, labels, and when it
+// last changed; for those who may change it, Edit; the suggestions, Mark
+// done? and Archive? (NOTE-03); that it's archived; its date, its alert's
+// lead times and its repeat, and its reminder_due alert while it's pending
+// or firing (NOTE-02); its cycles, each done with its date then and what was
+// done; its description, rendered as the docs render a page; its references
+// and its links; its timeline (NOTE-03); then, for those who may change it,
+// Mark done, with a comment, Archive or Reopen, and Delete.
+templ notePage(p page, v notePageView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<p><a href={ templ.SafeURL(v.scope.path()) } class="link">{ v.scope.title() }</a></p>
+			<div class="flex flex-wrap items-start justify-between gap-4">
+				<div class="max-w-2xl grow basis-96 space-y-2">
+					<h1 class="text-heading-04 wrap-anywhere">{ v.note.Title }</h1>
+					<p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
+						@noteState(v.note.State)
+						<span>{ v.scope.noteLabel() }</span>
+						<span>
+							{ "Changed " }
+							@relativeTime(v.note.UpdatedAt)
+						</span>
+					</p>
+					if len(v.note.Labels) > 0 {
+						@noteLabels(v.note.Labels)
+					}
+				</div>
+				if v.canManage && v.note.State != noteArchived {
+					<a href={ templ.SafeURL(v.scope.notePath(v.note.ID) + "/edit") } class="btn btn-primary">Edit</a>
+				}
+			</div>
+		</div>
+		if v.failed != nil {
+			<div class="max-w-2xl">
+				@alertNotice(*v.failed)
+			</div>
+		}
+		@noteSuggestions(v)
+		if v.note.State == noteArchived {
+			<div class="max-w-2xl">
+				@notice(noticeInfo, "Archived.") {
+					It no longer applies: it's read-only, and the lists leave it out, but a search still finds it.
+					if v.canManage {
+						{ " Reopen opens it again." }
+					}
+				}
+			</div>
+		}
+		if v.note.DueAt != nil {
+			@noteDateSection(v)
+		}
+		if v.alerts != nil {
+			@targetAlertsSection(*v.alerts)
+		}
+		if len(v.note.Cycles) > 0 {
+			@noteCyclesSection(v.note)
+		} else if v.note.DoneAt != nil {
+			<section class="max-w-2xl space-y-4" aria-labelledby="note-done-title">
+				<h2 id="note-done-title" class="text-heading-03">Done</h2>
+				<p class="text-muted">
+					{ "Marked done " }
+					@relativeTime(*v.note.DoneAt)
+					<span>.</span>
+				</p>
+				if v.note.doneComment() != "" {
+					<p class="panel p-4 whitespace-pre-wrap wrap-anywhere">{ v.note.doneComment() }</p>
+				} else {
+					<p class="text-muted">Without a comment of what was done.</p>
+				}
+			</section>
+		}
+		<section class="space-y-4" aria-labelledby="note-description-title">
+			<h2 id="note-description-title" class="sr-only">Description</h2>
+			if v.note.Description == "" {
+				<p class="text-muted">The note has no description.</p>
+			} else {
+				<script type="module" src={ staticPath("copy-button.js") }></script>
+				<script type="module" src={ staticPath("doc-tabs.js") }></script>
+				<article aria-label="Description" class="doc max-w-3xl">
+					@templ.Raw(v.html)
+				</article>
+			}
+		</section>
+		<section class="max-w-2xl space-y-4" aria-labelledby="note-refs-title">
+			<h2 id="note-refs-title" class="text-heading-03">References</h2>
+			if len(v.note.Refs) == 0 {
+				<p class="text-muted">It references no resources.</p>
+			} else {
+				<ul class="panel" aria-labelledby="note-refs-title">
+					for _, r := range v.note.Refs {
+						<li class="flex flex-wrap items-baseline gap-x-2 border-t border-line px-4 py-3 wrap-anywhere first:border-t-0">
+							@noteRef(r, v.scope.projectID(), v.projects)
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		if len(v.note.Links) > 0 {
+			<section class="max-w-2xl space-y-4" aria-labelledby="note-links-title">
+				<h2 id="note-links-title" class="text-heading-03">Links</h2>
+				<ul class="panel" aria-labelledby="note-links-title">
+					for _, l := range v.note.Links {
+						<li class="border-t border-line px-4 py-3 wrap-anywhere first:border-t-0">
+							if l.isURL() {
+								<a href={ templ.SafeURL(l.URL) } class="link" rel="noreferrer">{ l.text() }</a>
+								if l.Title != "" {
+									<span class="block font-mono text-code-01 text-muted">{ l.URL }</span>
+								}
+							} else {
+								{ l.text() }
+							}
+						</li>
+					}
+				</ul>
+			</section>
+		}
+		@noteTimelineSection(v)
+		if v.canManage {
+			@noteActionsSection(v)
+		}
+	}
+}
+
+// noteSuggestions are NOTE-03's suggestions, which never happen by
+// themselves: Mark done?, when a resource that the note references changed
+// in its lead time, with a link to Mark done; and Archive?, when every one
+// is deleted, with Archive; each action for those who may change the note.
+templ noteSuggestions(v notePageView) {
+	if v.note.SuggestDone && v.note.State == noteOpen {
+		<section class="max-w-2xl space-y-2" aria-label="Mark done?">
+			@notice(noticeInfo, "Mark done?") {
+				Someone changed a resource that it references after its first lead time began, as the timeline below shows. If that was its work, mark it done, and say what was done.
+			}
+			if v.canManage {
+				<a href="#note-mark-done-title" class="btn btn-sm btn-ghost">Mark done</a>
+			}
+		</section>
+	}
+	if v.note.SuggestArchive && v.note.State != noteArchived {
+		<section class="max-w-2xl space-y-2" aria-label="Archive?">
+			@notice(noticeInfo, "Archive?") {
+				Every resource that it references is deleted. If it no longer applies, archive it: it stays, read-only, and a search still finds it.
+			}
+			if v.canManage {
+				<form method="post" action={ templ.SafeURL(v.scope.notePath(v.note.ID) + "/archive") }>
+					<button type="submit" class="btn btn-sm btn-ghost">Archive</button>
+				</form>
+			}
+		</section>
+	}
+}
+
+// noteDateSection is a note's date: when it's due, in UTC, and relative to
+// now, with Overdue or Due soon while it's open; whether it raises its
+// alert, and at which lead times; and how often it repeats.
+templ noteDateSection(v notePageView) {
+	<section class="max-w-2xl space-y-4" aria-labelledby="note-date-title">
+		<h2 id="note-date-title" class="text-heading-03">Date</h2>
+		<dl class="panel grid gap-6 p-4 sm:grid-cols-2">
+			<div class="sm:col-span-2">
+				<dt class="label">Due (UTC)</dt>
+				<dd class="flex flex-wrap items-center gap-x-4 gap-y-1">
+					<span class="font-mono text-code-02">
+						@timestamp(*v.note.DueAt)
+					</span>
+					<span class="text-muted">
+						@relativeTime(*v.note.DueAt)
+					</span>
+					if st, label, ok := v.note.dueStatus(v.now); ok {
+						@statusLabel(st, label)
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Alert</dt>
+				if v.note.Alert {
+					<dd class="text-body-compact-01">{ "On, " + leadText(v.note.Lead) + " before" }</dd>
+					<dd class="helper">reminder_due fires at the first lead time, changes at each further one, and turns critical once the date has passed, until the note is done.</dd>
+				} else {
+					<dd class="text-body-compact-01">Off</dd>
+					<dd class="helper">The date is only shown, and sorted by.</dd>
+				}
+			</div>
+			<div>
+				<dt class="label">Repeat</dt>
+				if v.note.Repeat != nil {
+					<dd class="text-body-compact-01">{ upperFirst(repeatText(v.note.Repeat)) }</dd>
+					<dd class="helper">Marking it done keeps it open, with its next date, counted from the date.</dd>
+				} else {
+					<dd class="text-body-compact-01">Never</dd>
+				}
+			</div>
+		</dl>
+	</section>
+}
+
+// noteCyclesSection is a note's cycles, newest first: each time that it was
+// marked done, when, with the date that it had then, and what was done.
+templ noteCyclesSection(n apiNote) {
+	<section class="max-w-2xl space-y-4" aria-labelledby="note-cycles-title">
+		<h2 id="note-cycles-title" class="text-heading-03">Cycles</h2>
+		<p class="text-muted">Each time that it was marked done, newest first, with its date then and what was done: knowledge for the next time.</p>
+		<ol class="panel" aria-labelledby="note-cycles-title">
+			for _, c := range n.Cycles {
+				<li class="space-y-1 border-t border-line px-4 py-3 first:border-t-0">
+					<p class="flex flex-wrap gap-x-4 text-label-01 text-muted">
+						<span>
+							{ "Done " }
+							@timestamp(c.DoneAt)
+						</span>
+						if c.DueAt != nil {
+							<span>
+								{ "Due " }
+								@timestamp(*c.DueAt)
+							</span>
+						}
+					</p>
+					if c.Comment != "" {
+						<p class="whitespace-pre-wrap wrap-anywhere">{ c.Comment }</p>
+					} else {
+						<p class="text-muted">Without a comment of what was done.</p>
+					}
+				</li>
+			}
+		</ol>
+	</section>
+}
+
+// noteTimelineSection is a note's timeline (NOTE-03): what happened to the
+// note and to the resources that it references, newest first, a page at a
+// time, from the audit log; each event's time, action, what it's about and
+// who did it. Without audit.read, or audit.read_all for a platform note's,
+// it's the note's own events, which it says.
+templ noteTimelineSection(v notePageView) {
+	<section id="note-timeline" class="max-w-2xl space-y-4" aria-labelledby="note-timeline-title">
+		<h2 id="note-timeline-title" class="text-heading-03">Timeline</h2>
+		<p class="text-muted">
+			What happened to the note, and to the resources that it references, newest first, as the audit log keeps it.
+			if !v.readsAudit {
+				if v.scope.isPlatform() {
+					{ " The resources' events need the permission audit.read_all too." }
+				} else {
+					{ " The resources' events need the permission audit.read too." }
+				}
+			}
+		</p>
+		if v.timelineFailed != "" {
+			@notice(noticeWarning, "The timeline can't be read.") {
+				{ v.timelineFailed }
+			}
+		} else if len(v.timeline) == 0 {
+			<p class="text-muted">There are no events, within the audit log's retention.</p>
+		} else {
+			<ol class="panel" aria-labelledby="note-timeline-title">
+				for _, e := range v.timeline {
+					<li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line px-4 py-3 first:border-t-0">
+						<span class="font-mono text-code-02 whitespace-nowrap text-muted">
+							@timestamp(e.OccurredAt)
+						</span>
+						<span class="font-mono text-code-02 wrap-anywhere">{ e.Action }</span>
+						<span class="min-w-0 grow basis-40 wrap-anywhere">{ e.about() }</span>
+						<span class="text-label-01 text-muted wrap-anywhere">{ "by " + e.actorName() }</span>
+					</li>
+				}
+			</ol>
+			<div class="flex flex-wrap gap-4">
+				if v.timelineAt != "" {
+					<a href={ templ.SafeURL(v.scope.notePath(v.note.ID) + "#note-timeline") } class="btn btn-sm btn-ghost">Newest events</a>
+				}
+				if v.timelineMorePath() != "" {
+					<a href={ templ.SafeURL(v.timelineMorePath()) } class="btn btn-sm btn-ghost">Older events</a>
+				}
+			</div>
+		}
+	</section>
+}
+
+// noteActionsSection is what those who may change a note do with it: Mark
+// done, with a comment, while it's open; Archive, unless it is; Reopen,
+// unless it's open; and Delete, on a page of its own.
+templ noteActionsSection(v notePageView) {
+	if v.note.State == noteOpen {
+		<section class="max-w-2xl space-y-4" aria-labelledby="note-mark-done-title">
+			<h2 id="note-mark-done-title" class="text-heading-03">Mark done</h2>
+			<p class="text-muted">Once its work is done. Say what was done: it stays on the note, as knowledge for the next time.</p>
+			<form method="post" action={ templ.SafeURL(v.scope.notePath(v.note.ID) + "/done") } class="panel space-y-8 p-4">
+				@textArea(v.comment)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Mark done</button>
+				</div>
+			</form>
+		</section>
+	}
+	<section class="max-w-2xl space-y-4" aria-labelledby="note-state-title">
+		<h2 id="note-state-title" class="text-heading-03">
+			if v.note.State == noteOpen {
+				Archive
+			} else if v.note.State == noteDone {
+				Reopen or archive
+			} else {
+				Reopen
+			}
+		</h2>
+		<p class="text-muted">
+			if v.note.State != noteArchived {
+				Archive a note that no longer applies, because what it's about is gone or was replaced: it's read-only then, and the lists leave it out.
+			}
+			if v.note.State != noteOpen {
+				{ " Reopen opens it again: its last done goes, which the audit log keeps." }
+			}
+		</p>
+		<div class="flex flex-wrap gap-4">
+			if v.note.State != noteOpen {
+				<form method="post" action={ templ.SafeURL(v.scope.notePath(v.note.ID) + "/reopen") }>
+					<button type="submit" class="btn btn-secondary">Reopen</button>
+				</form>
+			}
+			if v.note.State != noteArchived {
+				<form method="post" action={ templ.SafeURL(v.scope.notePath(v.note.ID) + "/archive") }>
+					<button type="submit" class="btn btn-secondary">Archive</button>
+				</form>
+			}
+		</div>
+	</section>
+	<section class="max-w-2xl space-y-4" aria-labelledby="note-delete-title">
+		<h2 id="note-delete-title" class="text-heading-03">Delete note</h2>
+		<p class="text-muted">Only for a note made by mistake: archive one that no longer applies instead.</p>
+		<a href={ templ.SafeURL(v.scope.notePath(v.note.ID) + "/delete") } class="btn btn-danger-ghost">Delete note</a>
+	</section>
+}
+
+// deleteNotePage asks before it deletes a note, which the audit log's
+// history alone keeps.
+templ deleteNotePage(p page, sc noteScope, n apiNote) {
+	@layout(p) {
+		<div class="space-y-4">
+			<p><a href={ templ.SafeURL(sc.notePath(n.ID)) } class="link wrap-anywhere">{ n.Title }</a></p>
+			<h1 class="text-heading-04">Delete note</h1>
+			<p class="max-w-2xl text-muted">
+				Deleting is for a note made by mistake: it can't be undone, and only the audit log keeps what it said. Archive a note that no longer applies instead.
+			</p>
+		</div>
+		<form method="post" action={ templ.SafeURL(sc.notePath(n.ID) + "/delete") } class="panel max-w-md space-y-8 p-4">
+			@staticField("Note", n.Title, "")
+			<div class="flex gap-px">
+				<a href={ templ.SafeURL(sc.notePath(n.ID)) } class="btn btn-secondary">Cancel</a>
+				<button type="submit" class="btn btn-danger-ghost">Delete note</button>
+			</div>
+		</form>
+	}
+}
+
+// noteFormPage is the note editor: the title; the description, in
+// Markdown, with its preview beside it from lg up, and below it on a
+// phone; the date, its alert, lead times and repeat; the labels; the
+// references, with the picker; and the links. Find
+// and Preview post the form back to itself, to the picker's results and to
+// the preview, and Save saves it. Find comes first in the form, so that
+// Enter in a field finds, and saves nothing.
+templ noteFormPage(p page, f noteForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<p><a href={ templ.SafeURL(f.back()) } class="link">{ f.scope.title() }</a></p>
+			<h1 class="text-heading-04">{ f.pageTitle() }</h1>
+			<p class="max-w-2xl text-muted">
+				A note says what something is, why it's there, and what will need doing, and links the resources that it's about, by their IDs: a rename changes nothing, and a deleted one stays, shown as deleted.
+			</p>
+		</div>
+		<form method="post" action={ templ.SafeURL(f.action()) } class="panel space-y-8 p-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<div class="max-w-2xl">
+				@textField(f.title)
+			</div>
+			<div class={ "grid gap-4", templ.KV("lg:grid-cols-2", f.previewed) }>
+				<div class="min-w-0">
+					@textArea(f.description)
+				</div>
+				if f.previewed {
+					<section id="note-preview" class="min-w-0 space-y-2" aria-labelledby="note-preview-title">
+						<h2 id="note-preview-title" class="label">Preview</h2>
+						if f.description.value == "" {
+							<p class="text-muted">The note has no description.</p>
+						} else {
+							<script type="module" src={ staticPath("copy-button.js") }></script>
+							<script type="module" src={ staticPath("doc-tabs.js") }></script>
+							<article aria-label="Preview of the description" class="doc border border-line bg-page p-4">
+								@templ.Raw(f.previewHTML)
+							</article>
+						}
+					</section>
+				}
+			</div>
+			@noteDateFields(f)
+			@noteLabelsField(f)
+			@noteRefsField(f)
+			<div class="max-w-2xl">
+				@textArea(f.links)
+			</div>
+			<div class="flex flex-wrap gap-px">
+				<a href={ templ.SafeURL(f.back()) } class="btn btn-ghost">Cancel</a>
+				<button type="submit" name="preview" value="1" formaction={ templ.SafeURL(f.action() + "#note-preview") } class="btn btn-secondary">Preview</button>
+				<button type="submit" class="btn btn-primary">Save</button>
+			</div>
+		</form>
+	}
+}
+
+// noteDateFields are the editor's date (NOTE-02): when it's due, in UTC;
+// Raise an alert, at the lead times; and how often it repeats.
+templ noteDateFields(f noteForm) {
+	<div class="max-w-2xl space-y-8">
+		@textField(f.due)
+		@checkbox(f.alert) {
+			Raise an alert
+		}
+		<div class="grid items-start gap-x-4 gap-y-8 sm:grid-cols-2">
+			@textField(f.lead)
+			@textField(f.repeat)
+		</div>
+	</div>
+}
+
+// noteLabelsField is the editor's labels: the scope's, each a checkbox,
+// checked if the note has it, then New labels.
+templ noteLabelsField(f noteForm) {
+	<fieldset class="max-w-2xl space-y-4" aria-describedby="note-labels-hint">
+		<legend class="label">Labels</legend>
+		<p id="note-labels-hint" class="helper">
+			if len(f.labels) == 0 {
+				The notes have no labels yet: add the first ones below.
+			} else {
+				The labels of the notes. Check those of this one, or add new ones below.
+			}
+		</p>
+		if len(f.labels) > 0 {
+			<div class="flex flex-wrap gap-x-6 gap-y-2">
+				for _, c := range f.labels {
+					@checkbox(c) {
+						<span class="wrap-anywhere">{ c.value }</span>
+					}
+				}
+			</div>
+		}
+		@textField(f.newLabels)
+	</fieldset>
+}
+
+// noteRefsField is the editor's references, each a checkbox, checked while
+// the note keeps it, and the reference picker: a type, a search, and Find,
+// which lists the matching resources of the type, each a checkbox, which
+// Save, or the next Find or Preview, adds.
+templ noteRefsField(f noteForm) {
+	<fieldset id="note-refs" class="max-w-2xl space-y-4" aria-describedby={ refsDescribedBy(f) }>
+		<legend class="label">References</legend>
+		if f.refsErr != "" {
+			<p id="note-refs-error" class="error">{ f.refsErr }</p>
+		} else {
+			<p id="note-refs-hint" class="helper">
+				The resources that it's about. Uncheck one to take it off the note. Up to 50.
+			</p>
+		}
+		if len(f.refs) > 0 {
+			<div class="space-y-2">
+				for i, c := range f.refs {
+					@checkbox(c.field("note-ref-", i)) {
+						<span class="wrap-anywhere">{ c.label() }</span>
+					}
+				}
+			</div>
+		}
+		<div class="space-y-4 border-l border-line pl-4">
+			<p class="text-heading-compact-01">Add references</p>
+			if len(f.refType.options) == 0 {
+				<p class="text-muted">You may not list any of the resources that its notes reference.</p>
+			} else {
+				<div class="grid items-start gap-4 sm:grid-cols-2">
+					@selectBox(f.refType)
+					@textField(f.refQuery)
+				</div>
+				<div>
+					<button type="submit" name="find" value="1" formaction={ templ.SafeURL(f.action() + "#note-refs") } class="btn btn-sm btn-secondary">Find</button>
+				</div>
+				if f.findFailed != "" {
+					<p class="text-muted">{ f.findFailed }</p>
+				} else if f.finding && len(f.found) == 0 {
+					<p class="text-muted">None matches, but those that the note references already.</p>
+				} else if f.finding {
+					<div class="space-y-2" role="group" aria-label="Found">
+						for i, c := range f.found {
+							@checkbox(c.field("note-found-", i)) {
+								<span class="wrap-anywhere">{ c.label() }</span>
+							}
+						}
+					</div>
+					<p class="helper">
+						{ "Check those to add: Save adds them." }
+						if f.foundMore > 0 {
+							{ " " + strconv.Itoa(f.foundMore) + " more match: narrow the search to see them." }
+						}
+					</p>
+				}
+			}
+		</div>
+	</fieldset>
+}
+
+// notesBox is the notes about a resource, on its page, unless b is nil.
+templ notesBox(b *notesBoxView) {
+	if b != nil {
+		@notesSection(*b)
+	}
+}
+
+// notesSection is the notes about a resource, on its page, or in a
+// drawer's section, a level lower: each that its get shows (NOTE-03), open
+// ones first, with its date, Overdue while it's open, and its state, and a
+// platform note marked so; and Add a note, which opens the editor with the
+// resource filled in, for those who may.
+templ notesSection(b notesBoxView) {
+	<section class="max-w-2xl space-y-4" aria-labelledby="notes-about-title">
+		<div class="flex flex-wrap items-center justify-between gap-4">
+			if b.inDrawer {
+				<h4 id="notes-about-title" class="text-heading-compact-01">{ b.title }</h4>
+			} else {
+				<h2 id="notes-about-title" class="text-heading-03">{ b.title }</h2>
+			}
+			if b.add != "" {
+				<a href={ templ.SafeURL(b.add) } class="btn btn-sm btn-ghost">Add a note</a>
+			}
+		</div>
+		if len(b.notes) == 0 {
+			<p class="text-muted">{ "No open or done notes are about " + b.what + "." }</p>
+		} else {
+			<ul class="panel" aria-labelledby="notes-about-title">
+				for _, n := range b.notes {
+					<li class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0">
+						<span class="min-w-0 flex-1 basis-48">
+							<a href={ templ.SafeURL(b.notePath(n)) } class="link block wrap-anywhere">{ n.Title }</a>
+							<span class="text-label-01 text-muted">
+								if n.Scope == "platform" && b.projectID != "" {
+									{ "Platform note · " }
+								}
+								if n.DueAt != nil {
+									{ "Due " }
+									@timestamp(*n.DueAt)
+									{ " UTC" }
+								} else {
+									No date
+								}
+							</span>
+						</span>
+						if st, label, ok := linkedDueStatus(n, b.now); ok {
+							@statusLabel(st, label)
+						}
+						@noteState(n.State)
+					</li>
+				}
+			</ul>
+		}
+	</section>
+}

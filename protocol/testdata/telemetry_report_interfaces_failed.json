@@ -1,0 +1,1 @@
+{"collected_at":"2026-12-08T10:00:00Z","uptime_seconds":null,"cpu":null,"memory":null,"swap":null,"filesystems":null,"missing_volumes":null,"network":{"rx_bytes_per_sec":1024,"tx_bytes_per_sec":512},"interfaces":null,"interfaces_omitted":null,"containers":null,"errors":[{"collector":"interfaces","message":"the addresses of eth0: netlinkrib: permission denied"}]}

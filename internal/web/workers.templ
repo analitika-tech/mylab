@@ -1,0 +1,393 @@
+package web
+
+// workerListPage is the project's workers: a page of them, the active ones
+// unless the filters say otherwise, each with its server, which links to
+// its page, its connection, since when, its version and its place in the
+// swarm; with Install workers and Join tokens, for those who may use them.
+templ workerListPage(p page, v workerListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Workers</h1>
+				<p class="text-muted">
+					if v.project.isConnected() {
+						The workers inside the project's connected cluster, which run the master's commands there, and those on its servers, if any, which report their hosts' vitals. Revoked ones stay, as history.
+					} else {
+						The workers on the project's servers, one for each, which run the master's commands there and report their hosts' vitals. Revoked ones stay, as history.
+					}
+				</p>
+			</div>
+			if v.canInstall || v.canTokens {
+				<div class="flex flex-wrap gap-px">
+					if v.canTokens {
+						<a href={ templ.SafeURL(v.project.joinTokensPath()) } class="btn btn-secondary">Join tokens</a>
+					}
+					if v.canInstall {
+						<a href={ templ.SafeURL(v.project.installWorkersPath()) } class="btn btn-primary">Install workers</a>
+					}
+				</div>
+			}
+		</div>
+		<form method="get" action={ templ.SafeURL(v.project.workersPath()) } class="panel flex flex-wrap items-end gap-4 p-4">
+			<div class="w-48">
+				@selectBox(v.statusField())
+			</div>
+			if len(v.servers) > 0 || v.filter.serverID != "" {
+				<div class="w-56">
+					@selectBox(v.serverField())
+				</div>
+			}
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-secondary">Filter</button>
+				if v.filter.filtered() {
+					<a href={ templ.SafeURL(v.project.workersPath()) } class="btn btn-ghost">Clear</a>
+				}
+			</div>
+		</form>
+		if len(v.workers) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-40">Worker</th>
+							<th scope="col">Connection</th>
+							<th scope="col" class="whitespace-nowrap">Since</th>
+							<th scope="col">Version</th>
+							if v.project.isKubernetes() {
+								<th scope="col">Kubernetes</th>
+							} else {
+								<th scope="col">Swarm</th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for _, wk := range v.workers {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.workerPath(wk.ID)) } class="link">{ wk.name() }</a>
+									if wk.InCluster {
+										<span class="tag">Inside the cluster</span>
+									} else if wk.ServerName == nil {
+										<span class="tag">Server deleted</span>
+									}
+								</td>
+								<td class="whitespace-nowrap">
+									@workerConnection(wk)
+								</td>
+								<td class="whitespace-nowrap">
+									@workerSince(wk)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">{ wk.WorkerVersion }</td>
+								<td class="whitespace-nowrap">
+									if s := wk.cluster(v.project); s != "" {
+										{ s }
+									} else {
+										—
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if v.next != "" || v.filter.cursor != "" {
+			<nav aria-label="Pages" class="flex gap-px">
+				if v.filter.cursor != "" {
+					<a href={ templ.SafeURL(v.firstPath()) } class="btn btn-secondary">First page</a>
+				}
+				if v.next != "" {
+					<a href={ templ.SafeURL(v.nextPath()) } class="btn btn-secondary">Next page</a>
+				}
+			</nav>
+		}
+	}
+}
+
+// workerConnection shows whether a worker is connected, or revoked.
+templ workerConnection(wk apiWorker) {
+	{{ s, label := wk.connection() }}
+	@statusLabel(s, label)
+}
+
+// workerSince says since when a worker is as workerConnection says: when
+// it was revoked, when it connected, or when it was last connected.
+templ workerSince(wk apiWorker) {
+	if wk.Status != workerActive && wk.RevokedAt != nil {
+		@relativeTime(*wk.RevokedAt)
+	} else if wk.Connected && wk.ConnectedSince != nil {
+		@relativeTime(*wk.ConnectedSince)
+	} else if wk.LastConnectedAt != nil {
+		@relativeTime(*wk.LastConnectedAt)
+	} else {
+		Never connected
+	}
+}
+
+// workerPage is a worker's page: its server, which links to the server's
+// page for those who may read servers, its host, its connection, its
+// version, and what it says of its Docker engine and swarm while it's
+// connected; then its vitals, which poll at the interval of its reports,
+// but for a revoked worker, which reports none; and Revoke worker, for
+// those who may.
+templ workerPage(p page, v workerView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.worker.name() }</h1>
+			<p class="text-muted">The worker on this server, which runs the master's commands there and reports the host's vitals.</p>
+		</div>
+		if v.alerts != nil {
+			@targetAlertsSection(*v.alerts)
+		}
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div>
+				<dt class="label">Server</dt>
+				<dd class="text-body-compact-01 wrap-anywhere">
+					if v.serverPath != "" {
+						<a href={ templ.SafeURL(v.serverPath) } class="link">{ *v.worker.ServerName }</a>
+					} else if v.worker.ServerName != nil {
+						{ *v.worker.ServerName }
+					} else if v.worker.InCluster {
+						None: it runs inside the project's connected cluster
+					} else {
+						Deleted
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Hostname</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.worker.Hostname }</dd>
+			</div>
+			<div>
+				<dt class="label">Connection</dt>
+				<dd class="text-body-compact-01">
+					@workerConnection(v.worker)
+				</dd>
+				<dd class="helper">
+					if v.worker.Status != workerActive && v.worker.RevokedAt != nil {
+						{ "Revoked " }
+						@timestamp(*v.worker.RevokedAt)
+						if why := v.worker.revokedWhy(); why != "" {
+							{ ". " + why }
+						}
+					} else if v.worker.Connected && v.worker.ConnectedSince != nil {
+						{ "Since " }
+						@relativeTime(*v.worker.ConnectedSince)
+					} else if v.worker.LastConnectedAt != nil {
+						{ "Last connected " }
+						@relativeTime(*v.worker.LastConnectedAt)
+					} else {
+						Never connected
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Version</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.worker.WorkerVersion }</dd>
+				<dd class="helper font-mono">{ v.worker.OS + "/" + v.worker.Arch }</dd>
+			</div>
+			<div>
+				<dt class="label">Registered (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.worker.RegisteredAt)
+				</dd>
+			</div>
+			if f := v.worker.Facts; f != nil && v.project.isKubernetes() {
+				<div class="sm:col-span-2">
+					<dt class="label">Kubernetes</dt>
+					<dd class="text-body-compact-01">{ v.worker.kubernetes() }</dd>
+					switch f.Kubernetes.State {
+						case kubernetesAbsent, "":
+							<dd class="helper">The workers of the control-plane nodes serve Kubernetes' commands, once k3s-cluster gives them their credentials.</dd>
+						case kubernetesUnreachable:
+							<dd class="helper">The worker has credentials, and asks the API server again every 30 seconds.</dd>
+						default:
+							<dd class="helper font-mono wrap-anywhere">{ f.Kubernetes.ServerVersion }</dd>
+							<dd class="helper wrap-anywhere">{ v.worker.kubernetesNode() }</dd>
+					}
+				</div>
+				if v.worker.kubernetesUnsupported() {
+					<div class="sm:col-span-2">
+						@notice(noticeWarning, "Unsupported Kubernetes version") {
+							{ "The cluster's Kubernetes " + f.Kubernetes.ServerVersion + " is outside the versions that the worker supports. The worker still serves it, but some of what it reads may be missing: upgrade myLab, or the cluster, to a supported version." }
+						}
+					</div>
+				}
+			} else if f != nil {
+				<div>
+					<dt class="label">Docker</dt>
+					switch f.Docker.State {
+						case dockerAbsent:
+							<dd class="text-body-compact-01">No container runtime</dd>
+							<dd class="helper">The worker serves Swarm's commands once Docker is installed, which swarm-cluster does.</dd>
+						case dockerUnreachable:
+							<dd class="text-body-compact-01">Not answering</dd>
+							<dd class="helper font-mono wrap-anywhere">{ "CLI " + f.DockerCLIVersion }</dd>
+						default:
+							<dd class="font-mono text-code-02 wrap-anywhere">{ "Engine " + f.EngineVersion }</dd>
+							<dd class="helper font-mono wrap-anywhere">{ "CLI " + f.DockerCLIVersion }</dd>
+					}
+				</div>
+				<div class="sm:col-span-2">
+					<dt class="label">Swarm</dt>
+					<dd class="text-body-compact-01">{ v.worker.swarm() }</dd>
+					if f.Swarm.NodeID != "" {
+						<dd class="helper font-mono wrap-anywhere">{ "Node " + f.Swarm.NodeID }</dd>
+					}
+				</div>
+			} else if v.worker.Status == workerActive && v.project.isKubernetes() {
+				<div class="sm:col-span-2">
+					<dt class="label">Kubernetes</dt>
+					<dd class="text-body-compact-01 text-muted">Unknown while it isn't connected: the master keeps it only while it is.</dd>
+				</div>
+			} else if v.worker.Status == workerActive {
+				<div class="sm:col-span-2">
+					<dt class="label">Docker and swarm</dt>
+					<dd class="text-body-compact-01 text-muted">Unknown while it isn't connected: the master keeps them only while it is.</dd>
+				</div>
+			}
+		</dl>
+		<section class="space-y-4" aria-labelledby="worker-vitals">
+			<h2 id="worker-vitals" class="text-heading-03">Vitals</h2>
+			if v.vitals != nil {
+				@vitalsPanel(*v.vitals)
+			} else {
+				<p class="text-muted">A revoked worker reports no vitals.</p>
+			}
+		</section>
+		@notesBox(v.notes)
+		if v.canRevoke {
+			<section class="max-w-md space-y-4" aria-labelledby="revoke-worker">
+				<h2 id="revoke-worker" class="text-heading-03">Revoke worker</h2>
+				<p class="text-muted">The master disconnects it, and its credential stops working, so it stops. It stays listed, as history.</p>
+				<a href={ templ.SafeURL(v.project.revokeWorkerPath(v.worker.ID)) } class="btn btn-danger-ghost">Revoke worker</a>
+			</section>
+		}
+	}
+}
+
+// revokeWorkerPage is the form that revokes a worker, which shows it, and
+// says what revoking does.
+templ revokeWorkerPage(p page, proj apiProject, wk apiWorker) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Revoke worker</h1>
+			<p class="max-w-2xl text-muted">
+				The master disconnects the worker, and its credential stops working, so it stops, and stays stopped. It stays listed, as history. To replace it, install the worker on the server again.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if wk.Status != workerActive {
+				@notice(noticeInfo, "") {
+					It's revoked already.
+				}
+				<a href={ templ.SafeURL(proj.workerPath(wk.ID)) } class="btn btn-secondary">Back to the worker</a>
+			} else {
+				<form method="post" action={ templ.SafeURL(proj.revokeWorkerPath(wk.ID)) } class="panel space-y-8 p-4">
+					@staticField("Worker", wk.name(), wk.Hostname)
+					@staticField("Version", wk.WorkerVersion, "")
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(proj.workerPath(wk.ID)) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost">Revoke worker</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// installWorkersPage is Install workers: the form that starts
+// worker-install on the project's servers, which goes to the run's
+// output; then the manual way, its fallback: the downloads of the worker
+// for each platform, with their SHA-256, and the commands that install and
+// register it on a server, each with a copy button.
+templ installWorkersPage(p page, v installView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Install workers</h1>
+			<p class="max-w-2xl text-muted">
+				Runs the built-in playbook worker-install on the project's servers: it downloads the worker of the master's version from the master, installs it with its systemd unit, and registers it with a join token that the run creates, and revokes once it ends. The run succeeds once every server's worker is connected. Running it again changes nothing, and after an upgrade of the master, it upgrades the workers. It needs no container runtime: install the workers first, then form the cluster.
+			</p>
+			if len(v.run.needs) > 0 {
+				<div class="max-w-2xl space-y-2">
+					<p class="text-muted">A run of it needs these permissions in the project, which you hold:</p>
+					@variableNames(v.run.needs)
+				</div>
+			}
+		</div>
+		@startRunFormSection(v.run)
+		<section aria-labelledby="manual-title" class="max-w-3xl space-y-6">
+			<div class="space-y-4">
+				<h2 id="manual-title" class="text-heading-03">The manual way</h2>
+				<p class="text-muted">
+					Where the master can't reach a server over SSH, install the worker by hand, as root on the server, with a join token from <a href={ templ.SafeURL(v.tokensPath) } class="link">Join tokens</a>.
+				</p>
+			</div>
+			<div class="space-y-4">
+				<h3 class="text-heading-compact-01">1. Download the worker for the server's platform</h3>
+				if v.unavailable != "" {
+					@notice(noticeWarning, "The master has no worker binaries.") {
+						{ v.unavailable }
+					}
+				} else {
+					<div class="panel overflow-x-auto">
+						<table class="table">
+							<thead>
+								<tr>
+									<th scope="col">Platform</th>
+									<th scope="col" class="min-w-64">SHA-256</th>
+									<th scope="col"><span class="sr-only">Actions</span></th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, d := range v.downloads {
+									<tr>
+										<td class="font-mono text-code-02 whitespace-nowrap">{ d.label() }</td>
+										<td>
+											<span id={ d.checksumID() } class="font-mono text-code-01 break-all">{ d.sha256 }</span>
+										</td>
+										<td class="whitespace-nowrap">
+											<a href={ templ.SafeURL(d.path) } class="btn btn-sm btn-ghost" download>
+												Download<span class="sr-only">{ " the worker for " + d.label() }</span>
+											</a>
+											@copyButton(d.checksumID(), "SHA-256 of "+d.label())
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+					<p class="helper">
+						Each downloads as <span class="font-mono">mylab-worker</span>. On the server, <span class="font-mono">echo "&lt;SHA-256&gt;  mylab-worker" | sha256sum -c</span> checks it.
+					</p>
+				}
+			</div>
+			<div class="space-y-2">
+				<h3 class="text-heading-compact-01">2. Install it, with its user and its state directory</h3>
+				<pre id="install-steps" class="panel overflow-x-auto p-4 font-mono text-code-01">{ installSteps }</pre>
+				@copyButton("install-steps", "the commands that install the worker")
+			</div>
+			<div class="space-y-2">
+				<h3 class="text-heading-compact-01">3. Register it, pasting the join token when it waits</h3>
+				<p class="text-muted">The command reads the token without showing it, and gives it to the worker on its stdin, so it's in no command line or shell history.</p>
+				for _, cmd := range v.registers {
+					<div class="space-y-2">
+						if cmd.server != "" {
+							<p class="text-heading-compact-01 wrap-anywhere">{ cmd.server }</p>
+						}
+						<pre id={ cmd.id } class="panel overflow-x-auto p-4 font-mono text-code-01">{ cmd.text }</pre>
+						@copyButton(cmd.id, "the command that registers "+cmd.serverLabel())
+					</div>
+				}
+			</div>
+			<div class="space-y-2">
+				<h3 class="text-heading-compact-01">4. Run it as a service</h3>
+				<p class="text-muted">
+					Install myLab's systemd unit, <span class="font-mono">packaging/systemd/mylab-worker.service</span> of its release, in <span class="font-mono">/etc/systemd/system/</span>, then <span class="font-mono">systemctl daemon-reload &amp;&amp; systemctl enable --now mylab-worker</span>. The worker then shows in the list, connected.
+				</p>
+			</div>
+		</section>
+	}
+}

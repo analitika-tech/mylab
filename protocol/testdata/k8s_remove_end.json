@@ -1,0 +1,1 @@
+{"removed":[{"group":"","kind":"Service","namespace":"shop","name":"web"}],"kept":[{"group":"","kind":"PersistentVolumeClaim","namespace":"shop","name":"data"}]}

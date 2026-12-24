@@ -1,0 +1,6 @@
+# Caddy terminates TLS for MYLAB_DOMAIN, with an automatic certificate, and
+# proxies to the master. It flushes server-sent events at once, and proxies
+# WebSockets, the workers' among them, as they are.
+{$MYLAB_DOMAIN} {
+	reverse_proxy {$MYLAB_UPSTREAM:master:8080}
+}

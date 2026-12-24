@@ -1,0 +1,9 @@
+services:
+  lost:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    networks: [missing]
+networks:
+  missing:
+    external: true
+    name: e2e-network-that-does-not-exist

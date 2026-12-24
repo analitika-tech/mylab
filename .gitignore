@@ -1,0 +1,31 @@
+# Build output
+/bin/
+/dist/
+/mylab-master
+/mylab-worker
+/labctl
+*.test
+
+# Databases, with their WAL and shared-memory files, and the data directory
+*.db
+*.db-*
+/data/
+
+# Local secrets: env files, and the KEK of a local master (README)
+.env
+/kek
+
+# The dev lab's secrets (dev/README.md), or a link to the shared tree's
+# (LAB_HOME=.)
+dev/.secrets
+
+# The secrets of a production deployment run from this tree (docs/site/operations/install.md)
+deploy/secrets/
+
+# The end-to-end suite: its secrets and deployment, and its recording (test/e2e/env.sh)
+test/e2e/.work/
+test/e2e/out/
+
+# Personal configurations of the tools that contributors use, such as
+# opencode's: each keeps their own, out of the repository (REL-11).
+opencode.json

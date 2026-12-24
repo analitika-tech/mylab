@@ -1,0 +1,55 @@
+# ticker, as a Kubernetes resource (K8S-08): a busybox Deployment in shop
+# whose container ticker prints a line a second, with the secret variable
+# TICKER_TOKEN's value, which the logs mask; and a second container, so that
+# a pod's logs and terminals name theirs. The script exits on SIGTERM, which
+# a shell as PID 1 ignores otherwise: kill 1 restarts the container, whose
+# previous log then shows. A doubled dollar sign is the shell's, which
+# myLab doesn't fill in.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ticker
+  namespace: shop
+stringData:
+  TOKEN: "${TICKER_TOKEN}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ticker
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ticker
+  template:
+    metadata:
+      labels:
+        app: ticker
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: ticker
+          image: registry:5000/busybox:1.38.0
+          command:
+            - sh
+            - -c
+            - trap 'exit 143' TERM; while true; do echo "tick $$(date +%s) token $$TOKEN"; sleep 1; done
+          env:
+            - name: TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ticker
+                  key: TOKEN
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+        - name: sidecar
+          image: registry:5000/busybox:1.38.0
+          command: [sh, -c, 'echo "sidecar up"; trap "exit 143" TERM; while true; do sleep 1; done']
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi

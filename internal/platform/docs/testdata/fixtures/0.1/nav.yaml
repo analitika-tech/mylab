@@ -1,0 +1,13 @@
+# An earlier version of the fixtures, which lacks pages that the current
+# one has, for the version switcher's tests (UI-36).
+format: 1
+title: myLab
+sections:
+  - title: Getting started
+    pages:
+      - index.md
+      - getting-started/install.md
+  - title: Guides
+    pages:
+      - guides/deploy-a-stack.md
+      - guides/playbooks.md

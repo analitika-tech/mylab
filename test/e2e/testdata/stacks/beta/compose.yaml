@@ -1,0 +1,18 @@
+services:
+  vault:
+    image: registry:5000/busybox:1.38.0
+    command: [sh, -c, "sha256sum /run/secrets/db_password; exec sleep 86400"]
+    secrets: [db_password]
+  pinned:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints:
+          - node.labels.mylab.server_id == ${VM_2_SERVER_ID}
+  ticker:
+    image: registry:5000/busybox:1.38.0
+    command: [sh, -c, "while true; do echo tick $$(date +%s); sleep 1; done"]
+secrets:
+  db_password:
+    environment: DB_PASSWORD

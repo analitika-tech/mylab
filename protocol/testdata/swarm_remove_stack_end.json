@@ -1,0 +1,1 @@
+{"removed":{"services":["hello_web"],"networks":["hello_default"],"configs":["hello_app_0123456789ab"],"secrets":["hello_db_password_ba9876543210"]}}

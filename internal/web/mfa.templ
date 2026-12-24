@@ -1,0 +1,189 @@
+package web
+
+import "strings"
+
+// mfaStepPage asks for the code after the password or the link (LATER-05):
+// the code of the app, or, behind its disclosure, a recovery code. Both
+// forms post the second step's token back in a hidden field.
+templ mfaStepPage(p page, v mfaStepView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Sign in</h1>
+			<p class="max-w-2xl text-muted">Your account has two-factor authentication: type the code that your authenticator app shows for myLab.</p>
+		</div>
+		<section class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action="/sign-in/mfa" class="panel space-y-8 p-4">
+				<input type="hidden" name="next" value={ v.next }/>
+				<input type="hidden" name="challenge_token" value={ v.challenge }/>
+				@textField(v.code)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Verify</button>
+				</div>
+			</form>
+			<details class="space-y-4">
+				<summary class="link cursor-pointer">Use a recovery code</summary>
+				<form method="post" action="/sign-in/mfa" class="panel mt-4 space-y-8 p-4">
+					<input type="hidden" name="next" value={ v.next }/>
+					<input type="hidden" name="challenge_token" value={ v.challenge }/>
+					@textField(v.recovery)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-secondary">Sign in with the recovery code</button>
+					</div>
+				</form>
+			</details>
+			<p class="text-muted">Lost your phone and your recovery codes? Ask an admin to reset your MFA.</p>
+		</section>
+	}
+}
+
+// mfaSetupIntroPage is the MFA page of a user without it: why to set it up,
+// or that myLab requires it, and the button that starts.
+templ mfaSetupIntroPage(p page, m apiMFA) {
+	@layout(p) {
+		<h1 class="text-heading-04">Two-factor authentication</h1>
+		<section class="max-w-2xl space-y-4">
+			if m.Required {
+				@alertNotice(alert{kind: noticeWarning, title: "myLab requires two-factor authentication.",
+					message: "Set up an authenticator app before you go on: until then, this is the only page that you can use."})
+			}
+			<p class="text-muted">
+				With an authenticator app on your phone, each sign-in with your password or a link also needs a 6-digit code from the app. Whoever gets into your mailbox, or learns your password, still can't sign in as you. Use any app for TOTP codes, such as Google Authenticator, Microsoft Authenticator, 1Password or Aegis.
+			</p>
+			<form method="post" action="/account/mfa/setup">
+				<button type="submit" class="btn btn-primary">Set up an authenticator</button>
+			</form>
+			<p class="text-muted"><a href="/docs/latest/account/mfa" class="link">How MFA works in myLab</a></p>
+		</section>
+	}
+}
+
+// mfaSetupPage shows a new secret, as a QR code and as its key, and the
+// form that confirms it with a code. The form carries the secret back only
+// to show it again after a wrong code.
+templ mfaSetupPage(p page, v mfaSetupView) {
+	@layout(p) {
+		<h1 class="text-heading-04">Set up an authenticator</h1>
+		<section class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<ol class="list-decimal space-y-2 pl-6">
+				<li>In your authenticator app, add an account, and scan this code.</li>
+				<li>Type the 6-digit code that the app shows for myLab, below.</li>
+			</ol>
+			if svg := qrSVG(v.uri); svg != "" {
+				<div class="w-fit bg-white p-2">
+					@templ.Raw(svg)
+				</div>
+			}
+			<dl>
+				<dt class="label">Can't scan it? Type this key</dt>
+				<dd id="mfa-key" class="font-mono text-code-02 wrap-anywhere">{ v.keyGroups() }</dd>
+			</dl>
+			@copyButton("mfa-key", "key")
+			<form method="post" action="/account/mfa/confirm" class="panel space-y-8 p-4">
+				<input type="hidden" name="secret" value={ v.secret }/>
+				<input type="hidden" name="otpauth_uri" value={ v.uri }/>
+				@textField(v.code)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Turn on MFA</button>
+				</div>
+			</form>
+			<p class="text-muted">Turning on MFA signs you out of your other browsers and of labctl.</p>
+		</section>
+	}
+}
+
+// recoveryCodesPage shows the new recovery codes, once, with copy and
+// download, and the box that says that they're saved before going on.
+templ recoveryCodesPage(p page, codes []string) {
+	@layout(p) {
+		<h1 class="text-heading-04">Your recovery codes</h1>
+		<section class="max-w-md space-y-4">
+			@alertNotice(alert{kind: noticeWarning, title: "Save them now: they're shown only this once.",
+				message: "Each code signs you in once, in place of a code from your app, when you don't have your phone. Keep them in your password manager, or somewhere safe."})
+			<ul id="recovery-codes" class="panel grid grid-cols-1 gap-2 p-4 font-mono text-code-02 sm:grid-cols-2">
+				for _, c := range codes {
+					<li class="whitespace-nowrap">{ c }</li>
+				}
+			</ul>
+			<div class="flex flex-wrap items-center gap-4">
+				@copyButton("recovery-codes", "codes")
+				<a class="link" download="mylab-recovery-codes.txt" href={ templ.SafeURL(recoveryCodesFile(codes)) }>Download as a text file</a>
+			</div>
+			<form method="get" action="/account" class="panel space-y-8 p-4">
+				<div class="flex gap-2">
+					<span class="relative flex h-5 shrink-0 items-center">
+						<input id="saved" name="saved" value="yes" type="checkbox" class="peer checkbox" required/>
+						@icon(iconCheckmark, "pointer-events-none absolute top-0.5 left-0 hidden size-4 text-page peer-checked:block")
+					</span>
+					<label for="saved" class="text-body-compact-01">I've saved them</label>
+				</div>
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Done</button>
+				</div>
+			</form>
+		</section>
+	}
+}
+
+// recoveryCodesFile returns a data: URL of the codes as a text file.
+func recoveryCodesFile(codes []string) string {
+	text := "myLab recovery codes: each signs in once, in place of a code from your authenticator app.\n\n" +
+		strings.Join(codes, "\n") + "\n"
+	return "data:text/plain;charset=utf-8," + strings.ReplaceAll(strings.ReplaceAll(text, "\n", "%0A"), " ", "%20")
+}
+
+// mfaAccountSection is the account page's MFA section: on, with the forms
+// that make new recovery codes and turn it off; or off, with the button
+// that sets it up.
+templ mfaAccountSection(v mfaAccountView) {
+	<section id="mfa" class="max-w-md space-y-4">
+		<h2 class="text-heading-03">Two-factor authentication</h2>
+		if v.failed != nil {
+			@alertNotice(*v.failed)
+		}
+		if v.mfa.Enabled {
+			<p class="flex flex-wrap items-center gap-2">
+				<span class="tag">On</span>
+				if v.mfa.EnabledAt != nil {
+					<span class="text-muted">
+						since
+						@timestamp(*v.mfa.EnabledAt)
+						UTC.
+					</span>
+				}
+				Each sign-in with your password or a link needs a code from your authenticator app.
+			</p>
+			<form method="post" action="/account/mfa/recovery-codes" class="panel space-y-8 p-4">
+				<h3 class="text-heading-02">New recovery codes</h3>
+				<p class="text-muted">Replaces your recovery codes with 10 new ones, which you see once. The old ones stop working.</p>
+				@textField(v.regenerate)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-secondary">New recovery codes</button>
+				</div>
+			</form>
+			<form method="post" action="/account/mfa/disable" class="panel space-y-8 p-4">
+				<h3 class="text-heading-02">Turn off</h3>
+				<p class="text-muted">
+					Sign-ins then need no code, and your recovery codes stop working.
+					if v.mfa.Required {
+						myLab requires MFA: you'd have to set it up again before you go on.
+					}
+				</p>
+				@textField(v.disable)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-danger">Turn off MFA</button>
+				</div>
+			</form>
+		} else {
+			<p class="flex items-center gap-2"><span class="tag">Off</span> Add an authenticator app, so that each sign-in also needs a code from it.</p>
+			<form method="post" action="/account/mfa/setup">
+				<button type="submit" class="btn btn-primary">Set up an authenticator</button>
+			</form>
+		}
+	</section>
+}

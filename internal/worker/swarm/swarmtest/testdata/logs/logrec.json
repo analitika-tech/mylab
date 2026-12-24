@@ -1,0 +1,69 @@
+[
+    {
+        "ID": "xtjxjn1y8521ox4jp0uo1o2in",
+        "Version": {
+            "Index": 1923
+        },
+        "CreatedAt": "2026-12-08T16:45:48.162499753Z",
+        "UpdatedAt": "2026-12-08T16:45:48.162499753Z",
+        "Spec": {
+            "Name": "logrec",
+            "Labels": {},
+            "TaskTemplate": {
+                "ContainerSpec": {
+                    "Image": "registry:5000/busybox:1.38.0",
+                    "Args": [
+                        "sh",
+                        "-c",
+                        "echo one; echo two >&2; echo \"€ unicode ünïcödé\"; head -c 102400 /dev/zero | tr \"\\0\" x; echo; echo done >&2; sleep 3600"
+                    ],
+                    "Init": false,
+                    "StopGracePeriod": 10000000000,
+                    "DNSConfig": {},
+                    "Isolation": "default"
+                },
+                "Resources": {
+                    "Limits": {},
+                    "Reservations": {}
+                },
+                "RestartPolicy": {
+                    "Condition": "none",
+                    "Delay": 5000000000,
+                    "MaxAttempts": 0
+                },
+                "Placement": {
+                    "Constraints": [
+                        "node.hostname==vm-1"
+                    ]
+                },
+                "ForceUpdate": 0,
+                "Runtime": "container"
+            },
+            "Mode": {
+                "Replicated": {
+                    "Replicas": 1
+                }
+            },
+            "UpdateConfig": {
+                "Parallelism": 1,
+                "FailureAction": "pause",
+                "Monitor": 5000000000,
+                "MaxFailureRatio": 0,
+                "Order": "stop-first"
+            },
+            "RollbackConfig": {
+                "Parallelism": 1,
+                "FailureAction": "pause",
+                "Monitor": 5000000000,
+                "MaxFailureRatio": 0,
+                "Order": "stop-first"
+            },
+            "EndpointSpec": {
+                "Mode": "vip"
+            }
+        },
+        "Endpoint": {
+            "Spec": {}
+        }
+    }
+]

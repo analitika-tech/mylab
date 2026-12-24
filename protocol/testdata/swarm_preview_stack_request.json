@@ -1,0 +1,1 @@
+{"stack":"hello","compose":"services:\n  web:\n    image: registry:5000/whoami:${TAG}\n","env":{"TAG":"v1.12.0"},"objects":[{"kind":"config","key":"app","name":"hello_app_0123456789ab"}],"registry_auth":[{"host":"registry:5000","username":"fake-user","password":"fake-password"}]}

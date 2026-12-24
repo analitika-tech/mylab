@@ -1,0 +1,9 @@
+services:
+  app:
+    image: registry:5000/busybox:1.38.0
+    # Ignores SIGTERM, so that a task that Swarm stops runs on for the whole
+    # stop_grace_period.
+    command: [sh, -c, "trap '' TERM; while true; do sleep 1; done"]
+    stop_grace_period: 30s
+    deploy:
+      replicas: 2

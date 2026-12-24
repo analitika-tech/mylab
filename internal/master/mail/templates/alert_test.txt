@@ -1,0 +1,5 @@
+Subject: [myLab] A test of your alert notifications
+
+This is a test of your alert notification rule {{.Notification}}, which sends the alerts that it matches to this address.
+
+You get this email because you asked for a test. labctl alert notify list shows your rules, and labctl alert notify delete deletes one.

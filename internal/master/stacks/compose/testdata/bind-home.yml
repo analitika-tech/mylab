@@ -1,0 +1,7 @@
+services:
+  web:
+    image: app
+    volumes:
+      - type: bind
+        source: ~/x
+        target: /x

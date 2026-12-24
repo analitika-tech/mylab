@@ -1,0 +1,7 @@
+- name: Check the servers
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Ask for the hostname
+      ansible.builtin.command: hostname
+      changed_when: false

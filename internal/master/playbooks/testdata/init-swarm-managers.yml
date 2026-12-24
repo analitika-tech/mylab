@@ -1,0 +1,94 @@
+---
+- name: Initialize a 3-manager Docker Swarm
+  hosts: servers
+  become: true
+  # Facts are gathered explicitly after wait_for_connection: freshly
+  # provisioned nodes refuse SSH logins while still booting (pam_nologin).
+  gather_facts: false
+  tasks:
+    - name: Wait for the node to finish booting
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Gathering Facts
+      ansible.builtin.setup:
+
+    - name: Require exactly three servers
+      ansible.builtin.assert:
+        that:
+          - groups['servers'] | length == 3
+        fail_msg: This playbook expects exactly 3 servers in the project.
+      run_once: true
+
+    - name: Default the advertise address to this node's primary IPv4 address
+      # ansible_host may be a hostname (e.g. a compose network alias), which
+      # Swarm rejects: advertise_addr must be an IP or interface name.
+      # Skipped when the platform injects swarm_advertise_addr
+      # (extra vars / -e), so injection always wins.
+      ansible.builtin.set_fact:
+        swarm_advertise_addr: "{{ ansible_facts['default_ipv4']['address'] }}"
+      when: swarm_advertise_addr is not defined
+
+    - name: Download the Docker convenience script
+      ansible.builtin.get_url:
+        url: https://get.docker.com
+        dest: /tmp/get-docker.sh
+        mode: "0755"
+
+    - name: Install Docker
+      # Fetched with get_url instead of `curl | sh`: targets may not have
+      # curl, and a pipe would mask curl's exit code (reporting success
+      # on a failed download). Run through sh because /tmp is commonly
+      # mounted noexec.
+      ansible.builtin.command: sh /tmp/get-docker.sh
+      args:
+        creates: /usr/bin/docker
+
+    - name: Install Python package manager
+      ansible.builtin.package:
+        name: python3-pip
+        state: present
+
+    - name: Install the Docker SDK for Python
+      ansible.builtin.pip:
+        name: docker
+        state: present
+        # Targets are dedicated swarm nodes; Ubuntu 24.04 marks Python 3.12
+        # externally managed (PEP 668), so allow pip into system packages.
+        break_system_packages: true
+
+    - name: Ensure Docker is running
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Read Swarm membership
+      ansible.builtin.command: docker info --format '{% raw %}{{.Swarm.LocalNodeState}}{% endraw %}'
+      register: swarm_state
+      changed_when: false
+
+    - name: Initialize the first manager
+      community.docker.docker_swarm:
+        state: present
+        advertise_addr: "{{ swarm_advertise_addr }}"
+      when:
+        - inventory_hostname == groups['servers'][0]
+        - swarm_state.stdout != 'active'
+
+    - name: Read the manager join token
+      ansible.builtin.command: docker swarm join-token manager -q
+      register: manager_token
+      changed_when: false
+      when: inventory_hostname == groups['servers'][0]
+
+    - name: Join the other nodes as managers
+      community.docker.docker_swarm:
+        state: join
+        advertise_addr: "{{ swarm_advertise_addr }}"
+        join_token: "{{ hostvars[groups['servers'][0]].manager_token.stdout }}"
+        remote_addrs:
+          - "{{ hostvars[groups['servers'][0]].swarm_advertise_addr }}:2377"
+      when:
+        - inventory_hostname != groups['servers'][0]
+        - swarm_state.stdout != 'active'

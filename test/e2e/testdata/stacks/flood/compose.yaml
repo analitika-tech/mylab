@@ -1,0 +1,121 @@
+services:
+  app01:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app02:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app03:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app04:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app05:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app06:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app07:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app08:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app09:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app10:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app11:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app12:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app13:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app14:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app15:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app16:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app17:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app18:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app19:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]
+  app20:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      placement:
+        constraints: [node.labels.flood==yes]

@@ -1,0 +1,528 @@
+package web
+
+import (
+	"strconv"
+	"strings"
+)
+
+// removeStackWarning says what removing a stack from the cluster does, and
+// how it differs from deleting it.
+const removeStackWarning = "Removes the stack's services, networks, configs and secrets from the project's cluster, and waits until they're gone. " +
+	"Its volumes stay, as do the networks, configs and secrets that it declares external. " +
+	"The stack's definition and revisions stay too: deploy it again to bring it back, or delete it once it's removed."
+
+	// deploymentListPage is a page of a stack's deployments, newest first:
+	// the filters, a form that gets the page, so that a filtered view is a
+	// link; the deployments, each one's action, which links to its page, its
+	// status, when it was created, relative to now, and how long it took; and
+	// the links to the next page and back to the first.
+
+templ deploymentListPage(p page, v deploymentListView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Deployments of " }
+				<a href={ templ.SafeURL(v.ownerPath) } class="link font-mono">{ v.name }</a>
+			</h1>
+			<p class="text-muted">
+				{ "The " + v.noun + "'s deploys and removals from the cluster, newest first. Each keeps its output, masked." }
+			</p>
+		</div>
+		<form method="get" action={ templ.SafeURL(v.listPath) } class="panel flex flex-wrap items-end gap-4 p-4">
+			<div class="w-48">
+				@selectBox(v.statusField())
+			</div>
+			<div class="w-48">
+				@selectBox(v.actionField())
+			</div>
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-secondary">Filter</button>
+				if v.filter.filtered() {
+					<a href={ templ.SafeURL(v.listPath) } class="btn btn-ghost">Clear</a>
+				}
+			</div>
+		</form>
+		if len(v.deployments) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Deployment</th>
+							<th scope="col">Status</th>
+							<th scope="col">Trigger</th>
+							<th scope="col" class="whitespace-nowrap">Created</th>
+							<th scope="col">Took</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, d := range v.deployments {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.deploymentPath(d.ID)) } class="link">{ d.label() }</a>
+								</td>
+								<td class="whitespace-nowrap">
+									@deploymentStatusLabel(d)
+								</td>
+								<td class="whitespace-nowrap">{ d.triggerLabel() }</td>
+								<td class="whitespace-nowrap">
+									@relativeTime(d.CreatedAt)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">{ orDash(d.duration()) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		@pageLinks(v.filter.cursor != "", v.pagePath(""), v.next, v.pagePath(v.next))
+	}
+}
+
+// deploymentStatusLabel shows a deployment's status, with its icon.
+templ deploymentStatusLabel(d apiDeployment) {
+	{{ st, label := d.statusOf() }}
+	@statusLabel(st, label)
+}
+
+// deploymentPage is a deployment's page: its status, which follows it live
+// while it's active; what it is; and its output, which replays, then
+// follows live, while it's active, with a button that copies it and a link
+// that downloads it.
+templ deploymentPage(p page, v deploymentView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				if v.ownerName != "" {
+					{ strings.ToUpper(v.deployment.noun()[:1]) + v.deployment.noun()[1:] + " of " }
+					<a href={ templ.SafeURL(v.ownerPath()) } class="link font-mono">{ v.ownerName }</a>
+				} else {
+					{ v.title() }
+				}
+			</h1>
+			<p class="max-w-2xl text-muted">
+				{ v.deployment.label() + ". The output is masked: no secret variable, registry password or private key shows in it." }
+			</p>
+		</div>
+		if v.deployment.active() {
+			@liveRegion(v.eventsStream(), runFinishedEvent, v.statusPath(), deploymentStatusID) {
+				@deploymentStatusRegion(v)
+			}
+		} else {
+			@deploymentStatusRegion(v)
+		}
+		if v.alerts != nil {
+			@targetAlertsSection(*v.alerts)
+		}
+		@deploymentDetails(v)
+		@notesBox(v.notes)
+		<section class="space-y-4" aria-labelledby="deployment-output-title">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<h2 id="deployment-output-title" class="text-heading-03">Output</h2>
+				<div class="flex flex-wrap items-center gap-x-4">
+					@copyButton(deploymentOutputID, "output")
+					<a href={ templ.SafeURL(v.outputText()) } class="link" download>Download as text</a>
+				</div>
+			</div>
+			if v.deployment.active() {
+				@liveRegion(v.outputStream(), outputEndedEvent, "", "") {
+					<pre id={ deploymentOutputID } sse-swap={ outputEventName } hx-swap="beforeend" class="panel max-h-[40rem] min-h-24 overflow-auto p-4 font-mono text-code-02 whitespace-pre-wrap wrap-anywhere"></pre>
+				}
+			} else {
+				<pre id={ deploymentOutputID } class="panel max-h-[40rem] min-h-24 overflow-auto p-4 font-mono text-code-02 whitespace-pre-wrap wrap-anywhere">{ "\n" + v.output }</pre>
+			}
+			if v.deployment.OutputTruncated {
+				<p class="helper">The output reached 32 MiB, the most that's stored: the rest isn't, and the deployment went on.</p>
+			}
+		</section>
+	}
+}
+
+// deploymentStatusRegion is a deployment's status, in the element that its
+// page's stream swaps its changes into, and that a reset replaces.
+templ deploymentStatusRegion(v deploymentView) {
+	<section id={ deploymentStatusID } sse-swap={ deploymentEventName + "," + runFinishedEvent } aria-live="polite" class="panel max-w-2xl p-4">
+		@deploymentStatusBody(v)
+	</section>
+}
+
+// deploymentStatusBody is a deployment's status: its status, how long it
+// took, and the worker that runs it, which links to its page, for those
+// who may read workers; when it was created, started and finished,
+// relative to now; why it failed, if its output says; and Cancel, while
+// it's active, for those who may cancel it.
+templ deploymentStatusBody(v deploymentView) {
+	<div class="flex flex-wrap items-start justify-between gap-4">
+		<dl class="grid grow gap-4 sm:grid-cols-3">
+			<div>
+				<dt class="label">Status</dt>
+				<dd class="text-body-compact-01">
+					@deploymentStatusLabel(v.deployment)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Took</dt>
+				<dd class="font-mono text-code-02">{ orDash(v.deployment.duration()) }</dd>
+			</div>
+			<div>
+				<dt class="label">Worker</dt>
+				<dd class="text-body-compact-01 wrap-anywhere">
+					if v.workerPath() != "" {
+						<a href={ templ.SafeURL(v.workerPath()) } class="link">{ v.workerLabel() }</a>
+					} else {
+						{ v.workerLabel() }
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Created</dt>
+				<dd class="text-body-compact-01">
+					@relativeTime(v.deployment.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Started</dt>
+				<dd class="text-body-compact-01">
+					if v.deployment.StartedAt != nil {
+						@relativeTime(*v.deployment.StartedAt)
+					} else {
+						—
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Finished</dt>
+				<dd class="text-body-compact-01">
+					if v.deployment.FinishedAt != nil {
+						@relativeTime(*v.deployment.FinishedAt)
+					} else {
+						—
+					}
+				</dd>
+			</div>
+			if v.failure != nil {
+				<div class="sm:col-span-3">
+					<dt class="label">Why it failed</dt>
+					<dd class="text-body-compact-01">
+						{ sentence(v.failure.message) }
+						<span class="font-mono text-code-01 text-muted">{ v.failure.code }</span>
+					</dd>
+				</div>
+			}
+		</dl>
+		if v.deployment.active() && v.canCancel {
+			<form method="post" action={ templ.SafeURL(v.cancelPath()) }>
+				<button type="submit" class="btn btn-danger-ghost">{ "Cancel " + v.deployment.noun() }</button>
+			</form>
+		}
+	</div>
+}
+
+// deploymentDetails is what a deployment is: its action; the revision that
+// a deploy applies, which links to its page, or the service that a refresh
+// updates; what started it; the variables that a deploy used, never their
+// values; its timeout; and its ID.
+templ deploymentDetails(v deploymentView) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		<div>
+			<dt class="label">Action</dt>
+			<dd class="text-body-compact-01">
+				if v.deployment.isRemove() {
+					Removal from the cluster
+				} else if v.deployment.isRefresh() {
+					Refresh
+				} else if v.deployment.isRestart() {
+					Restart
+				} else {
+					Deploy
+				}
+			</dd>
+		</div>
+		if v.deployment.oneTarget() {
+			<div>
+				<dt class="label">
+					if v.deployment.Workload != nil {
+						Workload
+					} else {
+						Service
+					}
+				</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.deployment.service() }</dd>
+				if v.deployment.isRestart() {
+					<dd class="helper">Started again, and changed in nothing else.</dd>
+				} else {
+					<dd class="helper">Updated to the image that its tag named then.</dd>
+				}
+			</div>
+		} else {
+			<div>
+				<dt class="label">Revision</dt>
+				<dd class="text-body-compact-01">
+					if v.deployment.RevisionNumber != nil {
+						<a href={ templ.SafeURL(v.revisionPath(*v.deployment.RevisionNumber)) } class="link">{ revisionLabel(*v.deployment.RevisionNumber) }</a>
+					} else {
+						—
+					}
+				</dd>
+			</div>
+		}
+		<div>
+			<dt class="label">Trigger</dt>
+			<dd class="text-body-compact-01">{ v.deployment.triggerLabel() }</dd>
+		</div>
+		if !v.deployment.isRemove() && !v.deployment.oneTarget() {
+			<div class="sm:col-span-2">
+				<dt class="label">Variables used</dt>
+				<dd class="text-body-compact-01">
+					if len(v.deployment.VariablesUsed) == 0 {
+						—
+					} else {
+						<ul class="flex flex-wrap gap-1">
+							for _, x := range v.deployment.VariablesUsed {
+								@variableUsed(x)
+							}
+						</ul>
+					}
+				</dd>
+				<dd class="helper">With the version of each value that the deployment used, never the value.</dd>
+			</div>
+		}
+		<div>
+			<dt class="label">Timeout</dt>
+			<dd class="font-mono text-code-02">{ formatDuration(timeSeconds(v.deployment.TimeoutSeconds)) }</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">ID</dt>
+			<dd id="deployment-id" class="font-mono text-code-02 wrap-anywhere">{ v.deployment.ID }</dd>
+			<dd class="mt-2">
+				@copyButton("deployment-id", "ID")
+			</dd>
+		</div>
+	</dl>
+}
+
+// stackDeploySection is a stack's page's section about the cluster: its
+// latest deployment, which links to its page, and the link to the others,
+// for those who may read them; and the form that deploys the latest
+// revision, for those who may deploy, with what its post failed with. It
+// posts once, as a busy form, with the key that makes the API start one
+// deployment however often it's sent, and the revision that it expects.
+// After a failed deploy of the latest revision, Restore revision M and
+// deploy takes its place, when the inventory suggests it (#254), with
+// Deploy revision N again under it (UI-59).
+templ stackDeploySection(v stackView) {
+	if v.canReadDeployments || v.deploy != nil {
+		<section aria-labelledby="stack-deploy" class="max-w-2xl space-y-4">
+			<div class="flex flex-wrap items-baseline justify-between gap-4">
+				<h2 id="stack-deploy" class="text-heading-03">Deployment</h2>
+				if v.canReadDeployments {
+					<a href={ templ.SafeURL(v.project.deploymentsPath(v.stack.ID)) } class="link">All deployments</a>
+				}
+			</div>
+			if v.canReadDeployments {
+				if v.latest != nil {
+					<dl class="panel grid gap-4 p-4 sm:grid-cols-3">
+						<div class="sm:col-span-2">
+							<dt class="label">Latest deployment</dt>
+							<dd class="text-body-compact-01">
+								<a href={ templ.SafeURL(v.project.deploymentPath(v.latest.ID)) } class="link">{ v.latest.label() }</a>
+							</dd>
+							<dd class="helper">
+								{ "Created " }
+								@relativeTime(v.latest.CreatedAt)
+							</dd>
+						</div>
+						<div>
+							<dt class="label">Status</dt>
+							<dd class="text-body-compact-01">
+								@deploymentStatusLabel(*v.latest)
+							</dd>
+						</div>
+					</dl>
+				} else {
+					<p class="text-muted">The stack has never been deployed.</p>
+				}
+			}
+			if v.deploy != nil {
+				@deployNotices(v.deploy.failed)
+			}
+			if v.deploy != nil && v.restore != nil {
+				@stackRestoreForm(v, *v.restore)
+				@stackRetryForm(v.project, v.stack.ID, *v.deploy)
+			} else if v.deploy != nil {
+				@stackDeployForm(v.project, v.stack.ID, *v.deploy, true)
+			}
+		</section>
+	}
+}
+
+// stackDeployForm is the form that deploys a stack's latest revision, d's
+// expected, as its page and its preview's (UI-58) have it: it posts once,
+// as a busy form, with the key that makes the API start one deployment
+// however often it's sent, and the revision that it expects; with preview,
+// Preview deploy beside its button links to the preview's page.
+templ stackDeployForm(proj apiProject, stackID string, d deployForm, preview bool) {
+	@busyForm() {
+		<form method="post" action={ templ.SafeURL(proj.deployPath(stackID)) } class="panel space-y-4 p-4">
+			<input type="hidden" name="idempotency_key" value={ d.key }/>
+			<input type="hidden" name="expected_revision" value={ strconv.FormatInt(d.expected, 10) }/>
+			<p class="text-body-01">
+				{ "Applies " + strings.ToLower(revisionLabel(d.expected)) + ", the latest, to the project's cluster, on a manager. Services that the file no longer has are removed, and deploying the same revision again restarts no task." }
+			</p>
+			<div class="flex flex-wrap gap-px">
+				if preview {
+					<a href={ templ.SafeURL(proj.previewStackPath(stackID)) } class="btn btn-secondary">Preview deploy</a>
+				}
+				<button type="submit" class="btn btn-primary" data-busy="Deploying…">
+					if d.redeploy {
+						{ "Redeploy " + strings.ToLower(revisionLabel(d.expected)) }
+					} else {
+						{ "Deploy " + strings.ToLower(revisionLabel(d.expected)) }
+					}
+				</button>
+			</div>
+		</form>
+	}
+}
+
+// stackRestoreForm is a stack's page's Restore revision M and deploy, in
+// the deploy's form's place, after a failed deploy of its latest revision
+// (#254): which revision failed, and which is the last that deployed, in
+// the inventory's words; what a deploy would take, and what the restore
+// does; the note of a stack that git manages; and the button, which posts
+// the restore of revision M with deploy, as the revision's page's Restore
+// and deploy does, once, as a busy form, with its key, and the link to
+// revision M's comparison with the latest.
+templ stackRestoreForm(v stackView, o restoreOffer) {
+	@busyForm() {
+		<form method="post" action={ templ.SafeURL(v.project.restorePath(v.stack.ID, o.last)) } class="panel space-y-4 p-4">
+			<input type="hidden" name="idempotency_key" value={ o.key }/>
+			<input type="hidden" name="deploy" value="true"/>
+			<p class="text-heading-compact-01">{ o.what() }</p>
+			<p class="text-body-01">
+				{ "A deploy takes the latest revision, so it would try " + strings.ToLower(revisionLabel(o.failed)) + " again. The restore saves " +
+					strings.ToLower(revisionLabel(o.last)) + "'s Compose file as " + strings.ToLower(revisionLabel(v.stack.LatestRevision.Number+1)) +
+					", the latest, and deploys it: both, or neither." }
+			</p>
+			if v.managed() {
+				@restoreGitNote("stack")
+			}
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+				<button type="submit" class="btn btn-primary" data-busy="Deploying…">{ "Restore " + strings.ToLower(revisionLabel(o.last)) + " and deploy" }</button>
+				<a href={ templ.SafeURL(v.project.revisionPath(v.stack.ID, o.last)) } class="link">{ "Compare " + strings.ToLower(revisionLabel(o.last)) + " with the latest" }</a>
+			</div>
+		</form>
+	}
+}
+
+// stackRetryForm is Deploy revision N again, the secondary action under a
+// stack's page's Restore revision M and deploy (UI-59), for a failure that
+// was transient, such as a registry that was down, which a deploy of the
+// same revision may get past: it's the stack's deploy form, d, with its
+// key and the revision that it expects, which posts once, as a busy form,
+// and saves no revision.
+templ stackRetryForm(proj apiProject, stackID string, d deployForm) {
+	@busyForm() {
+		<form method="post" action={ templ.SafeURL(proj.deployPath(stackID)) } class="space-y-2">
+			<input type="hidden" name="idempotency_key" value={ d.key }/>
+			<input type="hidden" name="expected_revision" value={ strconv.FormatInt(d.expected, 10) }/>
+			<p class="text-muted">
+				{ "If the failure was transient, as when the registry was down or a node was busy, deploy " + strings.ToLower(revisionLabel(d.expected)) + " again instead: it saves no revision." }
+			</p>
+			<button type="submit" class="btn btn-ghost" data-busy="Deploying…">{ "Deploy " + strings.ToLower(revisionLabel(d.expected)) + " again" }</button>
+		</form>
+	}
+}
+
+// deployNotices are what a post that deploys, or removes, failed with: the
+// notice, with the variables that are missing, each with the way to
+// create it, the Compose file's errors, or the largest configs and
+// secrets, the deployment in progress, the comparison of the revision that
+// the form expected with the latest, or the project's workers.
+templ deployNotices(f deployFailure) {
+	if f.notice != nil {
+		@alertNotice(*f.notice)
+	}
+	if len(f.missing) > 0 {
+		<section aria-labelledby="missing-variables" class="panel space-y-2 p-4">
+			<h3 id="missing-variables" class="text-heading-compact-01">Missing variables</h3>
+			<ul class="space-y-1">
+				for _, mv := range f.missing {
+					<li class="flex flex-wrap items-baseline gap-x-4">
+						<span class="font-mono text-code-02 wrap-anywhere">{ mv.name }</span>
+						if mv.create != "" {
+							<a href={ templ.SafeURL(mv.create) } class="link">Create variable<span class="sr-only">{ " " + mv.name }</span></a>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+	}
+	if len(f.problems) > 0 {
+		<ul class="panel space-y-1 p-4">
+			for _, pr := range f.problems {
+				<li class="text-body-compact-01 wrap-anywhere">
+					if pr.Line > 0 {
+						<span class="font-mono text-code-02">{ "Line " + strconv.Itoa(pr.Line) + ", column " + strconv.Itoa(pr.Column) + ": " }</span>
+					} else if pr.Location != "" {
+						<span class="font-mono text-code-02">{ pr.Location + ": " }</span>
+					}
+					{ pr.Message }
+				</li>
+			}
+		</ul>
+	}
+	if f.active != "" {
+		<p><a href={ templ.SafeURL(f.active) } class="link">See the deployment in progress</a></p>
+	}
+	if f.compare != "" {
+		<p><a href={ templ.SafeURL(f.compare) } class="link">Compare the revision that you meant to deploy with the latest</a></p>
+	}
+	if f.workers != "" {
+		<p><a href={ templ.SafeURL(f.workers) } class="link">See the workers</a></p>
+	}
+}
+
+// stackRemoveSection is a stack's page's way to remove it from the
+// cluster, worded and placed apart from deleting it, for those who may.
+templ stackRemoveSection(v stackView) {
+	if v.canRemove {
+		<section aria-labelledby="stack-remove" class="max-w-md space-y-4">
+			<h2 id="stack-remove" class="text-heading-03">Remove from the cluster</h2>
+			<p class="text-muted">{ removeStackWarning }</p>
+			<a href={ templ.SafeURL(v.project.removeStackPath(v.stack.ID)) } class="btn btn-danger-ghost">Remove from the cluster</a>
+		</section>
+	}
+}
+
+// removeStackPage is the form that removes a stack from the cluster, once
+// its name is typed, or forgets it, with what its post failed with.
+templ removeStackPage(p page, v removeStackView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Remove " }
+				<span class="font-mono">{ v.stack.Name }</span>
+				{ " from the cluster" }
+			</h1>
+			<p class="max-w-2xl text-muted">{ removeStackWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			@deployNotices(v.failed)
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.project.removeStackPath(v.stack.ID)) } class="panel space-y-8 p-4">
+					<input type="hidden" name="idempotency_key" value={ v.key }/>
+					@textField(v.confirm)
+					@checkbox(v.forget) {
+						Forget the stack: its cluster is gone
+					}
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.project.stackPath(v.stack.ID)) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost" data-busy="Removing…">Remove from the cluster</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

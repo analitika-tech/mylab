@@ -1,0 +1,37 @@
+package web
+
+// clusterKindsSection is a Kubernetes project's settings' cluster-scoped
+// kinds (K8S-14, UI-42): the kinds that its resources may hold, such as
+// CRDs, as an Argo CD AppProject's clusterResourceWhitelist. An admin
+// changes them in its form, with what its post failed with; the others see
+// them, and who changes them.
+templ clusterKindsSection(v settingsView) {
+	<section aria-labelledby="cluster-kinds-title" class="max-w-md space-y-4">
+		<h2 id="cluster-kinds-title" class="text-heading-03">Cluster-scoped kinds</h2>
+		<p class="text-muted">
+			The cluster-scoped kinds that the project's resources may hold, such as an operator's CustomResourceDefinitions, as an Argo CD AppProject's clusterResourceWhitelist. None at first. A deploy never deletes a CRD.{ " " }
+			@docsLink("deployments/resources#cluster-scoped-objects-and-crds", "Cluster-scoped objects and CRDs")
+		</p>
+		if v.isAdmin {
+			if v.kindsFailed != nil {
+				@alertNotice(*v.kindsFailed)
+			}
+			<form method="post" action={ templ.SafeURL(v.project.settingsPath() + "/cluster-kinds") } class="panel space-y-8 p-4">
+				@textArea(v.kinds)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Save kinds</button>
+				</div>
+			</form>
+		} else {
+			<dl class="panel space-y-2 p-4">
+				<dt class="label">Cluster-scoped kinds</dt>
+				if len(v.project.ClusterKinds) == 0 {
+					<dd class="text-body-compact-01">None: the project's resources hold namespaced objects only.</dd>
+				} else {
+					<dd class="font-mono text-code-02 whitespace-pre-wrap wrap-anywhere">{ clusterKindsText(v.project.ClusterKinds) }</dd>
+				}
+				<dd class="helper">Only an admin changes them.</dd>
+			</dl>
+		}
+	</section>
+}

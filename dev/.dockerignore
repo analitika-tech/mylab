@@ -1,0 +1,3 @@
+# The build context of the dev lab's images is dev/. The secrets stay out of
+# it.
+.secrets/

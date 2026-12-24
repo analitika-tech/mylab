@@ -1,0 +1,39 @@
+# The rewritten file
+x-settings: &settings
+  content: "mode: fast\n"
+services:
+  web:
+    image: registry:5000/whoami
+    configs: [settings, slow, banner]
+    secrets: [token]
+configs:
+  settings:
+    name: hello_settings_531c3dbfd57d
+    external: true
+  slow:
+    name: hello_slow_8773dfc3d54c
+    external: true
+  banner:
+    name: hello_banner_77f44b9024fd
+    external: true
+secrets:
+  token:
+    name: hello_token_1f5b3173fa4b
+    external: true
+x-banner: "welcome\n"
+x-token:
+  environment: API_TOKEN
+
+# env
+
+# Objects
+config settings: hello_settings_531c3dbfd57d, data "mode: fast\n"
+config slow: hello_slow_8773dfc3d54c, data "mode: slow\n"
+config banner: hello_banner_77f44b9024fd, data "welcome\n"
+secret token: hello_token_1f5b3173fa4b, label API_TOKEN, data "fake-api-token"
+
+# Registry hosts
+registry:5000, credentials of fake-user-registry:5000
+
+# Variables used
+API_TOKEN, version 1, secret true

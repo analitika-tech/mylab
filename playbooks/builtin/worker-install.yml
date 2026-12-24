@@ -1,0 +1,197 @@
+# worker-install: installs or upgrades the myLab worker on the project's
+# servers, and registers it where needed (WRK-06). The run succeeds once
+# every targeted server's worker is connected, which the master verifies.
+#
+# It uses only ansible.builtin modules. It downloads the worker from the
+# master, of the master's version, with the join token that the run mints,
+# which only the requests and register's stdin see, all with no_log. It needs
+# no container runtime (WRK-08): the worker is the first thing on a server,
+# and uses what it finds. swarm-cluster, which runs after it, adds the worker
+# to the docker group. Running it again changes nothing. Check mode reports
+# what it would do, and changes nothing.
+#
+# The run gives mylab_join_token, mylab_worker_url, mylab_worker_version and
+# mylab_allow_insecure, and the parameter reregister; the inventory gives
+# each host mylab_server_id.
+
+- name: Install the worker
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Wait for the connection
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Name the architecture as Go does
+      ansible.builtin.set_fact:
+        worker_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_facts.architecture, '') }}"
+
+    - name: Check the architecture
+      ansible.builtin.fail:
+        msg: >-
+          The architecture {{ ansible_facts.architecture }} isn't supported: the master serves workers for
+          x86_64 (amd64) and aarch64 (arm64).
+      when: worker_arch == ''
+
+    - name: Create the worker's system user
+      ansible.builtin.user:
+        name: mylab-worker
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+        home: /nonexistent
+      register: worker_user
+
+    - name: Create the worker's state directory
+      ansible.builtin.file:
+        path: /var/lib/mylab-worker
+        state: directory
+        owner: mylab-worker
+        group: mylab-worker
+        mode: "0700"
+      # In check mode, a user that would be created doesn't exist.
+      when: not (ansible_check_mode and worker_user is changed)
+
+    - name: Say what the run would do
+      ansible.builtin.debug:
+        msg: >-
+          Check mode: the run would download the worker {{ mylab_worker_version }} for linux/{{ worker_arch }}
+          unless /usr/local/bin/mylab-worker is it, install its systemd unit, register it unless it's registered
+          for this server, and start it.
+      when: ansible_check_mode
+
+    - name: Install, register and start the worker
+      when: not ansible_check_mode
+      block:
+        - name: Read the worker's checksum from the master
+          ansible.builtin.uri:
+            url: "{{ mylab_worker_url }}/api/v1/worker/downloads/linux/{{ worker_arch }}/sha256"
+            headers:
+              Authorization: "Bearer {{ mylab_join_token }}"
+            return_content: true
+          register: worker_checksum
+          no_log: true
+
+        - name: Download the worker from the master
+          ansible.builtin.get_url:
+            url: "{{ mylab_worker_url }}/api/v1/worker/downloads/linux/{{ worker_arch }}"
+            headers:
+              Authorization: "Bearer {{ mylab_join_token }}"
+            dest: /usr/local/bin/mylab-worker
+            checksum: "sha256:{{ worker_checksum.content.split()[0] }}"
+            owner: root
+            group: root
+            mode: "0755"
+          register: worker_binary
+          no_log: true
+
+        - name: Install the worker's systemd unit
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/mylab-worker.service
+            owner: root
+            group: root
+            mode: "0644"
+            # packaging/systemd/mylab-worker.service, which a test keeps
+            # the same.
+            content: |
+                # The myLab worker (DESIGN §6.8). worker-install (WRK-06) installs it, with
+                # the binary at /usr/local/bin/mylab-worker and the static system user
+                # mylab-worker: a stable owner of the state directory, which a
+                # DynamicUser= wouldn't be. It needs no container runtime (WRK-08): the
+                # cluster's built-in playbook gives the user access to the runtime, which
+                # a restart gives the worker, and the worker picks the runtime up itself.
+                [Unit]
+                Description=myLab worker
+                Documentation=https://github.com/analitika-tech/myLab/blob/main/docs/DESIGN.md#68-worker-host
+                After=network-online.target
+                Wants=network-online.target
+
+                [Service]
+                ExecStart=/usr/local/bin/mylab-worker run
+
+                # Identity and state: state.json, the worker's credential, in
+                # /var/lib/mylab-worker, which systemd passes as $STATE_DIRECTORY.
+                User=mylab-worker
+                StateDirectory=mylab-worker
+                StateDirectoryMode=0700
+
+                # Restart, except after exit code 3: the master revoked the worker, which
+                # only worker-install's new registration fixes.
+                Restart=always
+                RestartSec=5s
+                RestartPreventExitStatus=3
+
+                # Hardening.
+                NoNewPrivileges=yes
+                ProtectSystem=strict
+                ProtectHome=yes
+                PrivateTmp=yes
+                PrivateDevices=yes
+                ProtectKernelTunables=yes
+                ProtectKernelModules=yes
+                ProtectControlGroups=yes
+                RestrictSUIDSGID=yes
+                LockPersonality=yes
+                CapabilityBoundingSet=
+                RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+                [Install]
+                WantedBy=multi-user.target
+          register: worker_unit
+
+        - name: Reload systemd
+          ansible.builtin.systemd_service:
+            daemon_reload: true
+          when: worker_unit is changed
+
+        - name: Ask the master who the worker is
+          ansible.builtin.command:
+            argv: [runuser, -u, mylab-worker, --, /usr/local/bin/mylab-worker, whoami, --state-dir, /var/lib/mylab-worker]
+          register: worker_whoami
+          changed_when: false
+          # 2: no state; 3: the master doesn't accept the credential. 1: the
+          # master can't be reached.
+          failed_when: worker_whoami.rc not in [0, 2, 3]
+
+        - name: Decide whether to register
+          ansible.builtin.set_fact:
+            worker_register: >-
+              {{ (reregister | bool) or (worker_whoami.rc in [2, 3])
+                 or ((worker_whoami.stdout | from_json).server_id != mylab_server_id) }}
+
+        - name: Stop the worker, to register it
+          ansible.builtin.systemd_service:
+            name: mylab-worker
+            state: stopped
+          when: worker_register | bool
+
+        - name: Register the worker
+          ansible.builtin.command:
+            argv: >-
+              {{ ['runuser', '-u', 'mylab-worker', '--', '/usr/local/bin/mylab-worker', 'register',
+                  '--state-dir', '/var/lib/mylab-worker', '--master-url', mylab_worker_url,
+                  '--server-id', mylab_server_id, '--force']
+                 + (['--allow-insecure'] if (mylab_allow_insecure | bool) else []) }}
+            stdin: "{{ mylab_join_token }}"
+          register: worker_registration
+          failed_when: false
+          when: worker_register | bool
+          no_log: true
+
+        - name: Check the registration
+          ansible.builtin.fail:
+            # The worker logs no token: its stderr is safe to show.
+            msg: "mylab-worker register exited with {{ worker_registration.rc }}: {{ worker_registration.stderr }}"
+          when: (worker_register | bool) and worker_registration.rc != 0
+
+        - name: Enable and start the worker
+          ansible.builtin.systemd_service:
+            name: mylab-worker
+            enabled: true
+            state: >-
+              {{ 'restarted' if (worker_binary is changed or worker_unit is changed or (worker_register | bool))
+                 else 'started' }}

@@ -1,0 +1,4 @@
+services:
+  web:
+    image: registry:5000/whoami:v1.12.0
+    build: .

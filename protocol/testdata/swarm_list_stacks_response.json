@@ -1,0 +1,1 @@
+{"items":[{"name":"left","services":0,"networks":1,"configs":0,"secrets":0,"replicas":{"running":0,"desired":0}},{"name":"rec","services":2,"networks":1,"configs":1,"secrets":1,"replicas":{"running":5,"desired":5}}],"truncated":false}

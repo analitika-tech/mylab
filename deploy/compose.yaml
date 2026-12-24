@@ -1,0 +1,95 @@
+# The production deployment of the myLab master (REL-01, P19): the master
+# behind Caddy, which terminates TLS with an automatic certificate for
+# MYLAB_DOMAIN. docs/site/operations/ installs, upgrades and backs it up.
+#
+# .env sets MYLAB_VERSION, MYLAB_DOMAIN and the mail settings, which Compose
+# and Caddy read: never a secret. The secrets are files in ./secrets, owned
+# by uid 10001 with mode 0600.
+#
+# The master never talks to Docker: no docker.sock, no DOCKER_HOST. It
+# publishes no port; Caddy does.
+
+name: mylab
+
+services:
+  master:
+    image: ${MYLAB_IMAGE:-forgejo.internal.analitika.tech/analitika-tech/mylab/platform}:${MYLAB_VERSION:?set MYLAB_VERSION in .env}
+    restart: unless-stopped
+    # An init reaps the processes that playbook runs orphan (DESIGN §6.7).
+    init: true
+    # The four capabilities of the master's binary, and no other. No
+    # no-new-privileges: with it, the master would start without them, and
+    # refuse runs (DESIGN §6.7).
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, KILL]
+    environment:
+      MYLAB_PUBLIC_URL: https://${MYLAB_DOMAIN:?set MYLAB_DOMAIN in .env}
+      MYLAB_TLS_BEHIND_PROXY: "true"
+      # Caddy's address, which sets X-Forwarded-For.
+      MYLAB_TRUSTED_PROXIES: ${MYLAB_SUBNET:-172.30.0.0/24}
+      MYLAB_KEK_FILE: /run/secrets/mylab_kek
+      MYLAB_SMTP_HOST: ${MYLAB_SMTP_HOST:?set MYLAB_SMTP_HOST in .env}
+      MYLAB_SMTP_PORT: ${MYLAB_SMTP_PORT:-587}
+      MYLAB_SMTP_USERNAME: ${MYLAB_SMTP_USERNAME:-}
+      MYLAB_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      MYLAB_SMTP_TLS: ${MYLAB_SMTP_TLS:-starttls}
+      MYLAB_MAIL_FROM: ${MYLAB_MAIL_FROM:?set MYLAB_MAIL_FROM in .env}
+    secrets: [mylab_kek, smtp_password]
+    volumes:
+      - mylab-data:/var/lib/mylab
+      # The Ansible collections and Python packages that "mylab-master
+      # ansible" installs for playbook runs (docs/site/operations/ansible.md).
+      - mylab-ansible:/var/lib/mylab-ansible
+    tmpfs:
+      # The runs' workspaces (DESIGN §6.7).
+      - /var/lib/mylab-runs:mode=0711,uid=10001,gid=10001
+    # The master waits up to 30 s for requests and runs when it stops
+    # (DESIGN §4).
+    stop_grace_period: 40s
+    # The image's HEALTHCHECK runs "mylab-master healthcheck".
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    networks: [mylab]
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      MYLAB_DOMAIN: ${MYLAB_DOMAIN:?set MYLAB_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [master]
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    networks: [mylab]
+
+secrets:
+  # A key-encryption key: 32 random bytes, in base64.
+  mylab_kek:
+    file: ./secrets/mylab_kek
+  smtp_password:
+    file: ./secrets/smtp_password
+
+volumes:
+  mylab-data:
+  mylab-ansible:
+  caddy-data:
+  caddy-config:
+
+networks:
+  mylab:
+    ipam:
+      config:
+        - subnet: ${MYLAB_SUBNET:-172.30.0.0/24}

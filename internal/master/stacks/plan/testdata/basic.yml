@@ -1,0 +1,26 @@
+# A web service with a config, a secret and variables.
+services:
+  web:
+    image: registry:5000/whoami:${TAG}
+    environment:
+      GREETING: ${GREETING:-hello}
+      LEVEL: $LEVEL
+    configs:
+      - source: app
+        target: /etc/app.yml
+      - shared
+    secrets:
+      - db_password
+    deploy:
+      replicas: 2 # two of them
+configs:
+  app:
+    content: |
+      level: ${LEVEL}
+      greeting: ${GREETING:-hi}
+      home: $$HOME
+  shared:
+    external: true
+secrets:
+  db_password:
+    environment: DB_PASSWORD

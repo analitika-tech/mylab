@@ -1,0 +1,1 @@
+{"image":"registry:5000/whoami:latest","digest_before":"sha256:fb8458a97e9695115b0367e5ecf2a1a72de48b306acccccd01455b46334d2300","digest_after":"sha256:fb8458a97e9695115b0367e5ecf2a1a72de48b306acccccd01455b46334d2300","changed":false}

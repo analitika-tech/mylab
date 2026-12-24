@@ -1,0 +1,12 @@
+services:
+  web:
+    image: registry:5000/busybox:1.38.0
+    command: [sh, -c, "if [ $$(date +%s) -gt $$FAIL_AFTER ]; then exit 1; fi; trap 'exit 0' TERM; sleep 86400 & wait"]
+    environment:
+      REV: "3"
+      FAIL_AFTER: ${DELTA_FAIL_AFTER}
+    deploy:
+      mode: global
+      update_config:
+        parallelism: 1
+        delay: 10s

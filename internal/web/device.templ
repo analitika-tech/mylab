@@ -1,0 +1,87 @@
+package web
+
+// devicePageOf is the page that asks for the code of a device login, with
+// why the last one doesn't work, if it doesn't. After a decision, whose
+// notice is the page's flash, it says what comes next instead.
+templ devicePageOf(p page, v deviceView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Device login</h1>
+			if v.approved {
+				<p class="max-w-2xl text-muted">
+					The client's session is one of <a href="/account#sessions" class="link">your sessions</a>, under the client's name. Revoke it there when you don't need it any more.
+				</p>
+			} else if v.denied {
+				<p class="max-w-2xl text-muted">
+					If it was yours after all, start a new login in your terminal.
+				</p>
+			} else {
+				<p class="max-w-2xl text-muted">
+					A login that you start in a terminal, such as with <code class="font-mono text-code-02">labctl login</code>, shows a code. Enter it here, and you'll see who asks to sign in before you approve anything.
+				</p>
+			}
+		</div>
+		if !v.approved && !v.denied {
+			<div class="max-w-md space-y-4">
+				if v.failed != nil {
+					@alertNotice(*v.failed)
+				}
+				<form method="get" action="/device" class="panel space-y-8 p-4">
+					@textField(v.code)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Continue</button>
+					</div>
+				</form>
+			</div>
+		}
+	}
+}
+
+// deviceRequestPage is a device login that waits for a decision: its code,
+// to compare with the terminal's, who asks, and whom they'd be signed in as.
+// Its form approves the login, or denies it with Deny's own action. What the
+// client says about itself is plain text, in an element of its own direction
+// (bdi), so that it can't reorder the text around it.
+templ deviceRequestPage(p page, v deviceRequestView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Approve device login</h1>
+			<p class="max-w-2xl text-muted">A client asks to sign in as you.</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			@notice(noticeWarning, "") {
+				Approve this only if you just started it yourself, and the code is the one in your terminal. The client will be able to do everything that you can do.
+			}
+			<form method="post" action="/device/approve" class="panel space-y-8 p-4">
+				@hiddenInput("code", v.login.UserCode)
+				<dl>
+					<dt class="label">Code</dt>
+					<dd class="font-mono text-heading-04">{ v.login.UserCode }</dd>
+				</dl>
+				@clientClaim("Client", v.clientName())
+				@clientClaim("User agent", v.userAgent())
+				@staticField("IP address", v.ip(), "")
+				<dl>
+					<dt class="label">Started</dt>
+					<dd class="text-body-compact-01">
+						@relativeTime(v.login.CreatedAt)
+					</dd>
+				</dl>
+				@staticField("Signs in as", v.signsInAs(), "Not you? Sign out, and open the URL from your terminal again.")
+				<div class="flex gap-px">
+					<button type="submit" formaction="/device/deny" class="btn btn-secondary">Deny</button>
+					<button type="submit" class="btn btn-primary">Approve</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// clientClaim shows what a client says about itself, as a static field.
+templ clientClaim(label, value string) {
+	<dl>
+		<dt class="label">{ label }</dt>
+		<dd class="text-body-compact-01 wrap-anywhere"><bdi>{ value }</bdi></dd>
+		<dd class="helper">What the client says about itself. Nothing checks it.</dd>
+	</dl>
+}

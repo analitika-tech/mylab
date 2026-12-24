@@ -1,0 +1,813 @@
+package web
+
+import (
+	"strconv"
+	"time"
+)
+
+// jobListPage is the list of a project's jobs (UI-52), in the order of
+// their names: the filters, a form that gets the page, so that a filtered
+// view is a link; each job's name, which links to its page, with the
+// Paused tag and its reason; its playbook, with its kind's tag; its
+// schedule: the cron text, its time zone, and its next run, relative to
+// now, with the exact time on hover; how it last fired; and its owner. New
+// job's drawer, when it's open, comes first, over the list.
+templ jobListPage(p page, v jobListView) {
+	@layout(p) {
+		if v.drawer != nil {
+			@jobDrawerAside(*v.drawer)
+		}
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Jobs</h1>
+				<p class="text-muted">
+					The project's playbooks on a schedule. A job runs as its owner, who created it, or last changed or resumed it, at the times of its schedule, in its time zone. Its runs are on the Runs page, as any run.
+				</p>
+			</div>
+			if v.canCreate {
+				<a href={ templ.SafeURL(v.project.newJobPath(v.filter)) } class="btn btn-primary">New job</a>
+			}
+		</div>
+		<form method="get" action={ templ.SafeURL(v.project.jobsPath()) } class="panel flex flex-wrap items-end gap-4 p-4">
+			<div class="w-64 max-w-full">
+				@jobPlaybookSelect(v.playbookField())
+			</div>
+			<div class="w-48">
+				@selectBox(v.pausedField())
+			</div>
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-secondary">Filter</button>
+				if v.filter.filtered() {
+					<a href={ templ.SafeURL(v.project.jobsPath()) } class="btn btn-ghost">Clear</a>
+				}
+			</div>
+		</form>
+		if len(v.rows) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col" class="min-w-32">Playbook</th>
+							<th scope="col">Schedule</th>
+							<th scope="col">Last fire</th>
+							<th scope="col" class="min-w-48">Owner</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range v.rows {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.jobPath(row.job.ID)) } class="link">{ row.job.Name }</a>
+									if row.job.Paused {
+										<span class="tag">Paused</span>
+										<p class="text-label-01">
+											@jobPausedReason(row.job, v.people)
+										</p>
+									}
+								</td>
+								<td class="wrap-anywhere">
+									{ row.job.Playbook.Name }
+									if row.job.kindTag() != "" {
+										<span class="tag">{ row.job.kindTag() }</span>
+									}
+								</td>
+								<td>
+									<span class="block font-mono text-code-02 whitespace-nowrap">{ row.job.Schedule }</span>
+									<span class="block text-label-01 whitespace-nowrap">{ row.job.TimeZone }</span>
+									if row.job.NextRunAt != nil {
+										<span class="block text-label-01 whitespace-nowrap">
+											{ "Next " }
+											@relativeTime(*row.job.NextRunAt)
+										</span>
+									}
+								</td>
+								<td>
+									@jobFire(row.fire, false)
+								</td>
+								<td class="wrap-anywhere">{ v.people.owner(row.job) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// jobPlaybookSelect is the select of a job's playbook, or of the list's
+// filter by playbook: as selectBox, with its options in groups, by kind,
+// after the option of none, should it have one.
+templ jobPlaybookSelect(f jobPlaybookField) {
+	<div>
+		<label for={ f.id } class="label">{ f.label }</label>
+		<div class="relative">
+			<select
+				id={ f.id }
+				name={ f.name }
+				class="field"
+				if f.err != "" {
+					aria-invalid="true"
+				}
+				if f.describedBy() != "" {
+					aria-describedby={ f.describedBy() }
+				}
+			>
+				if f.any != "" {
+					<option value="" selected?={ f.value == "" }>{ f.any }</option>
+				} else if f.value == "" {
+					<option value="" selected>Choose a playbook</option>
+				}
+				for _, g := range f.groups {
+					<optgroup label={ g.label }>
+						for _, o := range g.options {
+							<option value={ o.value } selected?={ o.value == f.value }>{ o.label }</option>
+						}
+					</optgroup>
+				}
+			</select>
+			if f.err != "" {
+				@icon(iconWarningFilled, "pointer-events-none absolute top-3 right-10 size-4 text-danger")
+			}
+			@icon(iconChevronDown, "pointer-events-none absolute top-3 right-4 size-4")
+		</div>
+		if f.err != "" {
+			<p id={ f.errID() } class="error">{ f.err }</p>
+		} else if f.hint != "" {
+			<p id={ f.hintID() } class="helper">{ f.hint }</p>
+		}
+	</div>
+}
+
+// jobPausedReason says why a job is paused, as a sentence: by whom and
+// when a user paused it, or why the master did.
+templ jobPausedReason(j apiJob, people jobPeople) {
+	switch j.reason() {
+		case pausedPermissionLost:
+			Paused: { people.inSentence(j.Owner.ID, j.Owner.Email) } can no longer run playbooks in this project.
+		case pausedTokenEnded:
+			Paused: the access token it was set up with has ended.
+		default:
+			if j.PausedAt != nil {
+				{ "Paused by " + people.pausedBy(j) + "," }
+				<span>
+					@relativeTime(*j.PausedAt)
+				</span>.
+			} else {
+				{ "Paused by " + people.pausedBy(j) + "." }
+			}
+	}
+}
+
+// jobFire is how a job last fired: Started, which links to its run, with
+// the run's status; Waiting for the run of its playbook that's in
+// progress, which links to it; or Refused, with its code, and, in detail,
+// its message; then when, relative to now. A job that hasn't fired yet
+// says so.
+templ jobFire(fv fireView, detail bool) {
+	if fv.fire == nil {
+		<span class="text-muted">Not yet</span>
+	} else {
+		switch fv.fire.Outcome {
+			case fireStarted:
+				<span class="flex flex-wrap items-center gap-x-2">
+					if fv.runPath != "" {
+						<a href={ templ.SafeURL(fv.runPath) } class="link">Started</a>
+					} else {
+						<span>Started</span>
+					}
+					if fv.run != nil {
+						@runStatusLabel(*fv.run)
+					}
+				</span>
+			case fireWaiting:
+				<span>
+					Waiting for
+					if fv.runPath != "" {
+						<a href={ templ.SafeURL(fv.runPath) } class="link">this playbook's run in progress</a>
+					} else {
+						this playbook's run in progress
+					}
+				</span>
+			default:
+				<span class="flex flex-wrap items-center gap-x-2">
+					@statusLabel(statusWarning, "Refused")
+					<span class="font-mono text-code-01 wrap-anywhere">{ fv.code() }</span>
+				</span>
+				if detail && fv.fire.Error != nil {
+					<span class="block text-body-compact-01">{ sentence(fv.fire.Error.Message) }</span>
+				}
+		}
+		<span class="block text-label-01 text-muted">
+			@relativeTime(fv.fire.At)
+		</span>
+	}
+}
+
+// jobDrawerAside is New job's drawer, over the list of jobs, or Edit job's,
+// over the job's page (GUIDE.md's drawer): its title, under its kind, with
+// a link that closes it, back to the page under it; what saving the job
+// takes over, should the viewer not own it; and the job's form.
+templ jobDrawerAside(d jobDrawer) {
+	<aside id="job-drawer" aria-labelledby="job-drawer-title" class="fixed inset-0 z-20 my-0 overflow-y-auto border-line bg-surface p-6 sm:top-12 sm:left-auto sm:w-xl sm:border-l">
+		<div class="space-y-6">
+			<div class="flex items-start justify-between gap-4">
+				<div class="min-w-0 space-y-1">
+					if d.jobName != "" {
+						<p class="label">{ d.title }</p>
+						<h2 id="job-drawer-title" class="text-heading-03 wrap-anywhere">{ d.jobName }</h2>
+					} else {
+						<p class="label">Job</p>
+						<h2 id="job-drawer-title" class="text-heading-03">{ d.title }</h2>
+					}
+				</div>
+				<a href={ templ.SafeURL(d.closePath) } class="btn btn-ghost shrink-0">
+					@icon(iconClose, "size-4")
+					<span class="sr-only">Close the job's drawer</span>
+				</a>
+			</div>
+			if d.takeover != "" {
+				@notice(noticeWarning, "") {
+					This job will run as you from now on: it runs as { d.takeover } now. Saving takes it over.
+				}
+			}
+			@startRunNotices(d.form.run)
+			if d.form.notice != nil {
+				@alertNotice(*d.form.notice)
+			}
+			@jobFormFields(d)
+		</div>
+	</aside>
+	<script type="module" src={ staticPath("local-time.js") }></script>
+}
+
+// jobFormFields is a job's form: its name, description and playbook; its
+// schedule, time zone, next times, which follow the two as they're typed,
+// and the presets that fill the schedule in; then the run form's mode,
+// servers, extra vars and timeout. Show next times comes first, so that
+// Enter shows them, and saves nothing; it and Fill in schedule post the
+// form to itself, which answers it again at their part (formaction).
+templ jobFormFields(d jobDrawer) {
+	<form method="post" action={ templ.SafeURL(d.form.action) } class="space-y-8">
+		@textField(d.form.name)
+		@textArea(d.form.description)
+		@jobPlaybookSelect(d.form.playbook)
+		if d.change != nil {
+			@jobApproveField(d)
+		}
+		<div id={ jobScheduleID } class="space-y-8">
+			@textField(d.form.schedule)
+			@textField(d.form.timeZone)
+			<datalist id={ timeZonesListID }>
+				for _, zone := range d.form.timeZoneOptions() {
+					<option value={ zone }></option>
+				}
+			</datalist>
+			<section aria-labelledby="next-times-title" class="space-y-2">
+				<div class="flex flex-wrap items-center justify-between gap-x-4">
+					<h3 id="next-times-title" class="label mb-0">Next times</h3>
+					<button type="submit" name="preview" value="1" formaction={ templ.SafeURL(d.form.action + "#" + schedulePreviewID) } class="btn btn-sm btn-ghost">Show next times</button>
+				</div>
+				@schedulePreviewRegion(d.form.preview)
+			</section>
+			<fieldset class="space-y-4">
+				<legend class="label">Presets</legend>
+				<p class="helper mt-0">Fill the schedule in: hourly at the minutes of At, daily at At, weekly on the weekday, or monthly on the day of the month. Days 29 to 31 skip the months without them.</p>
+				<div class="grid gap-4 sm:grid-cols-2">
+					@selectBox(d.form.presets.repeat)
+					@textField(d.form.presets.at)
+					@selectBox(d.form.presets.weekday)
+					@selectBox(d.form.presets.day)
+				</div>
+				<button type="submit" name="fill" value="1" formaction={ templ.SafeURL(d.form.action + "#" + jobScheduleID) } class="btn btn-sm btn-secondary">Fill in schedule</button>
+			</fieldset>
+		</div>
+		@selectBox(d.form.run.mode)
+		@startRunServers(d.form.run)
+		if d.form.run.extraVars != nil {
+			@textArea(*d.form.run.extraVars)
+		}
+		@textField(d.form.run.timeout)
+		<div class="flex gap-px">
+			<a href={ templ.SafeURL(d.closePath) } class="btn btn-secondary">Cancel</a>
+			if d.form.editing {
+				<button type="submit" class="btn btn-primary">Save job</button>
+			} else {
+				<button type="submit" class="btn btn-primary">Create job</button>
+			}
+		</div>
+	</form>
+}
+
+// schedulePreviewRegion is the region of a job's form that shows its
+// schedule's next times: htmx gets its content again, from the UI's route,
+// a moment after the schedule or the time zone changes, as they're typed,
+// and screen readers say what changed. Without the script, Show next times
+// gets them.
+templ schedulePreviewRegion(sp schedulePreview) {
+	<div
+		id={ schedulePreviewID }
+		hx-get={ sp.path }
+		hx-trigger="input changed delay:500ms from:#schedule, input changed delay:500ms from:#time_zone"
+		hx-include="#schedule, #time_zone"
+		hx-swap="innerHTML"
+		aria-live="polite"
+	>
+		@schedulePreviewBody(sp)
+	</div>
+}
+
+// schedulePreviewBody is the content of the region of a schedule's next
+// times: the times, why they can't show, or how to get them.
+templ schedulePreviewBody(sp schedulePreview) {
+	if sp.empty {
+		<p class="helper mt-0">Type a schedule, or fill one in with a preset, to see its next times.</p>
+	} else if sp.problem != "" {
+		<p class="error mt-0 flex items-start gap-2">
+			@icon(iconWarningFilled, "size-4 shrink-0")
+			{ sp.problem }
+		</p>
+	} else {
+		@scheduleTimes(sp)
+	}
+}
+
+// scheduleTimes are a schedule's next times, each in the job's time zone,
+// with its weekday and its zone's abbreviation, which shows a change of
+// the clocks, then in UTC, unless that's the job's, and in the viewer's own
+// time zone, which the local-time script adds, where it's another.
+templ scheduleTimes(sp schedulePreview) {
+	<local-time zone={ sp.zone } class="block space-y-2">
+		<p class="helper mt-0">
+			if sp.utcZone() {
+				In UTC, the job's time zone<span data-local hidden>, then in yours, <span data-local-zone></span></span>.
+			} else {
+				In the job's time zone, { sp.zone }, then in UTC<span data-local hidden>, and in yours, <span data-local-zone></span></span>.
+			}
+		</p>
+		<ol class="space-y-2 sm:space-y-1">
+			for _, t := range sp.times {
+				<li class="flex flex-wrap gap-x-4 font-mono text-code-02">
+					<time datetime={ t.at.UTC().Format(time.RFC3339) }>{ t.local }</time>
+					if !sp.utcZone() {
+						<span class="text-muted">{ formatTime(t.at) + " UTC" }</span>
+					}
+					<span data-local hidden class="text-muted">
+						<time data-local-time datetime={ t.at.UTC().Format(time.RFC3339) }>{ formatTime(t.at) + " UTC" }</time>
+					</span>
+				</li>
+			}
+		</ol>
+	</local-time>
+}
+
+// jobPage is a job's page: its name, with Edit, Pause or Resume and Run
+// now, for those who may; what an action's post failed with; its state,
+// next run, owner and last fire; what Resume and Edit take over; whether
+// its playbook changed since it was approved, and what changed; its
+// alerts; what it is; its next runs; its newest runs; and the way to delete
+// it, for those who may. Edit job's drawer, when it's open, comes first,
+// over the page.
+templ jobPage(p page, v jobView) {
+	@layout(p) {
+		if v.drawer != nil {
+			@jobDrawerAside(*v.drawer)
+		}
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<p class="label mb-0">Job</p>
+				<h1 class="text-heading-04 wrap-anywhere">{ v.job.Name }</h1>
+				<p class="text-muted">
+					{ v.job.modeLabel() } of { v.job.Playbook.Name }, at the times of its schedule, as its owner. Run now runs it as you, without moving its next run.
+				</p>
+			</div>
+			if v.canChange || v.canManage || v.canRun {
+				<div class="flex flex-wrap gap-px">
+					if v.canChange {
+						<a href={ templ.SafeURL(v.editPath()) } class="btn btn-secondary">Edit</a>
+					}
+					if v.job.Paused && v.canChange && v.change == nil {
+						<form method="post" action={ templ.SafeURL(v.resumePath()) }>
+							<button type="submit" class="btn btn-secondary">Resume</button>
+						</form>
+					} else if !v.job.Paused && v.canManage {
+						<form method="post" action={ templ.SafeURL(v.pausePath()) }>
+							<button type="submit" class="btn btn-secondary">Pause</button>
+						</form>
+					}
+					if v.canRun {
+						@busyForm() {
+							<form method="post" action={ templ.SafeURL(v.runPath()) }>
+								<input type="hidden" name="idempotency_key" value={ v.runKey }/>
+								<button type="submit" class="btn btn-primary" data-busy="Starting…">Run now</button>
+							</form>
+						}
+					}
+				</div>
+			}
+		</div>
+		if v.failed != nil {
+			<div class="max-w-2xl space-y-4">
+				@alertNotice(*v.failed)
+				@startRunNotices(v.failure)
+			</div>
+		}
+		<div class="max-w-2xl space-y-4">
+			<dl class="panel grid gap-4 p-4 sm:grid-cols-2">
+				<div>
+					<dt class="label">State</dt>
+					<dd class="text-body-compact-01">
+						if v.job.Paused {
+							@statusLabel(statusWarning, "Paused")
+						} else {
+							@statusLabel(statusSuccess, "Active")
+						}
+					</dd>
+					if v.job.Paused {
+						<dd class="mt-1 text-body-compact-01">
+							@jobPausedReason(v.job.apiJob, v.people)
+						</dd>
+					}
+				</div>
+				<div>
+					<dt class="label">Next run</dt>
+					<dd class="text-body-compact-01">
+						if v.job.NextRunAt != nil {
+							@relativeTime(*v.job.NextRunAt)
+						} else {
+							None while it's paused
+						}
+					</dd>
+				</div>
+				<div>
+					<dt class="label">Owner</dt>
+					<dd class="text-body-compact-01 wrap-anywhere">{ v.people.owner(v.job.apiJob) }</dd>
+					<dd class="helper">Its runs start as its owner, with their permissions at each run.</dd>
+				</div>
+				<div>
+					<dt class="label">Last fire</dt>
+					<dd class="text-body-compact-01">
+						@jobFire(v.fire, true)
+					</dd>
+				</div>
+			</dl>
+			if v.takeoverNote() != "" {
+				@notice(noticeWarning, "") {
+					{ v.takeoverNote() }
+				}
+			}
+		</div>
+		if v.change != nil {
+			@jobPlaybookChange(v)
+		}
+		if v.alerts != nil {
+			@targetAlertsSection(*v.alerts)
+		}
+		@jobDetails(v)
+		<section aria-labelledby="job-next-title" class="max-w-2xl space-y-4">
+			<h2 id="job-next-title" class="text-heading-03">Next runs</h2>
+			if v.job.Paused {
+				<p class="text-muted">None while it's paused: a resume counts them from then on, and skips the times that passed.</p>
+			} else {
+				<div class="panel p-4">
+					@scheduleTimes(v.preview)
+				</div>
+				<script type="module" src={ staticPath("local-time.js") }></script>
+			}
+		</section>
+		if v.canReadRuns {
+			@jobRunsSection(v)
+		}
+		if v.canManage {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete job</h2>
+				<p class="text-muted">{ deleteJobWarning }</p>
+				<a href={ templ.SafeURL(v.deletePath()) } class="btn btn-danger-ghost">Delete job</a>
+			</section>
+		}
+	}
+}
+
+// deleteJobWarning says what deleting a job does.
+const deleteJobWarning = "Deleting the job stops its schedule for good. Its runs stay, as runs of no job, and its job_not_started alert resolves."
+
+// jobPlaybookChange says that the job's playbook changed since its owner
+// approved it, so that its fires are refused, with the version then and
+// now; what changed, when a run of the approved content is at hand; and,
+// for those who may, after it, the approval of the content that the page
+// shows, by its hash (#231): Approve the current playbook, or Approve and
+// resume for a paused job.
+templ jobPlaybookChange(v jobView) {
+	<section aria-labelledby="job-change-title" class="max-w-2xl space-y-4">
+		<h2 id="job-change-title" class="text-heading-03">Playbook changed</h2>
+		@notice(noticeWarning, "Its playbook changed since it was approved.") {
+			if v.change.known && v.change.version > 0 && v.job.Playbook.Version != nil {
+				{ "Version " + strconv.FormatInt(*v.job.Playbook.Version, 10) + " was approved, and it's version " + strconv.FormatInt(v.change.version, 10) + " now." }
+			} else if v.change.known {
+				The content that was approved isn't the content now.
+			} else {
+				Its last fire was refused with playbook_changed.
+			}
+			{ " " }Its fires are refused with playbook_changed until someone who may manage jobs and read the playbook reviews what changed, and approves its content as it is now.
+		}
+		@playbookChangeDiff(*v.change, v.playbookPath)
+		if v.canChange && v.change.hash != "" {
+			<form method="post" action={ templ.SafeURL(v.resumePath()) } class="space-y-2">
+				<input type="hidden" name="approve_content_hash" value={ v.change.hash }/>
+				<p class="helper wrap-anywhere">{ "Approves the playbook's content as this page shows it, SHA-256 " + v.change.hash + ": should it change again meanwhile, nothing is approved." }</p>
+				<button type="submit" class="btn btn-secondary">{ v.approveLabel() }</button>
+			</form>
+		}
+	</section>
+}
+
+// playbookChangeDiff is what changed in a job's playbook since it was
+// approved: the approved content, as a run of it keeps it, against the
+// playbook now; or, without such a run, a link to the playbook's page,
+// path, which shows it as it is now.
+templ playbookChangeDiff(c playbookChange, path string) {
+	if c.approvedRun != "" {
+		<p class="text-muted">
+			Lines marked − are the approved content's, as <a href={ templ.SafeURL(c.approvedRun) } class="link">a run of it</a> keeps it, and lines marked + the playbook's now.
+		</p>
+		if len(c.diff) == 0 {
+			<p class="text-muted">Their lines are the same: only their line endings or the file's end differ.</p>
+		} else {
+			@diffTable(c.diff)
+		}
+	} else if c.known && path != "" {
+		<p class="text-muted">
+			No run of the approved content is kept to compare it with: <a href={ templ.SafeURL(path) } class="link">the playbook's page</a> shows it as it is now.
+		</p>
+	}
+}
+
+// jobApproveField is the approval, in Edit job's form, of the job's
+// playbook, which changed since it was approved: what changed, then
+// Approve, which approves the content that the form shows, by its hash,
+// when it's checked, and while the form keeps the job's playbook. Without
+// it, saving keeps the approved content as it was (#231).
+templ jobApproveField(d jobDrawer) {
+	<fieldset class="space-y-4">
+		<legend class="label">Its playbook changed since it was approved</legend>
+		if d.change.hash != "" {
+			@playbookChangeDiff(*d.change, d.playbookPath)
+			@checkbox(checkField{id: "job-approve", name: "approve_content_hash", value: d.change.hash,
+				hint: "Saving keeps the content that was approved unless this is checked: its fires stay refused with playbook_changed."}) {
+				Approve its content as it is now
+			}
+		} else {
+			<p class="helper">Saving doesn't approve it: its fires stay refused with playbook_changed until someone who may read the playbook approves it.</p>
+		}
+	</fieldset>
+}
+
+// jobDetails is what a job is: its playbook, which links to its page, if
+// the viewer may read it, with its kind's tag; the version and the hash of
+// the content that its owner approved; its schedule and time zone; its
+// mode and timeout; its servers; its extra vars, their values for those
+// who may manage jobs, and their keys alone for the others; its
+// description; when it was created and changed; and its ID.
+templ jobDetails(v jobView) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		<div class="sm:col-span-2">
+			<dt class="label">Playbook</dt>
+			<dd class="text-body-compact-01 wrap-anywhere">
+				if v.playbookPath != "" {
+					<a href={ templ.SafeURL(v.playbookPath) } class="link">{ v.job.Playbook.Name }</a>
+				} else {
+					{ v.job.Playbook.Name }
+				}
+				if v.job.kindTag() != "" {
+					<span class="tag">{ v.job.kindTag() }</span>
+				}
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Approved version</dt>
+			<dd class="text-body-compact-01">{ v.job.approvedLabel() }</dd>
+			<dd class="helper">What its owner approved when they created, changed or resumed it: no run starts with other content.</dd>
+		</div>
+		<div>
+			<dt class="label">Approved content (SHA-256)</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.job.Playbook.ContentHash }</dd>
+		</div>
+		<div>
+			<dt class="label">Schedule</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.job.Schedule }</dd>
+		</div>
+		<div>
+			<dt class="label">Time zone</dt>
+			<dd class="text-body-compact-01 wrap-anywhere">{ v.job.TimeZone }</dd>
+		</div>
+		<div>
+			<dt class="label">Mode</dt>
+			<dd class="text-body-compact-01">{ v.job.modeLabel() }</dd>
+		</div>
+		<div>
+			<dt class="label">Timeout</dt>
+			<dd class="text-body-compact-01">{ v.job.timeoutLabel() }</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">Servers</dt>
+			<dd class="text-body-compact-01">
+				if len(v.job.ServerIDs) == 0 {
+					Every server of the project, as it is at each run.
+				} else {
+					<ul class="flex flex-wrap gap-1">
+						for _, name := range v.serverNames() {
+							<li class="tag wrap-anywhere">{ name }</li>
+						}
+					</ul>
+				}
+			</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">Extra vars</dt>
+			if v.extraVarsText() != "" {
+				<dd>
+					<pre class="max-h-64 overflow-auto rounded-field bg-field p-4 font-mono text-code-02">{ v.extraVarsText() }</pre>
+				</dd>
+				<dd class="helper">Their values show only to those who may manage jobs: a secret belongs in a secret variable.</dd>
+			} else {
+				<dd class="text-body-compact-01">
+					@variableNames(v.job.ExtraVarKeys)
+				</dd>
+				if !v.canManage && len(v.job.ExtraVarKeys) > 0 {
+					<dd class="helper">Their keys: their values show only to those who may manage jobs.</dd>
+				}
+			}
+		</div>
+		if v.job.Description != "" {
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ v.job.Description }</dd>
+			</div>
+		}
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.job.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Changed (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.job.UpdatedAt)
+			</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">ID</dt>
+			<dd id="job-id" class="font-mono text-code-02 wrap-anywhere">{ v.job.ID }</dd>
+			<dd class="mt-2">
+				@copyButton("job-id", "ID")
+			</dd>
+		</div>
+	</dl>
+}
+
+// jobRunsSection is a job's newest runs, each one's status, which links to
+// its page, its mode, when it was created, and how long it took, with the
+// link to the Runs list of them all.
+templ jobRunsSection(v jobView) {
+	<section aria-labelledby="job-runs-title" class="max-w-2xl space-y-4">
+		<div class="flex flex-wrap items-center justify-between gap-4">
+			<h2 id="job-runs-title" class="text-heading-03">Runs</h2>
+			if len(v.runs) > 0 {
+				<a href={ templ.SafeURL(v.project.runsOfJob(v.job.ID)) } class="link">All its runs</a>
+			}
+		</div>
+		if len(v.runs) == 0 {
+			<p class="text-muted">The job hasn't started a run yet.</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col">Status</th>
+							<th scope="col">Mode</th>
+							<th scope="col" class="whitespace-nowrap">Created</th>
+							<th scope="col">Took</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, run := range v.runs {
+							<tr>
+								<td class="whitespace-nowrap">
+									<a href={ templ.SafeURL(v.project.runPath(run.ID)) } class="link">
+										{{ st, label := run.statusOf() }}
+										@statusLabel(st, label)
+										<span class="sr-only">{ ", run created " + fullTime(run.CreatedAt) }</span>
+									</a>
+								</td>
+								<td class="whitespace-nowrap">{ run.modeLabel() }</td>
+								<td class="whitespace-nowrap">
+									@relativeTime(run.CreatedAt)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">{ orDash(run.duration()) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+// deleteJobPage is the form that deletes a job, with what its post failed
+// with, if it did.
+templ deleteJobPage(p page, v deleteJobView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete job</h1>
+			<p class="max-w-2xl text-muted">{ deleteJobWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.project.jobPath(v.job.ID) + "/delete") } class="panel space-y-8 p-4">
+				@staticField("Job", v.job.Name, v.job.Playbook.Name+", at "+v.job.Schedule+" in "+v.job.TimeZone)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.project.jobPath(v.job.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete job</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// playbookJobsSection is the jobs of a playbook, on its page: each one's
+// name, which links to its page, its schedule and time zone, and its next
+// run, or the Paused tag. Schedule…, which opens New job with the playbook
+// filled in, is among the page's actions.
+templ playbookJobsSection(v *playbookJobsView) {
+	if v != nil {
+		<section aria-labelledby="playbook-jobs-title" class="max-w-2xl space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<h2 id="playbook-jobs-title" class="text-heading-03">Jobs</h2>
+				if len(v.jobs) > 0 {
+					<a href={ templ.SafeURL(v.list) } class="link">All its jobs</a>
+				}
+			</div>
+			if len(v.jobs) == 0 {
+				<p class="text-muted">
+					No job runs it on a schedule.
+					if v.schedule != "" {
+						Schedule… creates one.
+					}
+				</p>
+			} else {
+				<ul class="panel divide-y divide-line">
+					for _, j := range v.jobs {
+						<li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-body-compact-01">
+							<a href={ templ.SafeURL(v.project.jobPath(j.ID)) } class="link wrap-anywhere">{ j.Name }</a>
+							<span class="font-mono text-code-02">{ j.Schedule }</span>
+							<span class="text-muted">{ j.TimeZone }</span>
+							if j.Paused {
+								<span class="tag">Paused</span>
+							} else if j.NextRunAt != nil {
+								<span class="text-muted">
+									{ "Next " }
+									@relativeTime(*j.NextRunAt)
+								</span>
+							}
+						</li>
+					}
+				</ul>
+			}
+		</section>
+	}
+}
+
+// scheduleButton is a playbook's Schedule…, which opens New job with the
+// playbook filled in, for those who may create a job.
+templ scheduleButton(v *playbookJobsView) {
+	if v != nil && v.schedule != "" {
+		<a href={ templ.SafeURL(v.schedule) } class="btn btn-secondary">Schedule…</a>
+	}
+}
+
+// jobLinks lists the jobs that keep a playbook from being deleted, which
+// a 409 playbook_has_jobs names, each a link to its page, where the page
+// knows it.
+templ jobLinks(jobs []jobLink) {
+	if len(jobs) > 0 {
+		<section aria-labelledby="playbook-has-jobs" class="panel space-y-2 p-4">
+			<h2 id="playbook-has-jobs" class="text-heading-compact-01">Its jobs</h2>
+			<ul class="space-y-1">
+				for _, j := range jobs {
+					<li>
+						if j.path != "" {
+							<a href={ templ.SafeURL(j.path) } class="link wrap-anywhere">{ j.name }</a>
+						} else {
+							<span class="wrap-anywhere">{ j.name }</span>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}

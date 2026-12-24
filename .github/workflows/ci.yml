@@ -1,0 +1,153 @@
+# The checks of every commit pushed to main: lint, test, authz, generate
+# (and NOTICE), compose and vuln. Each job has a make target that runs the same check locally (see
+# CONTRIBUTING.md): run "make check" before you push. A release tag doesn't
+# run them again: release.yml waits for this workflow's results on the
+# tagged commit, and publishes nothing unless they passed. The image, its
+# isolation test and the end-to-end suite run on release tags
+# (release.yml), and the suite every night too (nightly.yml).
+#
+# Every job runs on the organization's self-hosted runners on c1 (labels
+# self-hosted and c1), one job at a time on each: on the runner VM itself,
+# as its user github-runner, with the VM's Docker, and sudo.
+#
+# Go caching: setup-go's own cache is off in every job, and there's no
+# actions/cache step. The jobs run on the runner VMs themselves, which keep
+# Go's module and build caches, and golangci-lint's, in the runner's home
+# between jobs, as the forge's per-VM cache server kept them before
+# (REL-05): saving them to GitHub's cache service and restoring them over
+# what's on the disk would only cost time.
+name: CI
+
+on:
+  push:
+    branches: [main]
+
+# One run for each commit, none cancelled by a later push: a release tag
+# needs its commit's results (release.yml). release.yml finds the jobs by
+# their names in this workflow's run of the tagged commit: rename a job in
+# both.
+concurrency:
+  group: ci-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Unlike the default shell, this one runs with -o pipefail.
+    shell: bash
+
+# No GOTOOLCHAIN here: while it's local, setup-go reads go.mod's go line
+# rather than its toolchain line, and takes the newest Go of that minor
+# version that the runner has cached (v0.1.1-rc.1's run got go1.27.4 for a
+# go1.27.5 toolchain line). setup-go installs the toolchain line's Go, then
+# sets GOTOOLCHAIN=local itself for the steps after it, so the go command
+# never switches to, or downloads, any other.
+
+jobs:
+  lint:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        env:
+          # golangci-lint peaks at 3.9 GB without a cache, and at 2.6 GB
+          # with this limit, no slower: the runner VMs have 8 GB, and
+          # v0.2.1-rc.3's lint was killed beside test and generate on the
+          # forge's runners, which ran three jobs at once.
+          GOMEMLIMIT: 2GiB
+        with:
+          # The pin that "make lint" uses too.
+          version-file: .golangci-lint-version
+          # The runner VM keeps its cache between jobs.
+          skip-cache: true
+
+  # Every test but the authorization matrix, under the race detector. make
+  # test's own timeout is 45 minutes: the runners carry the whole suites,
+  # which never run on a laptop (DEV-01).
+  test:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Run the tests with the race detector
+        run: make test
+      - name: Fuzz the decoding of the protocol's frames for 60s
+        run: make fuzz
+
+  # The authorization matrix, in a job of its own and without the race
+  # detector (REL-06): under -race it took about 30 minutes of the test
+  # job's 32 on the forge's runners. make authz's own timeout is 45 minutes.
+  authz:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Run the authorization matrix
+        run: make authz
+
+  # Its first run on a runner VM builds sqlc, templ and go-licenses from
+  # source, sqlc's C parser included.
+  generate:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check that the generated files are current
+        run: make generate-check
+      # NOTICE lists the modules that the binaries link, with their
+      # licences, each one that AGPL-3.0 code may link (REL-09).
+      - name: Check that NOTICE is current
+        run: make notice-check
+
+  compose:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate the compose files
+        run: |
+          docker compose version
+          make compose-check
+
+  vuln:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check for known vulnerabilities
+        run: make vuln

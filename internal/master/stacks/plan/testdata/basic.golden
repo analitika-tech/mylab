@@ -1,0 +1,42 @@
+# The rewritten file
+# A web service with a config, a secret and variables.
+services:
+  web:
+    image: registry:5000/whoami:${TAG}
+    environment:
+      GREETING: ${GREETING:-hello}
+      LEVEL: $LEVEL
+    configs:
+      - source: app
+        target: /etc/app.yml
+      - shared
+    secrets:
+      - db_password
+    deploy:
+      replicas: 2 # two of them
+configs:
+  app:
+    name: hello_app_72289244918d
+    external: true
+  shared:
+    external: true
+secrets:
+  db_password:
+    name: hello_db_password_580d953b7fa4
+    external: true
+
+# env
+LEVEL=debug
+TAG=1.10
+
+# Objects
+config app: hello_app_72289244918d, data "level: debug\ngreeting: hi\nhome: $HOME\n"
+secret db_password: hello_db_password_580d953b7fa4, label DB_PASSWORD, data "fake-db-password"
+
+# Registry hosts
+registry:5000, credentials of fake-user-registry:5000
+
+# Variables used
+DB_PASSWORD, version 2, secret true
+LEVEL, version 1, secret false
+TAG, version 3, secret false

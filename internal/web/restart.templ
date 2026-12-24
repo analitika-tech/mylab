@@ -1,0 +1,71 @@
+package web
+
+import "strconv"
+
+// restartPage is a service's Restart page: what a restart does, and its
+// form, which posts once, with an idempotency key.
+templ restartPage(p page, v restartView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Restart service</h1>
+			<p class="max-w-2xl text-muted">
+				Starts the service's tasks again, as docker service update --force does: Swarm replaces them as its update config says, a global service's node by node. Nothing else of the service changes, and its stack's deployments list the restart.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.notice != nil {
+				@alertNotice(*v.notice)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.project.restartPath(v.drawer.id)) } class="panel space-y-8 p-4">
+					@hiddenInput("idempotency_key", v.key)
+					@staticField("Service", v.drawer.detail.Name, "")
+					if v.drawer.detail.stackName() != "" {
+						@staticField("Stack", v.drawer.detail.stackName(), "")
+					}
+					if v.drawer.detail.Mode == "replicated" {
+						@staticField("Replicas", strconv.Itoa(v.drawer.detail.Replicas.Desired), "")
+					} else {
+						@staticField("Mode", v.drawer.detail.Mode, "")
+					}
+					@staticField("Update config", v.drawer.detail.updateText(), "How Swarm replaces the tasks: with start-first, a new task starts before the old one stops.")
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.project.servicePath(v.drawer.id, false)) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary" data-busy="Restarting…">Restart</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// restartWorkloadPage is a workload's Restart page: what a restart does,
+// and its form, which posts once, with an idempotency key.
+templ restartWorkloadPage(p page, v workloadRestartView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Restart workload</h1>
+			<p class="max-w-2xl text-muted">
+				Starts the workload's pods again, as kubectl rollout restart does: its pod template's restartedAt annotation changes, and its pods roll out as its update strategy says. Nothing else of it changes, and its resource's deployments list the restart.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.notice != nil {
+				@alertNotice(*v.notice)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.drawer.restartPath()) } class="panel space-y-8 p-4">
+					@hiddenInput("idempotency_key", v.key)
+					@staticField("Workload", kubeKindLabel(v.drawer.kind)+" "+v.drawer.namespace+"/"+v.drawer.name, "")
+					if v.drawer.workload != nil && v.drawer.workload.Kind != "DaemonSet" {
+						@staticField("Replicas", strconv.Itoa(v.drawer.workload.Desired), "")
+					}
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.drawer.path()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary" data-busy="Restarting…">Restart</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

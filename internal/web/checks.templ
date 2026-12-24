@@ -1,0 +1,227 @@
+package web
+
+// checksPage is the Checks tab of a project's Alerts page (UI-43): its
+// custom checks, by name, each with its kind and what it checks, how often
+// and when its alert fires, its severity, and its last run, with the link
+// to its alert while one fires or is pending; for holders of
+// alerts.checks.manage, New check, and each check's Run now, Edit (a
+// command check's for holders of servers.exec too) and Delete.
+templ checksPage(p page, v checksView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<h1 class="text-heading-04">Alerts</h1>
+				if v.canManage {
+					<a href={ templ.SafeURL(v.project.newCheckPath(checkKindURL)) } class="btn btn-primary">New check</a>
+				}
+			</div>
+			@linkSwitch("Alerts or checks", alertsTabs(v.project, true))
+			<p class="max-w-2xl text-muted">
+				The project's custom checks: what myLab doesn't run itself, such as a storage layer on the hosts. Each runs every interval; one that fails for its duration fires custom_check, which resolves once it passes again.
+			</p>
+		</div>
+		if len(v.checks) == 0 {
+			<p class="text-muted">
+				The project has no custom checks.
+				if v.canManage {
+					{ " New check adds one: a URL that the master requests, or a command that runs on the servers." }
+				}
+			</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-56">Check</th>
+							<th scope="col" class="min-w-44">Checks</th>
+							<th scope="col" class="min-w-36">Runs</th>
+							<th scope="col" class="min-w-48">Last run</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, c := range v.checks {
+							@checkRow(v, c)
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// checkRow is a check's row of the list.
+templ checkRow(v checksView, c apiCheck) {
+	<tr id={ "check-" + c.ID }>
+		<td class="align-top">
+			<span class="block font-mono text-code-02 text-fg wrap-anywhere">{ c.Name }</span>
+			if c.Description != "" {
+				<span class="block wrap-anywhere">{ c.Description }</span>
+			}
+			if a, ok := v.alerts[c.ID]; ok {
+				<a href={ templ.SafeURL(a.path()) } class="link mt-1 inline-flex">
+					@stateLabel(a.State)
+					<span class="sr-only">{ ": the alert of " + c.Name }</span>
+				</a>
+			}
+			if v.canManage {
+				<div class="-ml-4 mt-1 flex flex-wrap">
+					<form method="post" action={ templ.SafeURL(v.project.checkPath(c.ID) + "/run") } class="inline">
+						<button type="submit" class="btn btn-sm btn-ghost">Run now<span class="sr-only">{ " " + c.Name }</span></button>
+					</form>
+					if v.canEdit(c) {
+						<a href={ templ.SafeURL(v.project.checkPath(c.ID) + "/edit") } class="btn btn-sm btn-ghost">Edit<span class="sr-only">{ " " + c.Name }</span></a>
+					}
+					<a href={ templ.SafeURL(v.project.checkPath(c.ID) + "/delete") } class="btn btn-sm btn-danger-ghost">Delete<span class="sr-only">{ " " + c.Name }</span></a>
+				</div>
+			}
+		</td>
+		<td class="align-top">
+			<span class="tag tag-sm">{ c.kindLabel() }</span>
+			<code class="mt-1 block font-mono text-code-02 text-fg whitespace-pre-wrap wrap-anywhere">{ c.code() }</code>
+			<span class="block">{ v.target(c) }</span>
+		</td>
+		<td class="align-top">
+			<span class="block">{ c.schedule() }</span>
+			@severityLabel(c.Severity)
+		</td>
+		<td class="align-top">
+			if c.LastRunAt == nil {
+				<span class="text-muted">Not run yet</span>
+			} else {
+				<span class="flex flex-wrap items-center gap-x-2">
+					if c.LastOK != nil && *c.LastOK {
+						@statusLabel(statusSuccess, "Passed")
+					} else {
+						@statusLabel(statusFailed, "Failed")
+					}
+					@relativeTime(*c.LastRunAt)
+				</span>
+				if c.LastSummary != nil {
+					<span class="block wrap-anywhere">{ *c.LastSummary }</span>
+				}
+			}
+		</td>
+	</tr>
+}
+
+// checkFormPage is the form of a new check, of the kind that its switch
+// chooses (Command for holders of servers.exec), or of a check's change,
+// whose kind can't: the name, the URL, its method and status, or the
+// command, its servers and whether it runs as root, then how often it
+// runs, when its alert fires, its timeout, its severity and description.
+templ checkFormPage(p page, f checkForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<p><a href={ templ.SafeURL(f.project.checksPath()) } class="link">Checks</a></p>
+			<h1 class="text-heading-04 wrap-anywhere">{ f.title() }</h1>
+			<p class="max-w-2xl text-muted">
+				if f.check != nil {
+					It runs at once with its changes, then every interval. Its kind can't change: delete it and create another instead.
+				} else {
+					It runs at once, then every interval. When it fails for its duration, its custom_check alert fires; the next run that passes resolves it.
+				}
+			</p>
+		</div>
+		<form method="post" action={ templ.SafeURL(f.action()) } class="panel max-w-2xl space-y-8 p-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			if f.check == nil {
+				<div class="space-y-2">
+					<p class="label">Kind</p>
+					@linkSwitch("Kind", f.kinds())
+					<p class="helper">
+						if f.canExec {
+							A URL that the master requests, or a command that runs on the project's servers. Switching clears the form.
+						} else {
+							A command check runs on the project's servers, which requires the permission servers.exec too.
+						}
+					</p>
+				</div>
+			} else {
+				@staticField("Kind", f.check.kindLabel(), "")
+			}
+			@textField(f.name)
+			if f.kind == checkKindURL {
+				@textField(f.url)
+				<div class="grid gap-4 sm:grid-cols-2">
+					@selectBox(f.method)
+					@textField(f.expected)
+				</div>
+			} else {
+				@textArea(f.command)
+				@checkServers(f)
+				@checkbox(f.noRoot) {
+					Not as root, as the SSH user
+				}
+			}
+			<div class="grid gap-4 sm:grid-cols-2">
+				@textField(f.interval)
+				@textField(f.forField)
+				@textField(f.timeout)
+				@selectBox(f.severity)
+			</div>
+			@textArea(f.description)
+			<div class="flex gap-px">
+				<a href={ templ.SafeURL(f.project.checksPath()) } class="btn btn-secondary">Cancel</a>
+				<button type="submit" class="btn btn-primary">
+					if f.check != nil {
+						Save
+					} else {
+						Create check
+					}
+				</button>
+			</div>
+		</form>
+	}
+}
+
+// checkServers is a command check's servers: All servers, then each of
+// the project's, or why they aren't listed.
+templ checkServers(f checkForm) {
+	<fieldset class="space-y-2" aria-describedby="check-servers-hint">
+		<legend class="label">Servers</legend>
+		<p id="check-servers-hint" class="helper">
+			if f.serversUnknown != "" {
+				{ f.serversUnknown }
+			} else if len(f.servers) == 0 {
+				The project has no servers yet.
+			} else {
+				The command runs on each, 10 at a time. All servers overrules the ones checked below.
+			}
+		</p>
+		@checkbox(f.all) {
+			All servers
+		}
+		if len(f.servers) > 0 {
+			<div class="ml-6 space-y-2">
+				for _, srv := range f.servers {
+					@checkbox(f.serverField(srv)) {
+						<span class="wrap-anywhere">{ srv.Name }</span>
+					}
+				}
+			</div>
+		}
+	</fieldset>
+}
+
+// deleteCheckPage asks before it deletes a check, whose alert resolves.
+templ deleteCheckPage(p page, v checksView, c apiCheck) {
+	@layout(p) {
+		<div class="space-y-4">
+			<p><a href={ templ.SafeURL(v.project.checksPath()) } class="link">Checks</a></p>
+			<h1 class="text-heading-04 wrap-anywhere">Delete check { c.Name }</h1>
+			<p class="max-w-2xl text-muted">
+				Nothing checks it any more: its alert, if one fires, resolves, and stays in the history. It can't be undone, but a new check can do the same.
+			</p>
+		</div>
+		<form method="post" action={ templ.SafeURL(v.project.checkPath(c.ID) + "/delete") } class="panel max-w-md space-y-8 p-4">
+			@staticField("Check", c.Name, "")
+			@staticField(c.kindLabel(), c.code(), v.target(c))
+			<div class="flex gap-px">
+				<a href={ templ.SafeURL(v.project.checksPath()) } class="btn btn-secondary">Cancel</a>
+				<button type="submit" class="btn btn-danger-ghost">Delete check</button>
+			</div>
+		</form>
+	}
+}

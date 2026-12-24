@@ -1,0 +1,140 @@
+package web
+
+import "strings"
+
+// builtinListPage is the catalog of the built-in playbooks: each one's
+// name, which links to its page, what it does, the cluster type of the
+// projects that may run it, and its content's hash.
+templ builtinListPage(p page, v builtinListView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Built-in playbooks</h1>
+			<p class="text-muted">
+				The playbooks that come with the master. A project runs one with a form for its parameters, as it runs its own playbooks, and can't change it.
+			</p>
+		</div>
+		if len(v.builtins) == 0 {
+			<p class="text-muted">The master ships no built-in playbooks.</p>
+		} else {
+			<ul class="max-w-2xl space-y-4">
+				for _, b := range v.builtins {
+					<li class="panel space-y-2 p-4">
+						<h2 class="text-heading-compact-01">
+							<a href={ templ.SafeURL(v.project.builtinPath(b.Key)) } class="link">{ b.Name }</a>
+						</h2>
+						<p class="text-body-01">{ b.Description }</p>
+						<dl class="flex flex-wrap gap-x-8 gap-y-2 text-label-01">
+							<div>
+								<dt class="text-muted">Key</dt>
+								<dd class="font-mono text-code-02">{ b.Key }</dd>
+							</div>
+							<div>
+								<dt class="text-muted">Cluster</dt>
+								<dd class="text-body-compact-01">{ b.clusterLabel() }</dd>
+							</div>
+							<div class="min-w-0">
+								<dt class="text-muted">Content hash (SHA-256)</dt>
+								<dd class="font-mono text-code-02 wrap-anywhere">{ b.ContentHash }</dd>
+							</div>
+						</dl>
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+// builtinPage is a built-in's page: what it does; its key, cluster type
+// and content hash, which a button copies; its parameters, each with its
+// type, default and what it does; the permissions that a run needs; and
+// its content, read-only in the code editor; with Run playbook, for those
+// who may run it, and Runs, for those who may read them.
+templ builtinPage(p page, v builtinView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04 wrap-anywhere">{ v.builtin.Name }</h1>
+				<p class="text-muted">{ v.builtin.Description }</p>
+			</div>
+			if v.canRun || v.canReadRuns || v.jobs != nil && v.jobs.schedule != "" {
+				<div class="flex flex-wrap gap-px">
+					if v.canReadRuns {
+						<a href={ templ.SafeURL(v.project.runsOfBuiltin(v.builtin.Key)) } class="btn btn-secondary">Runs</a>
+					}
+					if v.canRun {
+						@scheduleButton(v.jobs)
+					}
+					if v.canRun {
+						<a href={ templ.SafeURL(v.project.runBuiltinPath(v.builtin.Key)) } class="btn btn-primary">Run playbook</a>
+					}
+				</div>
+			}
+		</div>
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div>
+				<dt class="label">Key</dt>
+				<dd class="font-mono text-code-02">{ v.builtin.Key }</dd>
+			</div>
+			<div>
+				<dt class="label">Cluster</dt>
+				<dd class="text-body-compact-01">{ v.builtin.clusterLabel() }</dd>
+				<dd class="helper">The cluster type of the projects that may run it.</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">Content hash (SHA-256)</dt>
+				<dd id="builtin-hash" class="font-mono text-code-02 wrap-anywhere">{ v.builtin.ContentHash }</dd>
+				<dd class="mt-2">
+					@copyButton("builtin-hash", "content hash")
+				</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">Permissions</dt>
+				<dd class="text-body-compact-01">
+					@variableNames(v.runPermissions())
+				</dd>
+				<dd class="helper">What a run of it needs in the project.</dd>
+			</div>
+		</dl>
+		<section class="space-y-4" aria-labelledby="builtin-parameters">
+			<h2 id="builtin-parameters" class="text-heading-03">Parameters</h2>
+			if len(v.builtin.Parameters) == 0 {
+				<p class="text-muted">It has none.</p>
+			} else {
+				<div class="panel overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th scope="col">Name</th>
+								<th scope="col">Type</th>
+								<th scope="col">Default</th>
+								<th scope="col" class="min-w-64">What it does</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, row := range parameterRows(v.builtin.Parameters, "") {
+								<tr>
+									<td class="font-mono text-code-02 wrap-anywhere">{ row.name }</td>
+									<td class="font-mono text-code-02 wrap-anywhere">{ row.param.typeLabel() }</td>
+									<td class="font-mono text-code-02 wrap-anywhere">{ row.param.defaultLabel() }</td>
+									<td>
+										{ row.param.Description }
+										if row.param.When != nil {
+											<span class="text-muted">{ " Only when " + row.param.When.Field + " is " + strings.Join(row.param.When.Values, " or ") + "." }</span>
+										}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
+		@playbookJobsSection(v.jobs)
+		<section class="space-y-4" aria-labelledby="builtin-content-title">
+			<h2 id="builtin-content-title" class="text-heading-03">Playbook</h2>
+			@codeEditor("playbook", "builtin-"+v.builtin.Key, "") {
+				@textArea(v.contentField())
+			}
+		</section>
+	}
+}

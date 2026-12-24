@@ -1,0 +1,211 @@
+# An image of any branch, tag or commit, built by hand, without the checks,
+# the isolation test or the end-to-end suite (REL-07): to try a change out
+# before a release. Start it on the Actions page, or with
+# gh workflow run image.yml -f ref=<ref>.
+#
+# 1. prepare checks the inputs, and computes the build information of the
+#    ref's commit, whose version build/version.sh gives, a pre-release
+#    between releases such as 0.6.1-dev.12 (REL-02).
+# 2. build (build.yml, as release.yml calls it) builds the worker binaries
+#    and the platform image, with the docs of the earlier releases (REL-04),
+#    and the worker's image unless worker is false,
+#    checks them, and pushes the images to the candidate repositories,
+#    platform-candidate and worker-candidate, under the name.
+# 3. summary gives the images by their digests, the docker pull line, and
+#    how to run the platform's with deploy/compose.yaml.
+#
+# It never looks like a release: never the platform's repository, nor Docker
+# Hub, and never a name that looks like a version, nor latest, which prepare
+# refuses before anything is built. Its name is dev-<the commit's short SHA>
+# unless it's given one. release.yml's cleanup deletes only its own
+# candidate, tagged with the release's version, and nightly.yml deletes the
+# dev-* images older than 14 days, but the newest 5
+# (.github/scripts/delete-dev-images.sh). It pushes to GHCR with the job's
+# own token, as a release does (build.yml).
+name: Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch, tag or commit to build
+        required: false
+        type: string
+        default: main
+      name:
+        description: The images' tag, dev-<the commit's short SHA> when empty; never latest, nor a version (v*, X.Y…)
+        required: false
+        type: string
+        default: ""
+      platforms:
+        description: The images' platforms, linux/amd64 among them
+        required: false
+        type: string
+        default: linux/amd64,linux/arm64
+      worker:
+        description: Build the worker's image too
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.buildinfo.outputs.VERSION }}
+      commit: ${{ steps.buildinfo.outputs.COMMIT }}
+      built_at: ${{ steps.buildinfo.outputs.BUILT_AT }}
+      name: ${{ steps.inputs.outputs.name }}
+      platforms: ${{ steps.inputs.outputs.platforms }}
+      worker: ${{ steps.inputs.outputs.worker }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch and tag, which the ref is looked up among, and the
+          # history that build/version.sh computes the version from.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the inputs, and find the ref's commit
+        id: inputs
+        env:
+          REF: ${{ inputs.ref }}
+          NAME: ${{ inputs.name }}
+          PLATFORMS: ${{ inputs.platforms }}
+          WORKER: ${{ inputs.worker }}
+        run: |
+          # The name, first: a refused one builds nothing. A Docker tag, and
+          # nothing that looks like a release's: latest, v*, or a version,
+          # X.Y or X.Y.Z…, as the platform's repository and the candidates
+          # of a release are tagged.
+          if [[ -n "$NAME" ]]; then
+            lower="${NAME,,}"
+            if [[ "$lower" == latest || "$lower" == v* || "$NAME" =~ ^[0-9]+\.[0-9]+ ]]; then
+              echo "::error::The name $NAME looks like a release's: latest, v* and versions, X.Y…, are refused. Leave it empty for dev-<the commit's short SHA>"
+              exit 1
+            fi
+            if [[ ! "$NAME" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+              echo "::error::The name $NAME isn't an image's tag: letters, digits, _, . and -, up to 128, not starting with . or -"
+              exit 1
+            fi
+          fi
+
+          # build.yml checks the amd64 image, and installs QEMU for arm64
+          # alone.
+          IFS=, read -ra list <<<"${PLATFORMS// /}"
+          platforms=()
+          for p in "${list[@]}"; do
+            case "$p" in
+            linux/amd64 | linux/arm64) [[ " ${platforms[*]} " == *" $p "* ]] || platforms+=("$p") ;;
+            *)
+              echo "::error::The platform $p isn't linux/amd64 or linux/arm64"
+              exit 1
+              ;;
+            esac
+          done
+          if [[ " ${platforms[*]} " != *" linux/amd64 "* ]]; then
+            echo "::error::The platforms must include linux/amd64, which the build checks"
+            exit 1
+          fi
+
+          # A branch, then a tag, then a commit, by its SHA or a prefix of it.
+          ref="${REF#refs/heads/}"
+          ref="${ref#refs/tags/}"
+          if commit="$(git rev-parse -q --verify "refs/remotes/origin/$ref^{commit}")"; then
+            kind=branch
+          elif commit="$(git rev-parse -q --verify "refs/tags/$ref^{commit}")"; then
+            kind=tag
+          elif [[ "$ref" =~ ^[0-9a-fA-F]{4,40}$ ]] && commit="$(git rev-parse -q --verify "$ref^{commit}")"; then
+            kind=commit
+          else
+            echo "::error::$REF is no branch, tag or commit of this repository"
+            exit 1
+          fi
+          git checkout -q --detach "$commit"
+          echo "$REF is the $kind's commit $commit"
+
+          {
+            echo "name=${NAME:-dev-$(git rev-parse --short=7 HEAD)}"
+            echo "platforms=$(IFS=,; echo "${platforms[*]}")"
+            if [[ "$WORKER" == false ]]; then echo worker=false; else echo worker=true; fi
+          } | tee -a "$GITHUB_OUTPUT"
+      # The ref's commit's, as release.yml computes a release's: its version
+      # is a pre-release between releases, and a release tag's own on that
+      # tag's commit.
+      - name: Compute the build information
+        id: buildinfo
+        run: make -s require-commit print-buildinfo | tee -a "$GITHUB_OUTPUT"
+
+  # Literal values: the env context isn't available to a called workflow's
+  # inputs.
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      commit: ${{ needs.prepare.outputs.commit }}
+      built_at: ${{ needs.prepare.outputs.built_at }}
+      platforms: ${{ needs.prepare.outputs.platforms }}
+      candidate: ghcr.io/analitika-tech/mylab/platform-candidate
+      worker_candidate: ghcr.io/analitika-tech/mylab/worker-candidate
+      tag: ${{ needs.prepare.outputs.name }}
+      worker: ${{ needs.prepare.outputs.worker }}
+      cache: ghcr.io/analitika-tech/mylab/platform-cache
+
+  summary:
+    needs: [prepare, build]
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 10
+    steps:
+      - name: Write the summary
+        env:
+          REF: ${{ inputs.ref }}
+          NAME: ${{ needs.prepare.outputs.name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          PLATFORMS: ${{ needs.prepare.outputs.platforms }}
+          IMAGE: ${{ needs.build.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          WORKER_IMAGE: ${{ needs.build.outputs.worker_image }}
+          WORKER_DIGEST: ${{ needs.build.outputs.worker_digest }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ needs.prepare.outputs.commit }}
+          DOCS_URL: ${{ github.server_url }}/${{ github.repository }}/blob/main/CONTRIBUTING.md#an-image-without-the-tests
+        run: |
+          repo="${IMAGE%@*}"
+          {
+            echo "## myLab $VERSION, of $REF"
+            echo
+            echo "The commit [${COMMIT:0:10}]($COMMIT_URL), built without the checks, the isolation test or the end-to-end suite: try it out, on data of its own, but it's no release."
+            echo
+            echo '| Image | Tag | Digest |'
+            echo '|---|---|---|'
+            echo "| \`$repo\` ($PLATFORMS) | \`$NAME\` | \`$DIGEST\` |"
+            if [[ -n "$WORKER_IMAGE" ]]; then
+              echo "| \`${WORKER_IMAGE%@*}\` ($PLATFORMS) | \`$NAME\` | \`$WORKER_DIGEST\` |"
+            fi
+            echo
+            echo 'Pull it, signed in to GHCR with a token that can read the organization'"'"'s packages, while they'"'"'re private:'
+            echo
+            echo '```sh'
+            echo "docker pull $IMAGE"
+            echo '```'
+            echo
+            echo "Run it with \`deploy/compose.yaml\`, with these in its \`.env\`, then \`docker compose up -d\`:"
+            echo
+            echo '```sh'
+            echo "MYLAB_IMAGE=$repo"
+            echo "MYLAB_VERSION=$NAME@$DIGEST"
+            echo '```'
+            echo
+            echo "The worker binaries and labctl of $VERSION are in the image, which the master serves, and the worker binaries are this run's artifact mylab-worker too. See [An image without the tests]($DOCS_URL)."
+          } | tee -a "$GITHUB_STEP_SUMMARY"

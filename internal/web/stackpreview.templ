@@ -1,0 +1,113 @@
+package web
+
+import "strings"
+
+// stackPreviewPage is a preview of a deploy of a stack's latest revision
+// (UI-58), as labctl stack diff shows it: when the manager's worker
+// answered; the warnings, such as DEP-13's of a service that a bad version
+// would hurt, each with its service's name and what to set; each service,
+// with what the deploy would do to it, whether its tasks would restart,
+// and why, what its image's digest says, and the fields that would change,
+// as the resource's preview shows its changes; the networks, configs and
+// secrets that it would create, remove or keep; and the form that deploys
+// the revision that it previewed. A preview that couldn't be made says
+// why, and the form stays.
+templ stackPreviewPage(p page, v stackPreviewView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Preview of " }
+				<a href={ templ.SafeURL(v.project.stackPath(v.stack.ID)) } class="link font-mono">{ v.stack.Name }</a>
+			</h1>
+			<p class="max-w-2xl text-muted">
+				{ "What a deploy of " + strings.ToLower(revisionLabel(v.revision())) + ", the latest, would do: a manager's worker compares the file with what runs, as the deploy would apply it, and resolves each image's tag to the digest that its registry has now. Nothing changes until you deploy." }
+			</p>
+		</div>
+		if v.preview == nil {
+			<div class="max-w-2xl space-y-4">
+				@deployNotices(v.failed)
+			</div>
+		} else {
+			<p class="text-muted">
+				{ "Observed " }
+				@relativeTime(v.preview.ObservedAt)
+				if !v.preview.changed() {
+					{ ". A deploy would change nothing." }
+				}
+			</p>
+			if len(v.preview.Warnings) > 0 {
+				<section aria-labelledby="preview-warnings" class="max-w-2xl space-y-4">
+					<h2 id="preview-warnings" class="text-heading-03">Warnings</h2>
+					<p class="text-muted">What may make the deploy fail or do something else, and the services that a bad version would hurt. None stops the deploy.</p>
+					<ul class="panel space-y-2 p-4">
+						for _, w := range v.preview.Warnings {
+							<li class="text-body-compact-01 wrap-anywhere">{ sentence(w) }</li>
+						}
+					</ul>
+				</section>
+			}
+			<section aria-labelledby="preview-services" class="space-y-4">
+				<h2 id="preview-services" class="text-heading-03">Services</h2>
+				<ul class="space-y-2">
+					for _, s := range v.preview.Services {
+						<li class="panel space-y-2 p-4">
+							<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+								<span class="font-mono text-code-02 wrap-anywhere">{ s.Name }</span>
+								{{ st, label := s.statusOf() }}
+								@statusLabel(st, label)
+							</div>
+							<p class="text-body-compact-01 wrap-anywhere">{ s.restartLabel() }</p>
+							if s.Image != nil && s.Image.TagMoved {
+								<p class="text-body-compact-01 wrap-anywhere">{ "Its image's tag names another digest now than the one that runs." }</p>
+							}
+							if s.Image != nil && s.Image.Error != nil {
+								<p class="text-body-compact-01 wrap-anywhere">{ "Its image's digest is unknown: " + sentence(*s.Image.Error) }</p>
+							}
+							if len(s.Changes) > 0 {
+								@previewChanges(s.changes())
+							}
+						</li>
+					}
+				</ul>
+			</section>
+			if objs := v.preview.objects(); len(objs) > 0 {
+				<section aria-labelledby="preview-objects" class="space-y-4">
+					<h2 id="preview-objects" class="text-heading-03">Networks, configs and secrets</h2>
+					<p class="max-w-2xl text-muted">A changed config or secret is a new one, by its name: no value of a variable or a secret shows.</p>
+					<div class="panel overflow-x-auto">
+						<table class="table relative">
+							<thead>
+								<tr>
+									<th scope="col">Kind</th>
+									<th scope="col" class="min-w-48">Name</th>
+									<th scope="col">Deploy</th>
+									<th scope="col" class="min-w-48">Why</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, o := range objs {
+									<tr>
+										<td class="whitespace-nowrap">{ o.kind }</td>
+										<td class="font-mono text-code-02 wrap-anywhere">{ o.Name }</td>
+										<td class="whitespace-nowrap">{ o.objectAction() }</td>
+										<td class="wrap-anywhere">
+											if o.Reason != nil {
+												{ sentence(*o.Reason) }
+											} else {
+												—
+											}
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				</section>
+			}
+		}
+		<section aria-labelledby="preview-deploy" class="max-w-2xl space-y-4">
+			<h2 id="preview-deploy" class="text-heading-03">Deploy</h2>
+			@stackDeployForm(v.project, v.stack.ID, v.deploy, false)
+		</section>
+	}
+}

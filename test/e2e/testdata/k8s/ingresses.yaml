@@ -1,0 +1,42 @@
+# ingresses, as a Kubernetes resource (UI-53): two Ingresses in shop to
+# whoami's Service, secure, whose TLS serves its host, and plain, without
+# TLS. labctl cluster tree shows the first's rule as https://, the
+# second's as http://.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: secure
+  namespace: shop
+spec:
+  tls:
+    - hosts:
+        - secure.shop.test
+  rules:
+    - host: secure.shop.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whoami
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plain
+  namespace: shop
+spec:
+  rules:
+    - host: plain.shop.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whoami
+                port:
+                  number: 80

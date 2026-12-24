@@ -1,0 +1,15 @@
+# Installs the dev lab's build of the worker, if it differs from the
+# installed one, and restarts the worker (DEV-01): at boot, and whenever
+# mylab-dev-worker.path sees a new build.
+[Unit]
+Description=Install the dev lab's build of the worker
+ConditionPathIsDirectory=/opt/mylab-dev/worker
+After=local-fs.target
+Before=mylab-worker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/mylab-dev-worker
+
+[Install]
+WantedBy=multi-user.target

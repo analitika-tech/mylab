@@ -1,0 +1,209 @@
+package web
+
+// auditLogPage is a page of an audit log, the platform's or a project's
+// (docs/GUIDE.md): its filters, a form that gets the page, in a disclosure
+// that's open while one is set; then its events, newest first, whose rows
+// open in place to show their details; then the links to the newest
+// events and to older ones. Filters that are wrong get a notice above
+// them, and no events.
+templ auditLogPage(p page, v auditLogView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Audit log</h1>
+			<p class="text-muted">{ v.intro() }</p>
+		</div>
+		<div class="space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			@auditFilters(v)
+		</div>
+		if v.failed == nil {
+			<div class="space-y-4">
+				if len(v.events) == 0 {
+					<p class="text-muted">{ v.empty() }</p>
+				} else {
+					@auditEvents(v)
+				}
+				if v.newestPath() != "" || v.olderPath() != "" {
+					<nav aria-label="Pages of the audit log" class="flex gap-px">
+						if v.newestPath() != "" {
+							<a href={ templ.SafeURL(v.newestPath()) } class="btn btn-ghost">Newest events</a>
+						}
+						if v.olderPath() != "" {
+							<a href={ templ.SafeURL(v.olderPath()) } class="btn btn-ghost">Older events</a>
+						}
+					</nav>
+				}
+			</div>
+		}
+	}
+}
+
+// auditFilters is the filters of an audit log: a form that gets the log's
+// page, with the filters as its query, in a disclosure, open while one is
+// set, or while they're wrong. Clear goes to the page without them.
+templ auditFilters(v auditLogView) {
+	<details class="filters panel group" open?={ v.filtersOpen() }>
+		<summary>
+			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
+			Filters
+		</summary>
+		<form method="get" action={ templ.SafeURL(v.basePath()) } class="space-y-8 border-t border-line p-4">
+			<div class="grid gap-x-4 gap-y-8 sm:grid-cols-2">
+				@textField(v.action)
+				@selectBox(v.outcome)
+				@selectBox(v.actorType)
+				@textField(v.actorID)
+				@textField(v.targetType)
+				@textField(v.targetID)
+				@textField(v.since)
+				@textField(v.until)
+				if v.project == nil {
+					@textField(v.projectID)
+				}
+			</div>
+			<div class="flex gap-px">
+				<a href={ templ.SafeURL(v.basePath()) } class="btn btn-secondary">Clear</a>
+				<button type="submit" class="btn btn-primary">Apply filters</button>
+			</div>
+		</form>
+	</details>
+}
+
+// auditEvents is the events of a page of an audit log, as a list with a
+// table's columns: a row each, which opens in place to show the event's
+// details. The header row is for the eye only, so each row's cells say
+// what they are to screen readers. On a narrow screen, the list scrolls
+// sideways in its panel, as a table does.
+templ auditEvents(v auditLogView) {
+	<div class="panel relative overflow-x-auto">
+		<div class="min-w-202 text-body-compact-01">
+			<div class="event-cols h-10 items-center bg-line text-heading-compact-01" aria-hidden="true">
+				<span></span>
+				<span>Time (UTC)</span>
+				<span>Actor</span>
+				<span>Action</span>
+				<span>Target</span>
+				<span>Outcome</span>
+				<span>IP address</span>
+			</div>
+			<ul>
+				for _, e := range v.events {
+					<li class="border-t border-line">
+						@auditEvent(v, e)
+					</li>
+				}
+			</ul>
+		</div>
+	</div>
+}
+
+// auditEvent is an event of an audit log: a disclosure whose summary is
+// its row, with when it happened, the actor, the action, the target's
+// type, the outcome and the client's IP address, and which opens to show
+// the rest, the details that the action recorded, and the links to the
+// log's events by its actor, about its target, and, on the platform's log,
+// of its project.
+templ auditEvent(v auditLogView, e apiAuditEvent) {
+	<details class="event group">
+		<summary class="event-cols">
+			@icon(iconChevronDown, "size-4 -rotate-90 group-open:rotate-0")
+			<span class="font-mono text-code-02 whitespace-nowrap">
+				<span class="sr-only">Time (UTC)</span>
+				<time datetime={ e.datetime() }>{ e.occurred() }</time>
+			</span>
+			<span class="wrap-anywhere">
+				<span class="sr-only">Actor</span>{ " " }
+				@breakable(e.actorParts())
+			</span>
+			<span class="font-mono text-code-02 wrap-anywhere">
+				<span class="sr-only">Action</span>{ " " }
+				@breakable(e.actionParts())
+			</span>
+			<span class="wrap-anywhere">
+				<span class="sr-only">Target</span>
+				{ orDash(e.Target.Type) }
+			</span>
+			<span>
+				<span class="sr-only">Outcome</span>
+				@statusLabel(e.outcomeStatus(), auditLabel(e.Outcome))
+			</span>
+			<span class="font-mono text-code-02 wrap-anywhere">
+				<span class="sr-only">IP address</span>
+				{ orDash(e.IP) }
+			</span>
+		</summary>
+		<div class="space-y-6 border-t border-line py-4 pr-4 pl-12">
+			<dl class="grid grid-cols-2 gap-6">
+				<div>
+					<dt class="label">Actor</dt>
+					<dd class="wrap-anywhere">{ e.actorName() }</dd>
+				</div>
+				<div>
+					<dt class="label">Actor ID</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(e.Actor.ID) }</dd>
+				</div>
+				<div>
+					<dt class="label">Target type</dt>
+					<dd class="wrap-anywhere">{ orDash(e.Target.Type) }</dd>
+				</div>
+				<div>
+					<dt class="label">Target ID</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(e.Target.ID) }</dd>
+				</div>
+				<div>
+					<dt class="label">Event ID</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">{ e.ID }</dd>
+				</div>
+				if v.project == nil {
+					<div>
+						<dt class="label">Project ID</dt>
+						<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(e.ProjectID) }</dd>
+					</div>
+				}
+				<div class="col-span-2">
+					<dt class="label">User agent</dt>
+					<dd class="wrap-anywhere">{ orDash(e.UserAgent) }</dd>
+				</div>
+				<div class="col-span-2">
+					<dt class="label">Details</dt>
+					<dd>
+						@auditDetails(e.detailList())
+					</dd>
+				</div>
+			</dl>
+			if v.byActorPath(e) != "" || v.aboutTargetPath(e) != "" || v.ofProjectPath(e) != "" {
+				<div class="flex flex-wrap gap-x-6 gap-y-2">
+					if v.byActorPath(e) != "" {
+						<a href={ templ.SafeURL(v.byActorPath(e)) } class="link">Events by this actor</a>
+					}
+					if v.aboutTargetPath(e) != "" {
+						<a href={ templ.SafeURL(v.aboutTargetPath(e)) } class="link">Events about this target</a>
+					}
+					if v.ofProjectPath(e) != "" {
+						<a href={ templ.SafeURL(v.ofProjectPath(e)) } class="link">Events of this project</a>
+					}
+				</div>
+			}
+		</div>
+	</details>
+}
+
+// auditDetails is what an event's action recorded: a key and its value on
+// each line, the keys, which are the API's names, as code, and a value that
+// isn't text as its JSON; or "—", for none.
+templ auditDetails(details []auditDetail) {
+	if len(details) == 0 {
+		—
+	} else {
+		<dl class="space-y-1">
+			for _, d := range details {
+				<div class="flex gap-4">
+					<dt class="w-40 shrink-0 font-mono text-code-02 text-muted wrap-anywhere">{ d.key }</dt>
+					<dd class={ "min-w-0 wrap-anywhere", templ.KV("font-mono text-code-02", d.json) }>{ d.value }</dd>
+				</div>
+			}
+		</dl>
+	}
+}

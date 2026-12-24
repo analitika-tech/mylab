@@ -1,0 +1,584 @@
+# What the end-to-end suite covers (E2E-03): every labctl command, by its full
+# name, and every operation of api/openapi.json, by its ID, with the step of
+# the scenario that tests it, an area of test/e2e/e2e_test.go.
+#
+# An entry is one of:
+#
+#   todo, or {method, path, todo: true} for an operation
+#                             not tested yet. The suite's coverage step fails
+#                             while any entry is todo.
+#   {step: NN-area}           a command that ran in that area, and exited as the
+#                             area expected, as the recording shows.
+#   {method, path, step, status}
+#                             an operation that was answered with that status,
+#                             as Caddy's access log shows, in any area.
+#   {excluded: <reason>}      what can't run in this environment. The PR that
+#                             excludes it says why.
+#   {blocked: <title>}        a bug of myLab's, written up in the PR, whose
+#                             check is skipped until it's fixed.
+#
+# make e2e-coverage, which make check runs, checks that this file lists
+# exactly bin/labctl's commands and api/openapi.json's operations, with their
+# methods and paths. A feature adds its lines with its steps (CONTRIBUTING.md).
+
+commands:
+  labctl account get: {step: 03-account}
+  labctl account update: {step: 03-account}
+  labctl alert check create: {step: 32-custom-checks}
+  labctl alert check delete: {step: 32-custom-checks}
+  labctl alert check get: {step: 32-custom-checks}
+  labctl alert check list: {step: 32-custom-checks}
+  labctl alert check run: {step: 32-custom-checks}
+  labctl alert check update: {step: 32-custom-checks}
+  labctl alert get: {step: 29-alerts}
+  labctl alert list: {step: 29-alerts}
+  labctl alert notify create: {step: 31-notifications}
+  labctl alert notify delete: {step: 31-notifications}
+  labctl alert notify get: {step: 31-notifications}
+  labctl alert notify list: {step: 31-notifications}
+  labctl alert notify test: {step: 31-notifications}
+  labctl alert rule list: {step: 29-alerts}
+  labctl alert silence create: {step: 30-silences}
+  labctl alert silence delete: {step: 30-silences}
+  labctl alert silence get: {step: 30-silences}
+  labctl alert silence list: {step: 30-silences}
+  labctl alert silence update: {step: 30-silences}
+  labctl alert threshold delete: {step: 30-silences}
+  labctl alert threshold list: {step: 30-silences}
+  labctl alert threshold set: {step: 30-silences}
+  labctl alert view get: {step: 30-silences}
+  labctl alert view set: {step: 30-silences}
+  labctl alert watch: {step: 29-alerts}
+  labctl audit list: {step: 18-permissions}
+  labctl audit list-all: {step: 18-permissions}
+  labctl auth status: {step: 02-setup-and-sign-in}
+  labctl builtin-playbook get: {step: 12-playbooks}
+  labctl builtin-playbook list: {step: 12-playbooks}
+  labctl cluster connect: {step: 27-connected-cluster}
+  labctl cluster disconnect: {step: 27-connected-cluster}
+  labctl cluster get: {step: 14-cluster-and-workers}
+  labctl cluster namespaces: {step: 26-kubernetes-resources}
+  labctl cluster stacks: {step: 14-cluster-and-workers}
+  labctl cluster tree: {step: 26-kubernetes-resources}
+  labctl cluster watch: {step: 26-kubernetes-resources}
+  labctl container-session end: {step: 16-services-logs-sessions}
+  labctl container-session list: {step: 16-services-logs-sessions}
+  labctl context delete: {step: 02-setup-and-sign-in}
+  labctl context list: {step: 02-setup-and-sign-in}
+  labctl context use: {step: 02-setup-and-sign-in}
+  labctl deploy: {step: 15-stacks-and-deployments}
+  labctl deployment cancel: {step: 15-stacks-and-deployments}
+  labctl deployment get: {step: 15-stacks-and-deployments}
+  labctl deployment list: {step: 15-stacks-and-deployments}
+  labctl deployment output: {step: 15-stacks-and-deployments}
+  labctl docs: {step: 01-install}
+  labctl events: {step: 16-services-logs-sessions}
+  labctl exec: {step: 16-services-logs-sessions}
+  labctl git binding create: {step: 36-gitops}
+  labctl git binding delete: {step: 36-gitops}
+  labctl git binding files: {step: 36-gitops}
+  labctl git binding get: {step: 36-gitops}
+  labctl git binding list: {step: 36-gitops}
+  labctl git binding pause: {step: 36-gitops}
+  labctl git binding resume: {step: 36-gitops}
+  labctl git binding sync: {step: 36-gitops}
+  labctl git binding update: {step: 39-stacks-from-git}
+  labctl git delivery list: {step: 36-gitops}
+  labctl git docs-binding create: {step: 36-gitops}
+  labctl git docs-binding delete: {step: 36-gitops}
+  labctl git docs-binding files: {step: 36-gitops}
+  labctl git docs-binding get: {step: 36-gitops}
+  labctl git docs-binding pause: {step: 36-gitops}
+  labctl git docs-binding resume: {step: 36-gitops}
+  labctl git docs-binding sync: {step: 36-gitops}
+  labctl git playbooks-binding create: {step: 36-gitops}
+  labctl git playbooks-binding delete: {step: 36-gitops}
+  labctl git playbooks-binding files: {step: 36-gitops}
+  labctl git playbooks-binding get: {step: 36-gitops}
+  labctl git playbooks-binding pause: {step: 36-gitops}
+  labctl git playbooks-binding resume: {step: 36-gitops}
+  labctl git playbooks-binding sync: {step: 36-gitops}
+  labctl git repo create: {step: 36-gitops}
+  labctl git repo delete: {step: 36-gitops}
+  labctl git repo get: {step: 36-gitops}
+  labctl git repo host-key accept: {step: 36-gitops}
+  labctl git repo list: {step: 36-gitops}
+  labctl git repo rotate-secret: {step: 36-gitops}
+  labctl git repo sync: {step: 36-gitops}
+  labctl git repo update: {step: 36-gitops}
+  labctl inventory: {step: 19-inventory-and-audit}
+  labctl invite create: {step: 06-invites-and-users}
+  labctl invite list: {step: 06-invites-and-users}
+  labctl invite resend: {step: 06-invites-and-users}
+  labctl invite revoke: {step: 06-invites-and-users}
+  labctl job create: {step: 44-jobs}
+  labctl job delete: {step: 44-jobs}
+  labctl job get: {step: 44-jobs}
+  labctl job list: {step: 44-jobs}
+  labctl job pause: {step: 44-jobs}
+  labctl job resume: {step: 44-jobs}
+  labctl job run: {step: 44-jobs}
+  labctl job schedule-preview: {step: 44-jobs}
+  labctl job update: {step: 44-jobs}
+  labctl join-token create: {step: 14-cluster-and-workers}
+  labctl join-token list: {step: 14-cluster-and-workers}
+  labctl join-token revoke: {step: 14-cluster-and-workers}
+  labctl login: {step: 02-setup-and-sign-in}
+  labctl logout: {step: 02-setup-and-sign-in}
+  labctl logs: {step: 16-services-logs-sessions}
+  labctl member list: {step: 07-members}
+  labctl member remove: {step: 07-members}
+  labctl member set: {step: 07-members}
+  labctl namespace create: {step: 25-kubernetes-cluster}
+  labctl namespace delete: {step: 25-kubernetes-cluster}
+  labctl namespace get: {step: 25-kubernetes-cluster}
+  labctl namespace list: {step: 25-kubernetes-cluster}
+  labctl namespace update: {step: 25-kubernetes-cluster}
+  labctl node list: {step: 14-cluster-and-workers}
+  labctl note archive: {step: 33-notes}
+  labctl note board: {step: 33-notes}
+  labctl note create: {step: 33-notes}
+  labctl note delete: {step: 33-notes}
+  labctl note done: {step: 33-notes}
+  labctl note get: {step: 33-notes}
+  labctl note list: {step: 33-notes}
+  labctl note reopen: {step: 33-notes}
+  labctl note timeline: {step: 35-note-timeline}
+  labctl note update: {step: 33-notes}
+  labctl object get: {step: 26-kubernetes-resources}
+  labctl platform-playbook attach: {step: 38-playbooks-from-git}
+  labctl platform-playbook create: {step: 13-platform-playbooks}
+  labctl platform-playbook delete: {step: 13-platform-playbooks}
+  labctl platform-playbook detach: {step: 38-playbooks-from-git}
+  labctl platform-playbook get: {step: 13-platform-playbooks}
+  labctl platform-playbook list: {step: 13-platform-playbooks}
+  labctl platform-playbook update: {step: 13-platform-playbooks}
+  labctl platform-playbook validate: {step: 13-platform-playbooks}
+  labctl platform-variable create: {step: 11-variables}
+  labctl platform-variable delete: {step: 11-variables}
+  labctl platform-variable get: {step: 11-variables}
+  labctl platform-variable list: {step: 11-variables}
+  labctl platform-variable update: {step: 11-variables}
+  labctl playbook attach: {step: 38-playbooks-from-git}
+  labctl playbook create: {step: 12-playbooks}
+  labctl playbook delete: {step: 12-playbooks}
+  labctl playbook detach: {step: 38-playbooks-from-git}
+  labctl playbook get: {step: 12-playbooks}
+  labctl playbook list: {step: 12-playbooks}
+  labctl playbook update: {step: 12-playbooks}
+  labctl playbook validate: {step: 12-playbooks}
+  labctl playbook-run cancel: {step: 12-playbooks}
+  labctl playbook-run get: {step: 12-playbooks}
+  labctl playbook-run list: {step: 12-playbooks}
+  labctl playbook-run output: {step: 12-playbooks}
+  labctl pod get: {step: 26-kubernetes-resources}
+  labctl project create: {step: 04-projects}
+  labctl project delete: {step: 18-permissions}
+  labctl project get: {step: 04-projects}
+  labctl project list: {step: 04-projects}
+  labctl project update: {step: 04-projects}
+  labctl project use: {step: 04-projects}
+  labctl registry create: {step: 10-registries}
+  labctl registry delete: {step: 10-registries}
+  labctl registry get: {step: 10-registries}
+  labctl registry list: {step: 10-registries}
+  labctl registry test: {step: 10-registries}
+  labctl registry test-credentials: {step: 10-registries}
+  labctl registry update: {step: 10-registries}
+  labctl resource apply: {step: 26-kubernetes-resources}
+  labctl resource attach: {step: 39-stacks-from-git}
+  labctl resource delete: {step: 26-kubernetes-resources}
+  labctl resource deploy: {step: 40-cluster-scoped-kinds}
+  labctl resource detach: {step: 39-stacks-from-git}
+  labctl resource diff: {step: 26-kubernetes-resources}
+  labctl resource get: {step: 26-kubernetes-resources}
+  labctl resource list: {step: 26-kubernetes-resources}
+  labctl resource undeploy: {step: 26-kubernetes-resources}
+  labctl resource update: {step: 26-kubernetes-resources}
+  labctl resource validate: {step: 26-kubernetes-resources}
+  labctl revision get: {step: 15-stacks-and-deployments}
+  labctl revision list: {step: 15-stacks-and-deployments}
+  labctl revision restore: {step: 15-stacks-and-deployments}
+  labctl role create: {step: 05-roles}
+  labctl role delete: {step: 18-permissions}
+  labctl role get: {step: 05-roles}
+  labctl role list: {step: 05-roles}
+  labctl role permissions: {step: 05-roles}
+  labctl role replace: {step: 05-roles}
+  labctl run: {step: 12-playbooks}
+  labctl server accept-host-key: {step: 09-servers}
+  labctl server create: {step: 09-servers}
+  labctl server delete: {step: 18-permissions}
+  labctl server exec: {step: 28-server-commands}
+  labctl server get: {step: 09-servers}
+  labctl server list: {step: 09-servers}
+  labctl server ping: {step: 09-servers}
+  labctl server probe: {step: 09-servers}
+  labctl server update: {step: 09-servers}
+  labctl server-exec get: {step: 28-server-commands}
+  labctl server-exec list: {step: 28-server-commands}
+  labctl service get: {step: 16-services-logs-sessions}
+  labctl service list: {step: 16-services-logs-sessions}
+  labctl service refresh: {step: 17-webhooks}
+  labctl service restart: {step: 17-webhooks}
+  labctl service tasks: {step: 16-services-logs-sessions}
+  labctl session list: {step: 03-account}
+  labctl session revoke: {step: 03-account}
+  labctl ssh-key create: {step: 08-ssh-keys}
+  labctl ssh-key delete: {step: 08-ssh-keys}
+  labctl ssh-key get: {step: 08-ssh-keys}
+  labctl ssh-key list: {step: 08-ssh-keys}
+  labctl ssh-key update: {step: 08-ssh-keys}
+  labctl stack apply: {step: 15-stacks-and-deployments}
+  labctl stack attach: {step: 39-stacks-from-git}
+  labctl stack delete: {step: 15-stacks-and-deployments}
+  labctl stack detach: {step: 39-stacks-from-git}
+  labctl stack diff: {step: 15-stacks-and-deployments}
+  labctl stack get: {step: 15-stacks-and-deployments}
+  labctl stack list: {step: 15-stacks-and-deployments}
+  labctl stack services: {step: 15-stacks-and-deployments}
+  labctl stack undeploy: {step: 15-stacks-and-deployments}
+  labctl stack update: {step: 15-stacks-and-deployments}
+  labctl stack validate: {step: 15-stacks-and-deployments}
+  labctl token create: {step: 41-tokens}
+  labctl token get: {step: 41-tokens}
+  labctl token list: {step: 41-tokens}
+  labctl token presets: {step: 41-tokens}
+  labctl token revoke: {step: 41-tokens}
+  labctl user disable: {step: 06-invites-and-users}
+  labctl user enable: {step: 06-invites-and-users}
+  labctl user get: {step: 06-invites-and-users}
+  labctl user list: {step: 06-invites-and-users}
+  labctl user mfa reset: {step: 42-mfa}
+  labctl user remove: {step: 23-clean-up}
+  labctl user set-roles: {step: 06-invites-and-users}
+  labctl user sign-out: {step: 06-invites-and-users}
+  labctl user token list: {step: 41-tokens}
+  labctl user token revoke: {step: 41-tokens}
+  labctl user update: {step: 06-invites-and-users}
+  labctl variable create: {step: 11-variables}
+  labctl variable delete: {step: 11-variables}
+  labctl variable get: {step: 11-variables}
+  labctl variable list: {step: 11-variables}
+  labctl variable list-platform: {step: 11-variables}
+  labctl variable update: {step: 11-variables}
+  labctl version: {step: 01-install}
+  labctl webhook create: {step: 17-webhooks}
+  labctl webhook get: {step: 17-webhooks}
+  labctl webhook list: {step: 17-webhooks}
+  labctl webhook revoke: {step: 17-webhooks}
+  labctl webhook rotate: {step: 17-webhooks}
+  labctl worker get: {step: 14-cluster-and-workers}
+  labctl worker list: {step: 14-cluster-and-workers}
+  labctl worker revoke: {step: 14-cluster-and-workers}
+  labctl worker vitals: {step: 14-cluster-and-workers}
+  labctl workload refresh: {step: 26-kubernetes-resources}
+  labctl workload restart: {step: 26-kubernetes-resources}
+
+operations:
+  accept-git-host-key: {method: POST, path: "/api/v1/git/repositories/{repository_id}/host-key/accept", step: 36-gitops, status: 200}
+  accept-invite: {method: POST, path: "/api/v1/invites/accept", step: 06-invites-and-users, status: 200}
+  accept-server-host-key: {method: POST, path: "/api/v1/projects/{project_id}/servers/{server_id}/host-key/accept", step: 09-servers, status: 200}
+  approve-device-login: {method: POST, path: "/api/v1/auth/device-logins/approve", step: 02-setup-and-sign-in, status: 204}
+  archive-platform-note: {method: POST, path: "/api/v1/platform-notes/{note_id}/archive", step: 33-notes, status: 200}
+  archive-project-note: {method: POST, path: "/api/v1/projects/{project_id}/notes/{note_id}/archive", step: 33-notes, status: 200}
+  attach-platform-playbook: {method: POST, path: "/api/v1/platform-playbooks/{platform_playbook_id}/attach", step: 38-playbooks-from-git, status: 200}
+  attach-playbook: {method: POST, path: "/api/v1/projects/{project_id}/playbooks/{playbook_id}/attach", step: 38-playbooks-from-git, status: 200}
+  attach-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/attach", step: 39-stacks-from-git, status: 200}
+  attach-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/attach", step: 39-stacks-from-git, status: 200}
+  cancel-deployment: {method: POST, path: "/api/v1/projects/{project_id}/deployments/{deployment_id}/cancel", step: 15-stacks-and-deployments, status: 202}
+  cancel-playbook-run: {method: POST, path: "/api/v1/projects/{project_id}/playbook-runs/{run_id}/cancel", step: 12-playbooks, status: 202}
+  change-my-password: {method: PUT, path: "/api/v1/me/password", step: 03-account, status: 204}
+  complete-mfa-sign-in: {method: POST, path: "/api/v1/auth/mfa", step: 42-mfa, status: 200}
+  confirm-mfa-enrollment: {method: POST, path: "/api/v1/me/mfa/totp/confirm", step: 42-mfa, status: 200}
+  connect-cluster: {method: POST, path: "/api/v1/projects/{project_id}/cluster/connect", step: 27-connected-cluster, status: 201}
+  create-alert-check: {method: POST, path: "/api/v1/projects/{project_id}/alert-checks", step: 32-custom-checks, status: 201}
+  create-git-binding: {method: POST, path: "/api/v1/projects/{project_id}/git/binding", step: 36-gitops, status: 201}
+  create-git-docs-binding: {method: POST, path: "/api/v1/git/platform-bindings/docs", step: 36-gitops, status: 201}
+  create-git-playbooks-binding: {method: POST, path: "/api/v1/git/platform-bindings/playbooks", step: 36-gitops, status: 201}
+  create-git-repository: {method: POST, path: "/api/v1/git/repositories", step: 36-gitops, status: 201}
+  create-invite: {method: POST, path: "/api/v1/invites", step: 06-invites-and-users, status: 201}
+  create-job: {method: POST, path: "/api/v1/projects/{project_id}/jobs", step: 44-jobs, status: 201}
+  create-join-token: {method: POST, path: "/api/v1/projects/{project_id}/join-tokens", step: 14-cluster-and-workers, status: 201}
+  create-my-alert-notification: {method: POST, path: "/api/v1/me/alert-notifications", step: 31-notifications, status: 201}
+  create-my-alert-silence: {method: POST, path: "/api/v1/me/alert-silences", step: 30-silences, status: 201}
+  create-my-token: {method: POST, path: "/api/v1/me/tokens", step: 41-tokens, status: 201}
+  create-namespace: {method: POST, path: "/api/v1/projects/{project_id}/namespaces", step: 25-kubernetes-cluster, status: 201}
+  create-platform-note: {method: POST, path: "/api/v1/platform-notes", step: 33-notes, status: 201}
+  create-platform-playbook: {method: POST, path: "/api/v1/platform-playbooks", step: 13-platform-playbooks, status: 201}
+  create-platform-variable: {method: POST, path: "/api/v1/platform-variables", step: 11-variables, status: 201}
+  create-playbook: {method: POST, path: "/api/v1/projects/{project_id}/playbooks", step: 12-playbooks, status: 201}
+  create-project: {method: POST, path: "/api/v1/projects", step: 04-projects, status: 201}
+  create-project-note: {method: POST, path: "/api/v1/projects/{project_id}/notes", step: 33-notes, status: 201}
+  create-registry: {method: POST, path: "/api/v1/projects/{project_id}/registries", step: 10-registries, status: 201}
+  create-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources", step: 26-kubernetes-resources, status: 201}
+  create-resource-revision: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/revisions", step: 26-kubernetes-resources, status: 201}
+  create-role: {method: POST, path: "/api/v1/roles", step: 05-roles, status: 201}
+  create-server: {method: POST, path: "/api/v1/projects/{project_id}/servers", step: 09-servers, status: 201}
+  create-service-webhook: {method: POST, path: "/api/v1/projects/{project_id}/services/{service_name}/webhook/token", step: 17-webhooks, status: 201}
+  create-setup-admin: {method: POST, path: "/api/v1/setup/admin", step: 02-setup-and-sign-in, status: 201}
+  create-ssh-key: {method: POST, path: "/api/v1/projects/{project_id}/ssh-keys", step: 08-ssh-keys, status: 201}
+  create-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks", step: 15-stacks-and-deployments, status: 201}
+  create-stack-revision: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/revisions", step: 15-stacks-and-deployments, status: 201}
+  create-variable: {method: POST, path: "/api/v1/projects/{project_id}/variables", step: 11-variables, status: 201}
+  create-workload-webhook: {method: POST, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/webhook/token", step: 26-kubernetes-resources, status: 201}
+  delete-alert-check: {method: DELETE, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}", step: 32-custom-checks, status: 204}
+  delete-git-binding: {method: DELETE, path: "/api/v1/projects/{project_id}/git/binding", step: 36-gitops, status: 204}
+  delete-git-docs-binding: {method: DELETE, path: "/api/v1/git/platform-bindings/docs", step: 36-gitops, status: 204}
+  delete-git-playbooks-binding: {method: DELETE, path: "/api/v1/git/platform-bindings/playbooks", step: 36-gitops, status: 204}
+  delete-git-repository: {method: DELETE, path: "/api/v1/git/repositories/{repository_id}", step: 36-gitops, status: 204}
+  delete-job: {method: DELETE, path: "/api/v1/projects/{project_id}/jobs/{job_id}", step: 44-jobs, status: 204}
+  delete-my-alert-notification: {method: DELETE, path: "/api/v1/me/alert-notifications/{notification_id}", step: 31-notifications, status: 204}
+  delete-my-alert-silence: {method: DELETE, path: "/api/v1/me/alert-silences/{silence_id}", step: 30-silences, status: 204}
+  delete-my-alert-threshold: {method: DELETE, path: "/api/v1/me/alert-thresholds/{threshold_id}", step: 30-silences, status: 204}
+  delete-namespace: {method: DELETE, path: "/api/v1/projects/{project_id}/namespaces/{namespace_id}", step: 25-kubernetes-cluster, status: 204}
+  delete-platform-note: {method: DELETE, path: "/api/v1/platform-notes/{note_id}", step: 33-notes, status: 204}
+  delete-platform-playbook: {method: DELETE, path: "/api/v1/platform-playbooks/{platform_playbook_id}", step: 13-platform-playbooks, status: 204}
+  delete-platform-variable: {method: DELETE, path: "/api/v1/platform-variables/{name}", step: 11-variables, status: 204}
+  delete-playbook: {method: DELETE, path: "/api/v1/projects/{project_id}/playbooks/{playbook_id}", step: 12-playbooks, status: 204}
+  delete-project: {method: DELETE, path: "/api/v1/projects/{project_id}", step: 18-permissions, status: 204}
+  delete-project-note: {method: DELETE, path: "/api/v1/projects/{project_id}/notes/{note_id}", step: 33-notes, status: 204}
+  delete-registry: {method: DELETE, path: "/api/v1/projects/{project_id}/registries/{registry_id}", step: 10-registries, status: 204}
+  delete-resource: {method: DELETE, path: "/api/v1/projects/{project_id}/resources/{resource_id}", step: 26-kubernetes-resources, status: 204}
+  delete-role: {method: DELETE, path: "/api/v1/roles/{role_id}", step: 18-permissions, status: 204}
+  delete-server: {method: DELETE, path: "/api/v1/projects/{project_id}/servers/{server_id}", step: 18-permissions, status: 204}
+  delete-ssh-key: {method: DELETE, path: "/api/v1/projects/{project_id}/ssh-keys/{ssh_key_id}", step: 08-ssh-keys, status: 204}
+  delete-stack: {method: DELETE, path: "/api/v1/projects/{project_id}/stacks/{stack_id}", step: 15-stacks-and-deployments, status: 204}
+  delete-variable: {method: DELETE, path: "/api/v1/projects/{project_id}/variables/{name}", step: 11-variables, status: 204}
+  deny-device-login: {method: POST, path: "/api/v1/auth/device-logins/deny", step: 02-setup-and-sign-in, status: 204}
+  deploy-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/deployments", step: 26-kubernetes-resources, status: 202}
+  deploy-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/deployments", step: 15-stacks-and-deployments, status: 202}
+  detach-platform-playbook: {method: POST, path: "/api/v1/platform-playbooks/{platform_playbook_id}/detach", step: 38-playbooks-from-git, status: 200}
+  detach-playbook: {method: POST, path: "/api/v1/projects/{project_id}/playbooks/{playbook_id}/detach", step: 38-playbooks-from-git, status: 200}
+  detach-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/detach", step: 39-stacks-from-git, status: 200}
+  detach-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/detach", step: 39-stacks-from-git, status: 200}
+  disable-mfa: {method: DELETE, path: "/api/v1/me/mfa/totp", step: 42-mfa, status: 204}
+  disconnect-cluster: {method: POST, path: "/api/v1/projects/{project_id}/cluster/disconnect", step: 27-connected-cluster, status: 200}
+  download-cli: {method: GET, path: "/api/v1/cli/downloads/{os}/{arch}", step: 01-install, status: 200}
+  download-cli-checksum: {method: GET, path: "/api/v1/cli/downloads/{os}/{arch}/sha256", step: 01-install, status: 200}
+  download-pod-logs: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/pods/{pod}/logs/download", step: 26-kubernetes-resources, status: 200}
+  download-service-logs: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}/logs/download", step: 16-services-logs-sessions, status: 200}
+  download-worker: {method: GET, path: "/api/v1/worker/downloads/{os}/{arch}", step: 14-cluster-and-workers, status: 200}
+  download-worker-checksum: {method: GET, path: "/api/v1/worker/downloads/{os}/{arch}/sha256", step: 14-cluster-and-workers, status: 200}
+  end-container-session: {method: DELETE, path: "/api/v1/projects/{project_id}/container-sessions/{session_id}", step: 16-services-logs-sessions, status: 204}
+  get-alert: {method: GET, path: "/api/v1/alerts/{alert_id}", step: 29-alerts, status: 200}
+  get-alert-check: {method: GET, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}", step: 32-custom-checks, status: 200}
+  get-builtin-playbook: {method: GET, path: "/api/v1/builtin-playbooks/{key}", step: 12-playbooks, status: 200}
+  get-cluster: {method: GET, path: "/api/v1/projects/{project_id}/cluster", step: 14-cluster-and-workers, status: 200}
+  get-cluster-namespace: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}", step: 26-kubernetes-resources, status: 200}
+  get-cluster-object: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/objects/{kind}/{name}", step: 26-kubernetes-resources, status: 200}
+  get-cluster-pod: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/pods/{pod}", step: 26-kubernetes-resources, status: 200}
+  get-cluster-service: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}", step: 16-services-logs-sessions, status: 200}
+  get-company-docs: {method: GET, path: "/api/v1/company-docs", step: 37-company-docs, status: 200}
+  get-company-docs-page: {method: GET, path: "/api/v1/company-docs/{path}", step: 37-company-docs, status: 200}
+  get-deployment: {method: GET, path: "/api/v1/projects/{project_id}/deployments/{deployment_id}", step: 15-stacks-and-deployments, status: 200}
+  get-docs-file: {method: GET, path: "/api/v1/docs/{version}/files/{path}", step: 01-install, status: 404}
+  get-docs-nav: {method: GET, path: "/api/v1/docs/{version}/nav", step: 01-install, status: 200}
+  get-docs-page: {method: GET, path: "/api/v1/docs/{version}/pages/{path}", step: 01-install, status: 200}
+  get-git-binding: {method: GET, path: "/api/v1/projects/{project_id}/git/binding", step: 36-gitops, status: 200}
+  get-git-docs-binding: {method: GET, path: "/api/v1/git/platform-bindings/docs", step: 36-gitops, status: 200}
+  get-git-playbooks-binding: {method: GET, path: "/api/v1/git/platform-bindings/playbooks", step: 36-gitops, status: 200}
+  get-git-repository: {method: GET, path: "/api/v1/git/repositories/{repository_id}", step: 36-gitops, status: 200}
+  get-job: {method: GET, path: "/api/v1/projects/{project_id}/jobs/{job_id}", step: 44-jobs, status: 200}
+  get-me: {method: GET, path: "/api/v1/me", step: 02-setup-and-sign-in, status: 200}
+  get-my-alert-notification: {method: GET, path: "/api/v1/me/alert-notifications/{notification_id}", step: 31-notifications, status: 200}
+  get-my-alert-silence: {method: GET, path: "/api/v1/me/alert-silences/{silence_id}", step: 30-silences, status: 200}
+  get-my-alert-view: {method: GET, path: "/api/v1/me/alert-view", step: 30-silences, status: 200}
+  get-my-permissions: {method: GET, path: "/api/v1/me/permissions", step: 02-setup-and-sign-in, status: 200}
+  get-my-token: {method: GET, path: "/api/v1/me/tokens/{token_id}", step: 41-tokens, status: 200}
+  get-namespace: {method: GET, path: "/api/v1/projects/{project_id}/namespaces/{namespace_id}", step: 25-kubernetes-cluster, status: 200}
+  get-openapi: {method: GET, path: "/api/v1/openapi.json", step: 01-install, status: 200}
+  get-platform-note: {method: GET, path: "/api/v1/platform-notes/{note_id}", step: 33-notes, status: 200}
+  get-platform-playbook: {method: GET, path: "/api/v1/platform-playbooks/{platform_playbook_id}", step: 13-platform-playbooks, status: 200}
+  get-platform-variable: {method: GET, path: "/api/v1/platform-variables/{name}", step: 11-variables, status: 200}
+  get-playbook: {method: GET, path: "/api/v1/projects/{project_id}/playbooks/{playbook_id}", step: 12-playbooks, status: 200}
+  get-playbook-run: {method: GET, path: "/api/v1/projects/{project_id}/playbook-runs/{run_id}", step: 12-playbooks, status: 200}
+  get-project: {method: GET, path: "/api/v1/projects/{project_id}", step: 04-projects, status: 200}
+  get-project-company-docs: {method: GET, path: "/api/v1/projects/{project_id}/company-docs", step: 37-company-docs, status: 200}
+  get-project-company-docs-page: {method: GET, path: "/api/v1/projects/{project_id}/company-docs/{path}", step: 37-company-docs, status: 200}
+  get-project-inventory: {method: GET, path: "/api/v1/projects/{project_id}/inventory", step: 19-inventory-and-audit, status: 200}
+  get-project-note: {method: GET, path: "/api/v1/projects/{project_id}/notes/{note_id}", step: 33-notes, status: 200}
+  get-registry: {method: GET, path: "/api/v1/projects/{project_id}/registries/{registry_id}", step: 10-registries, status: 200}
+  get-resource: {method: GET, path: "/api/v1/projects/{project_id}/resources/{resource_id}", step: 26-kubernetes-resources, status: 200}
+  get-resource-revision: {method: GET, path: "/api/v1/projects/{project_id}/resources/{resource_id}/revisions/{number}", step: 26-kubernetes-resources, status: 200}
+  get-role: {method: GET, path: "/api/v1/roles/{role_id}", step: 05-roles, status: 200}
+  get-server: {method: GET, path: "/api/v1/projects/{project_id}/servers/{server_id}", step: 09-servers, status: 200}
+  get-server-exec: {method: GET, path: "/api/v1/projects/{project_id}/server-execs/{exec_id}", step: 28-server-commands, status: 200}
+  get-service-webhook: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_name}/webhook", step: 17-webhooks, status: 200}
+  get-setup: {method: GET, path: "/api/v1/setup", step: 02-setup-and-sign-in, status: 200}
+  get-ssh-key: {method: GET, path: "/api/v1/projects/{project_id}/ssh-keys/{ssh_key_id}", step: 08-ssh-keys, status: 200}
+  get-stack: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}", step: 15-stacks-and-deployments, status: 200}
+  get-stack-revision: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/revisions/{number}", step: 15-stacks-and-deployments, status: 200}
+  get-user: {method: GET, path: "/api/v1/users/{user_id}", step: 06-invites-and-users, status: 200}
+  get-variable: {method: GET, path: "/api/v1/projects/{project_id}/variables/{name}", step: 11-variables, status: 200}
+  get-worker: {method: GET, path: "/api/v1/projects/{project_id}/workers/{worker_id}", step: 14-cluster-and-workers, status: 200}
+  get-worker-vitals: {method: GET, path: "/api/v1/projects/{project_id}/workers/{worker_id}/vitals", step: 14-cluster-and-workers, status: 200}
+  get-workload-webhook: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/webhook", step: 26-kubernetes-resources, status: 200}
+  list-alert-checks: {method: GET, path: "/api/v1/projects/{project_id}/alert-checks", step: 32-custom-checks, status: 200}
+  list-alert-rules: {method: GET, path: "/api/v1/alert-rules", step: 29-alerts, status: 200}
+  list-alerts: {method: GET, path: "/api/v1/alerts", step: 29-alerts, status: 200}
+  list-audit-events: {method: GET, path: "/api/v1/audit-events", step: 18-permissions, status: 200}
+  list-builtin-playbooks: {method: GET, path: "/api/v1/builtin-playbooks", step: 12-playbooks, status: 200}
+  list-cluster-namespaces: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces", step: 26-kubernetes-resources, status: 200}
+  list-cluster-nodes: {method: GET, path: "/api/v1/projects/{project_id}/cluster/nodes", step: 14-cluster-and-workers, status: 200}
+  list-cluster-service-tasks: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}/tasks", step: 16-services-logs-sessions, status: 200}
+  list-cluster-services: {method: GET, path: "/api/v1/projects/{project_id}/services", step: 16-services-logs-sessions, status: 200}
+  list-cluster-stacks: {method: GET, path: "/api/v1/projects/{project_id}/cluster/stacks", step: 14-cluster-and-workers, status: 200}
+  list-container-sessions: {method: GET, path: "/api/v1/projects/{project_id}/container-sessions", step: 16-services-logs-sessions, status: 200}
+  list-docs-versions: {method: GET, path: "/api/v1/docs/versions", step: 01-install, status: 200}
+  list-git-binding-files: {method: GET, path: "/api/v1/projects/{project_id}/git/binding/files", step: 36-gitops, status: 200}
+  list-git-bindings: {method: GET, path: "/api/v1/git/bindings", step: 36-gitops, status: 200}
+  list-git-deliveries: {method: GET, path: "/api/v1/git/repositories/{repository_id}/deliveries", step: 36-gitops, status: 200}
+  list-git-docs-binding-files: {method: GET, path: "/api/v1/git/platform-bindings/docs/files", step: 36-gitops, status: 200}
+  list-git-playbooks-binding-files: {method: GET, path: "/api/v1/git/platform-bindings/playbooks/files", step: 36-gitops, status: 200}
+  list-git-repositories: {method: GET, path: "/api/v1/git/repositories", step: 36-gitops, status: 200}
+  list-invites: {method: GET, path: "/api/v1/invites", step: 06-invites-and-users, status: 200}
+  list-jobs: {method: GET, path: "/api/v1/projects/{project_id}/jobs", step: 44-jobs, status: 200}
+  list-join-tokens: {method: GET, path: "/api/v1/projects/{project_id}/join-tokens", step: 14-cluster-and-workers, status: 200}
+  list-members: {method: GET, path: "/api/v1/projects/{project_id}/members", step: 07-members, status: 200}
+  list-my-alert-notifications: {method: GET, path: "/api/v1/me/alert-notifications", step: 31-notifications, status: 200}
+  list-my-alert-silences: {method: GET, path: "/api/v1/me/alert-silences", step: 30-silences, status: 200}
+  list-my-alert-thresholds: {method: GET, path: "/api/v1/me/alert-thresholds", step: 30-silences, status: 200}
+  list-my-sessions: {method: GET, path: "/api/v1/me/sessions", step: 03-account, status: 200}
+  list-my-tokens: {method: GET, path: "/api/v1/me/tokens", step: 41-tokens, status: 200}
+  list-namespaces: {method: GET, path: "/api/v1/projects/{project_id}/namespaces", step: 25-kubernetes-cluster, status: 200}
+  list-notes: {method: GET, path: "/api/v1/notes", step: 33-notes, status: 200}
+  list-permissions: {method: GET, path: "/api/v1/permissions", step: 05-roles, status: 200}
+  list-platform-note-timeline: {method: GET, path: "/api/v1/platform-notes/{note_id}/timeline", step: 35-note-timeline, status: 200}
+  list-platform-notes: {method: GET, path: "/api/v1/platform-notes", step: 33-notes, status: 200}
+  list-platform-playbooks: {method: GET, path: "/api/v1/platform-playbooks", step: 13-platform-playbooks, status: 200}
+  list-platform-variables: {method: GET, path: "/api/v1/platform-variables", step: 11-variables, status: 200}
+  # Its job_id filter (RUN-10) runs in 44-jobs, as labctl playbook-run list --job.
+  list-playbook-runs: {method: GET, path: "/api/v1/projects/{project_id}/playbook-runs", step: 12-playbooks, status: 200}
+  list-playbooks: {method: GET, path: "/api/v1/projects/{project_id}/playbooks", step: 12-playbooks, status: 200}
+  list-project-audit-events: {method: GET, path: "/api/v1/projects/{project_id}/audit-events", step: 18-permissions, status: 200}
+  list-project-note-timeline: {method: GET, path: "/api/v1/projects/{project_id}/notes/{note_id}/timeline", step: 35-note-timeline, status: 200}
+  list-project-notes: {method: GET, path: "/api/v1/projects/{project_id}/notes", step: 33-notes, status: 200}
+  list-project-platform-variables: {method: GET, path: "/api/v1/projects/{project_id}/platform-variables", step: 11-variables, status: 200}
+  list-projects: {method: GET, path: "/api/v1/projects", step: 04-projects, status: 200}
+  list-registries: {method: GET, path: "/api/v1/projects/{project_id}/registries", step: 10-registries, status: 200}
+  list-resource-deployments: {method: GET, path: "/api/v1/projects/{project_id}/resources/{resource_id}/deployments", step: 26-kubernetes-resources, status: 200}
+  list-resource-revisions: {method: GET, path: "/api/v1/projects/{project_id}/resources/{resource_id}/revisions", step: 26-kubernetes-resources, status: 200}
+  list-resources: {method: GET, path: "/api/v1/projects/{project_id}/resources", step: 26-kubernetes-resources, status: 200}
+  list-roles: {method: GET, path: "/api/v1/roles", step: 05-roles, status: 200}
+  list-server-execs: {method: GET, path: "/api/v1/projects/{project_id}/server-execs", step: 28-server-commands, status: 200}
+  list-servers: {method: GET, path: "/api/v1/projects/{project_id}/servers", step: 09-servers, status: 200}
+  list-ssh-keys: {method: GET, path: "/api/v1/projects/{project_id}/ssh-keys", step: 08-ssh-keys, status: 200}
+  list-stack-deployments: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/deployments", step: 15-stacks-and-deployments, status: 200}
+  list-stack-revisions: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/revisions", step: 15-stacks-and-deployments, status: 200}
+  list-stack-services: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/services", step: 15-stacks-and-deployments, status: 200}
+  list-stacks: {method: GET, path: "/api/v1/projects/{project_id}/stacks", step: 15-stacks-and-deployments, status: 200}
+  list-user-tokens: {method: GET, path: "/api/v1/users/{user_id}/tokens", step: 41-tokens, status: 200}
+  list-users: {method: GET, path: "/api/v1/users", step: 06-invites-and-users, status: 200}
+  list-variables: {method: GET, path: "/api/v1/projects/{project_id}/variables", step: 11-variables, status: 200}
+  list-webhooks: {method: GET, path: "/api/v1/projects/{project_id}/webhooks", step: 17-webhooks, status: 200}
+  list-workers: {method: GET, path: "/api/v1/projects/{project_id}/workers", step: 14-cluster-and-workers, status: 200}
+  mark-platform-note-done: {method: POST, path: "/api/v1/platform-notes/{note_id}/done", step: 33-notes, status: 200}
+  mark-project-note-done: {method: POST, path: "/api/v1/projects/{project_id}/notes/{note_id}/done", step: 33-notes, status: 200}
+  open-pod-session: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/pods/{pod}/session", step: 26-kubernetes-resources, status: 101}
+  open-service-session: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}/session", step: 16-services-logs-sessions, status: 101}
+  open-task-session: {method: GET, path: "/api/v1/projects/{project_id}/tasks/{task_id}/session", step: 16-services-logs-sessions, status: 101}
+  pause-git-binding: {method: POST, path: "/api/v1/projects/{project_id}/git/binding/pause", step: 36-gitops, status: 200}
+  pause-git-docs-binding: {method: POST, path: "/api/v1/git/platform-bindings/docs/pause", step: 36-gitops, status: 200}
+  pause-git-playbooks-binding: {method: POST, path: "/api/v1/git/platform-bindings/playbooks/pause", step: 36-gitops, status: 200}
+  pause-job: {method: POST, path: "/api/v1/projects/{project_id}/jobs/{job_id}/pause", step: 44-jobs, status: 200}
+  ping: {method: GET, path: "/api/v1/ping", step: 01-install, status: 200}
+  ping-server: {method: POST, path: "/api/v1/projects/{project_id}/servers/{server_id}/ping", step: 09-servers, status: 200}
+  preview-device-login: {method: POST, path: "/api/v1/auth/device-logins/preview", step: 02-setup-and-sign-in, status: 200}
+  preview-invite: {method: POST, path: "/api/v1/invites/preview", step: 06-invites-and-users, status: 200}
+  preview-job-schedule: {method: GET, path: "/api/v1/projects/{project_id}/jobs/schedule-preview", step: 44-jobs, status: 200}
+  preview-resource-deploy: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/preview", step: 26-kubernetes-resources, status: 200}
+  preview-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/preview", step: 15-stacks-and-deployments, status: 200}
+  probe-server: {method: POST, path: "/api/v1/projects/{project_id}/servers/probe", step: 09-servers, status: 200}
+  receive-git-webhook: {method: POST, path: "/api/v1/git/hooks/{repository_id}", step: 36-gitops, status: 202}
+  redeem-device-login: {method: POST, path: "/api/v1/auth/device-logins/redeem", step: 02-setup-and-sign-in, status: 200}
+  redeem-sign-in-link: {method: POST, path: "/api/v1/auth/sign-in-links/redeem", step: 06-invites-and-users, status: 200}
+  refresh-service: {method: POST, path: "/api/v1/projects/{project_id}/services/{service_name}/refresh", step: 17-webhooks, status: 202}
+  refresh-workload: {method: POST, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/refresh", step: 26-kubernetes-resources, status: 202}
+  regenerate-mfa-recovery-codes: {method: POST, path: "/api/v1/me/mfa/recovery-codes", step: 42-mfa, status: 200}
+  register-worker: {method: POST, path: "/api/v1/worker/register", step: 14-cluster-and-workers, status: 201}
+  remove-member: {method: DELETE, path: "/api/v1/projects/{project_id}/members/{user_id}", step: 07-members, status: 204}
+  remove-user: {method: DELETE, path: "/api/v1/users/{user_id}", step: 23-clean-up, status: 204}
+  reopen-platform-note: {method: POST, path: "/api/v1/platform-notes/{note_id}/reopen", step: 33-notes, status: 200}
+  reopen-project-note: {method: POST, path: "/api/v1/projects/{project_id}/notes/{note_id}/reopen", step: 33-notes, status: 200}
+  replace-role: {method: PUT, path: "/api/v1/roles/{role_id}", step: 05-roles, status: 200}
+  request-sign-in-link: {method: POST, path: "/api/v1/auth/sign-in-links", step: 06-invites-and-users, status: 202}
+  resend-invite: {method: POST, path: "/api/v1/invites/{invite_id}/resend", step: 06-invites-and-users, status: 200}
+  reset-user-mfa: {method: DELETE, path: "/api/v1/users/{user_id}/mfa", step: 42-mfa, status: 204}
+  restart-service: {method: POST, path: "/api/v1/projects/{project_id}/services/{service_name}/restart", step: 17-webhooks, status: 202}
+  restart-workload: {method: POST, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/restart", step: 26-kubernetes-resources, status: 202}
+  restore-resource-revision: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/revisions/{number}/restore", step: 26-kubernetes-resources, status: 201}
+  restore-stack-revision: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/revisions/{number}/restore", step: 15-stacks-and-deployments, status: 202}
+  resume-git-binding: {method: POST, path: "/api/v1/projects/{project_id}/git/binding/resume", step: 36-gitops, status: 200}
+  resume-git-docs-binding: {method: POST, path: "/api/v1/git/platform-bindings/docs/resume", step: 36-gitops, status: 200}
+  resume-git-playbooks-binding: {method: POST, path: "/api/v1/git/platform-bindings/playbooks/resume", step: 36-gitops, status: 200}
+  resume-job: {method: POST, path: "/api/v1/projects/{project_id}/jobs/{job_id}/resume", step: 44-jobs, status: 200}
+  revoke-invite: {method: DELETE, path: "/api/v1/invites/{invite_id}", step: 06-invites-and-users, status: 204}
+  revoke-join-token: {method: DELETE, path: "/api/v1/projects/{project_id}/join-tokens/{join_token_id}", step: 14-cluster-and-workers, status: 204}
+  revoke-my-session: {method: DELETE, path: "/api/v1/me/sessions/{session_id}", step: 03-account, status: 204}
+  revoke-my-token: {method: DELETE, path: "/api/v1/me/tokens/{token_id}", step: 41-tokens, status: 204}
+  revoke-service-webhook: {method: DELETE, path: "/api/v1/projects/{project_id}/services/{service_name}/webhook/token", step: 17-webhooks, status: 204}
+  revoke-user-sessions: {method: DELETE, path: "/api/v1/users/{user_id}/sessions", step: 06-invites-and-users, status: 204}
+  revoke-user-token: {method: DELETE, path: "/api/v1/users/{user_id}/tokens/{token_id}", step: 41-tokens, status: 204}
+  revoke-worker: {method: DELETE, path: "/api/v1/projects/{project_id}/workers/{worker_id}", step: 14-cluster-and-workers, status: 204}
+  revoke-workload-webhook: {method: DELETE, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/webhook/token", step: 26-kubernetes-resources, status: 204}
+  rotate-git-webhook-secret: {method: POST, path: "/api/v1/git/repositories/{repository_id}/webhook-secret", step: 36-gitops, status: 200}
+  run-alert-check: {method: POST, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}/run", step: 32-custom-checks, status: 202}
+  run-job: {method: POST, path: "/api/v1/projects/{project_id}/jobs/{job_id}/run", step: 44-jobs, status: 202}
+  run-server-exec: {method: POST, path: "/api/v1/projects/{project_id}/server-execs", step: 28-server-commands, status: 200}
+  search-company-docs: {method: GET, path: "/api/v1/company-docs/search", step: 37-company-docs, status: 200}
+  search-docs: {method: GET, path: "/api/v1/docs/{version}/search", step: 01-install, status: 200}
+  set-member-roles: {method: PUT, path: "/api/v1/projects/{project_id}/members/{user_id}", step: 07-members, status: 200}
+  set-my-alert-threshold: {method: POST, path: "/api/v1/me/alert-thresholds", step: 30-silences, status: 200}
+  set-my-alert-view: {method: PUT, path: "/api/v1/me/alert-view", step: 30-silences, status: 200}
+  set-platform-roles: {method: PUT, path: "/api/v1/users/{user_id}/platform-roles", step: 06-invites-and-users, status: 200}
+  sign-in-with-password: {method: POST, path: "/api/v1/auth/password", step: 02-setup-and-sign-in, status: 200}
+  sign-out: {method: POST, path: "/api/v1/auth/sign-out", step: 02-setup-and-sign-in, status: 204}
+  start-device-login: {method: POST, path: "/api/v1/auth/device-logins", step: 02-setup-and-sign-in, status: 201}
+  start-mfa-enrollment: {method: POST, path: "/api/v1/me/mfa/totp", step: 42-mfa, status: 200}
+  start-playbook-run: {method: POST, path: "/api/v1/projects/{project_id}/playbook-runs", step: 12-playbooks, status: 202}
+  stream-alerts: {method: GET, path: "/api/v1/alerts/stream", step: 29-alerts, status: 200}
+  stream-deployment-output: {method: GET, path: "/api/v1/projects/{project_id}/deployments/{deployment_id}/output", step: 15-stacks-and-deployments, status: 200}
+  stream-events: {method: GET, path: "/api/v1/events", step: 16-services-logs-sessions, status: 200}
+  stream-playbook-run-output: {method: GET, path: "/api/v1/projects/{project_id}/playbook-runs/{run_id}/output", step: 12-playbooks, status: 200}
+  stream-pod-logs: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/pods/{pod}/logs", step: 26-kubernetes-resources, status: 200}
+  stream-project-overview: {method: GET, path: "/api/v1/projects/{project_id}/monitoring", step: 19-inventory-and-audit, status: 200}
+  stream-service-logs: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}/logs", step: 16-services-logs-sessions, status: 200}
+  stream-workload-logs: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/logs", step: 26-kubernetes-resources, status: 200}
+  sync-git-binding: {method: POST, path: "/api/v1/projects/{project_id}/git/binding/sync", step: 36-gitops, status: 200}
+  sync-git-docs-binding: {method: POST, path: "/api/v1/git/platform-bindings/docs/sync", step: 36-gitops, status: 200}
+  sync-git-playbooks-binding: {method: POST, path: "/api/v1/git/platform-bindings/playbooks/sync", step: 36-gitops, status: 200}
+  sync-git-repository: {method: POST, path: "/api/v1/git/repositories/{repository_id}/sync", step: 36-gitops, status: 200}
+  test-my-alert-notification: {method: POST, path: "/api/v1/me/alert-notifications/{notification_id}/test", step: 31-notifications, status: 200}
+  test-registry: {method: POST, path: "/api/v1/projects/{project_id}/registries/{registry_id}/test", step: 10-registries, status: 200}
+  test-registry-credentials: {method: POST, path: "/api/v1/projects/{project_id}/registries/test", step: 10-registries, status: 200}
+  trigger-service-webhook: {method: POST, path: "/api/v1/projects/{project_id}/services/{service_name}/webhook/{token}", step: 17-webhooks, status: 202}
+  trigger-workload-webhook: {method: POST, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/webhook/{token}", step: 26-kubernetes-resources, status: 202}
+  undeploy-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/undeploy", step: 26-kubernetes-resources, status: 202}
+  undeploy-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/undeploy", step: 15-stacks-and-deployments, status: 202}
+  update-alert-check: {method: PATCH, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}", step: 32-custom-checks, status: 200}
+  update-git-binding: {method: PATCH, path: "/api/v1/projects/{project_id}/git/binding", step: 39-stacks-from-git, status: 200}
+  update-git-repository: {method: PATCH, path: "/api/v1/git/repositories/{repository_id}", step: 36-gitops, status: 200}
+  update-job: {method: PATCH, path: "/api/v1/projects/{project_id}/jobs/{job_id}", step: 44-jobs, status: 200}
+  update-me: {method: PATCH, path: "/api/v1/me", step: 03-account, status: 200}
+  update-my-alert-silence: {method: PATCH, path: "/api/v1/me/alert-silences/{silence_id}", step: 30-silences, status: 200}
+  update-namespace: {method: PATCH, path: "/api/v1/projects/{project_id}/namespaces/{namespace_id}", step: 25-kubernetes-cluster, status: 200}
+  update-platform-note: {method: PATCH, path: "/api/v1/platform-notes/{note_id}", step: 33-notes, status: 200}
+  update-platform-playbook: {method: PATCH, path: "/api/v1/platform-playbooks/{platform_playbook_id}", step: 13-platform-playbooks, status: 200}
+  update-platform-variable: {method: PATCH, path: "/api/v1/platform-variables/{name}", step: 11-variables, status: 200}
+  update-playbook: {method: PATCH, path: "/api/v1/projects/{project_id}/playbooks/{playbook_id}", step: 12-playbooks, status: 200}
+  update-project: {method: PATCH, path: "/api/v1/projects/{project_id}", step: 04-projects, status: 200}
+  update-project-note: {method: PATCH, path: "/api/v1/projects/{project_id}/notes/{note_id}", step: 33-notes, status: 200}
+  update-registry: {method: PATCH, path: "/api/v1/projects/{project_id}/registries/{registry_id}", step: 10-registries, status: 200}
+  update-resource: {method: PATCH, path: "/api/v1/projects/{project_id}/resources/{resource_id}", step: 26-kubernetes-resources, status: 200}
+  update-server: {method: PATCH, path: "/api/v1/projects/{project_id}/servers/{server_id}", step: 09-servers, status: 200}
+  update-ssh-key: {method: PATCH, path: "/api/v1/projects/{project_id}/ssh-keys/{ssh_key_id}", step: 08-ssh-keys, status: 200}
+  update-stack: {method: PATCH, path: "/api/v1/projects/{project_id}/stacks/{stack_id}", step: 15-stacks-and-deployments, status: 200}
+  update-user: {method: PATCH, path: "/api/v1/users/{user_id}", step: 06-invites-and-users, status: 200}
+  update-variable: {method: PATCH, path: "/api/v1/projects/{project_id}/variables/{name}", step: 11-variables, status: 200}
+  validate-platform-playbook: {method: POST, path: "/api/v1/platform-playbooks/validate", step: 13-platform-playbooks, status: 200}
+  validate-playbook: {method: POST, path: "/api/v1/projects/{project_id}/playbooks/validate", step: 12-playbooks, status: 200}
+  validate-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources/validate", step: 26-kubernetes-resources, status: 200}
+  validate-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/validate", step: 15-stacks-and-deployments, status: 200}
+  worker-connect: {method: GET, path: "/api/v1/worker/connect", step: 14-cluster-and-workers, status: 101}
+  worker-whoami: {method: GET, path: "/api/v1/worker/whoami", step: 14-cluster-and-workers, status: 200}

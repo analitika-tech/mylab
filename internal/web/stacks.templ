@@ -1,0 +1,479 @@
+package web
+
+import (
+	"strconv"
+	"strings"
+)
+
+// deleteStackWarning says what deleting a stack does.
+const deleteStackWarning = "The master forgets the stack's definition, its revisions and its deployments' history. " +
+	"Deleting never touches the cluster, so a stack that may be deployed must be removed from it first."
+
+	// stackListPage is a page of the project's stacks, in a table: each one's
+	// name, which links to its page, its description, its latest revision and
+	// when it last changed, with Create stack for those who may.
+
+templ stackListPage(p page, v stackListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Stacks</h1>
+				<p class="text-muted">
+					The project's Docker Swarm stacks, each a Compose file, whose revisions the master keeps: a new one for each change, and none ever changes.
+				</p>
+			</div>
+			if v.canCreate {
+				<div class="flex flex-wrap gap-px">
+					<a href={ templ.SafeURL(v.project.newStackPath()) } class="btn btn-primary">Create stack</a>
+				</div>
+			}
+		</div>
+		if len(v.stacks) == 0 {
+			<p class="text-muted">
+				if v.canCreate {
+					The project has no stacks yet. Create one from a Compose file.
+				} else {
+					The project has no stacks yet.
+				}
+			</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-40">Name</th>
+							<th scope="col" class="min-w-48">Description</th>
+							<th scope="col">Revision</th>
+							<th scope="col" class="whitespace-nowrap">Updated</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, st := range v.stacks {
+							<tr>
+								<td class="font-mono text-code-02 wrap-anywhere">
+									<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<a href={ templ.SafeURL(v.project.stackPath(st.ID)) } class="link">{ st.Name }</a>
+										<span class="font-sans">
+											@gitTags(st.ManagedByGit, st.MissingFromGit)
+										</span>
+									</span>
+								</td>
+								<td class="wrap-anywhere">{ orDash(st.Description) }</td>
+								<td class="font-mono text-code-02">{ strconv.FormatInt(st.LatestRevision.Number, 10) }</td>
+								<td class="whitespace-nowrap">
+									@relativeTime(st.UpdatedAt)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		@pageLinks(v.cursor != "", v.pagePath(""), v.next, v.pagePath(v.next))
+	}
+}
+
+// pageLinks are a list's links to its first page, when it isn't on it,
+// and to its next page, when there's one.
+templ pageLinks(notFirst bool, first, next, nextPath string) {
+	if notFirst || next != "" {
+		<nav aria-label="Pages" class="flex gap-px">
+			if notFirst {
+				<a href={ templ.SafeURL(first) } class="btn btn-secondary">First page</a>
+			}
+			if next != "" {
+				<a href={ templ.SafeURL(nextPath) } class="btn btn-secondary">Next page</a>
+			}
+		</nav>
+	}
+}
+
+// newStackPage is the form that creates a stack, with what its post failed
+// with, or what its validation found, if it did.
+templ newStackPage(p page, v newStackView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create stack</h1>
+			<p class="max-w-2xl text-muted">
+				The master validates the Compose file as it's saved, as revision 1: it refuses what the workers can't deploy, such as build: or a file on disk, and says where. Validate checks it the same way, and saves nothing.
+			</p>
+		</div>
+		<div class="space-y-4">
+			@stackFormNotices(v.form)
+			<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+				<div class="max-w-md space-y-8">
+					@textField(v.form.name)
+					@textArea(v.form.description)
+				</div>
+				@stackContentInputs(v.form)
+				<div class="flex flex-wrap gap-px">
+					<a href={ templ.SafeURL(v.project.stacksPath()) } class="btn btn-secondary">Cancel</a>
+					@stackValidateButton(v.form)
+					<button type="submit" class="btn btn-primary">Create stack</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// stackFormNotices are what a stack's form's post failed with, or what its
+// validation found: the notice, the link to the comparison after a
+// conflict, the report's services, images and variables, and the errors
+// and warnings, by position, which the code editor shows too.
+templ stackFormNotices(f stackForm) {
+	if f.notice != nil {
+		@alertNotice(*f.notice)
+	}
+	if f.compare != "" {
+		<p>
+			<a href={ templ.SafeURL(f.compare) } class="link">{ "Compare " + strings.ToLower(revisionLabel(f.compareFrom)) + ", which yours started from, with the latest" }</a>
+		</p>
+	}
+	if f.report != nil {
+		<dl class="panel grid gap-6 p-4 sm:grid-cols-3">
+			<div>
+				<dt class="label">Services</dt>
+				<dd class="text-body-compact-01">
+					@variableNames(f.report.services)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Images</dt>
+				<dd class="text-body-compact-01">
+					@variableNames(f.report.images)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Variables</dt>
+				<dd class="text-body-compact-01">
+					@variableNames(f.report.variableNames())
+				</dd>
+				if len(f.report.missing) > 0 {
+					<dd class="helper">Some are neither the project's nor the platform's: the warnings say which, and deploying fails until they exist.</dd>
+				}
+			</div>
+		</dl>
+	}
+	if f.problems != nil {
+		<div id={ contentProblemsID } class="space-y-4">
+			@playbookProblemList("Errors", "stack-errors", "error", f.problems.errors)
+			@playbookProblemList("Warnings", "stack-warnings", "warning", f.problems.warnings)
+		</div>
+	}
+}
+
+// stackContentInputs are the Compose file, in a code editor of the
+// compose kind, which shows the problems that the page lists, and what
+// the revision changes. A stack's form has its stack's ID, which Validate
+// posts, and the revision it starts from, which a save posts.
+templ stackContentInputs(f stackForm) {
+	if f.stackID != "" {
+		<input type="hidden" name="stack_id" value={ f.stackID }/>
+		<input type="hidden" name="base_revision" value={ strconv.FormatInt(f.baseRevision, 10) }/>
+	}
+	<div class="space-y-2">
+		@codeEditor("compose", f.document(), f.problemsID()) {
+			@textArea(f.content)
+		}
+	</div>
+	<div class="max-w-md">
+		@textField(f.revision)
+	</div>
+}
+
+// stackValidateButton is a stack's form's Validate, which posts the form
+// to its validation, unless the viewer may not validate.
+templ stackValidateButton(f stackForm) {
+	if f.validate != "" {
+		<button type="submit" formaction={ templ.SafeURL(f.validate) } class="btn btn-secondary">Validate</button>
+	}
+}
+
+// stackPage is a stack's page: its name, its latest revision, and links to
+// its revisions; its description's form and the form that saves a new
+// revision, for those who may change it, or its Compose file, read-only;
+// and the way to delete it, for those who may.
+templ stackPage(p page, v stackView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="font-mono text-heading-04 wrap-anywhere">{ v.stack.Name }</h1>
+				@gitSourceBadge(v.git)
+				<p class="text-muted">
+					The stack's desired state is its latest revision. Each save adds a revision, and none ever changes, so any can be read, and restored.
+				</p>
+			</div>
+			<div class="flex flex-wrap gap-px">
+				<a href={ templ.SafeURL(v.project.revisionsPath(v.stack.ID)) } class="btn btn-secondary">Revisions</a>
+				if v.canMonitor {
+					<a href={ templ.SafeURL(v.project.stackAnchorPath(v.stack.Name)) } class="btn btn-secondary">Services in the cluster</a>
+				}
+			</div>
+		</div>
+		if v.git != nil {
+			@gitSourceSection(*v.git, detachStackNotAllowed)
+		}
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			if v.details == nil || v.managed() {
+				<div class="sm:col-span-2">
+					<dt class="label">Description</dt>
+					<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.stack.Description) }</dd>
+				</div>
+			}
+			<div>
+				<dt class="label">Latest revision</dt>
+				<dd class="text-body-compact-01">
+					<a href={ templ.SafeURL(v.project.revisionPath(v.stack.ID, v.stack.LatestRevision.Number)) } class="link">{ revisionLabel(v.stack.LatestRevision.Number) }</a>
+				</dd>
+				<dd class="helper">
+					{ "Saved " }
+					@relativeTime(v.stack.LatestRevision.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Content hash (SHA-256)</dt>
+				<dd id="stack-hash" class="font-mono text-code-01 break-all">{ v.stack.LatestRevision.ContentHash }</dd>
+			</div>
+		</dl>
+		@stackDeploySection(v)
+		@notesBox(v.notes)
+		if v.details != nil && !v.managed() {
+			<section aria-labelledby="stack-details" class="max-w-xl space-y-4">
+				<h2 id="stack-details" class="text-heading-03">Description</h2>
+				if v.detailsNotice != nil {
+					@alertNotice(*v.detailsNotice)
+				}
+				<form method="post" action={ templ.SafeURL(v.project.stackPath(v.stack.ID)) } class="panel space-y-8 p-4">
+					@textArea(*v.details)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-secondary">Save description</button>
+					</div>
+				</form>
+			</section>
+		}
+		if v.form != nil && !v.managed() {
+			<section aria-labelledby="stack-file" class="space-y-4">
+				<h2 id="stack-file" class="text-heading-03">Compose file</h2>
+				@stackFormNotices(*v.form)
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@stackContentInputs(*v.form)
+					<div class="flex flex-wrap gap-px">
+						@stackValidateButton(*v.form)
+						<button type="submit" class="btn btn-primary">Save revision</button>
+					</div>
+				</form>
+			</section>
+		} else {
+			<section aria-labelledby="stack-file" class="space-y-4">
+				<h2 id="stack-file" class="text-heading-03">Compose file</h2>
+				@codeEditor("compose", v.stack.ID, "") {
+					@textArea(v.contentField())
+				}
+			</section>
+		}
+		@stackRemoveSection(v)
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete stack</h2>
+				<p class="text-muted">{ deleteStackWarning }</p>
+				<a href={ templ.SafeURL(v.project.deleteStackPath(v.stack.ID)) } class="btn btn-danger-ghost">Delete stack</a>
+			</section>
+		}
+	}
+}
+
+// revisionListPage is a page of a stack's revisions, newest first: each
+// one's number, which links to its page, its description, how it came,
+// and when.
+templ revisionListPage(p page, v revisionListView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Revisions of " }
+				<a href={ templ.SafeURL(v.project.stackPath(v.stack.ID)) } class="link font-mono">{ v.stack.Name }</a>
+			</h1>
+			<p class="max-w-2xl text-muted">Newest first. A revision never changes: restoring one saves its Compose file as a new revision.</p>
+		</div>
+		<div class="panel overflow-x-auto">
+			<table class="table">
+				<thead>
+					<tr>
+						<th scope="col" class="whitespace-nowrap">Revision</th>
+						<th scope="col" class="min-w-48">Description</th>
+						<th scope="col">Source</th>
+						<th scope="col" class="whitespace-nowrap">Saved</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, rev := range v.revisions {
+						<tr>
+							<td class="whitespace-nowrap">
+								<a href={ templ.SafeURL(v.project.revisionPath(v.stack.ID, rev.Number)) } class="link">{ revisionLabel(rev.Number) }</a>
+								if rev.Number == v.stack.LatestRevision.Number {
+									<span class="tag">Latest</span>
+								}
+							</td>
+							<td class="wrap-anywhere">{ orDash(rev.Description) }</td>
+							<td class="whitespace-nowrap">
+								@revisionSource(rev)
+							</td>
+							<td class="whitespace-nowrap">
+								@relativeTime(rev.CreatedAt)
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		@pageLinks(v.cursor != "", v.pagePath(""), v.next, v.pagePath(v.next))
+	}
+}
+
+// revisionPage is a revision's page: what it is, the form that restores
+// it, unless it's the latest, for those who may, how it differs from the
+// latest, and its Compose file, read-only.
+templ revisionPage(p page, v revisionView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ revisionLabel(v.revision.Number) + " of " }
+				<a href={ templ.SafeURL(v.project.stackPath(v.stack.ID)) } class="link font-mono">{ v.stack.Name }</a>
+			</h1>
+			if v.isLatest() {
+				<p class="text-muted">The stack's latest revision: its desired state.</p>
+			}
+		</div>
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 wrap-anywhere">{ orDash(v.revision.Description) }</dd>
+			</div>
+			<div>
+				<dt class="label">Source</dt>
+				<dd class="text-body-compact-01">
+					if v.revision.RestoredFrom != nil {
+						{ "Restored from " }
+						<a href={ templ.SafeURL(v.project.revisionPath(v.stack.ID, *v.revision.RestoredFrom)) } class="link">{ strings.ToLower(revisionLabel(*v.revision.RestoredFrom)) }</a>
+					} else {
+						@revisionSource(v.revision)
+					}
+				</dd>
+				if v.revision.Git != nil {
+					<dd class="helper wrap-anywhere">{ v.revision.Git.Subject }</dd>
+				}
+			</div>
+			<div>
+				<dt class="label">Saved (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.revision.CreatedAt)
+				</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">Content hash (SHA-256)</dt>
+				<dd class="font-mono text-code-01 break-all">{ v.revision.ContentHash }</dd>
+			</div>
+		</dl>
+		if v.notice != nil {
+			<div class="max-w-xl">
+				@alertNotice(*v.notice)
+			</div>
+		}
+		if v.restore != nil {
+			<section aria-labelledby="restore-title" class="max-w-xl space-y-4">
+				<h2 id="restore-title" class="text-heading-03">Restore</h2>
+				if v.stack.ManagedByGit {
+					@restoreGitNote("stack")
+				}
+				<p class="text-muted">
+					{ "Saves this Compose file as a new revision, " + strings.ToLower(revisionLabel(v.stack.LatestRevision.Number+1)) + ": the stack's desired state. The revisions in between stay as they are." }
+					if v.canDeploy {
+						{ " Restore and deploy saves it and deploys it to the cluster: both, or neither." }
+					}
+				</p>
+				@deployNotices(v.deployFailed)
+				@busyForm() {
+					<form method="post" action={ templ.SafeURL(v.project.restorePath(v.stack.ID, v.revision.Number)) } class="panel space-y-8 p-4">
+						<input type="hidden" name="idempotency_key" value={ v.key }/>
+						@textField(*v.restore)
+						<div class="flex flex-wrap gap-px">
+							<button type="submit" class="btn btn-primary" data-busy="Restoring…">{ "Restore " + strings.ToLower(revisionLabel(v.revision.Number)) }</button>
+							if v.canDeploy {
+								<button type="submit" name="deploy" value="true" class="btn btn-secondary" data-busy="Deploying…">Restore and deploy</button>
+							}
+						</div>
+					</form>
+				}
+			</section>
+		}
+		if !v.isLatest() {
+			<section aria-labelledby="diff-title" class="space-y-4">
+				<h2 id="diff-title" class="text-heading-03">{ "Compared with the latest, " + strings.ToLower(revisionLabel(v.stack.LatestRevision.Number)) }</h2>
+				if len(v.diff) == 0 {
+					<p class="text-muted">Their Compose files are the same.</p>
+				} else {
+					<p class="text-muted">
+						{ "Lines marked − are this revision's, and lines marked + the latest's." }
+					</p>
+					@diffTable(v.diff)
+				}
+			</section>
+		}
+		<section aria-labelledby="revision-file" class="space-y-4">
+			<h2 id="revision-file" class="text-heading-03">Compose file</h2>
+			@codeEditor("compose", v.stack.ID+"-"+strconv.FormatInt(v.revision.Number, 10), "") {
+				@textArea(v.contentField())
+			}
+		</section>
+	}
+}
+
+// diffTable shows a diff's hunks: each line's numbers, old and new, its
+// marker, which screen readers read as Removed or Added, and its text,
+// removed lines on danger's tint, added ones on success's.
+templ diffTable(hunks []diffHunk) {
+	<div class="panel max-h-[40rem] overflow-auto">
+		<table class="w-full font-mono text-code-02">
+			for _, h := range hunks {
+				<tbody>
+					<tr class="bg-line">
+						<th scope="rowgroup" colspan="4" class="px-4 py-1 text-left text-label-01 font-sans text-fg">{ h.header() }</th>
+					</tr>
+					for _, l := range h.lines {
+						<tr class={ templ.KV("bg-danger/10", l.kind == diffRemoved), templ.KV("bg-success/10", l.kind == diffAdded) }>
+							<td class="w-12 px-2 text-right text-muted select-none">{ number(l.old) }</td>
+							<td class="w-12 px-2 text-right text-muted select-none">{ number(l.new) }</td>
+							<td class={ "w-6 select-none text-center", templ.KV("text-danger", l.kind == diffRemoved), templ.KV("text-success", l.kind == diffAdded) } aria-hidden="true">{ diffMarker(l.kind) }</td>
+							<td class="pr-4 whitespace-pre-wrap wrap-anywhere"><span class="sr-only">{ l.srKind() }</span>{ l.text }</td>
+						</tr>
+					}
+				</tbody>
+			}
+		</table>
+	</div>
+}
+
+// deleteStackPage is the form that deletes a stack, with what its post
+// failed with, if it did.
+templ deleteStackPage(p page, v deleteStackView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete stack</h1>
+			<p class="max-w-2xl text-muted">{ deleteStackWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			if v.remove != "" {
+				<p><a href={ templ.SafeURL(v.remove) } class="link">Remove the stack from the cluster</a></p>
+			}
+			<form method="post" action={ templ.SafeURL(v.project.deleteStackPath(v.stack.ID)) } class="panel space-y-8 p-4">
+				@staticField("Stack", v.stack.Name, revisionLabel(v.stack.LatestRevision.Number)+" is its latest.")
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.project.stackPath(v.stack.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete stack</button>
+				</div>
+			</form>
+		</div>
+	}
+}

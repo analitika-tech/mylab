@@ -1,0 +1,467 @@
+package web
+
+import "time"
+
+// timestamp shows t (docs/GUIDE.md): in UTC, to the minute, in a time
+// element whose datetime has t to the second. A time that isn't set, the
+// zero time, is "—".
+templ timestamp(t time.Time) {
+	if t.IsZero() {
+		—
+	} else {
+		<time datetime={ t.UTC().Format(time.RFC3339) }>{ formatTime(t) }</time>
+	}
+}
+
+// relativeTime shows t relative to now (docs/GUIDE.md), "5 seconds ago",
+// with the relative-time element (static/relative-time.js), which keeps it
+// up to date. It renders as timestamp does, in UTC to the minute, which
+// stays without the script, with the full time, to the second, on hover.
+templ relativeTime(t time.Time) {
+	<script type="module" src={ staticPath("relative-time.js") }></script>
+	<relative-time>
+		<time datetime={ t.UTC().Format(time.RFC3339) } title={ fullTime(t) }>{ formatTime(t) }</time>
+	</relative-time>
+}
+
+// liveRegion is a live region (docs/GUIDE.md): the part of a page that
+// updates from stream, one of the UI's SSE routes, which htmx's SSE
+// extension connects to, on a page whose layout loads htmx (page.live).
+// Its children are the region's content: the elements that swap the
+// stream's events in (sse-swap), within the element with the id target. A
+// reset, after the stream missed events, gets state, which answers that
+// element again, fresh, and replaces it; a region without state, "", has
+// nothing to fetch again, since its stream resumes without a gap. The
+// region closes its stream once it gets the event closeOn, such as a
+// run's end, or liveEnded; when its stream ends for good, it gets
+// /live/reload, which loads the page again.
+templ liveRegion(stream, closeOn, state, target string) {
+	<div hx-ext="sse" sse-connect={ stream } sse-close={ closeOn }>
+		if state != "" {
+			<div hidden hx-trigger={ "sse:" + liveReset } hx-get={ state } hx-target={ "#" + target } hx-swap="outerHTML"></div>
+		}
+		<div hidden hx-trigger={ "sse:" + liveEnded } hx-get="/live/reload" hx-swap="none"></div>
+		{ children... }
+	</div>
+}
+
+// notice is an inline notification (docs/GUIDE.md): the kind's icon, then
+// the title, if there's one, and the message, which is the component's
+// children.
+templ notice(kind noticeKind, title string) {
+	<div role={ kind.role } class={ "notice", kind.class }>
+		@icon(kind.icon, kind.iconClass)
+		<p>
+			if title != "" {
+				<b class="text-heading-compact-01">{ title }</b>{ " " }
+			}
+			{ children... }
+		</p>
+	</div>
+}
+
+// alertNotice shows a, a notice whose text a handler wrote, such as a flash,
+// with the code of its result, such as a registry's test's auth_failed, and
+// the ID of the API's request that failed, if a has them. Each takes a line
+// of its own where it doesn't fit after its label, and breaks only where a
+// line is too narrow for it, as on a phone.
+templ alertNotice(a alert) {
+	@notice(a.kind, a.title) {
+		{ a.message }
+		if a.code != "" {
+			{ " " }
+			<span class="whitespace-nowrap">Code:</span>
+			<span class="font-mono text-code-01 wrap-anywhere">{ a.code }</span>
+		}
+		if a.requestID != "" {
+			{ " " }
+			<span class="whitespace-nowrap">Request ID:</span>
+			<span class="font-mono text-code-01 wrap-anywhere">{ a.requestID }</span>
+		}
+	}
+}
+
+// textField is a text field of a form (docs/GUIDE.md): its label, its
+// input, and below it, its error with the warning icon, or else its hint.
+templ textField(f formField) {
+	<div>
+		<label for={ f.id } class="label">{ f.label }</label>
+		<div class="relative">
+			<input
+				id={ f.id }
+				name={ f.name }
+				type={ f.kind }
+				value={ f.value }
+				class="field"
+				if f.autocomplete != "" {
+					autocomplete={ f.autocomplete }
+				}
+				if f.verbatim {
+					autocapitalize="none"
+					spellcheck="false"
+				}
+				if f.inputMode != "" {
+					inputmode={ f.inputMode }
+				}
+				if f.list != "" {
+					list={ f.list }
+				}
+				if f.required {
+					required
+				}
+				if f.err != "" {
+					aria-invalid="true"
+				}
+				if f.describedBy() != "" {
+					aria-describedby={ f.describedBy() }
+				}
+			/>
+			if f.err != "" {
+				@icon(iconWarningFilled, "pointer-events-none absolute top-3 right-4 size-4 text-danger")
+			}
+		</div>
+		if f.err != "" {
+			<p id={ f.errID() } class="error">{ f.err }</p>
+		} else if f.hint != "" {
+			<p id={ f.hintID() } class="helper">{ f.hint }</p>
+		}
+	</div>
+}
+
+// textArea is a field of a form for text of several lines (docs/GUIDE.md),
+// such as a description: as textField, with a textarea, 4 lines tall
+// unless f says otherwise, that the user can make taller; for code, such
+// as a private key, its text is monospace, without a spelling check.
+// Browsers drop the line break that starts a textarea's text, so the
+// template writes one before the value, which keeps a line break that
+// starts the value.
+templ textArea(f formField) {
+	<div>
+		<label for={ f.id } class="label">{ f.label }</label>
+		<div class="relative">
+			<textarea
+				id={ f.id }
+				name={ f.name }
+				rows={ f.textRows() }
+				class={ "field", templ.KV("font-mono text-code-02", f.code) }
+				if f.code {
+					spellcheck="false"
+				}
+				if f.verbatim {
+					autocapitalize="none"
+				}
+				if f.autocomplete != "" {
+					autocomplete={ f.autocomplete }
+				}
+				if f.readonly {
+					readonly
+				}
+				if f.required {
+					required
+				}
+				if f.err != "" {
+					aria-invalid="true"
+				}
+				if f.describedBy() != "" {
+					aria-describedby={ f.describedBy() }
+				}
+			>{ "\n" + f.value }</textarea>
+			if f.err != "" {
+				@icon(iconWarningFilled, "pointer-events-none absolute top-3 right-4 size-4 text-danger")
+			}
+		</div>
+		if f.err != "" {
+			<p id={ f.errID() } class="error">{ f.err }</p>
+		} else if f.hint != "" {
+			<p id={ f.hintID() } class="helper">{ f.hint }</p>
+		}
+	</div>
+}
+
+// checkbox is a checkbox of a form (docs/GUIDE.md): the box, then its
+// label, which is the component's children, with its hint below the label.
+// The input draws the box, and the checkmark, an icon over it, shows while
+// the input is checked.
+templ checkbox(c checkField) {
+	<div class="flex gap-2">
+		<span class="relative flex h-5 shrink-0 items-center">
+			<input
+				id={ c.id }
+				name={ c.name }
+				value={ c.value }
+				type="checkbox"
+				class="peer checkbox"
+				checked?={ c.checked }
+				disabled?={ c.disabled }
+				if c.hint != "" {
+					aria-describedby={ c.hintID() }
+				}
+			/>
+			@icon(iconCheckmark, "pointer-events-none absolute top-0.5 left-0 hidden size-4 text-page peer-checked:block")
+		</span>
+		<div class="min-w-0">
+			if c.disabled {
+				<label for={ c.id } class="flex min-h-5 cursor-not-allowed flex-wrap items-center gap-x-2 text-body-compact-01 opacity-50">
+					{ children... }
+				</label>
+			} else {
+				<label for={ c.id } class="flex min-h-5 cursor-pointer flex-wrap items-center gap-x-2 text-body-compact-01">
+					{ children... }
+				</label>
+			}
+			if c.hint != "" {
+				<p id={ c.hintID() } class="helper">{ c.hint }</p>
+			}
+		</div>
+	</div>
+}
+
+// selectBox is a select of a form (docs/GUIDE.md): its label above it, the
+// select, with the chevron where a text field has its error's icon, and
+// the error's icon before the chevron, and below it, its error, or else
+// its hint.
+templ selectBox(f selectField) {
+	<div>
+		<label for={ f.id } class="label">{ f.label }</label>
+		<div class="relative">
+			<select
+				id={ f.id }
+				name={ f.name }
+				class="field"
+				if f.err != "" {
+					aria-invalid="true"
+				}
+				if f.describedBy() != "" {
+					aria-describedby={ f.describedBy() }
+				}
+			>
+				for _, o := range f.options {
+					<option value={ o.value } selected?={ o.value == f.value }>{ o.label }</option>
+				}
+			</select>
+			if f.err != "" {
+				@icon(iconWarningFilled, "pointer-events-none absolute top-3 right-10 size-4 text-danger")
+			}
+			@icon(iconChevronDown, "pointer-events-none absolute top-3 right-4 size-4")
+		</div>
+		if f.err != "" {
+			<p id={ f.errID() } class="error">{ f.err }</p>
+		} else if f.hint != "" {
+			<p id={ f.hintID() } class="helper">{ f.hint }</p>
+		}
+	</div>
+}
+
+// radioGroup is a group of radio buttons of a form (docs/GUIDE.md): a
+// fieldset, whose legend is the group's label, with its hint, or its error,
+// under it; then each choice, its radio, then its label, which checks it
+// too, with the line that says what it means below the label. The input
+// draws the circle, and the dot, a span over it, shows while it's checked.
+templ radioGroup(f radioField) {
+	<fieldset
+		id={ f.id }
+		class="min-w-0"
+		if f.describedBy() != "" {
+			aria-describedby={ f.describedBy() }
+		}
+	>
+		<legend class="label mb-0">{ f.label }</legend>
+		if f.err != "" {
+			<p id={ f.errID() } class="error flex items-start gap-2">
+				@icon(iconWarningFilled, "size-4 shrink-0")
+				{ f.err }
+			</p>
+		} else if f.hint != "" {
+			<p id={ f.hintID() } class="helper">{ f.hint }</p>
+		}
+		<div class="mt-4 space-y-4">
+			for _, c := range f.choices {
+				<div class="flex gap-2">
+					<span class="relative flex h-5 shrink-0 items-center">
+						<input
+							id={ f.choiceID(c.value) }
+							name={ f.name }
+							value={ c.value }
+							type="radio"
+							class="peer radio"
+							checked?={ c.value == f.value }
+							if c.hint != "" {
+								aria-describedby={ f.choiceHintID(c.value) }
+							}
+						/>
+						<span class="pointer-events-none absolute top-1.5 left-1.25 hidden size-2 rounded-radio bg-fg peer-checked:block" aria-hidden="true"></span>
+					</span>
+					<div class="min-w-0">
+						<label for={ f.choiceID(c.value) } class="flex min-h-5 cursor-pointer items-center text-body-compact-01">{ c.label }</label>
+						if c.hint != "" {
+							<p id={ f.choiceHintID(c.value) } class="helper">{ c.hint }</p>
+						}
+					</div>
+				</div>
+			}
+		</div>
+	</fieldset>
+}
+
+// staticField shows a value in a form that can't change there, such as a
+// project's cluster: as a field would show it, its label, the value, and
+// hint below it, unless hint is "".
+templ staticField(label, value, hint string) {
+	<dl>
+		<dt class="label">{ label }</dt>
+		<dd class="text-body-compact-01 wrap-anywhere">{ value }</dd>
+		if hint != "" {
+			<dd class="helper">{ hint }</dd>
+		}
+	</dl>
+}
+
+// fragmentToken is the fragment-token element (static/fragment-token.js): a
+// form that posts the token of the page's fragment, "#token=…", to action,
+// with next. It's hidden, and shows pending, as an info notice, only while
+// the post is on its way. The script is a module, which runs once the page
+// is parsed, so the element has its form by then.
+templ fragmentToken(action, next, pending string) {
+	<script type="module" src={ staticPath("fragment-token.js") }></script>
+	<fragment-token hidden>
+		<form method="post" action={ templ.SafeURL(action) }>
+			<input type="hidden" name="token"/>
+			<input type="hidden" name="next" value={ next }/>
+		</form>
+		@notice(noticeInfo, "") {
+			{ pending }
+		}
+	</fragment-token>
+}
+
+// linkSwitch is a content switch of links (docs/GUIDE.md), named label,
+// such as the statuses that filter the list of invites: each link loads
+// its page, and the link of the page that the browser is on is current.
+// Its links are narrower on a small screen, so that five short ones, as
+// the statuses are, fit a phone's.
+templ linkSwitch(label string, links []switchLink) {
+	<div role="group" aria-label={ label } class="switch w-fit max-w-full overflow-x-auto">
+		for _, link := range links {
+			<a
+				href={ templ.SafeURL(link.href) }
+				class="px-2 sm:px-4"
+				if link.current {
+					aria-current="page"
+				}
+			>{ link.label }</a>
+		}
+	</div>
+}
+
+// formSwitch is a content switch of links in a form (docs/GUIDE.md), such
+// as Create role's scope: each link loads the form of its choice, which
+// asks for other things, and the link of the form that the browser is on
+// is current. As a field, it has label above it, which names it, and hint
+// below it, which says that switching clears the form. Its links fill the
+// form's width. id makes the ids of the label and the hint.
+templ formSwitch(id, label, hint string, links []switchLink) {
+	<div>
+		<p id={ id + "-label" } class="label">{ label }</p>
+		<div role="group" aria-labelledby={ id + "-label" } aria-describedby={ id + "-hint" } class="switch">
+			for _, link := range links {
+				<a
+					href={ templ.SafeURL(link.href) }
+					class="flex-1"
+					if link.current {
+						aria-current="page"
+					}
+				>{ link.label }</a>
+			}
+		</div>
+		<p id={ id + "-hint" } class="helper">{ hint }</p>
+	</div>
+}
+
+// copyButton is the copy-button element (static/copy-button.js): a ghost
+// button that copies the text of the element with the id target, such as
+// a public key, to the clipboard, and a status beside it, which says
+// whether it did. what names the text, for screen readers: "Copy public
+// key". The element is hidden, and shows itself only where the browser
+// lets the page write to the clipboard, so the text should be easy to
+// select too. Module scripts run once, however many elements load one.
+templ copyButton(target, what string) {
+	<script type="module" src={ staticPath("copy-button.js") }></script>
+	@copyButtonElement(target, what)
+}
+
+// copyButtonElement is copyButton without its script's element: for a
+// fragment that a live region swaps in, which may not hold a script, on a
+// page that loads the script outside the region.
+templ copyButtonElement(target, what string) {
+	<copy-button for={ target } class="flex flex-wrap items-center gap-x-2" hidden>
+		@copyButtonContent(what)
+	</copy-button>
+}
+
+// copyExactButton is copyButton for a document, such as a project's inventory:
+// it copies the text as it is, with the line break at its end.
+templ copyExactButton(target, what string) {
+	<script type="module" src={ staticPath("copy-button.js") }></script>
+	<copy-button for={ target } exact class="flex flex-wrap items-center gap-x-2" hidden>
+		@copyButtonContent(what)
+	</copy-button>
+}
+
+// copyButtonContent is the button of a copy-button element, and its status.
+templ copyButtonContent(what string) {
+	<button type="button" class="btn btn-ghost btn-sm gap-2">
+		Copy<span class="sr-only">{ " " + what }</span>
+		@icon(iconCopy, "size-4")
+	</button>
+	<span role="status" class="text-label-01 text-muted"></span>
+}
+
+// busyForm is the busy-form element (static/busy-form.js) around a form,
+// the component's children, whose post takes a while, such as one that
+// probes a server: the form posts once, however often its buttons are
+// pressed, and the button that posted it shows its data-busy text, such
+// as "Probing…", until the next page loads. Without the script, the form
+// works as it would without the element.
+templ busyForm() {
+	<script type="module" src={ staticPath("busy-form.js") }></script>
+	<busy-form class="block">
+		{ children... }
+	</busy-form>
+}
+
+// codeEditor is the code-editor element (static/code-editor.js) around a
+// field whose textarea holds a document of kind, such as playbook, named
+// document, such as a playbook's ID: the script makes it a code editor,
+// which shows the problems that the element with the id problems lists, if
+// it's not "", as lint markers. Without the script, the textarea works as
+// it would without the element.
+templ codeEditor(kind, document, problems string) {
+	<script type="module" src={ staticPath("code-editor.js") }></script>
+	<code-editor
+		kind={ kind }
+		document={ document }
+		if problems != "" {
+			problems={ problems }
+		}
+		class="block"
+	>
+		{ children... }
+	</code-editor>
+}
+
+// statusLabel shows a state (docs/GUIDE.md): the status's icon, then label.
+templ statusLabel(s status, label string) {
+	<span class="status">
+		@icon(s.icon, "size-4 "+s.class)
+		{ label }
+	</span>
+}
+
+// docsLink links a page of the app to a page of the current docs (UI-36):
+// path is the page's path in the docs, such as "guides/deploy-a-stack", with
+// a heading's #id if it names one, and text the link's. Give path as a
+// string literal: a test finds every docsLink's page, and heading, in the
+// docs that the master embeds, so a link can't outlive its page.
+templ docsLink(path, text string) {
+	<a href={ templ.SafeURL(docsPagePath(currentDocs, path)) } class="link">{ text }</a>
+}

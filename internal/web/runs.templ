@@ -1,0 +1,464 @@
+package web
+
+// runListPage is a page of the project's runs, newest first: the filters,
+// a form that gets the page, so that a filtered view is a link; the runs,
+// each one's playbook, which links to the run's page, the job that started
+// it, if one did, its mode, its status and when it was created, relative to
+// now, and how long it took; and the links to the next page and back to
+// the first.
+templ runListPage(p page, v runListView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Runs</h1>
+			<p class="text-muted">
+				The project's playbook runs, newest first. Each keeps its own copy of the playbook that it ran, and its output, masked.
+			</p>
+		</div>
+		<form method="get" action={ templ.SafeURL(v.project.runsPath()) } class="panel flex flex-wrap items-end gap-4 p-4">
+			<div class="w-48">
+				@selectBox(v.statusField())
+			</div>
+			if len(v.playbooks) > 0 || v.filter.playbookID != "" {
+				<div class="w-56">
+					@selectBox(v.playbookField())
+				</div>
+			}
+			if len(v.platform) > 0 || v.filter.platformPlaybookID != "" {
+				<div class="w-56">
+					@selectBox(v.platformField())
+				</div>
+			}
+			if len(v.builtins) > 0 {
+				<div class="w-56">
+					@selectBox(v.builtinField())
+				</div>
+			}
+			if len(v.jobs) > 0 || v.filter.jobID != "" {
+				<div class="w-56">
+					@selectBox(v.jobField())
+				</div>
+			}
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-secondary">Filter</button>
+				if v.filter.filtered() {
+					<a href={ templ.SafeURL(v.project.runsPath()) } class="btn btn-ghost">Clear</a>
+				}
+			</div>
+		</form>
+		if len(v.runs) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Playbook</th>
+							<th scope="col">Job</th>
+							<th scope="col">Mode</th>
+							<th scope="col">Status</th>
+							<th scope="col" class="whitespace-nowrap">Created</th>
+							<th scope="col">Took</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, run := range v.runs {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.runPath(run.ID)) } class="link">{ run.Playbook.Name }</a>
+									if run.Playbook.BuiltinKey != nil {
+										<span class="tag">Built-in</span>
+									}
+									if run.Playbook.PlatformPlaybookID != nil {
+										<span class="tag">Platform</span>
+									}
+								</td>
+								<td class="wrap-anywhere">
+									if run.Job == nil {
+										—
+									} else if v.jobPath(run) != "" {
+										<a href={ templ.SafeURL(v.jobPath(run)) } class="link">{ run.Job.Name }</a>
+									} else {
+										{ run.Job.Name }
+									}
+								</td>
+								<td class="whitespace-nowrap">{ run.modeLabel() }</td>
+								<td class="whitespace-nowrap">
+									@runStatusLabel(run)
+								</td>
+								<td class="whitespace-nowrap">
+									@relativeTime(run.CreatedAt)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">{ orDash(run.duration()) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if v.next != "" || v.filter.cursor != "" {
+			<nav aria-label="Pages" class="flex gap-px">
+				if v.filter.cursor != "" {
+					<a href={ templ.SafeURL(v.newestPath()) } class="btn btn-secondary">Newest runs</a>
+				}
+				if v.next != "" {
+					<a href={ templ.SafeURL(v.olderPath()) } class="btn btn-secondary">Older runs</a>
+				}
+			</nav>
+		}
+	}
+}
+
+// runStatusLabel shows a run's status, with its icon.
+templ runStatusLabel(run apiRun) {
+	{{ st, label := run.statusOf() }}
+	@statusLabel(st, label)
+}
+
+// runPage is a run's page: its status, which follows the run live while
+// it's active; what the run is; its output, which replays, then follows
+// live, while the run is active, with a button that copies it and a link
+// that downloads it; and the content that it executes.
+templ runPage(p page, v runView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">Run of { v.run.Playbook.Name }</h1>
+			<p class="max-w-2xl text-muted">
+				{ v.run.modeLabel() } of { v.run.playbookLabel() }. The output is masked: no secret variable, registry password or private key shows in it.
+			</p>
+			if v.run.Job != nil {
+				<p class="max-w-2xl text-body-compact-01">
+					Started by job
+					if v.canReadJobs {
+						<a href={ templ.SafeURL(v.project.jobPath(v.run.Job.ID)) } class="link wrap-anywhere">{ v.run.Job.Name }</a>.
+					} else {
+						<span class="wrap-anywhere">{ v.run.Job.Name }</span>.
+					}
+				</p>
+			}
+		</div>
+		if v.run.active() {
+			@liveRegion(v.eventsStream(), runFinishedEvent, v.statusPath(), runStatusID) {
+				@runStatusRegion(v)
+			}
+		} else {
+			@runStatusRegion(v)
+		}
+		if v.alerts != nil {
+			@targetAlertsSection(*v.alerts)
+		}
+		@runDetails(v)
+		<section class="space-y-4" aria-labelledby="run-output-title">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<h2 id="run-output-title" class="text-heading-03">Output</h2>
+				<div class="flex flex-wrap items-center gap-x-4">
+					@copyButton(runOutputID, "output")
+					<a href={ templ.SafeURL(v.outputText()) } class="link" download>Download as text</a>
+				</div>
+			</div>
+			if v.run.active() {
+				@liveRegion(v.outputStream(), outputEndedEvent, "", "") {
+					<pre id={ runOutputID } sse-swap={ outputEventName } hx-swap="beforeend" class="panel max-h-[40rem] min-h-24 overflow-auto p-4 font-mono text-code-02 whitespace-pre-wrap wrap-anywhere"></pre>
+				}
+			} else {
+				<pre id={ runOutputID } class="panel max-h-[40rem] min-h-24 overflow-auto p-4 font-mono text-code-02 whitespace-pre-wrap wrap-anywhere">{ "\n" + v.output }</pre>
+			}
+			if v.run.OutputTruncated {
+				<p class="helper">The output reached 32 MiB, the most that's stored: the rest isn't, and the run went on.</p>
+			}
+		</section>
+		<section class="space-y-4" aria-labelledby="run-content-title">
+			<h2 id="run-content-title" class="text-heading-03">Playbook</h2>
+			@codeEditor("playbook", "run-"+v.run.ID, "") {
+				@textArea(v.contentField())
+			}
+		</section>
+	}
+}
+
+// outputChunk is a chunk of a run's output, which its page's output swaps
+// in at its end: text, which templ escapes.
+templ outputChunk(text string) {
+	<span>{ text }</span>
+}
+
+// runStatusRegion is a run's status, in the element that its page's stream
+// swaps the run's changes into, and that a reset replaces.
+templ runStatusRegion(v runView) {
+	<section id={ runStatusID } sse-swap={ runEventName + "," + runFinishedEvent } aria-live="polite" class="panel max-w-2xl p-4">
+		@runStatusBody(v)
+	</section>
+}
+
+// runStatusBody is a run's status: its status, how ansible-playbook
+// exited, and why the run failed, if it did; when it was created, started
+// and finished, relative to now; and Cancel, while it's active, for those
+// who may cancel it.
+templ runStatusBody(v runView) {
+	<div class="flex flex-wrap items-start justify-between gap-4">
+		<dl class="grid grow gap-4 sm:grid-cols-3">
+			<div>
+				<dt class="label">Status</dt>
+				<dd class="text-body-compact-01">
+					@runStatusLabel(v.run.apiRun)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Exit code</dt>
+				<dd class="font-mono text-code-02">{ v.run.exitCode() }</dd>
+			</div>
+			<div>
+				<dt class="label">Took</dt>
+				<dd class="font-mono text-code-02">{ orDash(v.run.duration()) }</dd>
+			</div>
+			<div>
+				<dt class="label">Created</dt>
+				<dd class="text-body-compact-01">
+					@relativeTime(v.run.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Started</dt>
+				<dd class="text-body-compact-01">
+					if v.run.StartedAt != nil {
+						@relativeTime(*v.run.StartedAt)
+					} else {
+						—
+					}
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Finished</dt>
+				<dd class="text-body-compact-01">
+					if v.run.FinishedAt != nil {
+						@relativeTime(*v.run.FinishedAt)
+					} else {
+						—
+					}
+				</dd>
+			</div>
+			if v.run.Error != nil {
+				<div class="sm:col-span-3">
+					<dt class="label">Error</dt>
+					<dd class="text-body-compact-01">
+						{ sentence(v.run.Error.Message) }
+						<span class="font-mono text-code-01 text-muted">{ v.run.Error.Code }</span>
+					</dd>
+				</div>
+			}
+		</dl>
+		if v.run.active() && v.canCancel {
+			<form method="post" action={ templ.SafeURL(v.cancelPath()) }>
+				<button type="submit" class="btn btn-danger-ghost">Cancel run</button>
+			</form>
+		}
+	</div>
+}
+
+// runDetails is what a run is: its playbook, which links to its page, if
+// it's still there and the viewer may read it; the content's hash; its
+// mode; the servers that it targets; its extra vars' keys; the variables
+// that it used, never their values; its timeout; and its ID.
+templ runDetails(v runView) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		<div class="sm:col-span-2">
+			<dt class="label">Playbook</dt>
+			<dd class="text-body-compact-01 wrap-anywhere">
+				if v.playbookPath() != "" {
+					<a href={ templ.SafeURL(v.playbookPath()) } class="link">{ v.run.playbookLabel() }</a>
+				} else {
+					{ v.run.playbookLabel() }
+				}
+			</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">Content hash (SHA-256)</dt>
+			<dd id="run-content-hash" class="font-mono text-code-02 wrap-anywhere">{ v.run.Playbook.ContentHash }</dd>
+		</div>
+		<div>
+			<dt class="label">Mode</dt>
+			<dd class="text-body-compact-01">{ v.run.modeLabel() }</dd>
+		</div>
+		<div>
+			<dt class="label">Timeout</dt>
+			<dd class="font-mono text-code-02">{ formatDuration(timeSeconds(v.run.TimeoutSeconds)) }</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">Servers</dt>
+			<dd class="text-body-compact-01">
+				if len(v.run.ServerIDs) == 0 {
+					None: every play of the playbook runs on the master.
+				} else {
+					<ul class="flex flex-wrap gap-1">
+						for _, name := range v.serverNames() {
+							<li class="tag wrap-anywhere">{ name }</li>
+						}
+					</ul>
+				}
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Extra vars</dt>
+			<dd class="text-body-compact-01">
+				@variableNames(v.run.ExtraVarKeys)
+			</dd>
+			<dd class="helper">Their keys: the values aren't stored.</dd>
+		</div>
+		<div>
+			<dt class="label">Variables used</dt>
+			<dd class="text-body-compact-01">
+				if len(v.run.VariablesUsed) == 0 {
+					—
+				} else {
+					<ul class="flex flex-wrap gap-1">
+						for _, x := range v.run.VariablesUsed {
+							@variableUsed(x)
+						}
+					</ul>
+				}
+			</dd>
+			<dd class="helper">With the version of each value that the run used, never the value.</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">ID</dt>
+			<dd id="run-id" class="font-mono text-code-02 wrap-anywhere">{ v.run.ID }</dd>
+			<dd class="mt-2">
+				@copyButton("run-id", "ID")
+			</dd>
+		</div>
+	</dl>
+}
+
+// startRunPage is the form that starts a run of a playbook: its mode, its
+// servers, its extra vars, or a built-in's parameters, and its timeout,
+// with what its post failed with, if it did; and, for a built-in, the
+// extra permissions that a run needs. It posts once, as a busy form, with
+// the key that makes the API start one run however often it's sent.
+templ startRunPage(p page, v startRunView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">Run { v.name }</h1>
+			<p class="max-w-2xl text-muted">
+				{ v.executes } { v.where() } A project runs one run of each playbook at a time.
+			</p>
+			if len(v.needs) > 0 {
+				<div class="max-w-2xl space-y-2">
+					<p class="text-muted">A run of it needs these permissions in the project, which you hold:</p>
+					@variableNames(v.needs)
+				</div>
+			}
+			if len(v.variables) > 0 {
+				<div class="max-w-2xl space-y-2">
+					<p class="text-muted">It references these variables, and doesn't start while neither the project nor the platform has one:</p>
+					@referencedVariableList(v.variables)
+				</div>
+			}
+		</div>
+		@startRunFormSection(v)
+	}
+}
+
+// startRunFormSection is the form that starts a run, with the notices of
+// its post that failed above it: its mode, servers, extra vars or
+// parameters, and timeout, with Cancel, back to v.back.
+templ startRunFormSection(v startRunView) {
+	<div class="max-w-xl space-y-4">
+		@startRunNotices(v.form)
+		@busyForm() {
+			<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+				<input type="hidden" name="idempotency_key" value={ v.form.key }/>
+				@selectBox(v.form.mode)
+				@startRunServers(v.form)
+				if v.form.extraVars != nil {
+					@textArea(*v.form.extraVars)
+				}
+				if len(v.form.params) > 0 {
+					<fieldset class="group space-y-6">
+						<legend class="label">Parameters</legend>
+						@paramInputs(v.form.params)
+					</fieldset>
+				}
+				@textField(v.form.timeout)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.back) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary" data-busy="Starting…">Start run</button>
+				</div>
+			</form>
+		}
+	</div>
+}
+
+// startRunNotices are what the post of the form that starts a run failed
+// with: the notice, with the variables that are missing, each with
+// the way to create it, the run in progress, or the servers that keep it
+// from starting.
+templ startRunNotices(f startRunForm) {
+	if f.notice != nil {
+		@alertNotice(*f.notice)
+	}
+	if len(f.missing) > 0 {
+		<section aria-labelledby="missing-variables" class="panel space-y-2 p-4">
+			<h2 id="missing-variables" class="text-heading-compact-01">Missing variables</h2>
+			<ul class="space-y-1">
+				for _, mv := range f.missing {
+					<li class="flex flex-wrap items-baseline gap-x-4">
+						<span class="font-mono text-code-02 wrap-anywhere">{ mv.name }</span>
+						if mv.create != "" {
+							<a href={ templ.SafeURL(mv.create) } class="link">Create variable<span class="sr-only">{ " " + mv.name }</span></a>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+	}
+	if f.active != "" {
+		<p><a href={ templ.SafeURL(f.active) } class="link">See the run in progress</a></p>
+	}
+	if len(f.pending) > 0 {
+		<ul class="space-y-1">
+			for _, ps := range f.pending {
+				<li><a href={ templ.SafeURL(ps.path) } class="link">{ ps.name }</a></li>
+			}
+		</ul>
+	}
+}
+
+// startRunServers are the servers that a run may target, each a
+// checkbox: none checked targets every server. A viewer who may not read
+// the servers gets none, and the run targets every one. A playbook that runs
+// on the master alone has none to choose, and says so.
+templ startRunServers(f startRunForm) {
+	if f.onMaster {
+		@staticField("Runs on", "The master", "Every play of the playbook targets localhost, so the run needs none of the project's servers.")
+	} else {
+		<fieldset class="space-y-2">
+			<legend class="label">Servers</legend>
+			if f.servers == nil {
+				<p class="helper">The run targets every server of the project. Choosing servers requires the permission servers.read.</p>
+			} else if len(f.servers) == 0 && f.clusterOnly {
+				<p class="helper">The project has no server of a cluster: its servers are database servers, in no cluster. Add a server whose cluster role is manager.</p>
+			} else if len(f.servers) == 0 {
+				<p class="helper">The project has no servers: add one before running a playbook.</p>
+			} else {
+				for _, sc := range f.servers {
+					@checkbox(sc.check) {
+						{ sc.name }
+					}
+				}
+				if f.serverErr != "" {
+					<p class="error">{ f.serverErr }</p>
+				} else {
+					<p class="helper">
+						if f.clusterOnly {
+							None checked targets every server of the cluster. A database server is in no cluster, and never one.
+						} else {
+							None checked targets every server of the project.
+						}
+						if f.platform {
+							Its plays on localhost, if any, run on the master either way.
+						}
+					</p>
+				}
+			}
+		</fieldset>
+	}
+}

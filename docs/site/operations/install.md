@@ -1,0 +1,119 @@
+---
+title: Install the master
+description: Install the myLab master on a server of its own, behind Caddy, and create its first admin.
+---
+
+These pages are for whoever runs the master's host. This one installs the master on a server of its own; the next ones keep it running: upgrades, backups, keys, Ansible collections and troubleshooting. The production deployment is [`deploy/`](https://github.com/analitika-tech/myLab/tree/main/deploy): the platform image, which runs the master, behind [Caddy](https://caddyserver.com), which gets a certificate for the master's domain and terminates TLS. The master never talks to Docker, and publishes no port: Caddy does.
+
+Every command below runs in the deployment's directory, `/opt/mylab` in the examples, as a user who may run `docker`. The master's settings are the `MYLAB_*` variables of [Configuration](configuration.md).
+
+## Requirements
+
+- **A Linux host**, amd64 or arm64, with Docker Engine and the Compose v2 plugin (`docker compose version`).
+- **A domain name** whose DNS record points at the host, and the ports 80 and 443 open to the internet: Caddy gets the certificate from Let's Encrypt, and serves HTTP/3 on 443/udp. The managed servers must reach the domain too, since their workers connect to it.
+- **An SMTP account**, with which the master sends invites and sign-in links.
+- **Access to the image,** which the release's registry serves without a login. To take the same image from another registry, such as a mirror of your own, set `MYLAB_IMAGE`, and log in to that registry if it asks.
+
+
+## Installing
+
+Paste each block below on its own: a command that may ask you something, such as `sudo` or the SMTP password, ends its block, so that it never takes the next lines as your answer.
+
+Copy `deploy/` of the release that you install to the host, here `v0.1.0`:
+
+```sh
+git clone --depth 1 --branch v0.1.0 https://github.com/analitika-tech/myLab.git /tmp/mylab
+sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
+```
+
+**Create the secret files** in `secrets/`: a key-encryption key (KEK), 32 random bytes in base64, and the SMTP password. Compose mounts them as they are on the host, and the master runs as uid 10001, so they belong to uid 10001, with mode 0600. The master refuses to start when the KEK's group or others can access it.
+
+They must stay in the deployment's directory: Compose reads `secrets/` next to `compose.yaml`, and nowhere else, and a KEK made under `/tmp`, in the clone, is gone after the next boot. The first block starts with `cd /opt/mylab`, so that pasting it never makes them anywhere else:
+
+```sh
+cd /opt/mylab
+mkdir -m 0700 secrets
+(umask 077 && openssl rand -base64 32 >secrets/mylab_kek)
+```
+
+The second asks for the SMTP password, with `SMTP password:`, and doesn't show what you type: type it, then Enter. It's a block of its own, so that a paste never gives it the lines after it as the password. It works in any POSIX shell, such as bash, zsh or dash, keeps the password as you type it, spaces and backslashes included, and turns the echo back on even after Ctrl-C. The file holds the password and a newline, which the master strips:
+
+```sh
+(umask 077; trap 'stty echo; echo' EXIT; trap 'exit 130' INT; stty -echo; printf 'SMTP password: '; IFS= read -r password && printf '%s\n' "$password" >secrets/smtp_password)
+```
+
+The third gives both files to uid 10001, and checks them: `ls -l` shows each as `-rw-------`, owned by `10001 10001`.
+
+```sh
+sudo chown 10001:10001 secrets/mylab_kek secrets/smtp_password && ls -l secrets/
+```
+
+**Keep a copy of the KEK somewhere else**, such as a password manager. It encrypts the keys that encrypt every secret in the database: without it, those secrets are lost, in the database and in every backup. The file belongs to uid 10001 now, so reading it takes `sudo`:
+
+```sh
+sudo cat secrets/mylab_kek
+```
+
+**Fill in `.env`**, from `.env.example`. Compose and Caddy read it, never the master, and it never holds a secret:
+
+```sh
+cp .env.example .env
+```
+
+| Variable | Meaning |
+|---|---|
+| `MYLAB_IMAGE` | where the image comes from: `forgejo.internal.analitika.tech/analitika-tech/mylab/platform` when it's unset, or another registry with the same images, such as a mirror of your own |
+| `MYLAB_VERSION` | the image's tag: a release's version without the `v`, such as `0.1.0`, or a pre-release's, such as `0.2.0-rc.1`. Every image is a release's, which CI and the end-to-end suite passed. Never `latest`, which moves to each newest release: the version changes only when you change it |
+| `MYLAB_DOMAIN` | the master's domain. Caddy gets its certificate, and the master's public URL is `https://MYLAB_DOMAIN` |
+| `MYLAB_SMTP_HOST`, `MYLAB_SMTP_PORT`, `MYLAB_SMTP_USERNAME`, `MYLAB_SMTP_TLS`, `MYLAB_MAIL_FROM` | the mail server, and the sender of the emails. `MYLAB_SMTP_TLS` is `starttls`, or `tls` for implicit TLS, usually on port 465 |
+| `MYLAB_SUBNET` | the compose network's subnet, `172.30.0.0/24`, which the master trusts to set `X-Forwarded-For`, as Caddy's. Change it if it overlaps one of the host's networks |
+| `COMPOSE_FILE` | the compose files that `docker compose` reads when it's given no `-f`, such as `compose.yaml:compose.local.yaml`, an override of your own, which upgrades leave alone ([Running the master](running.md)) |
+
+**Start it:**
+
+```sh
+docker compose up -d
+```
+
+Within a minute, `docker compose ps` shows the master as `healthy`, and its `/readyz` answers `{"status":"ok",…}`:
+
+```sh
+docker compose ps
+curl -fsS "https://$(sed -n 's/^MYLAB_DOMAIN=//p' .env)/readyz"
+```
+
+**Create the admin.** Until an admin exists, setup is open, with a setup token that the master generates at startup and shows only in its log:
+
+```sh
+docker compose logs master | grep -o 'setup token mlb_[a-z2-7]*'
+```
+
+Open `https://<domain>/setup`, and create the admin with that token, an email address and a password. Or use the API: `POST /api/v1/setup/admin` with `setup_token`, `email`, `display_name` and `password`. Setup then closes for good. A restart before that generates a new token.
+
+To choose the token yourself instead, give the master a file: an `mlb_` token, which is `mlb_` and 32 random bytes in lower-case base32 without padding. With `COMPOSE_FILE=compose.yaml:compose.setup-token.yaml` in `.env`, write the token, and the override that gives it to the master:
+
+```sh
+(umask 077 && printf 'mlb_%s\n' "$(head -c 32 /dev/urandom | base32 | tr -d = | tr A-Z a-z)" >secrets/setup_token)
+cat >compose.setup-token.yaml <<'EOF'
+services:
+  master:
+    environment:
+      MYLAB_SETUP_TOKEN_FILE: /run/secrets/setup_token
+    secrets: [setup_token]
+secrets:
+  setup_token:
+    file: ./secrets/setup_token
+EOF
+```
+
+Give the token to uid 10001, and start the master again. Setup asks for the token, which `sudo cat secrets/setup_token` shows:
+
+```sh
+sudo chown 10001:10001 secrets/setup_token
+```
+
+```sh
+docker compose up -d
+```
+
+Once the admin exists, remove the file and the override: setup is closed, and the master no longer needs it.

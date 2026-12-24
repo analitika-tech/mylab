@@ -1,0 +1,7 @@
+- name: Greet from the master
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Print the platform's greeting
+      ansible.builtin.debug:
+        msg: "{{ mylab_vars.APP_GREETING }}"

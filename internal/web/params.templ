@@ -1,0 +1,85 @@
+package web
+
+// paramInputs are the fields of a built-in's parameters, or of an object's
+// fields (RUN-11).
+templ paramInputs(fields []paramField) {
+	for _, pf := range fields {
+		@paramInput(pf)
+	}
+}
+
+// paramInput is a parameter's field: a field with a condition shows only
+// while one of its radios is checked, which the parameters' fieldset, the
+// group, holds (docs/GUIDE.md); a field that's hidden posts all the same,
+// and the server leaves it out.
+templ paramInput(pf paramField) {
+	<div class={ "min-w-0", pf.shownClass() }>
+		switch {
+			case pf.check != nil:
+				@checkbox(*pf.check) {
+					<span class="font-mono text-code-02">{ pf.label }</span>
+				}
+			case pf.radio != nil:
+				@radioGroup(*pf.radio)
+			case pf.choice != nil:
+				@selectBox(*pf.choice)
+			case pf.text != nil && pf.text.kind == "":
+				@textArea(*pf.text)
+			case pf.text != nil:
+				@textField(*pf.text)
+			case pf.param.Type == "list":
+				@paramList(pf)
+			default:
+				@paramObject(pf)
+		}
+	</div>
+}
+
+// paramObject is an object's fields, in a fieldset, whose legend is its
+// name, with its description or its error.
+templ paramObject(pf paramField) {
+	<fieldset class="min-w-0 space-y-6 border-l-2 border-line pl-4">
+		<legend class="label mb-0 font-mono text-code-02">{ pf.label }</legend>
+		@paramHelp(pf)
+		@paramInputs(pf.fields)
+	</fieldset>
+}
+
+// paramList is a list's rows, each an object in a fieldset with Remove,
+// and Add, which post the form, and change only it.
+templ paramList(pf paramField) {
+	<fieldset class="min-w-0 space-y-4">
+		<legend class="label mb-0 font-mono text-code-02">{ pf.label }</legend>
+		@paramHelp(pf)
+		if len(pf.rows) == 0 {
+			<p class="text-body-compact-01 text-muted">None yet.</p>
+		}
+		for _, row := range pf.rows {
+			<fieldset class="panel min-w-0 space-y-6 p-4">
+				<legend class="sr-only">{ row.label }</legend>
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<p class="text-heading-compact-01">{ row.label }</p>
+					<button type="submit" name={ paramOp } value={ "remove:" + row.path } formnovalidate class="btn btn-danger-ghost btn-sm">Remove</button>
+				</div>
+				if row.err != "" {
+					<p class="error">{ row.err }</p>
+				}
+				@paramInputs(row.fields)
+			</fieldset>
+		}
+		<button type="submit" name={ paramOp } value={ "add:" + pf.path } formnovalidate class="btn btn-ghost btn-sm">{ pf.addLabel() }</button>
+	</fieldset>
+}
+
+// paramHelp is an object's or a list's description, or its error in its
+// place.
+templ paramHelp(pf paramField) {
+	if pf.err != "" {
+		<p class="error flex items-start gap-2">
+			@icon(iconWarningFilled, "size-4 shrink-0")
+			{ pf.err }
+		</p>
+	} else if pf.param.Description != "" {
+		<p class="helper">{ pf.param.Description }</p>
+	}
+}

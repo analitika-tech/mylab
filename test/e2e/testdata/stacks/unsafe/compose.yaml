@@ -1,0 +1,6 @@
+services:
+  app:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]
+    deploy:
+      replicas: 2

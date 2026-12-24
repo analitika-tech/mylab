@@ -1,0 +1,966 @@
+# k3s-cluster: forms the project's Kubernetes cluster with k3s on its servers,
+# or brings it up to date with them (K8S-02). The servers whose cluster role is
+# manager are its control plane, k3s servers with embedded etcd, and the
+# others its agents. Running it again changes nothing that's already as it
+# should be; another k3s_version upgrades the nodes one at a time, the control
+# plane first.
+#
+# It uses only ansible.builtin modules, and Python's standard library, which
+# Ansible needs on the hosts anyway. It changes nothing until every host
+# passes "Check the hosts" and "Check the network": every problem is listed at
+# once, and a dry run (--check) runs both checks, then says what it would do.
+# The join token comes from the first control-plane node, and goes only into a
+# 0600 file on the others, with no_log: a failed join shows k3s's error with
+# the token replaced by [token].
+#
+# It runs after worker-install (WRK-08): it gives the workers on control-plane
+# nodes a kubeconfig of their own, for a ServiceAccount that reads everything
+# but Secrets, and writes only in the namespaces that myLab manages (P36),
+# and restarts them. A server without a worker is formed all the same.
+#
+# The inventory gives each host mylab_server_id and mylab_cluster_role, and
+# every host mylab_project_id; the run gives the parameters k3s_version and
+# rotate_worker_credentials.
+
+- name: Check the hosts
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Wait for the connection
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Keep the host's architecture, address and role
+      ansible.builtin.set_fact:
+        k3s_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_facts.architecture, '') }}"
+        # The server's address when it's an IP address; otherwise the
+        # address of the host's default route.
+        node_addr: >-
+          {{ ansible_host if (ansible_host is match('^[0-9.]+$') or ':' in ansible_host)
+             else ansible_facts.default_ipv4.address }}
+        node_name: "{{ ansible_facts.nodename }}"
+        k3s_unit: "{{ 'k3s' if mylab_cluster_role == 'manager' else 'k3s-agent' }}"
+        host_problems: []
+
+    - name: Look for k3s
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, --version]
+      register: k3s_installed
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Look for a k3s server's token, which a formed control plane has
+      ansible.builtin.stat:
+        path: /var/lib/rancher/k3s/server/token
+      register: k3s_server_token
+
+    - name: Look for the unit of the other role
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ 'k3s-agent' if mylab_cluster_role == 'manager' else 'k3s' }}.service"
+      register: other_role_unit
+
+    - name: Look for cgroup v2
+      ansible.builtin.stat:
+        path: /sys/fs/cgroup/cgroup.controllers
+      register: cgroup_v2
+
+    - name: Look for a Docker Swarm
+      ansible.builtin.command:
+        argv: [docker, info, --format, "{{ '{{.Swarm.LocalNodeState}}' }}"]
+      register: docker_swarm
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Look for another Kubernetes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/etc/kubernetes/manifests, /etc/kubernetes/kubelet.conf, /var/lib/kubelet/config.yaml, /etc/rancher/rke2]
+      register: other_kubernetes
+
+    - name: Keep what's installed, and the host's problems
+      ansible.builtin.set_fact:
+        k3s_current: "{{ (k3s_installed.stdout.split() + ['', '', ''])[2] if k3s_installed.rc == 0 else '' }}"
+        k3s_formed: "{{ k3s_server_token.stat.exists }}"
+        host_problems: >-
+          {{ ([inventory_hostname ~ ": the architecture " ~ ansible_facts.architecture
+               ~ " isn't supported: k3s runs on x86_64 and aarch64"] if k3s_arch == '' else [])
+             + ([inventory_hostname ~ ": systemd isn't its service manager"]
+                if ansible_facts.service_mgr != 'systemd' else [])
+             + ([inventory_hostname ~ ": it doesn't use cgroup v2"] if not cgroup_v2.stat.exists else [])
+             + ([inventory_hostname ~ ": it's " ~ ("an agent" if mylab_cluster_role == 'manager' else "a control-plane node")
+                 ~ " of the cluster, and its server's cluster role is " ~ mylab_cluster_role ~ ": k3s-cluster doesn't "
+                 ~ "change a node's role. Give the server its role back, or uninstall k3s from the host first"]
+                if other_role_unit.stat.exists else [])
+             + ([inventory_hostname ~ ": it's in a Docker Swarm, whose state is " ~ (docker_swarm.stdout | trim)
+                 ~ ": run docker swarm leave on it first"]
+                if docker_swarm.rc == 0 and (docker_swarm.stdout | trim) in ['active', 'pending', 'locked', 'error']
+                else [])
+             + (other_kubernetes.results | selectattr('stat.exists') | map(attribute='item')
+                | map('regex_replace', '^', inventory_hostname ~ ': another Kubernetes is installed: ')
+                | map('regex_replace', '$', ' exists')
+                | list) }}
+
+    - name: Choose the first control-plane node, one that's formed already, or else the first manager
+      run_once: true
+      ansible.builtin.set_fact:
+        leader: >-
+          {{ ((groups['managers'] | select('in', ansible_play_hosts) | map('extract', hostvars)
+               | selectattr('k3s_formed') | map(attribute='inventory_hostname') | list)
+              + (groups['managers'] | select('in', ansible_play_hosts) | list) + ['']) | first }}
+
+    - name: Collect every host's problems, and the control plane's
+      run_once: true
+      ansible.builtin.set_fact:
+        cluster_problems: >-
+          {{ (ansible_play_hosts | map('extract', hostvars, 'host_problems') | flatten)
+             + (["The run targets no server whose cluster role is manager: the control plane needs one, which "
+                 ~ "every node joins."] if leader == '' else [])
+             + (["The project has " ~ (groups['managers'] | length) ~ " servers whose cluster role is manager: "
+                 ~ "the control plane's embedded etcd needs a majority of them, so an even number tolerates no "
+                 ~ "more failures than one fewer. Give it 1, 3 or 5."]
+                if (groups['managers'] | length) is even else []) }}
+
+    - name: Refuse the hosts that k3s can't run on
+      run_once: true
+      when: cluster_problems | length > 0
+      ansible.builtin.fail:
+        msg: "{{ (['k3s-cluster changed nothing:'] + cluster_problems) | join('\n') }}"
+
+- name: Check the network
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  vars:
+    # A listener on the ports that a node serves, while k3s doesn't hold
+    # them yet: it accepts TCP connections, records which hosts' UDP
+    # datagrams arrive, and writes its state as JSON. It stops once its stop
+    # file exists, which the play makes as soon as it has read the state, or
+    # by itself after its time: before k3s starts, which needs the ports
+    # (#226).
+    listener_py: |
+      import json, os, select, socket, sys, time
+      tcp = [int(p) for p in sys.argv[1].split(",") if p]
+      udp, out, until = int(sys.argv[2]), sys.argv[3], time.time() + int(sys.argv[4])
+      stop = out + ".stop"
+      def bind(kind, port):
+          for family, addr in ((socket.AF_INET6, "::"), (socket.AF_INET, "0.0.0.0")):
+              try:
+                  s = socket.socket(family, kind)
+                  s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                  if family == socket.AF_INET6:
+                      s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+                  s.bind((addr, port))
+                  if kind == socket.SOCK_STREAM:
+                      s.listen(64)
+                  return s
+              except OSError:
+                  continue
+          return None
+      held, socks, u = [], [], bind(socket.SOCK_DGRAM, udp)
+      for p in tcp:
+          s = bind(socket.SOCK_STREAM, p)
+          if s is None:
+              held.append("%d/tcp" % p)
+          else:
+              socks.append(s)
+      if u is None:
+          held.append("%d/udp" % udp)
+      seen = set()
+      def save():
+          tmp = out + ".tmp"
+          with open(tmp, "w") as f:
+              json.dump({"held": held, "seen": sorted(seen)}, f)
+          os.replace(tmp, out)
+      save()
+      while time.time() < until and not os.path.exists(stop):
+          ready, _, _ = select.select(socks + ([u] if u else []), [], [], 0.5)
+          for s in ready:
+              if s is u:
+                  data, _ = u.recvfrom(512)
+                  seen.add(data.decode("utf-8", "replace"))
+                  save()
+              else:
+                  conn, _ = s.accept()
+                  conn.close()
+    # A probe of every path that the host needs, in parallel, each within
+    # 3 s: 6443/tcp to every control-plane node; 10250/tcp and 8472/udp
+    # (flannel's VXLAN) between every two nodes, both ways; and
+    # 2379-2380/tcp between control-plane nodes. It prints each one's
+    # result as JSON.
+    probe_py: |
+      import concurrent.futures, json, socket, sys
+      me = sys.argv[1]
+      hosts, roles, addrs = json.loads(sys.argv[2]), json.loads(sys.argv[3]), json.loads(sys.argv[4])
+      mine = dict(zip(hosts, roles))[me]
+      targets = []
+      for h, role, addr in zip(hosts, roles, addrs):
+          if h == me:
+              continue
+          ports = ([6443] if role == "manager" else []) + [10250]
+          if role == "manager" and mine == "manager":
+              ports += [2379, 2380]
+          targets += [{"dst": h, "addr": addr, "port": p, "proto": "tcp"} for p in ports]
+          targets.append({"dst": h, "addr": addr, "port": 8472, "proto": "udp"})
+      def probe(t):
+          if t["proto"] == "udp":
+              with socket.socket(socket.AF_INET6 if ":" in t["addr"] else socket.AF_INET, socket.SOCK_DGRAM) as s:
+                  for _ in range(5):
+                      s.sendto(me.encode(), (t["addr"], t["port"]))
+              return dict(t, result="sent")
+          try:
+              socket.create_connection((t["addr"], t["port"]), timeout=3).close()
+              return dict(t, result="ok")
+          except socket.timeout:
+              return dict(t, result="timed out")
+          except ConnectionRefusedError:
+              return dict(t, result="refused")
+          except OSError as e:
+              return dict(t, result=e.strerror or str(e))
+      with concurrent.futures.ThreadPoolExecutor(16) as pool:
+          print(json.dumps(list(pool.map(probe, targets))))
+    # What every host's probes and listeners found, as the lines of the
+    # paths that are blocked, and of those that couldn't be checked.
+    report_py: |
+      import json, sys
+      hosts, probes, states = json.loads(sys.argv[1]), json.loads(sys.argv[2]), json.loads(sys.argv[3])
+      state = dict(zip(hosts, [json.loads(s) for s in states]))
+      blocked, unchecked = [], []
+      for src, out in zip(hosts, probes):
+          for r in json.loads(out):
+              path = "%s -> %s (%s) %d/%s" % (src, r["dst"], r["addr"], r["port"], r["proto"])
+              if r["proto"] == "tcp" and r["result"] != "ok":
+                  blocked.append("%s: %s" % (path, r["result"]))
+              elif r["proto"] == "udp":
+                  dst = state[r["dst"]]
+                  if "%d/udp" % r["port"] in dst["held"]:
+                      unchecked.append("%s: not checked, since k3s holds the port already" % path)
+                  elif src not in dst["seen"]:
+                      blocked.append("%s: no datagram arrived" % path)
+      print(json.dumps({"blocked": blocked, "unchecked": unchecked}))
+  tasks:
+    - name: Name the ports that the host serves
+      ansible.builtin.set_fact:
+        k3s_ports: "{{ ([6443, 2379, 2380] if mylab_cluster_role == 'manager' else []) + [10250] }}"
+
+    - name: Remove an earlier run's listener's state and stop file
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/run/mylab-k3s-check.json, /run/mylab-k3s-check.json.stop]
+      changed_when: false
+      check_mode: false
+
+    - name: Probe the paths while a listener holds the ports
+      block:
+        - name: Start a listener on the ports that the host serves
+          ansible.builtin.command:
+            argv: [python3, -c, "{{ listener_py }}", "{{ k3s_ports | join(',') }}", "8472", /run/mylab-k3s-check.json, "30"]
+          async: 60
+          poll: 0
+          register: listener_job
+          changed_when: false
+          check_mode: false
+
+        - name: Wait for the listener
+          ansible.builtin.wait_for:
+            path: /run/mylab-k3s-check.json
+            timeout: 15
+
+        - name: Probe the paths
+          ansible.builtin.command:
+            argv:
+              - python3
+              - -c
+              - "{{ probe_py }}"
+              - "{{ inventory_hostname }}"
+              - "{{ ansible_play_hosts | to_json }}"
+              - "{{ ansible_play_hosts | map('extract', hostvars, 'mylab_cluster_role') | list | to_json }}"
+              - "{{ ansible_play_hosts | map('extract', hostvars, 'node_addr') | list | to_json }}"
+          register: probe
+          changed_when: false
+          check_mode: false
+
+        - name: Give the datagrams time to arrive
+          ansible.builtin.wait_for:
+            timeout: 2
+
+        - name: Read what the listener saw
+          ansible.builtin.slurp:
+            src: /run/mylab-k3s-check.json
+          register: listener
+
+      # Whatever happened, the listener lets go of the ports before the run
+      # goes on: a fast host reaches k3s's start within its 30 s, and k3s
+      # then can't bind them (#226).
+      always:
+        - name: Stop the listener
+          when: listener_job.ansible_job_id is defined
+          ansible.builtin.file:
+            path: /run/mylab-k3s-check.json.stop
+            state: touch
+            mode: "0600"
+          changed_when: false
+          check_mode: false
+
+        - name: Wait until the listener has let go of the ports
+          when: listener_job.ansible_job_id is defined
+          ansible.builtin.async_status:
+            jid: "{{ listener_job.ansible_job_id }}"
+          register: listener_end
+          until: listener_end.finished
+          retries: 30
+          delay: 1
+          # The listener's own outcome doesn't matter here, only that it
+          # ended.
+          failed_when: false
+          changed_when: false
+          check_mode: false
+
+    - name: Report the paths
+      run_once: true
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - "{{ report_py }}"
+          - "{{ ansible_play_hosts | to_json }}"
+          - "{{ ansible_play_hosts | map('extract', hostvars, ['probe', 'stdout']) | list | to_json }}"
+          - "{{ ansible_play_hosts | map('extract', hostvars, ['listener', 'content']) | map('b64decode') | list | to_json }}"
+      register: network
+      changed_when: false
+      check_mode: false
+
+    - name: Say which paths couldn't be checked
+      run_once: true
+      when: (network.stdout | from_json).unchecked | length > 0
+      ansible.builtin.debug:
+        msg: "{{ (network.stdout | from_json).unchecked }}"
+
+    - name: Refuse a network that blocks a path
+      run_once: true
+      when: (network.stdout | from_json).blocked | length > 0
+      vars:
+        network_message: >-
+          k3s-cluster changed nothing: the nodes can't reach each other on the ports that k3s needs. Open
+          6443/tcp to every control-plane node, 10250/tcp and 8472/udp between every two nodes, and
+          2379-2380/tcp between control-plane nodes. Blocked:
+      ansible.builtin.fail:
+        msg: "{{ ([network_message] + (network.stdout | from_json).blocked) | join('\n') }}"
+
+- name: Say what a dry run would do
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Say what the run would do on the host
+      when: ansible_check_mode
+      ansible.builtin.debug:
+        msg: >-
+          {{ "Check mode: " ~ inventory_hostname ~ " is " ~ ('a control-plane node' if mylab_cluster_role == 'manager'
+             else 'an agent') ~ ": " ~ ("k3s " ~ k3s_version ~ " is installed, so nothing would change"
+             if k3s_current == k3s_version else ("the run would upgrade k3s " ~ k3s_current ~ " to " ~ k3s_version
+             if k3s_current != '' else "the run would install k3s " ~ k3s_version ~ " and join it to the cluster")) }}
+
+- name: Download k3s
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Download k3s, and check its SHA-256
+      when:
+        - not ansible_check_mode
+        - k3s_current != k3s_version
+      block:
+        - name: Read k3s's checksums from its release
+          ansible.builtin.uri:
+            url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}/sha256sum-{{ k3s_arch }}.txt"
+            return_content: true
+          register: k3s_sums
+
+        - name: Download the k3s binary of the release
+          ansible.builtin.get_url:
+            url: >-
+              https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}/{{
+              'k3s' if k3s_arch == 'amd64' else 'k3s-' ~ k3s_arch }}
+            dest: /usr/local/bin/k3s
+            checksum: >-
+              sha256:{{ (k3s_sums.content.splitlines() | select('match', '^[0-9a-f]{64}[ \t]+'
+              ~ ('k3s' if k3s_arch == 'amd64' else 'k3s-' ~ k3s_arch) ~ '$') | first).split()[0] }}
+            owner: root
+            group: root
+            mode: "0755"
+            force: true
+
+- name: Upgrade the control plane, one node at a time
+  hosts: managers
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Restart the node with the new k3s, and wait until it's Ready again
+      when:
+        - not ansible_check_mode
+        - inventory_hostname in ansible_play_hosts_all
+        - k3s_current not in ['', k3s_version]
+      block:
+        - name: Restart k3s
+          ansible.builtin.systemd_service:
+            name: k3s
+            state: restarted
+
+        - name: Wait until the node runs the new version, Ready
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, get, node, "{{ node_name }}", -o,
+                   "jsonpath={.status.nodeInfo.kubeletVersion} {.status.conditions[?(@.type=='Ready')].status}"]
+          register: upgraded
+          until: upgraded.rc == 0 and upgraded.stdout.split() == [k3s_version, 'True']
+          retries: 60
+          delay: 5
+          changed_when: false
+
+- name: Upgrade the agents, one node at a time
+  hosts: workers
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Restart the node with the new k3s, and wait until it's Ready again
+      when:
+        - not ansible_check_mode
+        - k3s_current not in ['', k3s_version]
+      block:
+        - name: Restart k3s-agent
+          ansible.builtin.systemd_service:
+            name: k3s-agent
+            state: restarted
+
+        - name: Wait until the node runs the new version, Ready
+          delegate_to: "{{ leader }}"
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, get, node, "{{ node_name }}", -o,
+                   "jsonpath={.status.nodeInfo.kubeletVersion} {.status.conditions[?(@.type=='Ready')].status}"]
+          register: upgraded
+          until: upgraded.rc == 0 and upgraded.stdout.split() == [k3s_version, 'True']
+          retries: 60
+          delay: 5
+          changed_when: false
+
+- name: Form the cluster
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Form the cluster
+      when: not ansible_check_mode
+      block:
+        - name: Create k3s's directory
+          ansible.builtin.file:
+            path: /etc/rancher/k3s
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Write the node's k3s configuration
+          ansible.builtin.copy:
+            dest: /etc/rancher/k3s/config.yaml
+            owner: root
+            group: root
+            mode: "0600"
+            content: |
+              # Written by myLab's k3s-cluster: running it again restores it.
+              {{ ({'node-ip': node_addr, 'node-label': ['mylab.project_id=' ~ mylab_project_id,
+                   'mylab.server_id=' ~ mylab_server_id]}
+                  | combine({'write-kubeconfig-mode': '0600', 'tls-san': [node_addr]}
+                            if mylab_cluster_role == 'manager' else {})
+                  | combine({'cluster-init': true} if inventory_hostname == leader else
+                            {'server': 'https://' ~ hostvars[leader].node_addr ~ ':6443',
+                             'token-file': '/etc/rancher/k3s/token'})) | to_nice_yaml(indent=2) }}
+          register: k3s_config
+
+        - name: Write the node's systemd unit
+          ansible.builtin.copy:
+            dest: "/etc/systemd/system/{{ k3s_unit }}.service"
+            owner: root
+            group: root
+            mode: "0644"
+            content: |
+              # Written by myLab's k3s-cluster: running it again restores it.
+              [Unit]
+              Description=k3s {{ 'server' if mylab_cluster_role == 'manager' else 'agent' }}
+              Documentation=https://k3s.io
+              Wants=network-online.target
+              After=network-online.target
+
+              [Service]
+              Type=notify
+              ExecStart=/usr/local/bin/k3s {{ 'server' if mylab_cluster_role == 'manager' else 'agent' }}
+              KillMode=process
+              Delegate=yes
+              LimitNOFILE=1048576
+              LimitNPROC=infinity
+              LimitCORE=infinity
+              TasksMax=infinity
+              TimeoutStartSec=0
+              Restart=always
+              RestartSec=5s
+
+              [Install]
+              WantedBy=multi-user.target
+          register: k3s_unit_file
+
+        - name: Reload systemd
+          when: k3s_unit_file is changed
+          ansible.builtin.systemd_service:
+            daemon_reload: true
+
+        - name: Start the first control-plane node
+          when: inventory_hostname == leader
+          block:
+            - name: Start k3s on the first control-plane node
+              ansible.builtin.systemd_service:
+                name: k3s
+                enabled: true
+                state: "{{ 'restarted' if (k3s_config is changed or k3s_unit_file is changed) and k3s_formed else 'started' }}"
+          rescue:
+            - name: Read why k3s didn't start
+              ansible.builtin.command:
+                argv: [journalctl, -u, k3s, -n, "40", --no-pager, -o, cat]
+              register: k3s_journal
+              changed_when: false
+              failed_when: false
+
+            - name: Say why k3s didn't start
+              ansible.builtin.fail:
+                msg: "{{ inventory_hostname }}: k3s didn't start:\n{{ k3s_journal.stdout }}"
+
+        - name: Wait for the first control-plane node's token
+          when: inventory_hostname == leader
+          ansible.builtin.wait_for:
+            path: /var/lib/rancher/k3s/server/token
+            timeout: 300
+
+        - name: Read the join token on the first control-plane node
+          run_once: true
+          delegate_to: "{{ leader }}"
+          ansible.builtin.slurp:
+            src: /var/lib/rancher/k3s/server/token
+          register: k3s_token_file
+          no_log: true
+
+        - name: Give the other nodes the join token
+          when: inventory_hostname != leader
+          ansible.builtin.copy:
+            dest: /etc/rancher/k3s/token
+            content: "{{ k3s_token_file.content | b64decode }}"
+            owner: root
+            group: root
+            mode: "0600"
+          register: k3s_token_written
+          no_log: true
+
+        - name: Join the other control-plane nodes, one at a time, and the agents
+          when: inventory_hostname != leader
+          block:
+            - name: Start k3s on the other control-plane nodes, one at a time
+              when: mylab_cluster_role == 'manager'
+              throttle: 1
+              ansible.builtin.systemd_service:
+                name: k3s
+                enabled: true
+                state: >-
+                  {{ 'restarted' if (k3s_config is changed or k3s_unit_file is changed or k3s_token_written is changed)
+                     and k3s_current != '' else 'started' }}
+
+            - name: Start k3s-agent on the agents
+              when: mylab_cluster_role != 'manager'
+              ansible.builtin.systemd_service:
+                name: k3s-agent
+                enabled: true
+                state: >-
+                  {{ 'restarted' if (k3s_config is changed or k3s_unit_file is changed or k3s_token_written is changed)
+                     and k3s_current != '' else 'started' }}
+          rescue:
+            - name: Read why the node didn't join
+              ansible.builtin.command:
+                argv: [journalctl, -u, "{{ k3s_unit }}", -n, "40", --no-pager, -o, cat]
+              register: k3s_journal
+              changed_when: false
+              failed_when: false
+
+            - name: Say why the node didn't join, without the token
+              ansible.builtin.fail:
+                msg: "{{ inventory_hostname }}: k3s didn't join the cluster of {{ leader }} ({{ hostvars[leader].node_addr }}):\n{{
+                  k3s_journal.stdout | replace(k3s_token_file.content | b64decode | trim, '[token]') }}"
+
+        - name: Wait until the node is Ready
+          delegate_to: "{{ leader }}"
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, get, node, "{{ node_name }}", -o,
+                   "jsonpath={.status.conditions[?(@.type=='Ready')].status}"]
+          register: node_ready
+          until: node_ready.rc == 0 and node_ready.stdout == 'True'
+          retries: 60
+          delay: 5
+          changed_when: false
+
+        - name: Read the node's labels
+          delegate_to: "{{ leader }}"
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, get, node, "{{ node_name }}", -o, "jsonpath={.metadata.labels}"]
+          register: node_labels
+          changed_when: false
+
+        - name: Label the node with its server and its project
+          delegate_to: "{{ leader }}"
+          when: >-
+            (node_labels.stdout | from_json).get('mylab.server_id') != mylab_server_id
+            or (node_labels.stdout | from_json).get('mylab.project_id') != mylab_project_id
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, label, node, "{{ node_name }}", --overwrite,
+                   "mylab.server_id={{ mylab_server_id }}", "mylab.project_id={{ mylab_project_id }}"]
+
+- name: Give the workers their credentials
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Give the workers their credentials
+      when: not ansible_check_mode
+      block:
+        - name: Wait for k3s's own installs, whose CRDs the worker reads too
+          run_once: true
+          delegate_to: "{{ leader }}"
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, -n, kube-system, wait, --for=condition=complete, job, --all,
+                   --timeout=300s]
+          changed_when: false
+          failed_when: false
+
+        - name: Read the API's resources that can be listed
+          run_once: true
+          delegate_to: "{{ leader }}"
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, api-resources, --verbs=list, -o, name]
+          register: api_resources
+          changed_when: false
+          # An aggregated API that doesn't answer yet, such as
+          # metrics-server's, is a failure that still lists the rest.
+          failed_when: api_resources.stdout_lines | length == 0
+
+        - name: Read the API's cluster-scoped resources that can be changed
+          run_once: true
+          delegate_to: "{{ leader }}"
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, api-resources, --namespaced=false, --verbs=patch, -o, name]
+          register: cluster_resources
+          changed_when: false
+          failed_when: cluster_resources.stdout_lines | length == 0
+
+        # A ServiceAccount's token holds its name and UID, not its Secret's:
+        # only a new ServiceAccount makes a new token, and the old one stops
+        # working with the old UID.
+        - name: Delete the worker's ServiceAccount and token, which the apply below creates anew
+          run_once: true
+          delegate_to: "{{ leader }}"
+          when: rotate_worker_credentials | bool
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, -n, mylab-system, delete, serviceaccount/mylab-worker,
+                   secret/mylab-worker-token, --ignore-not-found, --wait=true]
+
+        - name: Apply the worker's ServiceAccount and roles
+          run_once: true
+          delegate_to: "{{ leader }}"
+          vars:
+            # The core group's resources one by one, but secrets, which
+            # RBAC can't deny, and every other group by name, those that
+            # discovery couldn't reach included. pods/log is a
+            # subresource, which discovery doesn't list.
+            core_resources: >-
+              {{ (api_resources.stdout_lines | reject('search', '[.]') | reject('equalto', 'secrets') | list)
+                 + ['pods/log'] }}
+            other_groups: >-
+              {{ ((api_resources.stdout_lines | select('search', '[.]') | map('regex_replace', '^[^.]+[.]', '') | list)
+                  + (api_resources.stderr | regex_findall('([a-z0-9-]+[.][a-z0-9.-]+)/v[0-9a-z]+:'))
+                  + ['metrics.k8s.io']) | unique | sort }}
+            # Each cluster-scoped resource that can be changed, in its group,
+            # but namespaces, which mylab-worker-namespaces creates and
+            # deletes (K8S-14): plural or plural.group, as kubectl names them.
+            cluster_rules: >-
+              {{ ('[' ~ (cluster_resources.stdout_lines | reject('equalto', 'namespaces') | sort
+                  | map('regex_replace', '^([^.]+)$', '\1.')
+                  | map('regex_replace', '^([^.]+)[.](.*)$',
+                        '{"apiGroups": ["\2"], "resources": ["\1"], "verbs": ["get", "list", "watch", "create", "update", "patch", "delete"]}')
+                  | join(', ')) ~ ']') | from_json }}
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, apply, -f, "-"]
+            stdin: |
+              apiVersion: v1
+              kind: Namespace
+              metadata:
+                name: mylab-system
+                labels:
+                  app.kubernetes.io/managed-by: mylab
+              ---
+              apiVersion: v1
+              kind: ServiceAccount
+              metadata:
+                name: mylab-worker
+                namespace: mylab-system
+              ---
+              apiVersion: v1
+              kind: Secret
+              type: kubernetes.io/service-account-token
+              metadata:
+                name: mylab-worker-token
+                namespace: mylab-system
+                annotations:
+                  kubernetes.io/service-account.name: mylab-worker
+              ---
+              # Reads everything that the cluster serves but Secrets, and
+              # the API server's health checks, /readyz and its sub-paths
+              # such as /readyz/etcd, which no default role grants (K8S-12),
+              # and no other non-resource URL.
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRole
+              metadata:
+                name: mylab-worker-read
+              rules:
+                - apiGroups: [""]
+                  resources: {{ core_resources | sort | to_json }}
+                  verbs: [get, list, watch]
+                - apiGroups: {{ other_groups | to_json }}
+                  resources: ["*"]
+                  verbs: [get, list, watch]
+                - nonResourceURLs: [/readyz, /readyz/*]
+                  verbs: [get]
+              ---
+              # Everything in a namespace that myLab manages, where a
+              # RoleBinding of K8S-04 binds it, and nowhere else.
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRole
+              metadata:
+                name: mylab-worker-manage
+              rules:
+                - apiGroups: ["*"]
+                  resources: ["*"]
+                  verbs: ["*"]
+              ---
+              # Creates and deletes the namespaces that myLab manages, and
+              # binds mylab-worker-manage in them, and no other role.
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRole
+              metadata:
+                name: mylab-worker-namespaces
+              rules:
+                - apiGroups: [""]
+                  resources: [namespaces]
+                  verbs: [create, get, list, delete]
+                - apiGroups: [rbac.authorization.k8s.io]
+                  resources: [rolebindings]
+                  verbs: [create, get, list, delete]
+                - apiGroups: [rbac.authorization.k8s.io]
+                  resources: [clusterroles]
+                  verbs: [bind]
+                  resourceNames: [mylab-worker-manage]
+              ---
+              # Changes the cluster-scoped objects, but namespaces, of the
+              # kinds that a project allows, which the master decides, as an
+              # Argo CD AppProject does for its controller (K8S-14): bind and
+              # escalate let it deploy a ClusterRole, and its binding.
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRole
+              metadata:
+                name: mylab-worker-cluster
+              rules: {{ ([{'apiGroups': ['rbac.authorization.k8s.io'], 'resources': ['clusterroles'],
+                           'verbs': ['bind', 'escalate']}] + cluster_rules) | to_json }}
+              ---
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRoleBinding
+              metadata:
+                name: mylab-worker-read
+              roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: mylab-worker-read
+              subjects:
+                - kind: ServiceAccount
+                  name: mylab-worker
+                  namespace: mylab-system
+              ---
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRoleBinding
+              metadata:
+                name: mylab-worker-namespaces
+              roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: mylab-worker-namespaces
+              subjects:
+                - kind: ServiceAccount
+                  name: mylab-worker
+                  namespace: mylab-system
+              ---
+              apiVersion: rbac.authorization.k8s.io/v1
+              kind: ClusterRoleBinding
+              metadata:
+                name: mylab-worker-cluster
+              roleRef:
+                apiGroup: rbac.authorization.k8s.io
+                kind: ClusterRole
+                name: mylab-worker-cluster
+              subjects:
+                - kind: ServiceAccount
+                  name: mylab-worker
+                  namespace: mylab-system
+          register: worker_rbac
+          changed_when: worker_rbac.stdout is search(' (created|configured)$', multiline=True)
+
+        - name: Look for the worker's kubeconfig, and the worker
+          when: mylab_cluster_role == 'manager'
+          block:
+            - name: Look for the worker's kubeconfig
+              ansible.builtin.stat:
+                path: /var/lib/mylab-worker/kubeconfig
+              register: worker_kubeconfig
+
+            - name: Look for the worker
+              ansible.builtin.stat:
+                path: /etc/systemd/system/mylab-worker.service
+              register: worker_unit
+
+        - name: Say that the host has no worker
+          when:
+            - mylab_cluster_role == 'manager'
+            - not worker_unit.stat.exists
+          ansible.builtin.debug:
+            msg: >-
+              {{ inventory_hostname }} has no myLab worker, which would get a kubeconfig: run the worker-install
+              built-in, then k3s-cluster again.
+
+        - name: Write the worker's kubeconfig
+          when:
+            - mylab_cluster_role == 'manager'
+            - worker_unit.stat.exists
+            - (not worker_kubeconfig.stat.exists) or (rotate_worker_credentials | bool)
+          block:
+            - name: Wait for the worker's token
+              delegate_to: "{{ leader }}"
+              ansible.builtin.command:
+                argv: [/usr/local/bin/k3s, kubectl, -n, mylab-system, get, secret, mylab-worker-token, -o,
+                       "jsonpath={.data.token}"]
+              register: worker_token
+              until: worker_token.rc == 0 and worker_token.stdout != ''
+              retries: 30
+              delay: 2
+              changed_when: false
+              no_log: true
+
+            - name: Read the cluster's CA
+              ansible.builtin.slurp:
+                src: /var/lib/rancher/k3s/server/tls/server-ca.crt
+              register: cluster_ca
+
+            - name: Write the kubeconfig, which only the worker reads
+              ansible.builtin.copy:
+                dest: /var/lib/mylab-worker/kubeconfig
+                owner: mylab-worker
+                group: mylab-worker
+                mode: "0600"
+                content: |
+                  apiVersion: v1
+                  kind: Config
+                  clusters:
+                    - name: k3s
+                      cluster:
+                        server: https://127.0.0.1:6443
+                        certificate-authority-data: {{ cluster_ca.content }}
+                  users:
+                    - name: mylab-worker
+                      user:
+                        token: {{ worker_token.stdout | b64decode }}
+                  contexts:
+                    - name: mylab-worker
+                      context:
+                        cluster: k3s
+                        user: mylab-worker
+                  current-context: mylab-worker
+              no_log: true
+
+            - name: Restart the worker, which finds its kubeconfig
+              ansible.builtin.systemd_service:
+                name: mylab-worker
+                state: restarted
+
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Verify the cluster with the worker's credentials
+      run_once: true
+      delegate_to: "{{ leader }}"
+      when: not ansible_check_mode
+      block:
+        - name: Look for the first control-plane node's worker kubeconfig
+          ansible.builtin.stat:
+            path: /var/lib/mylab-worker/kubeconfig
+          register: verify_kubeconfig
+
+        - name: Choose the credentials
+          ansible.builtin.set_fact:
+            verify_with: >-
+              {{ '/var/lib/mylab-worker/kubeconfig' if verify_kubeconfig.stat.exists else '/etc/rancher/k3s/k3s.yaml' }}
+
+        - name: Wait until every server is a Ready node
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, --kubeconfig, "{{ verify_with }}", get, nodes, -o,
+                   "jsonpath={range .items[*]}{.metadata.labels.mylab\\.server_id} {.status.conditions[?(@.type=='Ready')].status}{'\\n'}{end}"]
+          register: verify_nodes
+          until: >-
+            verify_nodes.rc == 0 and (ansible_play_hosts | map('extract', hostvars, 'mylab_server_id')
+            | map('regex_replace', '$', ' True') | difference(verify_nodes.stdout_lines) | length) == 0
+          retries: 24
+          delay: 5
+          changed_when: false
+
+        - name: Check what the worker's credentials allow
+          when: verify_kubeconfig.stat.exists
+          ansible.builtin.command:
+            argv: [/usr/local/bin/k3s, kubectl, --kubeconfig, "{{ verify_with }}", auth, can-i, "{{ item[0] }}",
+                   "{{ item[1] }}", -A]
+          loop: [[list, pods], [list, secrets], [create, deployments]]
+          register: verify_can
+          changed_when: false
+          failed_when: verify_can.stdout not in ['yes', 'no']
+
+        - name: Say what the verification found
+          ansible.builtin.debug:
+            msg: >-
+              {{ (["Verify, with " ~ ("the worker's credentials" if verify_kubeconfig.stat.exists
+                   else "the cluster's admin credentials, since " ~ leader ~ " has no worker") ~ ":"]
+                  + (ansible_play_hosts | map('regex_replace', '$', ': a Ready node') | list)
+                  + (["the worker may list pods: " ~ verify_can.results[0].stdout ~ ", list Secrets: "
+                      ~ verify_can.results[1].stdout ~ ", create Deployments outside myLab's namespaces: "
+                      ~ verify_can.results[2].stdout] if verify_kubeconfig.stat.exists else [])) }}
+
+        - name: Refuse credentials that read Secrets, or write
+          when:
+            - verify_kubeconfig.stat.exists
+            - verify_can.results[0].stdout != 'yes' or verify_can.results[1].stdout != 'no'
+              or verify_can.results[2].stdout != 'no'
+          ansible.builtin.fail:
+            msg: "The worker's credentials don't allow what they should: they read every resource but Secrets, and write nowhere outside myLab's namespaces."

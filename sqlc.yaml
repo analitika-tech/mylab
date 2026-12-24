@@ -1,0 +1,32 @@
+# sqlc generates the master's query code from the SQL in
+# internal/master/store/queries (DESIGN §8). "make generate" runs the pinned
+# sqlc from the repository root.
+version: "2"
+sql:
+  - engine: sqlite
+    # The schema is what the migrations build; sqlc reads their Up sections.
+    schema: internal/master/store/migrations
+    queries: internal/master/store/queries
+    gen:
+      go:
+        package: queries
+        out: internal/master/store/queries
+        # Nullable columns are pointers, such as *int64, which the store's
+        # time helpers take and return.
+        emit_pointers_for_null_types: true
+        # A :many query that finds no rows returns an empty slice, not nil.
+        emit_empty_slices: true
+        # Otherwise the model would be InstanceMetadatum.
+        inflection_exclude_table_names:
+          - instance_metadata
+        # Upper-cased in names, as Go does: SSHKey and its ID, not SshKey.
+        initialisms:
+          - id
+          - ssh
+        # The IDs of sqlc.slice('ids'), not Ids.
+        rename:
+          ids: IDs
+          server_ids: ServerIDs
+          exec_ids: ExecIDs
+          project_ids: ProjectIDs
+          os: OS

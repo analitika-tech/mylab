@@ -1,0 +1,166 @@
+package web
+
+import "strings"
+
+// joinTokenListPage is the project's join tokens: the token that was just
+// created, once, with a copy button; the form that creates one; and a
+// page of the tokens, each with its description, uses, expiry and status,
+// and Revoke while it's active.
+templ joinTokenListPage(p page, v joinTokenListView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Join tokens</h1>
+			<p class="text-muted">
+				A join token registers the workers of the project's servers, for a time, and as many times as it allows. Install workers creates one of its own for its run. The master keeps only a token's hash, so a page shows it once, when it's created.
+			</p>
+		</div>
+		if v.created != nil {
+			<section aria-labelledby="new-token-title" class="max-w-2xl space-y-4">
+				@notice(noticeSuccess, "Join token created.") {
+					Copy it now: no page shows it again, not even this one once you leave it.
+				}
+				<dl class="panel space-y-2 p-4">
+					<dt id="new-token-title" class="label">Join token</dt>
+					<dd id="new-join-token" class="font-mono text-code-02 break-all">{ v.created.Token }</dd>
+					<dd>
+						@copyButton("new-join-token", "join token")
+					</dd>
+					<dd class="helper">
+						Paste it into a server's <span class="font-mono">mylab-worker register</span>, on its stdin, never on a command line, as <a href={ templ.SafeURL(v.project.installWorkersPath()) } class="link">Install workers</a> shows.
+					</dd>
+				</dl>
+			</section>
+		}
+		<section aria-labelledby="create-token-title" class="max-w-xl space-y-4">
+			<h2 id="create-token-title" class="text-heading-03">Create join token</h2>
+			if v.form.notice != nil {
+				@alertNotice(*v.form.notice)
+			}
+			<form method="post" action={ templ.SafeURL(v.project.joinTokensPath()) } class="panel space-y-8 p-4">
+				@textField(v.form.description)
+				@selectBox(v.form.expires)
+				@textField(v.form.maxUses)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Create join token</button>
+				</div>
+			</form>
+		</section>
+		<section aria-labelledby="tokens-title" class="space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<h2 id="tokens-title" class="text-heading-03">Tokens</h2>
+				@linkSwitch("Tokens to show", v.filterLinks())
+			</div>
+			if len(v.tokens) == 0 {
+				<p class="text-muted">
+					if v.revoked {
+						The project has no join tokens.
+					} else {
+						The project has no join tokens that aren't revoked.
+					}
+				</p>
+			} else {
+				<div class="panel overflow-x-auto">
+					<table class="table">
+						<thead>
+							<tr>
+								<th scope="col" class="min-w-48">Description</th>
+								<th scope="col">Status</th>
+								<th scope="col">Uses</th>
+								<th scope="col" class="whitespace-nowrap">Expires (UTC)</th>
+								<th scope="col" class="whitespace-nowrap">Last used (UTC)</th>
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, t := range v.tokens {
+								<tr>
+									<td class="wrap-anywhere">
+										if t.Description != "" {
+											{ t.Description }
+										} else {
+											<span class="text-muted">None</span>
+										}
+										if t.PlaybookRunID != nil {
+											if v.runsVisible {
+												<a href={ templ.SafeURL(v.project.runPath(*t.PlaybookRunID)) } class="link whitespace-nowrap">Its run</a>
+											} else {
+												<span class="tag">Run</span>
+											}
+										}
+									</td>
+									<td class="whitespace-nowrap">
+										@tokenStatus(t)
+									</td>
+									<td class="font-mono text-code-02 whitespace-nowrap">{ t.usesLabel() }</td>
+									<td class="font-mono text-code-02 whitespace-nowrap">
+										@timestamp(t.ExpiresAt)
+									</td>
+									<td class="font-mono text-code-02 whitespace-nowrap">
+										if t.LastUsedAt != nil {
+											@timestamp(*t.LastUsedAt)
+										} else {
+											—
+										}
+									</td>
+									<td class="whitespace-nowrap">
+										if t.Status == tokenActive {
+											<a href={ templ.SafeURL(v.project.revokeTokenPath(t.ID)) } class="btn btn-sm btn-danger-ghost">
+												Revoke<span class="sr-only">{ " " + t.label() }</span>
+											</a>
+										}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+			if v.next != "" || v.cursor != "" {
+				<nav aria-label="Pages" class="flex gap-px">
+					if v.cursor != "" {
+						<a href={ templ.SafeURL(v.path(v.revoked, "")) } class="btn btn-secondary">First page</a>
+					}
+					if v.next != "" {
+						<a href={ templ.SafeURL(v.path(v.revoked, v.next)) } class="btn btn-secondary">Next page</a>
+					}
+				</nav>
+			}
+		</section>
+	}
+}
+
+// tokenStatus shows a token's status, with its icon.
+templ tokenStatus(t apiJoinToken) {
+	{{ s, label := t.statusOf() }}
+	@statusLabel(s, label)
+}
+
+// revokeJoinTokenPage is the form that revokes a join token, which shows
+// it, and says what revoking does.
+templ revokeJoinTokenPage(p page, proj apiProject, t apiJoinToken) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Revoke join token</h1>
+			<p class="max-w-2xl text-muted">The token registers no more workers. The workers that it registered stay, and keep working.</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if t.Status != tokenActive {
+				{{ _, label := t.statusOf() }}
+				@notice(noticeInfo, "") {
+					{ "It's " + strings.ToLower(label) + ", so it registers no more workers already." }
+				}
+				<a href={ templ.SafeURL(proj.joinTokensPath()) } class="btn btn-secondary">Back to join tokens</a>
+			} else {
+				<form method="post" action={ templ.SafeURL(proj.revokeTokenPath(t.ID)) } class="panel space-y-8 p-4">
+					@staticField("Description", t.label(), "")
+					@staticField("Uses", t.usesLabel(), "")
+					@staticField("Expires", formatTime(t.ExpiresAt)+" UTC", "")
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(proj.joinTokensPath()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost">Revoke join token</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

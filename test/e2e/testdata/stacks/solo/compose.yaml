@@ -1,0 +1,5 @@
+services:
+  app:
+    image: registry:5000/whoami:v1.12.0
+    ports:
+      - "8081:80"

@@ -1,0 +1,7 @@
+- name: Print an extra var
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Print key
+      ansible.builtin.debug:
+        msg: "the key is {{ key }}"

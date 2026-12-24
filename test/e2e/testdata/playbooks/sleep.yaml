@@ -1,0 +1,9 @@
+- name: Sleep
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Say that it sleeps
+      ansible.builtin.debug:
+        msg: sleeping for 300 seconds
+    - name: Sleep for 300 seconds
+      ansible.builtin.command: sleep 300

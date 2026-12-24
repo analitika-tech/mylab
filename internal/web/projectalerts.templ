@@ -1,0 +1,111 @@
+package web
+
+import "strconv"
+
+// projectAlertsPage is a project's Alerts page (UI-44): the alerts page's
+// live table of the project's alerts alone, under the alerts page's filters
+// but Project, which its query holds rather than the viewer's saved view.
+// It says how the alerts and the inventory's Attention differ.
+templ projectAlertsPage(p page, v alertsView) {
+	@layout(p) {
+		<script type="module" src={ staticPath("live-status.js") }></script>
+		<div class="space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<h1 class="text-heading-04">Alerts</h1>
+				<a href={ templ.SafeURL(settingsAlerts) } class="btn btn-sm btn-ghost">Silences and notifications</a>
+			</div>
+			@linkSwitch("Alerts or checks", alertsTabs(*v.project, false))
+			<p class="max-w-2xl text-muted">
+				What needs attention in this project, firing first, then what resolved in the last day. Silences are yours alone: they change nothing for anyone else.
+			</p>
+			<p class="max-w-2xl text-muted">
+				An alert fires once a problem lasts. Most come from the <a href={ templ.SafeURL(v.project.inventoryPath()) } class="link">inventory</a>'s Attention, which lists what needs attention now, alerts or not; the others from the servers' vitals, failed runs and deployments, and custom checks.
+			</p>
+		</div>
+		@projectAlertsFilters(v)
+		@liveRegion(v.stream(), "", v.table(), alertsTableID) {
+			<div hidden hx-trigger={ "sse:" + alertsChanged + " delay:500ms" } hx-get={ v.table() } hx-target={ "#" + alertsTableID } hx-swap="outerHTML"></div>
+			<live-status class="block min-h-5 text-label-01 text-muted" aria-live="polite"></live-status>
+			@alertsTable(v)
+		}
+	}
+}
+
+// projectAlertsFilters is the project's table's filters: a form that loads
+// the page with them as its query, in a disclosure that's open while one is
+// set. They aren't saved: the viewer's saved view is the alerts page's.
+templ projectAlertsFilters(v alertsView) {
+	<details class="filters panel" open?={ v.filter.set() }>
+		<summary>
+			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 [details[open]>summary>&]:rotate-0")
+			Filters
+		</summary>
+		<form method="get" action={ templ.SafeURL(v.project.alertsPath()) } class="space-y-6 border-t border-line p-4">
+			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				for _, f := range v.filterFields() {
+					@selectBox(f)
+				}
+			</div>
+			<div class="flex flex-wrap gap-4">
+				<a href={ templ.SafeURL(v.project.alertsPath()) } class="btn btn-secondary">Clear</a>
+				<button type="submit" class="btn btn-primary">Apply filters</button>
+			</div>
+		</form>
+	</details>
+}
+
+// targetAlertsSection is the alerts about a target, on its page: each one
+// that's pending or firing, with its severity, its summary, which links to
+// its page, since when, its state, and its silence menu, which comes back
+// to the page; then a link to the project's Alerts page. In a drawer, its
+// title is a level lower, as the drawer's other sections' are.
+templ targetAlertsSection(v targetAlertsView) {
+	<section class="space-y-4" aria-labelledby="target-alerts-title">
+		if v.inDrawer {
+			<h3 id="target-alerts-title" class="text-heading-compact-01">Alerts</h3>
+		} else {
+			<h2 id="target-alerts-title" class="text-heading-03">Alerts</h2>
+		}
+		<ul class="panel" aria-labelledby="target-alerts-title">
+			for _, a := range v.rows {
+				<li id={ "target-alert-" + a.ID } class="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3 first:border-t-0">
+					@severityLabel(a.Severity)
+					<span class="min-w-0 flex-1 basis-48">
+						<a href={ templ.SafeURL(a.path()) } class="link block wrap-anywhere">{ a.Summary }</a>
+						<span class="text-label-01 text-muted">
+							{ "Since " }
+							@relativeTime(a.since())
+						</span>
+					</span>
+					<span class="flex flex-wrap items-center gap-2">
+						@stateLabel(a.State)
+						if a.Silenced {
+							<span class="tag tag-sm">Silenced</span>
+						}
+					</span>
+					if !a.Silenced {
+						@silenceMenu(a.apiAlert, v.next)
+					}
+				</li>
+			}
+		</ul>
+		<p><a href={ templ.SafeURL(v.all) } class="link">All of the project's alerts</a></p>
+	</section>
+}
+
+// alertSummaryPanel is the summary of the alerts that fire or are pending,
+// and none of the viewer's silences matches, with a link to their page: a
+// project's, on its overview, and every project's that the viewer may
+// read, on the home page (UI-45).
+templ alertSummaryPanel(s alertSummary) {
+	<section class="panel flex max-w-2xl flex-wrap items-center gap-x-4 gap-y-2 p-4" aria-labelledby="alert-summary-title">
+		<h2 id="alert-summary-title" class="text-heading-compact-02">Alerts</h2>
+		if s.firing > 0 {
+			@statusLabel(s.firingStatus(), s.firingText())
+		}
+		if s.pending > 0 {
+			@statusLabel(statusPending, strconv.Itoa(s.pending)+" pending")
+		}
+		<a href={ templ.SafeURL(s.href) } class="link ml-auto">View the alerts</a>
+	</section>
+}

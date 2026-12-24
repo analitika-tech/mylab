@@ -1,0 +1,22 @@
+x-common: &common
+  image: registry:5000/whoami
+  environment:
+    GREETING: ${GREETING}
+    LEVEL: ${LEVEL:-info}
+    LITERAL: $$HOME
+services:
+  web:
+    <<: *common
+    container_name: web
+    ports: ["8000:80"]
+    configs:
+      - source: nginx
+        target: /etc/nginx/conf.d/default.conf
+    secrets: [db_password]
+configs:
+  nginx:
+    content: |
+      server { listen 80; set $$x 1; return 200 "${GREETING}"; }
+secrets:
+  db_password:
+    environment: DB_PASSWORD

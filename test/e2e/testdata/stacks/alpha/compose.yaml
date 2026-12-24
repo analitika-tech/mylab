@@ -1,0 +1,12 @@
+services:
+  web:
+    image: registry:5000/whoami:latest
+  printer:
+    image: registry:5000/busybox:1.38.0
+    command: [sh, -c, "while true; do cat /etc/greeting; sleep 2; done"]
+    configs:
+      - source: greeting
+        target: /etc/greeting
+configs:
+  greeting:
+    content: "alpha 1: ${APP_GREETING}\n"

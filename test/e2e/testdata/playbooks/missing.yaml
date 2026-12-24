@@ -1,0 +1,7 @@
+- name: Use a variable that no project has
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Print E2E_MISSING
+      ansible.builtin.debug:
+        msg: "{{ mylab_vars.E2E_MISSING }}"

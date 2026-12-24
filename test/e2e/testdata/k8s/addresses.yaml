@@ -1,0 +1,53 @@
+# addresses, as a Kubernetes resource (UI-54): echo, a Deployment of the
+# suite's whoami image in shop; its ClusterIP Service at port 8080, to
+# whoami's 80; and a headless one, whose name resolves to the pod's IP,
+# where nothing translates its port 8081: whoami answers at 80.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: echo
+  template:
+    metadata:
+      labels:
+        app: echo
+    spec:
+      containers:
+        - name: echo
+          image: registry:5000/whoami:v1.12.0
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: shop
+spec:
+  selector:
+    app: echo
+  ports:
+    - port: 8080
+      targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-headless
+  namespace: shop
+spec:
+  clusterIP: None
+  selector:
+    app: echo
+  ports:
+    - port: 8081
+      targetPort: 80

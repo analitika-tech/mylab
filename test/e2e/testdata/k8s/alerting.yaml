@@ -1,0 +1,29 @@
+# alerting, as a Kubernetes resource (ALR-01): a busybox Deployment in shop
+# that sleeps, recreated rather than rolled, so that a revision whose
+# container exits leaves no pod ready, and service_down fires for it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alerting
+  namespace: shop
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: alerting
+  template:
+    metadata:
+      labels:
+        app: alerting
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: app
+          image: registry:5000/busybox:1.38.0
+          command: [sleep, "86400"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi

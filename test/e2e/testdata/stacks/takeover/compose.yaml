@@ -1,0 +1,4 @@
+services:
+  web:
+    image: registry:5000/busybox:1.38.0
+    command: [sleep, "86400"]

@@ -1,0 +1,704 @@
+# Publishes a release (REL-01, REL-05) when a SemVer tag, vX.Y.Z, is pushed
+# on main. Pushes to main run ci.yml's checks; the image, its isolation test
+# and the end-to-end suite run here, on tags, and nightly.yml's suite every
+# night. People run "make check" and "make smoke" before they push.
+#
+# 1. prepare checks the tag, and computes the build information, whose
+#    version is the tag's, and the image's tags.
+# 2. checks waits for main's checks of the tagged commit (ci.yml), which a
+#    tag doesn't run again, and fails if one of them failed.
+# 3. build (build.yml) builds the worker binaries and the platform image for
+#    linux/amd64 and linux/arm64, with the docs of the newest patch of each
+#    earlier minor release (REL-04), checks them, and pushes the image to the
+#    candidate repository, platform-candidate, never the platform's.
+# 4. isolation runs the playbook runner's isolation test in the candidate's
+#    image, and e2e (e2e.yml) the end-to-end suite on it, which keeps the
+#    master's /version as version.json.
+# 5. publish copies the candidate, by its digest, to the platform's
+#    repository under the release's tags, and to Docker Hub's, once checks,
+#    build, isolation and e2e have all passed: if one fails, nothing is
+#    published or released. It then checks that Docker Hub serves each of
+#    its tags without a login.
+# 6. release creates the GitHub release, with the worker binaries and labctl
+#    copied out of the published image, SHA256SUMS and version.json: a draft
+#    first, which it publishes once every asset is there.
+# 7. cleanup deletes the candidate, whatever the run's outcome: its own
+#    tag, the release's version, and nothing else of the candidate
+#    repositories, where image.yml's dev-* images are nightly.yml's to
+#    delete (REL-07).
+#
+# Every job runs on the organization's self-hosted runners on c1 (ci.yml).
+#
+# The image is ghcr.io/analitika-tech/mylab/platform, in GitHub's container
+# registry, tagged X.Y.Z; X.Y for the newest stable release of its line; and
+# latest for the newest release of all, by SemVer, pre-releases included, so
+# that a tag of an older line doesn't move it back. The worker's image,
+# ghcr.io/analitika-tech/mylab/worker, gets the same tags. The jobs push and
+# delete with their own token, GITHUB_TOKEN, which each job's permissions
+# grant packages: write where it needs it (build.yml says more).
+#
+# On Docker Hub (REL-10), the platform's image goes to the repository that
+# the repository variable DOCKERHUB_REPOSITORY names, and the worker's to
+# DOCKERHUB_WORKER_REPOSITORY's: two repositories, since a master names the
+# worker's image as a repository that it tags with its own version. Every
+# release goes there, with the same index, so the same digest, tagged X.Y.Z;
+# a stable release also X.Y as above, and latest when it's the newest stable
+# release. So a pre-release, which the new-VM test installs from public
+# images, has its own tag only there, and moves neither X.Y nor latest. A
+# variable that isn't set, or a secret of Docker Hub's that isn't, leaves the
+# images on GHCR alone, which prepare's notice says.
+#
+# A pre-release, such as v0.2.0-rc.1, is marked as a pre-release, and the
+# newest stable release on main as GitHub's latest.
+#
+# The repository's secrets:
+# - DOCKERHUB_USERNAME and DOCKERHUB_TOKEN: for Docker Hub, beside its
+#   variables. The account that owns both repositories, and an access token
+#   of its with Read & Write.
+# The GitHub release and GHCR use the jobs' own token.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# Not github.workflow and github.ref: the workflows that this one calls
+# evaluate their concurrency groups with its github context, and a group of
+# theirs equal to its own would deadlock.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOTOOLCHAIN: local
+  GHCR_IMAGE: ghcr.io/analitika-tech/mylab/platform
+  # The worker's image, for a connected Kubernetes cluster (K8S-11), with
+  # the platform's tags.
+  GHCR_WORKER_IMAGE: ghcr.io/analitika-tech/mylab/worker
+  CACHE: ghcr.io/analitika-tech/mylab/platform-cache
+
+jobs:
+  prepare:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.buildinfo.outputs.VERSION }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+      newest_stable: ${{ steps.tag.outputs.newest_stable }}
+      image: ${{ steps.tag.outputs.image }}
+      tags: ${{ steps.tag.outputs.tags }}
+      worker_tags: ${{ steps.tag.outputs.worker_tags }}
+      hub: ${{ steps.tag.outputs.hub }}
+      hub_image: ${{ steps.tag.outputs.hub_image }}
+      hub_worker_image: ${{ steps.tag.outputs.hub_worker_image }}
+      commit: ${{ steps.buildinfo.outputs.COMMIT }}
+      built_at: ${{ steps.buildinfo.outputs.BUILT_AT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tags, and main, which the tagged commit must be on.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag, and compute the image's tags
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+          HUB: ${{ vars.DOCKERHUB_REPOSITORY }}
+          HUB_WORKER: ${{ vars.DOCKERHUB_WORKER_REPOSITORY }}
+          HUB_SECRETS: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        run: |
+          # SemVer, without build metadata, which an image tag can't hold.
+          id='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+          stable='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-$id(\.$id)*)?$ ]]; then
+            echo "::error::$TAG isn't a release tag: want vX.Y.Z, or vX.Y.Z-PRERELEASE such as v0.2.0-rc.1"
+            exit 1
+          fi
+          major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" version="${TAG#v}"
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$TAG isn't on main"
+            exit 1
+          fi
+
+          # X.Y names the newest stable release of its line on main, so a
+          # pre-release doesn't move it. latest names the newest release on
+          # main, by SemVer, pre-releases included, which sort before their
+          # release, as build/version.sh orders them; the site's
+          # deploy-master.sh installs it when it's given no version.
+          prerelease=true line=false latest=false
+          if [[ "$version" != *-* ]]; then
+            prerelease=false
+            if [[ "$(git tag --list "v$major.$minor.*" --merged origin/main | grep -E "$stable" | sort -V | tail -n 1)" == "$TAG" ]]; then
+              line=true
+            fi
+          fi
+          newest="$(git -c versionsort.suffix=- tag --list 'v*' --merged origin/main --sort=-version:refname |
+            grep -E "^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-$id(\.$id)*)?\$" | head -n 1)"
+          if [[ "$newest" == "$TAG" ]]; then
+            latest=true
+          fi
+          # Docker Hub's latest, and GitHub's latest release, name the newest
+          # stable release on main.
+          hub_latest=false
+          if [[ "$prerelease" == false && "$(git tag --list 'v*' --merged origin/main | grep -E "$stable" | sort -V | tail -n 1)" == "$TAG" ]]; then
+            hub_latest=true
+          fi
+
+          # Docker Hub, when its variables and its secrets are set: a
+          # release without them goes to GHCR alone, which isn't an error.
+          if [[ -z "$HUB" && -z "$HUB_WORKER" ]]; then
+            echo "::notice::Neither DOCKERHUB_REPOSITORY nor DOCKERHUB_WORKER_REPOSITORY is set: the images go to GHCR alone, not to Docker Hub"
+          elif [[ "$HUB_SECRETS" != true ]]; then
+            echo "::notice::The secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN aren't both set: the images go to GHCR alone, not to Docker Hub's ${HUB:-}${HUB:+ and }${HUB_WORKER:-}"
+            HUB= HUB_WORKER=
+          fi
+
+          # Adds repository $2's tags to the array named $1: X.Y.Z; X.Y when
+          # the release is the newest stable one of its line; and latest
+          # when $3 is true.
+          add_tags() {
+            local -n into="$1"
+            into+=("$2:$version")
+            if [[ "$line" == true ]]; then into+=("$2:$major.$minor"); fi
+            if [[ "$3" == true ]]; then into+=("$2:latest"); fi
+          }
+          # GHCR first, which the release job copies the binaries from; then
+          # Docker Hub's repositories that the variables name, which get
+          # every release.
+          tags=() worker_tags=() hub=false
+          add_tags tags "$GHCR_IMAGE" "$latest"
+          add_tags worker_tags "$GHCR_WORKER_IMAGE" "$latest"
+          if [[ -n "$HUB" ]]; then
+            hub=true
+            add_tags tags "$HUB" "$hub_latest"
+          fi
+          if [[ -n "$HUB_WORKER" ]]; then
+            hub=true
+            add_tags worker_tags "$HUB_WORKER" "$hub_latest"
+          fi
+          {
+            echo "prerelease=$prerelease"
+            echo "newest_stable=$hub_latest"
+            echo "image=$GHCR_IMAGE"
+            echo "tags=$(IFS=,; echo "${tags[*]}")"
+            echo "worker_tags=$(IFS=,; echo "${worker_tags[*]}")"
+            echo "hub=$hub"
+            echo "hub_image=$HUB"
+            echo "hub_worker_image=$HUB_WORKER"
+          } | tee -a "$GITHUB_OUTPUT"
+      # Computed once, so that the end-to-end suite's image and the pushed
+      # ones carry the same build information, and share the build cache.
+      - name: Compute the build information
+        id: buildinfo
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The version is this tag's, even when the commit has another
+          # release tag too, such as the pre-release that this one promotes.
+          for tag in $(git tag --points-at HEAD); do
+            [[ "$tag" == "$TAG" ]] || git tag --delete "$tag"
+          done
+          version="$(build/version.sh)"
+          if [[ "$version" != "${TAG#v}" ]]; then
+            echo "::error::build/version.sh gives $version for $TAG"
+            exit 1
+          fi
+          make -s require-commit print-buildinfo | tee -a "$GITHUB_OUTPUT"
+
+  # main's checks of the tagged commit (ci.yml), which a tag doesn't run
+  # again: this waits for them while they run, and fails if one of them
+  # failed, or if the commit has none, as one that wasn't main's head when
+  # it was pushed. build, isolation and e2e run meanwhile.
+  checks:
+    needs: prepare
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 120
+    permissions:
+      # The runs and jobs of ci.yml.
+      actions: read
+    steps:
+      - name: Wait for main's checks of the tagged commit
+        env:
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.api_url }}/repos/${{ github.repository }}
+        run: |
+          github() {
+            curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' "$@"
+          }
+          # ci.yml's jobs, by their names, in its newest run of the commit,
+          # pushed to main, and its newest attempt's.
+          jobs=(lint test authz generate compose vuln)
+          for ((waited = 0; ; waited += 30)); do
+            pending=() failed=()
+            run="$(github "$API/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&branch=main&per_page=1" |
+              jq -r '.workflow_runs[0].id // empty')"
+            if [[ -z "$run" ]]; then
+              pending=("ci.yml: no run")
+            else
+              list="$(github "$API/actions/runs/$run/jobs?filter=latest&per_page=100")"
+              for job in "${jobs[@]}"; do
+                state="$(jq -r --arg name "$job" '[.jobs[] | select(.name == $name)][0]
+                  | if . == null then "missing" elif .status != "completed" then .status else .conclusion end' <<<"$list")"
+                case "$state" in
+                success) ;;
+                queued | in_progress | waiting | pending | requested | missing) pending+=("$job: $state") ;;
+                *) failed+=("$job: $state") ;;
+                esac
+              done
+            fi
+            if ((${#failed[@]})); then
+              echo "::error::main's checks of $COMMIT failed: ${failed[*]}"
+              exit 1
+            fi
+            if ((${#pending[@]} == 0)); then
+              echo "main's checks of $COMMIT passed: ${jobs[*]}"
+              exit 0
+            fi
+            if ((waited >= 70 * 60)); then
+              echo "::error::main's checks of $COMMIT haven't passed after 70 minutes: ${pending[*]}. A commit that wasn't main's head when it was pushed has no checks: tag main's head"
+              exit 1
+            fi
+            echo "Waiting for ${pending[*]}"
+            sleep 30
+          done
+
+  # The candidate: both platforms' image, in the candidate repository, never
+  # the platform's. Literal values: the env context isn't available to a
+  # called workflow's inputs.
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      commit: ${{ needs.prepare.outputs.commit }}
+      built_at: ${{ needs.prepare.outputs.built_at }}
+      platforms: linux/amd64,linux/arm64
+      candidate: ghcr.io/analitika-tech/mylab/platform-candidate
+      worker_candidate: ghcr.io/analitika-tech/mylab/worker-candidate
+      tag: ${{ needs.prepare.outputs.version }}
+      cache: ghcr.io/analitika-tech/mylab/platform-cache
+
+  # The playbook runner's isolation test (DESIGN §6.7), in the candidate's
+  # image: its target isolation-test is the image and the test's binary,
+  # whose layers come from build's cache. Runs execute as the master runs
+  # them, as uid 10001 in a container with the four capabilities that
+  # production gives the master's, and no others.
+  isolation:
+    needs: [prepare, build]
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # The build cache.
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A cache that can't be read only makes the build longer.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        continue-on-error: true
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the isolation test's image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          # The build summary, but no build record (build.yml says why).
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: build/master.Dockerfile
+          target: isolation-test
+          platforms: linux/amd64
+          # The candidate's, so that every layer of its image comes from
+          # build's cache.
+          build-args: |
+            VERSION=${{ needs.prepare.outputs.version }}
+            COMMIT=${{ needs.prepare.outputs.commit }}
+            BUILT_AT=${{ needs.prepare.outputs.built_at }}
+          tags: mylab-platform:isolation-test
+          push: false
+          load: true
+          cache-from: |
+            type=registry,ref=${{ env.CACHE }}:build
+            type=registry,ref=${{ env.CACHE }}:isolation
+          cache-to: type=registry,ref=${{ env.CACHE }}:isolation,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+      # The same as "make test-isolation".
+      - name: Run the isolation test
+        run: >-
+          docker run --rm --init --user 10001:10001 --cap-drop ALL --cap-add CHOWN --cap-add KILL
+          --cap-add SETGID --cap-add SETUID mylab-platform:isolation-test
+
+  # The end-to-end suite, on the candidate's amd64 image.
+  e2e:
+    needs: [prepare, build]
+    uses: ./.github/workflows/e2e.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      image: ${{ needs.build.outputs.image }}
+      worker_image: ${{ needs.build.outputs.worker_image }}
+
+  # Once everything has passed: the candidate's index, by its digest, under
+  # the platform's tags on GHCR and Docker Hub's, and the worker candidate's
+  # under the worker's. A copy, not a build: the published image is the one
+  # tested, with the same digest.
+  publish:
+    needs: [prepare, checks, build, isolation, e2e]
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+      worker_digest: ${{ steps.publish-worker.outputs.digest }}
+    steps:
+      # Their post steps sign out again, from the runner VM's Docker, which
+      # the next jobs share.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: needs.prepare.outputs.hub == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish the candidate
+        id: publish
+        env:
+          CANDIDATE: ${{ needs.build.outputs.image }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          IFS=, read -ra tags <<<"$TAGS"
+          args=()
+          for tag in "${tags[@]}"; do
+            args+=(--tag "$tag")
+          done
+          docker buildx imagetools create "${args[@]}" "$CANDIDATE"
+          # Each tag names the candidate's index, by its digest.
+          for tag in "${tags[@]}"; do
+            got="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$tag" | jq -r .digest)"
+            if [[ "$got" != "$DIGEST" ]]; then
+              echo "::error::$tag is $got, not the candidate's $DIGEST"
+              exit 1
+            fi
+            echo "$tag: $got"
+          done
+          echo "digest=$DIGEST" >>"$GITHUB_OUTPUT"
+      # The worker's image, under the platform's tags: labctl cluster
+      # connect runs the master's version.
+      - name: Publish the worker image's candidate
+        id: publish-worker
+        env:
+          CANDIDATE: ${{ needs.build.outputs.worker_image }}
+          DIGEST: ${{ needs.build.outputs.worker_digest }}
+          TAGS: ${{ needs.prepare.outputs.worker_tags }}
+        run: |
+          IFS=, read -ra tags <<<"$TAGS"
+          args=()
+          for tag in "${tags[@]}"; do
+            args+=(--tag "$tag")
+          done
+          docker buildx imagetools create "${args[@]}" "$CANDIDATE"
+          for tag in "${tags[@]}"; do
+            got="$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$tag" | jq -r .digest)"
+            if [[ "$got" != "$DIGEST" ]]; then
+              echo "::error::$tag is $got, not the worker candidate's $DIGEST"
+              exit 1
+            fi
+            echo "$tag: $got"
+          done
+          echo "digest=$DIGEST" >>"$GITHUB_OUTPUT"
+      # Anyone can pull them: Docker Hub serves each of its tags to an
+      # anonymous client, with the tested index's digest. HEAD requests,
+      # which Docker Hub doesn't count as pulls.
+      - name: Check Docker Hub's tags without a login
+        if: needs.prepare.outputs.hub == 'true'
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+          WORKER_TAGS: ${{ needs.prepare.outputs.worker_tags }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          WORKER_DIGEST: ${{ needs.build.outputs.worker_digest }}
+          HUB: ${{ needs.prepare.outputs.hub_image }}
+          HUB_WORKER: ${{ needs.prepare.outputs.hub_worker_image }}
+        run: |
+          # Checks that tag $1 is digest $2 without a login.
+          anonymous() {
+            local repo="${1%:*}" ref="${1##*:}" token got
+            token="$(curl -fsS "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull" | jq -r .token)"
+            got="$(curl -fsSI -H "Authorization: Bearer $token" \
+              -H 'Accept: application/vnd.oci.image.index.v1+json' \
+              -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' \
+              "https://registry-1.docker.io/v2/$repo/manifests/$ref" |
+              tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" { print $2 }')"
+            if [[ "$got" != "$2" ]]; then
+              echo "::error::Docker Hub serves $1 as ${got:-nothing} without a login, not $2: is $repo public?"
+              return 1
+            fi
+            echo "$1: $got, without a login"
+          }
+          IFS=, read -ra tags <<<"$TAGS"
+          IFS=, read -ra worker_tags <<<"$WORKER_TAGS"
+          failed=0
+          for tag in "${tags[@]}"; do
+            if [[ -n "$HUB" && "$tag" == "$HUB:"* ]]; then
+              anonymous "$tag" "$DIGEST" || failed=1
+            fi
+          done
+          for tag in "${worker_tags[@]}"; do
+            if [[ -n "$HUB_WORKER" && "$tag" == "$HUB_WORKER:"* ]]; then
+              anonymous "$tag" "$WORKER_DIGEST" || failed=1
+            fi
+          done
+          exit "$failed"
+
+  release:
+    needs: [prepare, publish]
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 30
+    permissions:
+      # The release.
+      contents: write
+      # The published image, which the binaries come out of.
+      packages: read
+    env:
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+      NEWEST_STABLE: ${{ needs.prepare.outputs.newest_stable }}
+      IMAGE: ${{ needs.prepare.outputs.image }}
+      HUB: ${{ needs.prepare.outputs.hub_image }}
+      HUB_WORKER: ${{ needs.prepare.outputs.hub_worker_image }}
+      DIGEST: ${{ needs.publish.outputs.digest }}
+      WORKER_DIGEST: ${{ needs.publish.outputs.worker_digest }}
+      API: ${{ github.api_url }}/repos/${{ github.repository }}
+      UPLOADS: https://uploads.github.com/repos/${{ github.repository }}
+      TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The notes list the commits since the previous release.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e
+          path: e2e
+      - name: Copy the worker binaries out of the pushed image
+        run: |
+          # File by file: the image's directories are read-only, and docker
+          # cp would make a copy of one that it can't write into.
+          files=(VERSION SHA256SUMS linux/amd64/mylab-worker linux/arm64/mylab-worker)
+          for arch in amd64 arm64; do
+            id="$(docker create --platform "linux/$arch" "$IMAGE@$DIGEST")"
+            mkdir -p "image-$arch/linux/amd64" "image-$arch/linux/arm64"
+            for f in "${files[@]}"; do
+              docker cp "$id:/usr/share/mylab/worker/$f" "image-$arch/$f"
+            done
+            docker rm "$id" >/dev/null
+            # A Docker with a graph driver store keeps one image per digest
+            # reference: pulling the other platform's under the same one
+            # fails, "cannot overwrite digest" (v0.1.1-rc.2).
+            docker image rm "$IMAGE@$DIGEST" >/dev/null
+          done
+          # Both platforms' images carry the same worker binaries, of this
+          # version, and they're those whose checksums the end-to-end
+          # suite's master served.
+          diff -r image-amd64 image-arm64
+          diff e2e/worker-SHA256SUMS image-amd64/SHA256SUMS
+          [[ "$(cat image-amd64/VERSION)" == "$VERSION" ]]
+          (cd image-amd64 && sha256sum --check --strict SHA256SUMS)
+
+          mkdir assets
+          for arch in amd64 arm64; do
+            cp "image-amd64/linux/$arch/mylab-worker" "assets/mylab-worker-linux-$arch"
+          done
+          # The image's SHA256SUMS, with the assets' names.
+          sed -E 's#  linux/(amd64|arm64)/mylab-worker$#  mylab-worker-linux-\1#' image-amd64/SHA256SUMS >assets/SHA256SUMS
+          (cd assets && sha256sum --check --strict SHA256SUMS)
+          cp e2e/version.json assets/
+      - name: Copy labctl out of the pushed image
+        run: |
+          # As the worker binaries: file by file, one platform at a time, the
+          # same from both platforms' images, of this version, and those whose
+          # checksums the end-to-end suite's master served.
+          for arch in amd64 arm64; do
+            id="$(docker create --platform "linux/$arch" "$IMAGE@$DIGEST")"
+            mkdir "cli-$arch"
+            docker cp "$id:/usr/share/mylab/cli/VERSION" "cli-$arch/VERSION"
+            docker cp "$id:/usr/share/mylab/cli/SHA256SUMS" "cli-$arch/SHA256SUMS"
+            while read -r _ file; do
+              mkdir -p "cli-$arch/$(dirname "$file")"
+              docker cp "$id:/usr/share/mylab/cli/$file" "cli-$arch/$file"
+            done <"cli-$arch/SHA256SUMS"
+            docker rm "$id" >/dev/null
+            docker image rm "$IMAGE@$DIGEST" >/dev/null
+          done
+          diff -r cli-amd64 cli-arm64
+          diff e2e/cli-SHA256SUMS cli-amd64/SHA256SUMS
+          [[ "$(cat cli-amd64/VERSION)" == "$VERSION" ]]
+          (cd cli-amd64 && sha256sum --check --strict SHA256SUMS)
+
+          # With the assets' names: darwin/arm64/labctl is
+          # labctl-darwin-arm64, and windows/amd64/labctl.exe
+          # labctl-windows-amd64.exe.
+          while read -r sum file; do
+            IFS=/ read -r os arch name <<<"$file"
+            asset="labctl-$os-$arch${name#labctl}"
+            cp "cli-amd64/$file" "assets/$asset"
+            printf '%s  %s\n' "$sum" "$asset" >>assets/SHA256SUMS
+          done <cli-amd64/SHA256SUMS
+          (cd assets && sha256sum --check --strict SHA256SUMS)
+      - name: Write the release notes
+        run: |
+          github() {
+            curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' "$@"
+          }
+          {
+            echo '## Image'
+            echo
+            echo "\`$IMAGE:$VERSION\`, for linux/amd64 and linux/arm64, with the digest \`$DIGEST\`:"
+            echo
+            echo '```sh'
+            echo "docker pull $IMAGE@$DIGEST"
+            echo '```'
+            if [[ -n "$HUB" ]]; then
+              echo
+              echo "On Docker Hub too, with the same digest: \`$HUB:$VERSION\`."
+            fi
+            echo
+            echo '## Worker image'
+            echo
+            echo "\`$GHCR_WORKER_IMAGE:$VERSION\`, with the digest \`$WORKER_DIGEST\`, which \`labctl cluster connect\`"
+            echo "runs inside a connected Kubernetes cluster: a master of this version names it."
+            if [[ -n "$HUB_WORKER" ]]; then
+              echo
+              echo "On Docker Hub too, with the same digest: \`$HUB_WORKER:$VERSION\`."
+            fi
+          } >notes.md
+
+          # The previous release: of a stable release, the previous stable
+          # one, which its users upgrade from; of a pre-release, the
+          # previous one of either kind. Newest first, drafts left out.
+          filter='.'
+          if [[ "$PRERELEASE" == false ]]; then
+            filter='select(.prerelease | not)'
+          fi
+          github "$API/releases?per_page=50" >releases.json
+          previous="$(jq -r --arg tag "$TAG" "[.[] | select((.draft | not) and .tag_name != \$tag) | $filter][0].tag_name // empty" releases.json)"
+          if [[ -z "$previous" ]]; then
+            echo "No previous release to compare the minimum worker version with."
+          else
+            url="$(jq -r --arg tag "$previous" '.[] | select(.tag_name == $tag) | .assets[] | select(.name == "version.json") | .url' releases.json)"
+            if [[ -z "$url" ]] || ! curl -fsSL -H "Authorization: Bearer $TOKEN" -H 'Accept: application/octet-stream' -o previous.json "$url"; then
+              echo "::warning::$previous has no version.json to compare the minimum worker version with"
+            else
+              old="$(jq -r .min_worker_version previous.json)" new="$(jq -r .min_worker_version assets/version.json)"
+              echo "The minimum worker version: $old in $previous, $new in $TAG."
+              if [[ "$old" != "$new" ]]; then
+                cat >>notes.md <<EOF
+
+          ## Upgrade note
+
+          The oldest worker that the master accepts is now $new, where $previous accepted $old. After upgrading the master, run the \`worker-install\` playbook again in every project, which upgrades the workers to $VERSION: until then, older workers can't connect. See [Upgrading]($REPO_URL/blob/$TAG/docs/site/operations/upgrade.md).
+          EOF
+              fi
+            fi
+          fi
+
+          # The commits since the previous release.
+          {
+            echo
+            echo '## Changes'
+            echo
+            if [[ -n "$previous" ]] && git merge-base --is-ancestor "$previous" "$TAG"; then
+              git log --no-merges --format='- %s (%h)' "$previous..$TAG"
+            else
+              echo "The first release."
+            fi
+          } >>notes.md
+          cat notes.md
+      # A draft first, with every asset, then published: a release that
+      # fails on the way isn't seen, and the run can be re-run once the
+      # draft is deleted.
+      - name: Create the GitHub release
+        run: |
+          github() {
+            curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github+json' \
+              -H 'X-GitHub-Api-Version: 2022-11-28' "$@"
+          }
+          latest=false
+          if [[ "$NEWEST_STABLE" == true ]]; then latest=true; fi
+          jq -n --arg tag "$TAG" --arg name "myLab $VERSION" --rawfile body notes.md \
+            --argjson prerelease "$PRERELEASE" --arg latest "$latest" \
+            '{tag_name: $tag, name: $name, body: $body, prerelease: $prerelease, draft: true, make_latest: $latest}' >release.json
+          id="$(github -X POST --data @release.json "$API/releases" | jq -r .id)"
+          for f in assets/*; do
+            github -X POST -H 'Content-Type: application/octet-stream' --data-binary "@$f" \
+              "$UPLOADS/releases/$id/assets?name=$(basename "$f")" >/dev/null
+          done
+          # Every asset is there, with its size.
+          diff <(cd assets && for f in *; do echo "$f $(wc -c <"$f" | tr -d ' ')"; done | sort) \
+            <(github "$API/releases/$id" | jq -r '.assets[] | "\(.name) \(.size)"' | sort)
+          jq -n --arg latest "$latest" '{draft: false, make_latest: $latest}' |
+            github -X PATCH --data @- "$API/releases/$id" >/dev/null
+          echo "$REPO_URL/releases/tag/$TAG"
+
+  # The candidate goes at the end of every run, whatever its outcome: an
+  # image that didn't pass never stays in the registry, and one that did is
+  # the platform's already.
+  cleanup:
+    needs: [prepare, build, isolation, e2e, publish, release]
+    if: always() && needs.prepare.outputs.version != ''
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Delete the candidate
+        env:
+          CANDIDATE: ghcr.io/analitika-tech/mylab/platform-candidate
+          TAG: ${{ needs.prepare.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .github/scripts/delete-candidate.sh
+      - name: Delete the worker image's candidate
+        if: always()
+        env:
+          CANDIDATE: ghcr.io/analitika-tech/mylab/worker-candidate
+          TAG: ${{ needs.prepare.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.worker_digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .github/scripts/delete-candidate.sh

@@ -1,0 +1,64 @@
+package web
+
+// cliPage is how to install labctl, the command-line client, from this master,
+// for the platform that its switches choose, and how to log in with it. Each
+// command has a copy button.
+templ cliPage(p page, v cliView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Command line</h1>
+			<p class="max-w-2xl text-muted">
+				<span class="font-mono">labctl</span> does from a terminal what you can do here: deploy stacks, run playbooks, read logs, and open a shell in a container. It's a single program, which this master serves in its own version.
+			</p>
+		</div>
+		<section aria-labelledby="install-title" class="max-w-3xl space-y-6">
+			<h2 id="install-title" class="text-heading-03">1. Install it</h2>
+			<div class="flex flex-wrap gap-4">
+				@linkSwitch("Operating system", v.systems())
+				@linkSwitch("Processor", v.archs())
+			</div>
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			} else {
+				<p class="text-muted">
+					{ v.installHint() }
+				</p>
+				@cliCommand("install-command", v.install(), "the command that installs labctl")
+				if v.path() != "" {
+					<p class="text-muted">The first time, add its directory to your Path too, and open a new PowerShell.</p>
+					@cliCommand("path-command", v.path(), "the command that adds labctl to your Path")
+				}
+				<div class="space-y-2">
+					<h3 class="text-heading-compact-01">SHA-256</h3>
+					<p id="cli-sha256" class="font-mono text-code-01 break-all">{ v.sha256 }</p>
+					<p class="text-muted">This checks the installed file against it.</p>
+				</div>
+				@cliCommand("check-command", v.check(), "the command that checks labctl")
+				<div class="space-y-2">
+					<h3 class="text-heading-compact-01">Without the command</h3>
+					<p class="text-muted">
+						<a href={ templ.SafeURL(v.download()) } class="link" download={ v.fileName() }>{ v.downloadLabel() }</a>, and put it in a directory of your path.
+						if v.os.name == "darwin" {
+							macOS may block a program that a browser downloaded: use the command above instead.
+						}
+					</p>
+				</div>
+			}
+		</section>
+		<section aria-labelledby="login-title" class="max-w-3xl space-y-6">
+			<h2 id="login-title" class="text-heading-03">2. Log in</h2>
+			@cliCommand("login-command", v.login(), "the command that logs in")
+			<p class="text-muted">
+				Your browser opens, and you approve the login here, if it shows the code of your terminal. Then labctl can do everything that you can do. Its session is one of <a href="/account#sessions" class="link">your sessions</a>.
+			</p>
+		</section>
+	}
+}
+
+// cliCommand is a command to run, with its copy button.
+templ cliCommand(id, text, what string) {
+	<div class="space-y-2">
+		<pre id={ id } class="panel overflow-x-auto p-4 font-mono text-code-01">{ text }</pre>
+		@copyButton(id, what)
+	</div>
+}

@@ -1,0 +1,272 @@
+package web
+
+// tokensSection is the account page's Tokens section: what a token is,
+// with Create token; the token that was just created, once, with a copy
+// button and how to use it; and the user's tokens, each with Revoke while
+// it's active.
+templ tokensSection(v tokensView) {
+	<section id={ tokensAnchor } class="space-y-4">
+		<h2 class="text-heading-03">Personal access tokens</h2>
+		<p class="max-w-2xl text-muted">
+			A token lets a script, a CI job or labctl call the API as you, where nobody signs in through a browser: in the projects that you give it, with the project permissions that you give it, of yours, until it expires. It can't manage your account, and once it's revoked or expired, it does nothing more.{ " " }
+			@docsLink("account/tokens", "Personal access tokens")
+			says more.
+		</p>
+		if v.created != nil {
+			@createdToken(*v.created, v.publicURL)
+		}
+		<a href="/account/tokens/new" class="btn btn-primary">Create token</a>
+		if len(v.rows) == 0 {
+			<p class="text-muted">You have no tokens.</p>
+		} else {
+			@tokenTable(v.rows)
+		}
+	</section>
+}
+
+// createdToken shows a token that was just created, once, with a copy
+// button, and how to use it, with the master's URL.
+templ createdToken(t newPAT, publicURL string) {
+	<div aria-labelledby="new-pat-title" class="max-w-2xl space-y-4">
+		@notice(noticeSuccess, "Token created.") {
+			Copy it now: no page shows it again, not even this one once you leave it.
+		}
+		<dl class="panel space-y-2 p-4">
+			<dt id="new-pat-title" class="label">Token <bdi class="wrap-anywhere">{ t.Name }</bdi></dt>
+			<dd id="new-pat" class="font-mono text-code-02 break-all">{ t.Token }</dd>
+			<dd>
+				@copyButton("new-pat", "token")
+			</dd>
+			<dd class="helper">Keep it in your CI's secrets, or a password manager: myLab keeps only its hash.</dd>
+		</dl>
+		<div class="panel space-y-4 p-4">
+			<h3 class="text-heading-compact-01">Use it</h3>
+			<dl class="space-y-4">
+				<div>
+					<dt class="text-body-compact-01">labctl in CI, without a config file</dt>
+					<dd class="mt-1 font-mono text-code-02 break-all">export MYLAB_URL={ publicURL } MYLAB_TOKEN=&lt;the token&gt;</dd>
+				</div>
+				<div>
+					<dt class="text-body-compact-01">labctl on your machine, in a context, read from stdin</dt>
+					<dd class="mt-1 font-mono text-code-02 break-all">labctl login { publicURL } --token-file -</dd>
+				</div>
+				<div>
+					<dt class="text-body-compact-01">The API, with any HTTP client</dt>
+					<dd class="mt-1 font-mono text-code-02 break-all">Authorization: Bearer &lt;the token&gt;</dd>
+				</div>
+			</dl>
+		</div>
+	</div>
+}
+
+// tokenTable is a list of tokens: each one's name, status, permissions,
+// which a disclosure lists, projects, expiry and last use, and Revoke for
+// a row that has its path. Tokens that ended are muted.
+templ tokenTable(rows []tokenRow) {
+	<div class="panel overflow-x-auto">
+		<table class="table">
+			<thead>
+				<tr>
+					<th scope="col" class="min-w-32">Name</th>
+					<th scope="col">Status</th>
+					<th scope="col" class="min-w-48">Permissions</th>
+					<th scope="col" class="min-w-32">Projects</th>
+					<th scope="col" class="whitespace-nowrap">Expires (UTC)</th>
+					<th scope="col" class="whitespace-nowrap">Last used (UTC)</th>
+					<th scope="col"><span class="sr-only">Actions</span></th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range rows {
+					<tr class={ templ.KV("text-muted", !row.token.active()) }>
+						<td class="wrap-anywhere"><bdi>{ row.token.Name }</bdi></td>
+						<td class="whitespace-nowrap">
+							@patStatus(row.token)
+						</td>
+						<td>
+							<details>
+								<summary class="cursor-pointer whitespace-nowrap">{ row.token.permissionsLabel() }</summary>
+								<ul class="mt-2 space-y-1">
+									for _, perm := range row.token.Permissions {
+										<li class="font-mono text-code-02 wrap-anywhere">{ perm }</li>
+									}
+								</ul>
+							</details>
+						</td>
+						<td class="wrap-anywhere">{ row.projects }</td>
+						<td class="font-mono text-code-02 whitespace-nowrap">
+							@timestamp(row.token.ExpiresAt)
+						</td>
+						<td class="font-mono text-code-02 whitespace-nowrap">
+							if row.token.LastUsedAt != nil {
+								@timestamp(*row.token.LastUsedAt)
+								if row.token.lastUsedIP() != "" {
+									<span class="block text-muted">{ row.token.lastUsedIP() }</span>
+								}
+							} else {
+								<span class="text-muted">Never</span>
+							}
+						</td>
+						<td class="whitespace-nowrap">
+							if row.revokePath != "" {
+								<a href={ templ.SafeURL(row.revokePath) } class="btn btn-sm btn-danger-ghost">
+									Revoke<span class="sr-only">{ row.rowName() }</span>
+								</a>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// patStatus shows a token's status, with its icon.
+templ patStatus(t apiPAT) {
+	{{ s, label := t.statusOf() }}
+	@statusLabel(s, label)
+}
+
+// newTokenPage is Create token's page: the form, with what its post failed
+// with, if it did. A token works per project, so its projects come first,
+// with Show their permissions, which sends the form back as a GET; then
+// the permissions, a preset or the checked ones, of the project
+// permissions that the user holds in every one of the checked projects.
+templ newTokenPage(p page, v tokenFormView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Create token</h1>
+			<p class="text-muted">
+				A personal access token calls the API as you, in the projects that you choose, with the project permissions that you choose, of yours. The next page shows it once: myLab keeps only its hash.
+			</p>
+		</div>
+		<section class="max-w-2xl space-y-4">
+			if v.form.notice != nil {
+				@alertNotice(*v.form.notice)
+			}
+			<form method="post" action="/account/tokens/new" class="panel space-y-8 p-4">
+				@textField(v.form.name)
+				@selectBox(v.form.expires)
+				@textField(v.form.expiresOn)
+				<fieldset id={ tokenProjectsID } class="min-w-0" aria-describedby={ v.form.projectsDescribedBy() }>
+					<legend class="label mb-0">Projects</legend>
+					if v.form.projectsErr != "" {
+						<p id={ tokenProjectsErrID } class="error flex items-start gap-2">
+							@icon(iconWarningFilled, "size-4 shrink-0")
+							{ v.form.projectsErr }
+						</p>
+					} else {
+						<p id={ tokenProjectsHintID } class="helper">
+							One or more: the token works only in these, and every other project is a 404 for it. After you change them, choose Show their permissions.
+						</p>
+					}
+					<div class="mt-4 space-y-3">
+						for _, c := range v.form.projects {
+							@checkbox(c) {
+								<bdi class="wrap-anywhere">{ v.form.projectLabel(c, v.names) }</bdi>
+							}
+						}
+						if len(v.form.projects) == 0 {
+							<p class="text-muted">You see no projects, and a token needs one.</p>
+						}
+					</div>
+					if len(v.form.projects) > 0 {
+						<button type="submit" formmethod="get" formaction="/account/tokens/new" formnovalidate class="btn btn-sm btn-secondary mt-4">Show their permissions</button>
+					}
+				</fieldset>
+				@radioGroup(v.form.permissionSet)
+				<fieldset
+					id={ tokenPermissionsID }
+					class="min-w-0"
+					if v.form.permissionsDescribedBy() != "" {
+						aria-describedby={ v.form.permissionsDescribedBy() }
+					}
+				>
+					<legend class="label mb-0">Permissions to check</legend>
+					if v.form.permissionsErr != "" {
+						<p id={ tokenPermissionsErrID } class="error flex items-start gap-2">
+							@icon(iconWarningFilled, "size-4 shrink-0")
+							{ v.form.permissionsErr }
+						</p>
+					} else {
+						<p class="helper">With The permissions checked below. A preset ignores them.</p>
+					}
+					switch {
+						case len(v.form.chosen) == 0:
+							<p class="mt-4 text-muted">Check the token's projects, then choose Show their permissions.</p>
+						case len(v.form.groups) == 0:
+							<p class="mt-4 text-muted">You hold no project permission in every one of the checked projects.</p>
+						default:
+							@tokenPermissionGroups(v.form.groups)
+					}
+				</fieldset>
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Create token</button>
+					<a href={ templ.SafeURL("/account#" + tokensAnchor) } class="btn btn-secondary">Cancel</a>
+				</div>
+			</form>
+		</section>
+	}
+}
+
+// tokenPermissionGroups are the checkboxes of the permissions of Create
+// token's form, in their catalog's groups, each with its description.
+templ tokenPermissionGroups(groups []permissionGroup) {
+	<div class="mt-4 space-y-6">
+		for _, group := range groups {
+			<fieldset class="min-w-0">
+				<legend class="text-heading-compact-01">{ group.label }</legend>
+				<div class="mt-3 space-y-3">
+					for _, perm := range group.permissions {
+						@checkbox(perm.field()) {
+							@permissionName(perm.apiPermission)
+						}
+					}
+				</div>
+			</fieldset>
+		}
+	</div>
+}
+
+// revokeTokenPage is the form that revokes a token, which shows it, whose
+// it is on a user's page, and what revoking does.
+templ revokeTokenPage(p page, v revokeTokenView) {
+	@layout(p) {
+		<div class="max-w-xl space-y-4">
+			<h1 class="text-heading-04">Revoke token</h1>
+			<p class="text-muted">
+				Every request with the token fails from the next one on, and the streams that it opened end within a minute. Runs and deployments that it started finish. It can't be undone: create another token instead.
+			</p>
+			<form method="post" action={ templ.SafeURL(v.action) } class="panel space-y-8 p-4">
+				@staticField("Name", v.token.Name, "")
+				if v.owner != "" {
+					@staticField("User", v.owner, "")
+				}
+				@staticField("Permissions", v.token.permissionsList(), "")
+				@staticField("Projects", v.projects, "")
+				@staticField("Expires", formatTime(v.token.ExpiresAt)+" UTC", "")
+				@staticField("Last used", v.token.lastUsedLabel(), "")
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.cancel) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Revoke token</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// userTokensSection is the Tokens section of a user's page: their tokens,
+// with Revoke for a viewer who may change them.
+templ userTokensSection(v userView) {
+	<section id={ tokensAnchor } class="space-y-4">
+		<h2 class="text-heading-03">Personal access tokens</h2>
+		<p class="max-w-2xl text-muted">
+			The user's tokens: the active ones, and those that ended in the last 30 days. A token never does more than its user may do now, and the user's disabling or removal revokes them all.
+		</p>
+		if len(v.tokens) == 0 {
+			<p class="text-muted">The user has no tokens.</p>
+		} else {
+			@tokenTable(v.tokens)
+		}
+	</section>
+}

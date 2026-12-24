@@ -1,0 +1,24 @@
+# The rewritten file
+services:
+  hub:
+    image: nginx:1.27
+  library:
+    image: docker.io/library/redis:7
+  ghcr:
+    image: ghcr.io/acme/app:1
+  lab:
+    image: registry:5000/whoami
+  local:
+    image: ${REGISTRY:-localhost:5000}/tool@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+# env
+
+# Objects
+
+# Registry hosts
+docker.io, credentials of fake-user-docker.io
+ghcr.io
+localhost:5000
+registry:5000, credentials of fake-user-registry:5000
+
+# Variables used

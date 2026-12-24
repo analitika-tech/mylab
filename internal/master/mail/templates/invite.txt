@@ -1,0 +1,17 @@
+Subject: You're invited to myLab
+
+{{.Inviter}} invited you to myLab{{if .Grants}}, with these roles:
+{{range .Grants}}
+- {{.}}{{end}}{{else}}.{{end}}
+
+To accept the invite and create your account, open this link:
+
+{{.FrontendURL}}/accept-invite#token={{.Token}}
+
+The invite works once, until {{.ExpiresAt}}. If it's sent again, only the newest email works.
+
+To accept from an API client, send this token, with your display_name, to POST /api/v1/invites/accept:
+
+{{.Token}}
+
+If you didn't expect this invite, ignore this email.

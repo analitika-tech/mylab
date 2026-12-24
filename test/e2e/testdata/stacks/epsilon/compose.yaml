@@ -1,0 +1,13 @@
+services:
+  web:
+    image: registry:5000/whoami:latest@${EPSILON_WHOAMI}
+    secrets: [db_password]
+  extra:
+    image: registry:5000/busybox:1.38.0@${EPSILON_BUSYBOX}
+    command: [sleep, "86400"]
+  mover:
+    image: registry:5000/busybox:moving
+    command: [sleep, "86400"]
+secrets:
+  db_password:
+    environment: DB_PASSWORD

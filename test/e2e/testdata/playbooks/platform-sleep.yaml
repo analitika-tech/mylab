@@ -1,0 +1,9 @@
+- name: Nap on the master
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Say that it sleeps
+      ansible.builtin.debug:
+        msg: napping for 300 seconds
+    - name: Sleep for 300 seconds
+      ansible.builtin.command: sleep 300

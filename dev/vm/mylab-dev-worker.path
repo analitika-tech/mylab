@@ -1,0 +1,13 @@
+# Reinstalls the worker when the dev lab's master builds a new one
+# (DEV-01): its build lands SHA256SUMS last. In the end-to-end suite's VMs,
+# which mount no build, the condition keeps it inactive.
+[Unit]
+Description=The dev lab's worker build
+ConditionPathIsDirectory=/opt/mylab-dev/worker
+
+[Path]
+PathChanged=/opt/mylab-dev/worker/SHA256SUMS
+Unit=mylab-dev-worker.service
+
+[Install]
+WantedBy=multi-user.target

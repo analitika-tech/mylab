@@ -1,0 +1,14 @@
+Subject: [myLab] {{.Change}}: {{.Summary}}
+
+{{.Change}}, {{.Severity}}, {{.Where}}:
+
+    {{.Summary}}
+
+Rule:     {{.Rule}}
+Target:   {{.Target}}
+{{.When}}{{.At}}
+Alert:    {{.AlertID}}
+
+The alerts: {{.FrontendURL}}/
+
+You get this email because of your alert notification rule {{.Notification}}. labctl alert notify list shows your rules, and labctl alert notify delete deletes one.

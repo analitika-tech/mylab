@@ -1,0 +1,236 @@
+package web
+
+import "strconv"
+
+// variableListPage is the list of the project's variables, in a table: each
+// one's name, its value, or Secret, or Hidden for those who may not read
+// it, and its description, with Create variable for those who may create
+// one. The platform's variables are below them.
+templ variableListPage(p page, v variableListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Variables</h1>
+				<p class="text-muted">{ v.intro() }</p>
+			</div>
+			if v.canCreate {
+				<a href={ templ.SafeURL(v.project.newVariablePath()) } class="btn btn-primary">Create variable</a>
+			}
+		</div>
+		if len(v.variables) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			@variableTable(v.variables, v.project.variablePath)
+		}
+		@platformVariablesSection(v.platform)
+	}
+}
+
+// variableTable is a table of variables, a project's or the platform's: each
+// one's name, which links to its page, whose path is path's, its value, and
+// its description.
+templ variableTable(variables []apiVariable, path func(name string) string) {
+	<div class="panel overflow-x-auto">
+		<table class="table">
+			<thead>
+				<tr>
+					<th scope="col" class="min-w-48">Name</th>
+					<th scope="col" class="min-w-48">Value</th>
+					<th scope="col" class="min-w-48">Description</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, x := range variables {
+					<tr>
+						<td class="wrap-anywhere">
+							if x.Scope == scopePlatformPlaybooks {
+								<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+									<a href={ templ.SafeURL(path(x.Name)) } class="link font-mono text-code-02">{ x.Name }</a>
+									<span class="tag">Platform playbooks only</span>
+								</span>
+							} else {
+								<a href={ templ.SafeURL(path(x.Name)) } class="link font-mono text-code-02">{ x.Name }</a>
+							}
+						</td>
+						<td class="max-w-md">
+							@variableValue(x, "line-clamp-3")
+						</td>
+						<td class="max-w-md">
+							<span class="line-clamp-3 whitespace-pre-wrap wrap-anywhere">{ orDash(x.Description) }</span>
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+// variableValue shows a variable's value: the Secret tag for a secret one,
+// Hidden for one that the viewer may not read, Empty for an empty one, and
+// otherwise the value, in code, which class bounds.
+templ variableValue(x apiVariable, class string) {
+	if x.Secret {
+		<span class="tag">Secret</span>
+	} else if x.Value == nil {
+		<span class="text-muted">Hidden</span>
+	} else if *x.Value == "" {
+		<span class="text-muted">Empty</span>
+	} else {
+		<span class={ "font-mono text-code-02 whitespace-pre-wrap wrap-anywhere", class }>{ *x.Value }</span>
+	}
+}
+
+// newVariablePage is the form that creates a variable, with what its post
+// failed with, if it did.
+templ newVariablePage(p page, v newVariableView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create variable</h1>
+			<p class="max-w-2xl text-muted">
+				The project's stacks and playbooks reference a variable by its name. The master keeps its value encrypted, and no page shows a secret one.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			@overrideNotice()
+			if v.form.failed != nil {
+				@alertNotice(*v.form.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+				@variableInputs(v.form)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.project.variablesPath()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Create variable</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// variableInputs are the fields of a variable's form: its name, on Create
+// variable's; its description; and its value, then the box that makes it
+// secret, unless it is. A secret value is never in the form.
+templ variableInputs(f variableForm) {
+	if f.name != nil {
+		@textField(*f.name)
+	}
+	@textArea(f.description)
+	@textArea(f.value)
+	if f.secret != nil {
+		@checkbox(*f.secret) {
+			Secret
+		}
+	}
+	if f.scope != nil {
+		@radioGroup(*f.scope)
+	}
+}
+
+// variablePage is a variable's page: what the variable is, with its value,
+// unless it's secret, for those who may read it; for those who may change
+// it, its form, with what its post failed with, if it did; and for those
+// who may delete it, the link to the form that does.
+templ variablePage(p page, v variableView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.variable.Name }</h1>
+			<p class="max-w-2xl text-muted">{ v.variable.intro() }</p>
+		</div>
+		@variableDetails(v.variable.apiVariable, v.form)
+		@notesBox(v.notes)
+		if v.form != nil {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Edit variable</h2>
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@variableInputs(*v.form)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</section>
+		}
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete variable</h2>
+				<p class="text-muted">{ v.variable.deleteWarning() }</p>
+				<a href={ templ.SafeURL(v.variable.deletePath()) } class="btn btn-danger-ghost">Delete variable</a>
+			</section>
+		}
+	}
+}
+
+// variableDetails is what the variable x, of a project or of the platform,
+// is, on its page, whose form is form, or nil for those who can't change it:
+// its description, without a form, which has it; its value, unless the form
+// has it, with why the page doesn't show it, if it doesn't; its version; and
+// when it was created and last changed.
+templ variableDetails(x apiVariable, form *variableForm) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		if form == nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(x.Description) }</dd>
+			</div>
+		}
+		if form == nil || x.Value == nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Value</dt>
+				<dd class="text-body-compact-01">
+					@variableValue(x, "block max-h-96 overflow-y-auto")
+				</dd>
+				if x.valueHint() != "" {
+					<dd class="helper">{ x.valueHint() }</dd>
+				}
+			</div>
+		}
+		if x.Scope != "" {
+			<div class="sm:col-span-2">
+				<dt class="label">Scope</dt>
+				<dd class="text-body-compact-01">{ variableScopeLabel(x.Scope) }</dd>
+				<dd class="helper">{ variableScopeHint(x.Scope) }</dd>
+			</div>
+		}
+		<div class="sm:col-span-2">
+			<dt class="label">Version</dt>
+			<dd class="font-mono text-code-02">{ strconv.FormatInt(x.Version, 10) }</dd>
+			<dd class="helper">1 at first, and 1 more on each change of the value.</dd>
+		</div>
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(x.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Updated (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(x.UpdatedAt)
+			</dd>
+		</div>
+	</dl>
+}
+
+// deleteVariablePage is the form that deletes a variable, with what its
+// post failed with, if it did.
+templ deleteVariablePage(p page, v deleteVariableView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete variable</h1>
+			<p class="max-w-2xl text-muted">{ v.variable.deleteWarning() }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.variable.deletePath()) } class="panel space-y-8 p-4">
+				@staticField("Variable", v.variable.Name, v.variable.summary())
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.variable.path()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete variable</button>
+				</div>
+			</form>
+		</div>
+	}
+}

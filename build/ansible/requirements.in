@@ -1,0 +1,8 @@
+# The Python packages of the master image's Ansible, which runs the playbooks
+# (DESIGN §6.7). requirements.txt pins them and their dependencies, with the
+# hashes of every file: after changing this file, regenerate it as
+# CONTRIBUTING.md says.
+ansible-core==2.22.1
+# pip, with which "mylab-master ansible python install" installs packages
+# from PyPI (RUN-05). pip-compile pins it only with --allow-unsafe.
+pip==26.3

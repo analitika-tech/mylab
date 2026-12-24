@@ -1,0 +1,163 @@
+package web
+
+// memberListPage is the list of the project's members, in a table, whose
+// names link to their pages for those who may change them.
+templ memberListPage(p page, v memberListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Members</h1>
+				<p class="text-muted">{ v.intro() }</p>
+			</div>
+		</div>
+		if len(v.members) == 0 {
+			<p class="text-muted">No one holds a role in the project.</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col" class="min-w-48">Email</th>
+							<th scope="col">Roles</th>
+							<th scope="col">Status</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, m := range v.members {
+							<tr>
+								<td class="wrap-anywhere">
+									if v.canManage {
+										<a href={ templ.SafeURL(v.project.memberPath(m.UserID)) } class="link">{ m.name() }</a>
+									} else {
+										{ m.name() }
+									}
+									if v.isViewer(m) {
+										<span class="tag tag-sm">You</span>
+									}
+								</td>
+								<td class="wrap-anywhere">{ m.Email }</td>
+								<td>
+									@roleTags(m.Roles)
+								</td>
+								<td class="whitespace-nowrap">
+									@statusLabel(userStatus(m.Status), userStatusLabel(m.Status))
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// roleTags shows roles, such as a member's, or a user's platform roles, as
+// tags. None is "—".
+templ roleTags(roles []memberRole) {
+	if len(roles) == 0 {
+		—
+	} else {
+		<span class="flex flex-wrap gap-1">
+			for _, role := range roles {
+				<span class="tag">{ role.Name }</span>
+			}
+		</span>
+	}
+}
+
+// roleChoicesField is the roles of a form that grants roles: a checkbox
+// for each, labeled with its name, and with its description as its hint,
+// under their hint or their error.
+templ roleChoicesField(c roleChoices) {
+	@rolesFieldset(c.hint, c.err) {
+		<div class="mt-6 space-y-3">
+			for _, choice := range c.choices {
+				@checkbox(choice.field()) {
+					{ choice.Name }
+				}
+			}
+		</div>
+	}
+}
+
+// rolesFieldset is the fieldset of the roles of a form that grants roles,
+// "Roles": its legend, then its error, if err isn't "", or else hint, then
+// the roles' checkboxes, the component's children.
+templ rolesFieldset(hint, err string) {
+	<fieldset class="min-w-0" aria-describedby={ rolesDescribedBy(err) }>
+		<legend class="label mb-0">Roles</legend>
+		if err != "" {
+			<p id={ rolesErrID } class="error flex items-start gap-2">
+				@icon(iconWarningFilled, "size-4 shrink-0")
+				{ err }
+			</p>
+		} else {
+			<p id={ rolesHintID } class="helper">{ hint }</p>
+		}
+		{ children... }
+	</fieldset>
+}
+
+// memberPage is a member's page: the form of their roles, with what its
+// post failed with, if it did, or, for a member who isn't active, why
+// their roles can't change, and what they are; then the link to the form
+// that removes them.
+templ memberPage(p page, v memberView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.member.name() }</h1>
+			if v.member.emailHint() != "" {
+				<p class="max-w-2xl text-muted wrap-anywhere">{ v.member.emailHint() }</p>
+			}
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			if v.roles != nil {
+				<form method="post" action={ templ.SafeURL(v.member.path()) } class="panel space-y-8 p-4">
+					@roleChoicesField(*v.roles)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			} else {
+				@alertNotice(*v.inactive)
+				<div class="panel p-4">
+					@staticField("Roles", v.member.roleList(), "")
+				</div>
+			}
+		</div>
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">{ v.member.removeTitle() }</h2>
+			<p class="text-muted">{ v.member.removeIntro() }</p>
+			<a href={ templ.SafeURL(v.member.removePath()) } class="btn btn-danger-ghost">{ v.member.removeTitle() }</a>
+		</section>
+	}
+}
+
+// removeMemberPage is the form that removes a member from the project, or
+// that the viewer leaves it with, with what its post failed with, if it
+// did.
+templ removeMemberPage(p page, v removeMemberView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">{ v.member.removeTitle() }</h1>
+			<p class="max-w-2xl text-muted">{ v.member.removeIntro() }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.member.removePath()) } class="panel space-y-8 p-4">
+				@staticField("Member", v.member.name(), v.member.emailHint())
+				@staticField("Roles", v.member.roleList(), "")
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.member.path()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">{ v.member.removeTitle() }</button>
+				</div>
+			</form>
+		</div>
+	}
+}

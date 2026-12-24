@@ -1,0 +1,5 @@
+# The smoke test's Caddy: its internal CA's certificate for localhost.
+localhost {
+	tls internal
+	reverse_proxy master:8080
+}

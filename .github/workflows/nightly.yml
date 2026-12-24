@@ -1,0 +1,129 @@
+# The end-to-end suite every night (REL-05), at 04:00 UTC, 05:00 in Sarajevo
+# in winter and 06:00 in summer, on main's head: e2e.yml builds the
+# linux/amd64 images, the platform's and the worker's, into the runner VM's
+# Docker, and runs the suite on them. It publishes nothing and pushes
+# nothing: images are a release's (release.yml). The job's own token reads
+# the release builds' cache. When a job of the suite fails, an issue on the
+# maintainers' Forgejo, where the issues are, says so, labelled bug, area:e2e
+# and type:test, with the run, the commit and the suite's failed areas
+# (.github/scripts/nightly-report.sh); while that issue is open, each night
+# that fails again comments on it instead. It needs the secret FORGEJO_TOKEN,
+# a Forgejo token that can write the repository's issues: without it, the
+# report says so, and opens nothing. The repository variables FORGEJO_URL
+# and FORGEJO_REPOSITORY name another Forgejo and repository than
+# forgejo.internal.analitika.tech's analitika-tech/mylab.
+#
+# Beside it, retention deletes the images that image.yml built by hand
+# (REL-07), dev-* in the candidate repositories, once they're older than 14
+# days, but the newest 5 of each repository
+# (.github/scripts/delete-dev-images.sh), with the job's own token, which
+# deletes the repository's packages.
+#
+# It can be started by hand too (workflow_dispatch: the Actions page, or
+# gh workflow run nightly.yml), on a branch, and with areas to run only some
+# of the suite's. GitHub runs the schedule on the default branch only.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      areas:
+        description: A regexp of the suite's areas to run, E2E_RUN; all of them when empty
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.buildinfo.outputs.VERSION }}
+      commit: ${{ steps.buildinfo.outputs.COMMIT }}
+      built_at: ${{ steps.buildinfo.outputs.BUILT_AT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # build/version.sh computes the version from the history and the
+          # tags, such as 0.8.0-dev.3.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compute the build information
+        id: buildinfo
+        run: make -s require-commit print-buildinfo | tee -a "$GITHUB_OUTPUT"
+
+  # No image: the job builds the images itself, and pushes none. Literal
+  # values: the env context isn't available to a called workflow's inputs.
+  e2e:
+    needs: prepare
+    uses: ./.github/workflows/e2e.yml
+    permissions:
+      contents: read
+      packages: read
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      commit: ${{ needs.prepare.outputs.commit }}
+      built_at: ${{ needs.prepare.outputs.built_at }}
+      cache: ghcr.io/analitika-tech/mylab/platform-cache
+      areas: ${{ inputs.areas }}
+
+  # Not among report's needs: its failure fails the run, and opens no issue
+  # about the suite.
+  retention:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Delete the dev-* images older than 14 days, but the newest 5
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DAYS: "14"
+          KEEP: "5"
+        run: .github/scripts/delete-dev-images.sh ghcr.io/analitika-tech/mylab/platform-candidate ghcr.io/analitika-tech/mylab/worker-candidate
+
+  report:
+    needs: [prepare, e2e]
+    if: failure()
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The suite's recording, when it got that far.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: e2e-logs
+          path: e2e-logs
+      - name: Open an issue on Forgejo, or comment on the open one
+        env:
+          TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+          FORGEJO_URL: ${{ vars.FORGEJO_URL || 'https://forgejo.internal.analitika.tech' }}
+          FORGEJO_REPOSITORY: ${{ vars.FORGEJO_REPOSITORY || 'analitika-tech/mylab' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ needs.prepare.outputs.commit }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          AREAS: ${{ inputs.areas }}
+          RESULTS: "prepare: ${{ needs.prepare.result }}, e2e: ${{ needs.e2e.result }}"
+          LOG: e2e-logs/go-test.log
+        run: .github/scripts/nightly-report.sh

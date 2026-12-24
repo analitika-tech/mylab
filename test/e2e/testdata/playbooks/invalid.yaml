@@ -1,0 +1,5 @@
+- name: Not a playbook
+  hosts: all
+  gather_facts: false
+  tasks:
+    name: a map where a list is wanted

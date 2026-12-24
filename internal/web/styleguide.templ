@@ -1,0 +1,471 @@
+package web
+
+import "time"
+
+// styleguidePage is the styleguide (docs/GUIDE.md): the design system's
+// tokens and components, and the patterns that pages build from them.
+templ styleguidePage(p page, now time.Time) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Styleguide</h1>
+			<p class="max-w-2xl text-muted">
+				The design system's tokens, components and patterns. docs/GUIDE.md describes them, and the theme switch above shows them in both themes. Signed in, this page is in the app's shell, with the side navigation. Only development serves this page.
+			</p>
+		</div>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Colors</h2>
+			<div class="grid grid-cols-5 gap-4 font-mono text-code-01 text-muted">
+				for _, s := range swatches {
+					<div>
+						<div class={ "mb-1 h-10", s.class, templ.KV("border border-line", s.outlined) }></div>
+						{ s.name }
+					</div>
+				}
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Type</h2>
+			<div class="panel divide-y divide-line">
+				for _, t := range typeSamples {
+					<div class="flex items-baseline gap-4 px-4 py-3">
+						<span class="w-48 shrink-0 font-mono text-code-01 text-muted">{ t.class }</span>
+						<span class={ t.class }>{ t.use }</span>
+					</div>
+				}
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Icons</h2>
+			<div class="grid grid-cols-2 gap-4 font-mono text-code-01 text-muted lg:grid-cols-4">
+				for _, name := range iconNames {
+					<div class="flex items-center gap-2">
+						@icon(name, "size-5 shrink-0 text-fg")
+						{ string(name) }
+					</div>
+				}
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Buttons</h2>
+			<div class="flex flex-wrap items-center gap-4">
+				<button type="button" class="btn btn-primary">Primary</button>
+				<button type="button" class="btn btn-secondary">Secondary</button>
+				<button type="button" class="btn btn-ghost">Ghost</button>
+				<button type="button" class="btn btn-danger-ghost">Danger ghost</button>
+			</div>
+			<div class="flex flex-wrap items-center gap-4">
+				<button type="button" class="btn btn-sm btn-primary">Small primary</button>
+				<button type="button" class="btn btn-sm btn-secondary">Small secondary</button>
+				<button type="button" class="btn btn-sm btn-ghost">Small ghost</button>
+				<button type="button" class="btn btn-sm btn-danger-ghost">Small danger ghost</button>
+			</div>
+			<div class="flex flex-wrap items-center gap-4">
+				<button type="button" class="btn btn-primary" disabled>Disabled</button>
+				<p class="text-body-compact-01 text-muted">A button that can't be used now, such as Run where a project's settings refuse commands.</p>
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Links and the project switcher</h2>
+			<p class="max-w-2xl">
+				A list of projects links each name to its project: <a href="/styleguide" class="link">genomics</a>. The switcher heads the side navigation of a project's pages, and opens on the other projects.
+			</p>
+			<div class="panel w-64 max-w-full py-4">
+				@projectSwitcher(sampleSwitcher)
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Tags and statuses</h2>
+			<div class="flex flex-wrap items-center gap-2">
+				<span class="tag">admin</span>
+				<span class="tag">genomics / maintainer</span>
+				<span class="tag">project-creator</span>
+				<span class="tag tag-sm">Sensitive</span>
+			</div>
+			<div class="flex flex-wrap gap-8 text-body-compact-01">
+				@statusLabel(statusPending, "Pending")
+				@statusLabel(statusSuccess, "Accepted")
+				@statusLabel(statusWarning, "Expired")
+				@statusLabel(statusFailed, "Failed")
+				@statusLabel(statusInactive, "Revoked")
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Notifications</h2>
+			@notice(noticeSuccess, "Invite sent.") {
+				We emailed an invite link to ada@example.com.
+			}
+			@notice(noticeInfo, "") {
+				Invite links are valid for 7 days. You can resend an expired invite.
+			}
+			@notice(noticeWarning, "Too many attempts.") {
+				Try again in 60 seconds.
+			}
+			@alertNotice(sampleFailure)
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Dialogs</h2>
+			<p class="max-w-2xl text-muted">
+				A dialog asks before something that's hard to undo, such as a command as root on several servers. Its page opens it as a modal, over the page, dimmed behind it, and Escape or Cancel closes it. Here it's shown in place.
+			</p>
+			<div class="dialog ml-0" role="group" aria-labelledby="sample-dialog-title">
+				<div class="space-y-6 p-4">
+					<h3 id="sample-dialog-title" class="text-heading-03">Run as root on these servers?</h3>
+					<ul class="space-y-1 font-mono text-code-02">
+						<li>vm-1</li>
+						<li>vm-2</li>
+					</ul>
+					<pre class="border border-line bg-field p-2 font-mono text-code-02 whitespace-pre-wrap">df -h /</pre>
+					<div class="flex gap-px">
+						<button type="button" class="btn btn-secondary">Cancel</button>
+						<button type="button" class="btn btn-primary">Run as root</button>
+					</div>
+				</div>
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Forms</h2>
+			@notice(noticeError, "Invite not sent.") {
+				Fix the error below and try again.
+			}
+			<form class="panel max-w-md space-y-8 p-4">
+				@textField(sampleEmail)
+				<div>
+					<label for="role" class="label">Role</label>
+					<div class="relative">
+						<select id="role" name="role" class="field" aria-describedby="role-help">
+							<optgroup label="Platform">
+								<option value="admin">admin</option>
+								<option value="project-creator">project-creator</option>
+							</optgroup>
+							<optgroup label="genomics">
+								<option value="genomics/owner">owner</option>
+								<option value="genomics/maintainer" selected>maintainer</option>
+								<option value="genomics/operator">operator</option>
+								<option value="genomics/viewer">viewer</option>
+							</optgroup>
+						</select>
+						@icon(iconChevronDown, "pointer-events-none absolute top-3 right-4 size-4")
+					</div>
+					<p id="role-help" class="helper">A project role applies only in its project.</p>
+				</div>
+				<div class="flex gap-px">
+					<button type="button" class="btn btn-secondary">Cancel</button>
+					<button type="submit" class="btn btn-primary">Send invite</button>
+				</div>
+			</form>
+			<form class="panel max-w-md space-y-8 p-4">
+				@textField(sampleName)
+				@textArea(sampleDescription)
+				@radioGroup(sampleCluster)
+				<div class="flex gap-px">
+					<button type="button" class="btn btn-secondary">Cancel</button>
+					<button type="submit" class="btn btn-primary">Create project</button>
+				</div>
+			</form>
+			<form class="panel max-w-md space-y-8 p-4">
+				@scopeSwitch(sampleRoleForm)
+				@permissionsField(sampleRoleForm)
+				<div class="flex gap-px">
+					<button type="button" class="btn btn-secondary">Cancel</button>
+					<button type="submit" class="btn btn-primary">Create role</button>
+				</div>
+			</form>
+			<form class="panel max-w-md space-y-8 p-4">
+				@radioGroup(sampleClusterError)
+			</form>
+			<form class="panel max-w-md space-y-8 p-4">
+				@checkbox(sampleRoot) {
+					Run as root
+				}
+				@checkbox(sampleRootDisabled) {
+					Run as root
+				}
+			</form>
+			<form class="panel max-w-md space-y-8 p-4">
+				@formSwitch("sample-source", "Key", sourceHint, sampleSourceLinks)
+				@textArea(samplePrivateKey)
+				<div class="flex gap-px">
+					<button type="button" class="btn btn-secondary">Cancel</button>
+					<button type="submit" class="btn btn-primary">Add SSH key</button>
+				</div>
+			</form>
+			<p class="max-w-2xl text-muted">
+				A built-in's typed parameters: a list's rows, which Add and Remove change by posting the form; an object's fields; a secret, chosen from the secret variables by name; and a field that shows only for some of an enum's values, with CSS alone.
+			</p>
+			<form class="panel max-w-md space-y-8 p-4">
+				<fieldset class="group space-y-6">
+					<legend class="label">Parameters</legend>
+					@paramInputs(sampleParams)
+				</fieldset>
+			</form>
+			<p class="max-w-2xl text-muted">
+				A form whose post takes a while, such as one that probes a server, is in a busy form: it posts once, however often it's submitted, and the button that posted it says what's under way until the next page loads.
+			</p>
+			@busyForm() {
+				<form class="panel max-w-md space-y-8 p-4">
+					@textField(sampleAddress)
+					@textField(samplePort)
+					@selectBox(sampleKeyChoice)
+					<div class="flex gap-px">
+						<button type="button" class="btn btn-secondary">Cancel</button>
+						<button type="submit" class="btn btn-primary" data-busy="Probing…">Probe server</button>
+					</div>
+				</form>
+			}
+			<div class="flex flex-wrap items-center gap-4">
+				<button type="button" class="btn btn-primary" aria-disabled="true">Probing…</button>
+				<p class="text-body-compact-01 text-muted">The button that posted a busy form, until the next page loads.</p>
+			</div>
+			<p class="max-w-2xl text-muted">
+				A copy button copies a value that's long to select, such as a public key. It shows only where the browser lets the page write to the clipboard: over HTTPS, or from localhost.
+			</p>
+			<dl class="panel max-w-2xl p-4">
+				<dt class="label">Public key</dt>
+				<dd id="sample-public-key" class="font-mono text-code-02 break-all">{ samplePublicKey }</dd>
+				<dd class="mt-2">
+					@copyButton("sample-public-key", "public key")
+				</dd>
+			</dl>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Documents</h2>
+			<p class="max-w-2xl text-muted">
+				A Markdown document that the API makes, such as a project's inventory, rendered on the server. Raw HTML and images stay out, and links go only to http, https, or the page's own.
+			</p>
+			@document("Sample document", sampleDocument())
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Docs pages</h2>
+			<p class="max-w-2xl text-muted">
+				A page of the served docs, <a href={ templ.SafeURL(docsPath) } class="link">/docs</a>, in their own layout, as the API renders it: each heading with a link to itself, on hover and on focus, code highlighted in the design system's colors, with its copy button, GitHub's alerts as notices, and tabs, such as the web UI's and labctl's ways to do a task. <span class="font-mono">MYLAB_DOCS_FIXTURES=1</span> serves the fixtures, which show every feature.
+			</p>
+			<script type="module" src={ staticPath("copy-button.js") }></script>
+			<script type="module" src={ staticPath("doc-tabs.js") }></script>
+			<article aria-label="Sample page of the docs" class="doc max-w-3xl">
+				@sampleDocs()
+			</article>
+			<p class="max-w-2xl text-muted">
+				The company docs' left column (UI-42): the switch between myLab's docs and the company's, for a signed-in user; the docs' title, folder and commit; and their folders, each with a page a link, and each without one, such as site, a disclosure that only expands.
+			</p>
+			<div class="panel max-w-72">
+				@companyDocsSidebar(sampleCompanyDocs(), "styleguide")
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Tables</h2>
+			@linkSwitch("Status", sampleStatusLinks)
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col">Email</th>
+							<th scope="col">Roles</th>
+							<th scope="col">Status</th>
+							<th scope="col">Expires (UTC)</th>
+							<th scope="col"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, inv := range sampleInvites {
+							<tr>
+								<td>{ inv.email }</td>
+								<td>
+									switch len(inv.roles) {
+										case 0:
+											—
+										case 1:
+											<span class="tag">{ inv.roles[0] }</span>
+										default:
+											<span class="flex flex-wrap gap-1">
+												for _, role := range inv.roles {
+													<span class="tag">{ role }</span>
+												}
+											</span>
+									}
+								</td>
+								<td>
+									@statusLabel(inv.status, inv.label)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(inv.expires)
+								</td>
+								<td class="py-0 text-right whitespace-nowrap">
+									if inv.resend {
+										<button type="button" class="btn btn-sm btn-ghost">
+											Resend<span class="sr-only">{ inv.rowName() }</span>
+										</button>
+									}
+									if inv.revoke {
+										<button type="button" class="btn btn-sm btn-danger-ghost">
+											Revoke<span class="sr-only">{ inv.rowName() }</span>
+										</button>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Stacked rows</h2>
+			<p class="max-w-2xl text-muted">
+				A list whose rows are a table's columns from lg up, and stack their cells on a narrower screen, each under its label, as a project's bindings of a repository (UI-42). Make the window narrower to see it.
+			</p>
+			<div class="panel">
+				<div class="git-binding-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid" aria-hidden="true">
+					<span>Project</span>
+					<span>Folder</span>
+					<span>Status</span>
+					<span>Last commit</span>
+				</div>
+				<ul aria-label="Sample bindings">
+					for _, row := range sampleBindingRows {
+						<li class="git-binding-cols grid border-t border-line py-3 text-muted first:border-t-0 lg:items-center lg:py-2">
+							<span class="min-w-0">
+								<span class="block text-label-01 lg:sr-only">Project</span>
+								<a href="#" class="link wrap-anywhere">{ row.projectRef }</a>
+							</span>
+							<span class="min-w-0 font-mono text-code-02 wrap-anywhere">
+								<span class="block font-sans text-label-01 lg:sr-only">Folder</span>
+								{ row.binding.Path }
+							</span>
+							<span>
+								<span class="block text-label-01 lg:sr-only">Status</span>
+								@bindingStatusLabel(row.binding)
+							</span>
+							<span class="font-mono text-code-02">
+								<span class="block font-sans text-label-01 lg:sr-only">Last commit</span>
+								{ orDash(shortCommit(str(row.binding.LastCommit))) }
+							</span>
+						</li>
+					}
+				</ul>
+			</div>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Trees</h2>
+			<p class="max-w-2xl text-muted">
+				A namespace of a Kubernetes project's Cluster page, as a stack of a Swarm project's: a disclosure with one status, a line of facts, and a table for each level, whose items' children are in their drawers.
+			</p>
+			<details class="filters panel group" open>
+				<summary class="h-auto min-h-12 flex-wrap gap-y-1 py-2">
+					@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
+					<span class="font-mono wrap-anywhere">shop</span>
+					<span class="tag">Managed by myLab</span>
+					@healthLabel("degraded")
+				</summary>
+				<div class="space-y-4 border-t border-line p-4">
+					<dl class="flex flex-wrap gap-x-8 gap-y-2 text-body-compact-01">
+						<div class="flex gap-x-2">
+							<dt class="text-muted">Workloads</dt>
+							<dd>2</dd>
+						</div>
+						<div class="flex flex-wrap items-center gap-x-2">
+							<dt class="text-muted">Pods</dt>
+							<dd>3</dd>
+							<dd>
+								@statusLabel(statusWarning, "1 not ready")
+							</dd>
+						</div>
+						<div class="flex gap-x-2">
+							<dt class="text-muted">Resources</dt>
+							<dd class="font-mono"><a href="#" class="link">shop-app</a></dd>
+						</div>
+					</dl>
+					<div class="overflow-x-auto">
+						<table class="table">
+							<thead>
+								<tr>
+									<th scope="col" class="min-w-40">Workload</th>
+									<th scope="col">Kind</th>
+									<th scope="col" class="min-w-48">Image</th>
+									<th scope="col">Pods</th>
+									<th scope="col" class="min-w-40">Status</th>
+									<th scope="col"><span class="sr-only">Actions</span></th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td class="font-mono wrap-anywhere"><a href="#" class="link">web</a></td>
+									<td class="whitespace-nowrap">Deployment</td>
+									<td class="font-mono text-code-02 wrap-anywhere">registry.example.com/web:1.27</td>
+									<td class="whitespace-nowrap">2 of 2</td>
+									<td>
+										@healthLabel("ok")
+									</td>
+									<td class="py-0 text-right whitespace-nowrap">
+										<a href="#" class="btn btn-sm btn-ghost">Logs<span class="sr-only">of web</span></a>
+									</td>
+								</tr>
+								<tr>
+									<td class="font-mono wrap-anywhere"><a href="#" class="link">db</a></td>
+									<td class="whitespace-nowrap">StatefulSet</td>
+									<td class="font-mono text-code-02 wrap-anywhere">registry.example.com/postgres:17</td>
+									<td class="whitespace-nowrap">0 of 1</td>
+									<td>
+										<span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+											@healthLabel("down")
+											<span class="whitespace-nowrap text-muted">CrashLoopBackOff</span>
+										</span>
+									</td>
+									<td class="py-0 text-right whitespace-nowrap">
+										<a href="#" class="btn btn-sm btn-ghost">Logs<span class="sr-only">of db</span></a>
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</details>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Relative times and live regions</h2>
+			<p class="max-w-2xl text-muted">
+				A relative time keeps up to date by itself, and shows the full time, in UTC, on hover. Without JavaScript, it's the time in UTC, to the minute.
+			</p>
+			<dl class="panel grid max-w-2xl gap-4 p-4 sm:grid-cols-2">
+				for _, rt := range sampleRelativeTimes(now) {
+					<div>
+						<dt class="label">{ rt.label }</dt>
+						<dd class="text-body-compact-01">
+							@relativeTime(rt.at)
+						</dd>
+					</div>
+				}
+			</dl>
+			<p class="max-w-2xl text-muted">
+				A schedule's times, as a job's form and page show them: each in the job's time zone, with its weekday and the zone's abbreviation, which shows a change of the clocks, then in UTC, and in your own time zone, which the local-time script adds where it shows other times. Here, 02:30 every day, around the night when the clocks go forward: its 02:30 comes once, at 03:00.
+			</p>
+			<div class="panel max-w-2xl p-4">
+				@scheduleTimes(sampleSchedule())
+			</div>
+			<script type="module" src={ staticPath("local-time.js") }></script>
+			<div class="panel max-w-md p-4">
+				@textField(sampleTimeZoneField())
+				<datalist id="sample-time-zones">
+					<option value="UTC"></option>
+					<option value="Europe/Berlin"></option>
+					<option value="Europe/Sarajevo"></option>
+					<option value="America/New_York"></option>
+				</datalist>
+			</div>
+			<p class="max-w-2xl text-muted">
+				A live region updates from one of the API's streams, which the UI proxies.
+				<a href={ templ.SafeURL(liveDemoPath) } class="link">Open the live region</a>, signed in, to see your projects' events as they come.
+			</p>
+		</section>
+		<section class="space-y-4">
+			<h2 class="text-heading-03">Host vitals</h2>
+			<p class="max-w-2xl text-muted">
+				A worker's vitals, as its page polls for them at the interval of its reports. The CPU chart draws the last five minutes, which a page's chart, in the browser only, starts without; a gap breaks its line. A bar turns to the warning color from 80 % and the danger color from 90 %, which its status says too. A field whose collector failed is unavailable, with why, and a report older than two intervals is stale.
+			</p>
+			for _, s := range sampleVitals(now) {
+				<div class="space-y-2">
+					<h3 class="text-heading-compact-01">{ s.label }</h3>
+					@vitalsPanel(s.vitals)
+				</div>
+			}
+		</section>
+	}
+}

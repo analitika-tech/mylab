@@ -1,0 +1,1 @@
+{"hostname":"vm-1","os":"linux","arch":"amd64","engine_id":"8f6c1f0e-2b1d-4c2a-9e3f-6a5b4c3d2e1f","engine_version":"29.1.0","docker_cli_version":"29.1.0","swarm":{"state":"active","node_id":"uunprmqb9l06eipl0fwtdbpkh","cluster_id":"w1bn3dq1q2xq8f1t1l5x0z9yc","is_manager":true,"control_available":true}}

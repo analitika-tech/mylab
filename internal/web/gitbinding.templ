@@ -1,0 +1,260 @@
+package web
+
+import "strconv"
+
+// projectGitPage is a project's Settings → Git (UI-42): the switch of the
+// settings' tabs, for a viewer who may open both; then the project's
+// binding, with its repository, what it reads and how it went, and Sync
+// now, Pause or Resume, and Delete binding; or, without one, the form that
+// binds a repository's folder.
+templ projectGitPage(p page, v projectGitView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Settings</h1>
+			if v.general {
+				@linkSwitch("Settings", settingsTabs(v.project, true))
+			}
+			<p class="max-w-2xl text-muted">
+				The project's folder of a git repository, which every push, or poll, syncs: its docs/ are the project's
+				<a href={ templ.SafeURL(projectDocsPath(v.project.ID, "")) } class="link">docs</a>.{ " " }
+				@docsLink("guides/gitops#bind-folders", "Binding folders")
+			</p>
+		</div>
+		if v.binding != nil {
+			@projectBinding(v)
+		} else {
+			@projectBindingFormSection(v)
+		}
+	}
+}
+
+// projectBinding is the project's binding: a notice of why it's paused, if
+// its user lost a permission; its repository; its facts; and its actions.
+templ projectBinding(v projectGitView) {
+	<section class="max-w-2xl space-y-4">
+		<h2 class="text-heading-03">Binding</h2>
+		if v.failed != nil {
+			@alertNotice(*v.failed)
+		}
+		if v.binding.Status == "paused" && v.binding.Reason != nil {
+			@notice(noticeWarning, "The binding is paused.") {
+				{ sentence(*v.binding.Reason) } Resume binds it on your behalf, if you may.
+			}
+		}
+		<div class="panel space-y-6 p-4">
+			<dl>
+				<dt class="label">Repository</dt>
+				if v.repo != nil {
+					<dd class="text-body-compact-01 wrap-anywhere">
+						if v.managesRepos {
+							<a href={ templ.SafeURL(gitRepoPath(v.repo.ID)) } class="link">{ v.repo.Name }</a>
+						} else {
+							{ v.repo.Name }
+						}
+					</dd>
+					<dd class="font-mono text-code-02 wrap-anywhere">{ v.repo.URL }</dd>
+					<dd class="helper">Branch { v.repo.Branch }</dd>
+				} else {
+					<dd class="font-mono text-code-02 wrap-anywhere">{ v.binding.RepositoryID }</dd>
+				}
+			</dl>
+			@gitBindingFacts(*v.binding)
+		</div>
+		if v.binding.AutoDeploy || v.canDeploy {
+			<form method="post" action={ templ.SafeURL(projectSettingsGitPath(v.project.ID) + "/auto-deploy") } class="panel space-y-4 p-4">
+				if v.binding.AutoDeploy {
+					<input type="hidden" name="auto_deploy" value="false"/>
+					<p class="text-body-01">Auto-deploy is on: each revision of a stack or a resource that the binding's syncs write is deployed, with the trigger GitOps, on behalf of its user.</p>
+					<button type="submit" class="btn btn-secondary btn-sm">Turn auto-deploy off</button>
+				} else {
+					<input type="hidden" name="auto_deploy" value="true"/>
+					<p class="text-body-01">{ autoDeployHint }</p>
+					<button type="submit" class="btn btn-secondary btn-sm">Turn auto-deploy on</button>
+				}
+			</form>
+		} else {
+			<p class="helper">{ autoDeployNotAllowed }</p>
+		}
+		<div class="flex flex-wrap gap-px">
+			if v.binding.Status == "paused" {
+				<form method="post" action={ templ.SafeURL(projectSettingsGitPath(v.project.ID) + "/resume") }>
+					<button type="submit" class="btn btn-secondary">Resume</button>
+				</form>
+			} else {
+				<form method="post" action={ templ.SafeURL(projectSettingsGitPath(v.project.ID) + "/pause") }>
+					<button type="submit" class="btn btn-secondary">Pause</button>
+				</form>
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(projectSettingsGitPath(v.project.ID) + "/sync") }>
+					<button type="submit" class="btn btn-primary" data-busy="Syncing…">Sync now</button>
+				</form>
+			}
+		</div>
+	</section>
+	<section class="max-w-md space-y-4">
+		<h2 class="text-heading-03">Delete binding</h2>
+		<p class="text-muted">
+			Deletes the binding, with the files that it recorded, and the project's docs. What else its syncs brought into the project stays.
+		</p>
+		<a href={ templ.SafeURL(projectSettingsGitPath(v.project.ID) + "/delete") } class="btn btn-danger-ghost">Delete binding</a>
+	</section>
+}
+
+// projectBindingFormSection is the form that binds a repository's folder
+// to the project, or, without repositories, what to ask for.
+templ projectBindingFormSection(v projectGitView) {
+	<section class="max-w-md space-y-4">
+		<h2 class="text-heading-03">Bind a folder</h2>
+		if len(v.repos) == 0 {
+			<p class="text-muted">
+				No git repository is connected yet.
+				if v.managesRepos {
+					<a href={ templ.SafeURL(adminGitPath + "/new") } class="link">Connect one</a>, then bind its folder here.
+				} else {
+					Ask an admin to connect one, under Administration → Git.
+				}
+			</p>
+		} else {
+			if v.form.failed != nil {
+				@alertNotice(*v.form.failed)
+			}
+			<form method="post" action={ templ.SafeURL(projectSettingsGitPath(v.project.ID)) } class="panel space-y-8 p-4">
+				@selectBox(v.form.repo)
+				@textField(v.form.path)
+				if v.form.autoDeploy != nil {
+					@checkbox(*v.form.autoDeploy) {
+						Auto-deploy
+					}
+				}
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Bind folder</button>
+				</div>
+			</form>
+		}
+	</section>
+}
+
+// gitBindingFacts is what a binding reads and how it went: its folder, its
+// status, with why it's paused, its last commit and sync, its files, why
+// its last sync failed, and the files that it didn't take, with why.
+templ gitBindingFacts(b apiGitBinding) {
+	<dl class="grid gap-6 sm:grid-cols-2">
+		<div>
+			<dt class="label">Folder</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ bindingFolder(b.Path) }</dd>
+		</div>
+		<div>
+			<dt class="label">Status</dt>
+			<dd class="text-body-compact-01">
+				@bindingStatusLabel(b)
+			</dd>
+			if b.Reason != nil {
+				<dd class="helper">{ sentence(*b.Reason) }</dd>
+			}
+		</div>
+		<div>
+			<dt class="label">Last commit</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(str(b.LastCommit)) }</dd>
+		</div>
+		<div>
+			<dt class="label">Last synced</dt>
+			<dd class="text-body-compact-01">
+				if b.LastSyncedAt != nil {
+					@relativeTime(*b.LastSyncedAt)
+				} else {
+					—
+				}
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Files</dt>
+			<dd class="text-body-compact-01">{ strconv.Itoa(b.FileCount) }</dd>
+		</div>
+		if b.Kind == bindingProject {
+			<div>
+				<dt class="label">Auto-deploy</dt>
+				<dd class="text-body-compact-01">
+					if b.AutoDeploy {
+						@statusLabel(statusSuccess, "On")
+					} else {
+						@statusLabel(statusInactive, "Off")
+					}
+				</dd>
+				if b.AutoDeploy {
+					<dd class="helper">Each revision of a stack or a resource that a sync writes is deployed.</dd>
+				} else {
+					<dd class="helper">The syncs save the revisions, and deploy none.</dd>
+				}
+			</div>
+		}
+		if len(b.AutoDeployPaused) > 0 && b.ProjectID != nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Auto-deploy paused by a restore</dt>
+				<dd>
+					<ul class="space-y-2">
+						for _, o := range b.AutoDeployPaused {
+							<li class="text-body-compact-01">
+								<a href={ templ.SafeURL(o.path(*b.ProjectID)) } class="link font-mono wrap-anywhere">{ o.Name }</a>
+								<span class="block text-muted wrap-anywhere">{ pausedText(o.Reason) }</span>
+							</li>
+						}
+					</ul>
+				</dd>
+			</div>
+		}
+		if b.LastError != nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Last error</dt>
+				<dd class="text-body-compact-01 text-danger wrap-anywhere">{ sentence(*b.LastError) }</dd>
+			</div>
+		}
+		if len(b.Errors) > 0 {
+			<div class="sm:col-span-2">
+				<dt class="label">Errors</dt>
+				<dd class="helper">The files that the binding didn't take, or whose revision it didn't deploy, with why.</dd>
+				<dd>
+					<ul class="space-y-2">
+						for _, e := range b.Errors {
+							<li class="text-body-compact-01">
+								<span class="block font-mono text-code-02 wrap-anywhere">{ e.Path }</span>
+								<span class="block text-muted wrap-anywhere">{ sentence(e.Message) }</span>
+							</li>
+						}
+					</ul>
+				</dd>
+			</div>
+		}
+	</dl>
+}
+
+// bindingStatusLabel shows a binding's status.
+templ bindingStatusLabel(b apiGitBinding) {
+	{{ s, label := bindingStatus(b) }}
+	@statusLabel(s, label)
+}
+
+// deleteProjectBindingPage is the page that deletes a project's binding.
+templ deleteProjectBindingPage(p page, proj apiProject, b apiGitBinding, repo string, failed *alert) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete binding</h1>
+			<p class="max-w-2xl text-muted">
+				Deletes the project's binding, with the files that it recorded, and the project's docs. What else its syncs brought into the project stays. The repository stays.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if failed != nil {
+				@alertNotice(*failed)
+			}
+			<form method="post" action={ templ.SafeURL(projectSettingsGitPath(proj.ID) + "/delete") } class="panel space-y-8 p-4">
+				@staticField("Repository", repo, "")
+				@staticField("Folder", bindingFolder(b.Path), "")
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(projectSettingsGitPath(proj.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete binding</button>
+				</div>
+			</form>
+		</div>
+	}
+}

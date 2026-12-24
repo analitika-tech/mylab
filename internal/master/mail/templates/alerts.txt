@@ -1,0 +1,9 @@
+Subject: [myLab] {{.Count}} alerts changed: {{.Counts}}
+
+{{.Count}} alerts changed within {{.Window}}, so they come in one email:
+
+{{range .Lines}}{{.}}
+{{end}}
+The alerts: {{.FrontendURL}}/
+
+You get this email because of your alert notification rules. labctl alert notify list shows them, and labctl alert notify delete deletes one.

@@ -1,0 +1,245 @@
+package web
+
+import (
+	"net/url"
+	"strconv"
+)
+
+// layout is the frame of every page but the docs' (docs/GUIDE.md): the head,
+// which loads the fonts and the design system, and htmx on a live page, and
+// the app's shell. The design system's style comes before the Tailwind
+// browser build, which must find it whole (tailwindStyle). The header is
+// appHeader. The side navigation is beside the content, and stacks above it
+// on narrow screens. A browser that isn't signed in gets no side
+// navigation. The flash, if there's one, goes above the page's content.
+templ layout(p page) {
+	@layoutWith(p, nil) {
+		{ children... }
+	}
+}
+
+// layoutWith is layout, with aside, unless it's nil, at the right of the
+// content, such as a project's docs' "On this page" (UI-45): main keeps its
+// width, and aside takes what's left of the window's. main is 896px at
+// most, but a wide page's, and makes room for an open drawer (mainClass).
+templ layoutWith(p page, aside templ.Component) {
+	@frame(p) {
+		<div class="flex flex-1 flex-col md:flex-row">
+			if len(p.nav) > 0 {
+				@sideNav(p)
+			}
+			<main class={ p.mainClass() }>
+				if p.flash != nil {
+					<div class="mb-8">
+						@alertNotice(*p.flash)
+					</div>
+				}
+				<div class="space-y-12">
+					{ children... }
+				</div>
+			</main>
+			if aside != nil {
+				@aside
+			}
+		</div>
+	}
+}
+
+// frame is the document of every page: the head, and the body with the
+// header, above the component's children, which lay out the rest: layout's
+// side navigation and content, or the docs' columns (docsLayout).
+templ frame(p page) {
+	<!DOCTYPE html>
+	<html lang="en" data-theme={ string(p.theme) }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="color-scheme" content={ p.theme.colorScheme() }/>
+			<title>{ p.tabTitle() }</title>
+			<link rel="preload" href={ staticPath("fonts/IBMPlexSans-Regular-Latin1.woff2") } as="font" type="font/woff2" crossorigin="anonymous"/>
+			<link rel="preload" href={ staticPath("fonts/IBMPlexSans-SemiBold-Latin1.woff2") } as="font" type="font/woff2" crossorigin="anonymous"/>
+			<link rel="stylesheet" href={ staticPath("fonts.css") }/>
+			@templ.Raw(tailwindStyle)
+			<script src={ staticPath("vendor/tailwindcss-browser.js") }></script>
+			if p.live {
+				<meta name="htmx-config" content={ htmxConfig }/>
+				<script src={ staticPath("vendor/htmx.min.js") } defer></script>
+				<script src={ staticPath("vendor/htmx-ext-sse.min.js") } defer></script>
+				<script type="module" src={ staticPath("relative-time.js") }></script>
+			}
+		</head>
+		<body class="flex min-h-screen flex-col bg-page font-sans text-body-01 text-fg">
+			@appHeader(p)
+			{ children... }
+			if !p.docs {
+				@sourceFooter(p.source)
+			}
+		</body>
+	</html>
+}
+
+// sourceFooter is the line at the bottom of every page but the docs',
+// whose own footer has it: the licence, which links its page in the docs,
+// and the source of the master, which AGPL-3.0 asks it to offer its users
+// (REL-09). Nothing when source is "".
+templ sourceFooter(source string) {
+	if source != "" {
+		<footer class="px-8 py-4 text-label-01 text-muted">
+			@sourceLinks(source)
+		</footer>
+	}
+}
+
+// sourceLinks are the licence and the source code's link, for the footers.
+templ sourceLinks(source string) {
+	<a href="/docs/current/reference/licences" class="link">AGPL-3.0</a> · <a href={ templ.URL(source) } class="link">Source code</a>
+}
+
+// appHeader is the app's header, which stays at the top of the window
+// (UI-45): the product's name, which goes home, and the theme switch,
+// then, for a signed-in user, the user, who links to their account, and
+// Sign out. Below sm, they're the header's second row, and only screen
+// readers read the user's name; from sm up, the header is one row, 48px,
+// whose name is at most 128px wide below md. A browser that isn't signed
+// in gets Sign in on the docs' pages, and Docs on the others, such as the
+// sign-in page, whose name isn't a link: home is the sign-in page.
+templ appHeader(p page) {
+	<header class="shell-header">
+		if p.user != nil || p.docs {
+			<a href="/" class="shell-name">myLab</a>
+		} else {
+			<span class="shell-name">myLab</span>
+		}
+		<div class="ml-auto flex min-w-0 items-center justify-end max-sm:contents">
+			@themeSwitch(p)
+			<div class="flex min-w-0 items-center justify-end max-sm:basis-full">
+				if p.user != nil {
+					<a href="/account" class="shell-action min-w-0 gap-2">
+						@icon(iconUserAvatar, "size-4 shrink-0")
+						<span class="max-w-32 truncate max-sm:sr-only md:max-w-64">{ p.user.DisplayName }</span>
+					</a>
+					<form method="post" action="/sign-out">
+						<button type="submit" class="shell-action">Sign out</button>
+					</form>
+				} else if p.docs {
+					<a href={ templ.SafeURL("/sign-in?next=" + url.QueryEscape(p.path)) } class="shell-action">Sign in</a>
+				} else {
+					<a href={ templ.SafeURL(docsPath) } class="shell-action">Docs</a>
+				}
+			</div>
+		</div>
+	</header>
+}
+
+// sideNav is the side navigation: on a project's page, the project
+// switcher, then the sections, divided by a line, each with its links under
+// its title, if it has one. The current page's link is marked with
+// aria-current.
+templ sideNav(p page) {
+	<nav aria-label="Main" class="sidenav">
+		<div class="sidenav-items">
+			if p.switcher != nil {
+				@projectSwitcher(*p.switcher)
+				<hr class="sidenav-divider"/>
+			}
+			for i, sec := range p.nav {
+				if i > 0 {
+					<hr class="sidenav-divider"/>
+				}
+				if sec.title != "" {
+					<p id={ sec.id() } class="sidenav-title">{ sec.title }</p>
+				}
+				<ul
+					if sec.title != "" {
+						aria-labelledby={ sec.id() }
+					}
+				>
+					for _, item := range sec.items {
+						<li>
+							<a
+								href={ templ.SafeURL(item.href) }
+								class="sidenav-link"
+								if item.current {
+									aria-current="page"
+								}
+							>
+								@icon(item.icon, "size-4 shrink-0")
+								{ item.label }@navItemCount(item)
+							</a>
+						</li>
+					}
+				</ul>
+			}
+		</div>
+	</nav>
+}
+
+// projectSwitcher is the project switcher (docs/GUIDE.md): a disclosure,
+// whose summary shows the project that the page is in, and whose list
+// links to the viewer's other projects, then to all of them.
+templ projectSwitcher(sw switcher) {
+	<details class="sidenav-switcher">
+		<summary>
+			<span class="min-w-0 flex-1">
+				<span class="block text-label-01 text-muted">Project</span>
+				<span class="block truncate text-heading-compact-01 text-fg">{ sw.current.Name }</span>
+			</span>
+			@icon(iconChevronSort, "size-4 shrink-0 text-muted")
+		</summary>
+		if len(sw.others) > 0 {
+			<ul>
+				for _, other := range sw.others {
+					<li>
+						<a href={ templ.SafeURL(projectPath(other.ID)) } class="sidenav-link pl-8">
+							<span class="min-w-0 wrap-anywhere">{ other.Name }</span>
+						</a>
+					</li>
+				}
+			</ul>
+			<hr class="sidenav-divider"/>
+		}
+		<a href={ templ.SafeURL(projectsPath) } class="sidenav-link pl-8">All projects</a>
+	</details>
+}
+
+// themeSwitch is the header's theme switch: a form that posts the chosen
+// theme to /theme, which sends the browser back to this page. The button of
+// the current theme is pressed.
+templ themeSwitch(p page) {
+	<form method="post" action="/theme" class="px-4 max-sm:ml-auto">
+		<input type="hidden" name="next" value={ p.path }/>
+		<div class="switch" role="group" aria-label="Theme">
+			for _, t := range themes {
+				<button type="submit" name="theme" value={ string(t.value) } aria-pressed={ strconv.FormatBool(t.value == p.theme) }>{ t.label }</button>
+			}
+		</div>
+	</form>
+}
+
+// notFoundPage is the page of the paths that no page has.
+templ notFoundPage(p page) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Page not found</h1>
+			<p class="text-muted">There's no page at this address.</p>
+		</div>
+	}
+}
+
+// errorPage is the page whose call to the API failed: its title, which
+// says how, and the notice that says what to do.
+templ errorPage(p page, a alert) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">{ p.title }</h1>
+			@alertNotice(a)
+		</div>
+	}
+}
+
+// navItemCount is a link's count, if it has one: the Alerts link's.
+templ navItemCount(item navItem) {
+	if item.count != nil {
+		@navCountBadge(*item.count)
+	}
+}

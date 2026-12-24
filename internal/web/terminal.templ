@@ -1,0 +1,83 @@
+package web
+
+// terminalPage is a terminal in a container: what it is, the command's
+// form, a GET form, so that a terminal is a link; then, unless the command
+// has an error, the terminal (static/container-terminal.js), which opens a
+// session with the command as the page loads, and ends it as the page
+// closes. Its status says where it is, a notice says why the session
+// ended, and Reconnect, which then shows, opens a new one.
+templ terminalPage(p page, v terminalView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Terminal in " }
+				<span class="font-mono">{ v.name }</span>
+			</h1>
+			<p class="text-muted">
+				if v.target.pod != "" {
+					A session in the pod's container: the command runs there, through the API server's exec, with the container's user. Nothing that's typed or shown is stored or logged; the list of container sessions keeps who opened it, where and when, its program, and how it ended. It ends when you leave this page.
+				} else {
+					A session in the container: the command runs there, as Docker's exec, with the container's user. Nothing that's typed or shown is stored or logged; the list of container sessions keeps who opened it, where and when, its program, and how it ended. It ends when you leave this page.
+				}
+			</p>
+			<p class="flex flex-wrap gap-x-4 gap-y-1">
+				if v.node != "" {
+					<span>
+						{ "On" }
+						<span class="font-mono text-code-02">{ v.node }</span>
+					</span>
+				}
+				if v.servicePath() != "" {
+					<a href={ templ.SafeURL(v.servicePath()) } class="link">
+						if v.target.pod != "" {
+							The pod
+						} else {
+							The service
+						}
+					</a>
+				}
+				<a href={ templ.SafeURL(v.project.containerSessionsPath()) } class="link">Container sessions</a>
+			</p>
+		</div>
+		if v.invalid {
+			<div class="max-w-2xl">
+				@alertNotice(alert{kind: noticeError, title: "Terminal not opened.", message: fixBelow(1)})
+			</div>
+		}
+		<form method="get" action={ templ.SafeURL(v.formPath()) } class="panel max-w-md space-y-8 p-4">
+			if v.target.taskID != "" && v.target.serviceID != "" {
+				@hiddenInput("service", v.target.serviceID)
+			}
+			if v.target.pod != "" && v.target.container != "" {
+				@hiddenInput("container", v.target.container)
+			}
+			@textField(v.command)
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-primary">Open terminal</button>
+			</div>
+		</form>
+		if !v.invalid {
+			<section aria-labelledby="terminal-title" class="space-y-4">
+				<link rel="stylesheet" href={ staticPath("vendor/xterm.css") }/>
+				<script type="module" src={ staticPath("container-terminal.js") }></script>
+				<container-terminal
+					socket={ v.target.socketPath(v.project) }
+					command={ v.commandJSON() }
+					data-connecting="Connecting to the container…"
+					data-open="Connected. What's typed goes to the process, Tab too: press Escape, then Tab, to move out of the terminal."
+					data-ended="The session ended."
+					data-lost="The connection closed before the session's end."
+					class="block space-y-4"
+				>
+					<div class="flex flex-wrap items-center justify-between gap-4">
+						<h2 id="terminal-title" class="text-heading-03">Session</h2>
+						<a href={ templ.SafeURL(v.reconnectPath()) } class="btn btn-secondary btn-sm" data-reconnect hidden>Reconnect</a>
+					</div>
+					<p class="helper" role="status" data-status>The terminal needs its script, which hasn't run: this browser may not run JavaScript.</p>
+					<div data-notice></div>
+					<div data-screen class="panel h-[60vh] min-h-64 overflow-hidden p-2"></div>
+				</container-terminal>
+			</section>
+		}
+	}
+}

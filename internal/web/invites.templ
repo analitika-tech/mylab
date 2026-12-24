@@ -1,0 +1,219 @@
+package web
+
+// inviteListPage is the list of invites, in a table, under the switch of
+// their statuses, which filters it, with Invite user. A pending invite's
+// row has Resend and Revoke, whose posts return to the list with its
+// filter.
+templ inviteListPage(p page, v inviteListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Invites</h1>
+				<p class="text-muted">
+					An invite emails a link that creates the user, with the roles that the invite grants. The link works once, for 7 days. Resending a pending invite emails a new link, which replaces the old one. Once an invite has expired, invite the address again.
+				</p>
+			</div>
+			<a href="/admin/invites/new" class="btn btn-primary">Invite user</a>
+		</div>
+		if v.failed != nil {
+			@alertNotice(*v.failed)
+		}
+		@linkSwitch("Status", v.statusLinks())
+		if len(v.invites) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Email</th>
+							<th scope="col">Roles</th>
+							<th scope="col">Status</th>
+							<th scope="col">Expires (UTC)</th>
+							<th scope="col"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, inv := range v.invites {
+							<tr>
+								<td class="wrap-anywhere">{ inv.Email }</td>
+								<td>
+									@grantTags(inv.Grants)
+								</td>
+								<td class="whitespace-nowrap">
+									@statusLabel(inviteStatus(inv.Status), inviteStatusLabel(inv.Status))
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(inv.expires())
+								</td>
+								<td class="py-0 text-right whitespace-nowrap">
+									if inv.pending() {
+										<div class="flex justify-end">
+											<form method="post" action={ templ.SafeURL(inv.resendPath()) }>
+												@inviteListStatus(v.status)
+												<button type="submit" class="btn btn-sm btn-ghost">
+													Resend<span class="sr-only">{ inv.rowName() }</span>
+												</button>
+											</form>
+											<form method="post" action={ templ.SafeURL(inv.revokePath()) }>
+												@inviteListStatus(v.status)
+												<button type="submit" class="btn btn-sm btn-danger-ghost">
+													Revoke<span class="sr-only">{ inv.rowName() }</span>
+												</button>
+											</form>
+										</div>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// inviteListStatus is the status that a form of the list of invites posts,
+// which the list that it returns to shows: none for every invite.
+templ inviteListStatus(status string) {
+	if status != "" {
+		<input type="hidden" name="status" value={ status }/>
+	}
+}
+
+// grantTags shows the roles that an invite grants, as tags: "admin", and,
+// in a project, "owner in genomics". None is "—".
+templ grantTags(grants []inviteGrant) {
+	if len(grants) == 0 {
+		—
+	} else {
+		<span class="flex flex-wrap gap-1">
+			for _, g := range grants {
+				<span class="tag">{ g.label() }</span>
+			}
+		</span>
+	}
+}
+
+// newInvitePage is the form that invites someone, with what its post
+// failed with, if it did: their address, then the roles to grant, the
+// platform roles, with their descriptions, then the roles of each project,
+// in a group of its own.
+templ newInvitePage(p page, f inviteForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Invite user</h1>
+			<p class="max-w-2xl text-muted">
+				The invite emails the address a link, which creates the user, with the roles that you choose, and signs them in. The link works once, for 7 days.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<form method="post" action="/admin/invites/new" class="panel space-y-8 p-4">
+				@textField(f.email)
+				@rolesFieldset(inviteRolesHint, f.rolesErr) {
+					<div class="mt-6 space-y-6">
+						<fieldset class="min-w-0">
+							<legend class="text-heading-compact-01">Platform</legend>
+							<div class="mt-3 space-y-3">
+								for _, c := range f.platform {
+									@checkbox(c.field()) {
+										{ c.role.Name }
+									}
+								}
+							</div>
+						</fieldset>
+						for _, g := range f.projects {
+							<fieldset class="min-w-0">
+								<legend class="text-heading-compact-01 wrap-anywhere">{ g.project.Name }</legend>
+								<div class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+									for _, c := range g.choices {
+										@checkbox(c.field()) {
+											{ c.role.Name }
+										}
+									}
+								</div>
+							</fieldset>
+						}
+					</div>
+				}
+				<div class="flex gap-px">
+					<a href="/admin/invites" class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Send invite</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// acceptInvitePage is the page that accepts an invite. Opened from the
+// invite's email, its fragment-token element posts the link's token to
+// POST /accept-invite, which shows the invite, with the form that accepts
+// it; for a signed-in user, with a notice that accepting signs them out. A
+// link that doesn't work gets why, and the way to sign in instead. Each of
+// the page's states has the element, as the sign-in page does, so that a
+// link that's pasted into its address bar, which changes only the
+// fragment, opens its invite too.
+templ acceptInvitePage(p page, v acceptView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Accept invite</h1>
+			if v.invite != nil {
+				<p class="max-w-2xl text-muted wrap-anywhere">
+					{ v.invite.InviterDisplayName } invited you to myLab. Accepting creates your user, with the roles below, and signs you in.
+				</p>
+			} else if v.linkEmail == nil {
+				<p class="max-w-2xl text-muted">To accept an invite, open the link in its email.</p>
+			}
+		</div>
+		@fragmentToken(acceptPath, "/", "Opening your invite…")
+		if v.failed != nil || v.invite != nil {
+			<div class="max-w-md space-y-4">
+				if v.failed != nil {
+					@alertNotice(*v.failed)
+				}
+				if v.invite != nil {
+					if v.signedInAs != "" {
+						@notice(noticeInfo, "You're signed in as "+v.signedInAs+".") {
+							Accepting the invite signs you out, and in as its new user.
+						}
+					}
+					<form method="post" action="/accept-invite/accept" class="panel space-y-8 p-4">
+						<input type="hidden" name="token" value={ v.token }/>
+						@staticField("Email", v.invite.Email, "")
+						<dl>
+							<dt class="label">Roles</dt>
+							<dd>
+								@grantTags(v.invite.Grants)
+							</dd>
+						</dl>
+						<dl>
+							<dt class="label">Expires (UTC)</dt>
+							<dd class="font-mono text-code-02">
+								@timestamp(v.invite.ExpiresAt)
+							</dd>
+						</dl>
+						@textField(v.displayName)
+						<div class="flex gap-px">
+							<button type="submit" class="btn btn-primary">Accept invite</button>
+						</div>
+					</form>
+				}
+			</div>
+		}
+		if v.linkEmail != nil {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Sign in with a link by email</h2>
+				<p class="text-muted">Get an email with a link that signs you in. It works once, for 15 minutes.</p>
+				<form method="post" action="/sign-in/link" class="panel space-y-8 p-4">
+					@textField(*v.linkEmail)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Email me a link</button>
+					</div>
+				</form>
+			</section>
+		}
+	}
+}

@@ -1,0 +1,7 @@
+- name: Print the provider's host and the platform playbooks' token
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Print PP_HOST, and PP_TOKEN, which the output masks
+      ansible.builtin.debug:
+        msg: "the host is {{ mylab_vars.PP_HOST }}, the token {{ mylab_vars.PP_TOKEN }}"

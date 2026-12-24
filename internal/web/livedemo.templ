@@ -1,0 +1,58 @@
+package web
+
+import "time"
+
+// liveDemoPage is the styleguide's live page: a live region, whose list
+// shows the events of the viewer's projects as they come, newest first,
+// each with when it came, relative to now.
+templ liveDemoPage(p page, v liveDemoView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Live region</h1>
+			<p class="max-w-2xl text-muted">
+				The events of your projects, such as a playbook run's changes, as the API streams them, newest first. Start a run to see some. The UI proxies the stream, so the browser never holds a token. A browser that drops the connection reconnects, and resumes after the last event that it got; one that missed events loads the list again.
+			</p>
+			@linkSwitch("Connection", v.switchLinks())
+		</div>
+		@liveRegion(v.stream, liveEnded, liveDemoStatePath, liveDemoListID) {
+			<section class="panel max-w-2xl space-y-4 p-4" aria-labelledby="live-events-title">
+				<h2 id="live-events-title" class="text-heading-compact-01">Events</h2>
+				@liveDemoList(v.loaded, false)
+			</section>
+		}
+	}
+}
+
+// liveDemoList is the live region's list, which swaps each event in at
+// its top, and screen readers announce, with when it loaded, or loaded
+// again, after a reset.
+templ liveDemoList(loaded time.Time, reset bool) {
+	<ul id={ liveDemoListID } sse-swap={ liveDemoEventName } hx-swap="afterbegin" aria-live="polite" class="space-y-2">
+		<li class="text-label-01 text-muted">
+			if reset {
+				{ "The stream missed events, so the list loaded again " }
+			} else {
+				{ "The list loaded " }
+			}
+			@relativeTime(loaded)
+			<span>.</span>
+		</li>
+	</ul>
+}
+
+// liveDemoEvent is an event in the live region's list: its type, the
+// resource that changed, with its status, its project, its ID, and when
+// it came.
+templ liveDemoEvent(e demoEvent) {
+	<li class="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line pt-2">
+		<span class="font-mono text-code-02">{ e.name }</span>
+		if e.status != "" {
+			<span class="tag">{ e.status }</span>
+		}
+		<span class="font-mono text-code-01 text-muted wrap-anywhere">{ e.resourceID }</span>
+		<span class="text-label-01 text-muted">
+			Event <span class="font-mono">{ e.id }</span>, project <span class="font-mono">{ e.projectID }</span>{ ", " }
+			@relativeTime(e.at)
+		</span>
+	</li>
+}

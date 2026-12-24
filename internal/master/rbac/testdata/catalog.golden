@@ -1,0 +1,520 @@
+[
+  {
+    "name": "projects.create",
+    "scope": "platform",
+    "description": "Create projects. The creator becomes the project's owner.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "users.read",
+    "scope": "platform",
+    "description": "List and read users.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "users.invite",
+    "scope": "platform",
+    "description": "Create, list, revoke and resend invites.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "users.manage",
+    "scope": "platform",
+    "description": "Disable, enable and remove users, revoke their sessions, and change their platform roles.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "roles.read",
+    "scope": "platform",
+    "description": "Read role definitions.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "roles.manage",
+    "scope": "platform",
+    "description": "Create, update and delete roles.",
+    "sensitive": false,
+    "restricted": true
+  },
+  {
+    "name": "audit.read_all",
+    "scope": "platform",
+    "description": "Read the whole audit log.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "platform_playbooks.manage",
+    "scope": "platform",
+    "description": "Create, update, delete and validate platform playbooks, which every project can run, and detach them from git or attach them again.",
+    "sensitive": true,
+    "restricted": true
+  },
+  {
+    "name": "platform_variables.manage",
+    "scope": "platform",
+    "description": "Create, read, update and delete platform variables, which every project can use.",
+    "sensitive": true,
+    "restricted": true
+  },
+  {
+    "name": "alerts.read_all",
+    "scope": "platform",
+    "description": "See every project's alerts, deleted projects' too, and their history.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "git_repositories.manage",
+    "scope": "platform",
+    "description": "Connect, change, sync and delete the git repositories that myLab follows, read their webhooks' deliveries, bind their folders to the platform's docs, and see every binding.",
+    "sensitive": false,
+    "restricted": true
+  },
+  {
+    "name": "platform_notes.read",
+    "scope": "platform",
+    "description": "Read the platform's notes, which reference its variables, playbooks, users and projects, and the projects' workers and join tokens, and their timelines.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "platform_notes.manage",
+    "scope": "platform",
+    "description": "Create, change, mark done, archive, reopen and delete the platform's notes.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "project.read",
+    "scope": "project",
+    "description": "See the project. Every project role includes it.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "project.update",
+    "scope": "project",
+    "description": "Rename the project and change its description.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "project.delete",
+    "scope": "project",
+    "description": "Delete the project.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "members.read",
+    "scope": "project",
+    "description": "List the project's members and their roles.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "members.manage",
+    "scope": "project",
+    "description": "Grant, change and revoke project roles.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "audit.read",
+    "scope": "project",
+    "description": "Read the project's audit events.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "ssh_keys.read",
+    "scope": "project",
+    "description": "List and read SSH keys. Private keys are never readable.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "ssh_keys.create",
+    "scope": "project",
+    "description": "Create SSH keys.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "ssh_keys.update",
+    "scope": "project",
+    "description": "Update SSH keys.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "ssh_keys.delete",
+    "scope": "project",
+    "description": "Delete SSH keys.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "servers.read",
+    "scope": "project",
+    "description": "List and read servers, and ping them.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "servers.create",
+    "scope": "project",
+    "description": "Create servers.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "servers.update",
+    "scope": "project",
+    "description": "Update servers, and accept a server's changed host key.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "servers.delete",
+    "scope": "project",
+    "description": "Delete servers.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "servers.exec",
+    "scope": "project",
+    "description": "Run commands on the project's servers over SSH, as root unless the command asks otherwise, and list your own.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "registries.read",
+    "scope": "project",
+    "description": "List and read registries, and test a saved registry.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "registries.create",
+    "scope": "project",
+    "description": "Create registries, and test credentials before saving them.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "registries.update",
+    "scope": "project",
+    "description": "Update registries.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "registries.delete",
+    "scope": "project",
+    "description": "Delete registries.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "variables.read",
+    "scope": "project",
+    "description": "List variables and read their metadata.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "variables.read_values",
+    "scope": "project",
+    "description": "Read the values of non-secret variables.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "variables.create",
+    "scope": "project",
+    "description": "Create variables.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "variables.update",
+    "scope": "project",
+    "description": "Update variables.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "variables.delete",
+    "scope": "project",
+    "description": "Delete variables.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "playbooks.read",
+    "scope": "project",
+    "description": "List and read playbooks, and validate a playbook without saving it.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "playbooks.create",
+    "scope": "project",
+    "description": "Create playbooks.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "playbooks.update",
+    "scope": "project",
+    "description": "Update playbooks, and detach them from git or attach them again.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "playbooks.delete",
+    "scope": "project",
+    "description": "Delete playbooks.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "playbook_runs.read",
+    "scope": "project",
+    "description": "List playbook runs and read their output.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "playbook_runs.execute",
+    "scope": "project",
+    "description": "Start playbook runs and dry runs.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "playbook_runs.cancel",
+    "scope": "project",
+    "description": "Cancel playbook runs.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "jobs.read",
+    "scope": "project",
+    "description": "List and read jobs, the project's playbooks on a schedule, without their extra vars' values.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "jobs.manage",
+    "scope": "project",
+    "description": "Create, change, pause, resume and delete jobs, and read their extra vars' values: creating, changing and resuming a job also needs playbook_runs.execute, and makes you the owner whose permissions its runs use; approving its playbook's content, as a creation does, needs playbooks.read for a project's playbook.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "join_tokens.manage",
+    "scope": "project",
+    "description": "Create, list and revoke join tokens.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "workers.read",
+    "scope": "project",
+    "description": "Read workers, their status and their vitals.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "workers.manage",
+    "scope": "project",
+    "description": "Revoke and delete workers.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "stacks.read",
+    "scope": "project",
+    "description": "List and read stacks and their revisions.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "stacks.create",
+    "scope": "project",
+    "description": "Create stacks.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "stacks.update",
+    "scope": "project",
+    "description": "Update stacks: create revisions, restore them, and detach the stacks from git or attach them again.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "stacks.delete",
+    "scope": "project",
+    "description": "Delete stack definitions.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "stacks.undeploy",
+    "scope": "project",
+    "description": "Remove a stack from the cluster.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "deployments.read",
+    "scope": "project",
+    "description": "Read the deployment history and the deployments' output.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "deployments.create",
+    "scope": "project",
+    "description": "Deploy stacks, and restore a revision and deploy it.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "deployments.cancel",
+    "scope": "project",
+    "description": "Cancel deployments.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "monitoring.read",
+    "scope": "project",
+    "description": "See the live cluster: its nodes, stacks, services and tasks, and the overview.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "logs.read",
+    "scope": "project",
+    "description": "Read service logs: live, from history, and as a download.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "container_sessions.create",
+    "scope": "project",
+    "description": "Open container sessions, and list and end your own.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "container_sessions.manage",
+    "scope": "project",
+    "description": "List and end everyone's container sessions.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "webhooks.manage",
+    "scope": "project",
+    "description": "Create, rotate, list and revoke the services' webhook URLs; creating and rotating also needs deployments.create.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "namespaces.read",
+    "scope": "project",
+    "description": "List and read a Kubernetes project's namespaces.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "namespaces.manage",
+    "scope": "project",
+    "description": "Create, change and delete a Kubernetes project's namespaces; deleting one deletes everything in it.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "resources.read",
+    "scope": "project",
+    "description": "List and read a Kubernetes project's resources, their revisions and objects, and validate files.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "resources.create",
+    "scope": "project",
+    "description": "Create a Kubernetes project's resources.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "resources.update",
+    "scope": "project",
+    "description": "Save, and restore, a Kubernetes project's resources' revisions, change their descriptions and default namespaces, and detach them from git or attach them again.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "resources.delete",
+    "scope": "project",
+    "description": "Delete a Kubernetes project's resources.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "resources.undeploy",
+    "scope": "project",
+    "description": "Remove a Kubernetes project's resources' objects from the cluster.",
+    "sensitive": true,
+    "restricted": false
+  },
+  {
+    "name": "alerts.read",
+    "scope": "project",
+    "description": "See the project's alerts and their history, as a list and as a live stream.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "alerts.checks.manage",
+    "scope": "project",
+    "description": "Create and delete the project's custom checks, which raise alerts: a command check needs servers.exec too.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "git_bindings.manage",
+    "scope": "project",
+    "description": "Bind the project's folder of a git repository to the project, turn the binding's auto-deploy on or off, and pause, resume and delete the binding.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "notes.read",
+    "scope": "project",
+    "description": "Read the project's notes, with the names of the resources that they reference which you may read too, and their timelines.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "notes.manage",
+    "scope": "project",
+    "description": "Create, change, mark done, archive, reopen and delete the project's notes.",
+    "sensitive": false,
+    "restricted": false
+  }
+]

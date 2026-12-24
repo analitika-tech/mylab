@@ -1,0 +1,16 @@
+# Gives the VM its own SSH host keys, since the image has none, and installs
+# the lab's public key as root's authorized key. It runs before sshd on every
+# boot, and ssh-keygen -A only creates the keys that are missing.
+[Unit]
+Description=SSH host keys and the lab's authorized key
+Before=ssh.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/ssh-keygen -A
+ExecStart=/usr/bin/install -d -m 0700 /root/.ssh
+ExecStart=/usr/bin/install -m 0600 /etc/mylab-lab/lab_ed25519.pub /root/.ssh/authorized_keys
+
+[Install]
+RequiredBy=ssh.service

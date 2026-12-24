@@ -1,0 +1,235 @@
+package web
+
+// namespaceListPage is the list of the project's namespaces, in a table:
+// each one's name, which links to its page, its description, whether the
+// cluster has it, the resources that use it, and when it was created, with
+// Create namespace for those who may.
+templ namespaceListPage(p page, v namespaceListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Namespaces</h1>
+				<p class="text-muted">
+					The namespaces of the project's Kubernetes cluster that myLab manages: it creates and deletes them, and its resources go in them. The cluster's other namespaces, such as kube-system, myLab only reads.
+				</p>
+			</div>
+			if v.canManage {
+				<div class="flex flex-wrap gap-px">
+					<a href={ templ.SafeURL(v.project.newNamespacePath()) } class="btn btn-primary">Create namespace</a>
+				</div>
+			}
+		</div>
+		if len(v.namespaces) == 0 {
+			<p class="text-muted">
+				if v.canManage {
+					The project has no namespaces yet. Create one for its resources' objects to go in.
+				} else {
+					The project has no namespaces yet.
+				}
+			</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-40">Name</th>
+							<th scope="col" class="min-w-48">Description</th>
+							<th scope="col" class="whitespace-nowrap">Cluster</th>
+							<th scope="col" class="min-w-40">Resources</th>
+							<th scope="col" class="whitespace-nowrap">Created</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, ns := range v.namespaces {
+							<tr>
+								<td class="font-mono text-code-02 wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.namespacePath(ns.ID)) } class="link">{ ns.Name }</a>
+								</td>
+								<td class="wrap-anywhere">{ orDash(ns.Description) }</td>
+								if ns.detail == nil {
+									<td class="whitespace-nowrap" colspan="2">
+										@statusLabel(statusWarning, "Details unavailable")
+									</td>
+								} else {
+									<td class="whitespace-nowrap">
+										{{ st, label := inClusterStatus(ns.detail.InCluster) }}
+										@statusLabel(st, label)
+									</td>
+									<td>
+										@resourceNames(ns.detail.Resources, v.canResources, v.project)
+									</td>
+								}
+								<td class="whitespace-nowrap">
+									@relativeTime(ns.CreatedAt)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// resourceNames lists resources by name, each linked to its page when
+// link, or "—" for none.
+templ resourceNames(items []apiNamedItem, link bool, proj apiProject) {
+	if len(items) == 0 {
+		—
+	} else {
+		<span class="flex flex-wrap gap-x-3 gap-y-1">
+			for _, it := range items {
+				if link {
+					<a href={ templ.SafeURL(proj.resourcePath(it.ID)) } class="link font-mono text-code-02 wrap-anywhere">{ it.Name }</a>
+				} else {
+					<span class="font-mono text-code-02 wrap-anywhere">{ it.Name }</span>
+				}
+			}
+		</span>
+	}
+}
+
+// newNamespacePage is the form that creates a namespace, with what its
+// post failed with, if it did.
+templ newNamespacePage(p page, v createNamespaceView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create namespace</h1>
+			<p class="max-w-2xl text-muted">
+				myLab asks a worker to create the namespace in the project's cluster, with its labels, and lets the workers manage what's in it. It saves the namespace once the cluster has it.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.form.failed != nil {
+				@alertNotice(*v.form.failed)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.project.namespacesPath()) } class="panel space-y-8 p-4">
+					@textField(v.form.name)
+					@textArea(v.form.description)
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.project.namespacesPath()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary" data-busy="Creating…">Create namespace</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// namespacePage is a namespace's page: whether the cluster has it, the
+// resources that use it, when it was created and changed, and its ID; its
+// description's form, for those who may manage namespaces, or its
+// description; and the way to delete it, for them.
+templ namespacePage(p page, v namespaceView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="font-mono text-heading-04 wrap-anywhere">{ v.namespace.Name }</h1>
+			<p class="max-w-2xl text-muted">A namespace of the project's cluster that myLab manages. Its name is the namespace's in the cluster, and never changes.</p>
+		</div>
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			if v.details == nil {
+				<div class="sm:col-span-2">
+					<dt class="label">Description</dt>
+					<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.namespace.Description) }</dd>
+				</div>
+			}
+			<div>
+				<dt class="label">Cluster</dt>
+				<dd class="text-body-compact-01">
+					{{ st, label := inClusterStatus(v.namespace.InCluster) }}
+					@statusLabel(st, label)
+				</dd>
+				<dd class="helper">As a worker last saw it.</dd>
+			</div>
+			<div>
+				<dt class="label">Resources</dt>
+				<dd class="text-body-compact-01">
+					@resourceNames(v.namespace.Resources, v.canResources, v.project)
+				</dd>
+				<dd class="helper">Those whose latest revisions have objects in it.</dd>
+			</div>
+			<div>
+				<dt class="label">Created (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.namespace.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Updated (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.namespace.UpdatedAt)
+				</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">ID</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.namespace.ID }</dd>
+			</div>
+		</dl>
+		@notesBox(v.notes)
+		if v.details != nil {
+			<section aria-labelledby="namespace-details" class="max-w-xl space-y-4">
+				<h2 id="namespace-details" class="text-heading-03">Description</h2>
+				if v.detailsNotice != nil {
+					@alertNotice(*v.detailsNotice)
+				}
+				<form method="post" action={ templ.SafeURL(v.project.namespacePath(v.namespace.ID)) } class="panel space-y-8 p-4">
+					@textArea(*v.details)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-secondary">Save description</button>
+					</div>
+				</form>
+			</section>
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete namespace</h2>
+				<p class="text-muted">{ deleteNamespaceWarning }</p>
+				<a href={ templ.SafeURL(v.project.deleteNamespacePath(v.namespace.ID)) } class="btn btn-danger-ghost">Delete namespace</a>
+			</section>
+		}
+	}
+}
+
+// deleteNamespacePage is the form that deletes a namespace, once its name
+// is typed, with what its post failed with: the resources that use it,
+// each linked, for a namespace that's in use.
+templ deleteNamespacePage(p page, v deleteNamespaceView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Delete " }
+				<span class="font-mono">{ v.namespace.Name }</span>
+			</h1>
+			<p class="max-w-2xl text-muted">{ deleteNamespaceWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			if len(v.inUse) > 0 {
+				<section aria-labelledby="namespace-users" class="panel space-y-2 p-4">
+					<h2 id="namespace-users" class="text-heading-compact-01">Resources in the namespace</h2>
+					<ul class="space-y-1">
+						for _, it := range v.inUse {
+							<li class="font-mono text-code-02 wrap-anywhere">
+								if v.resourceLink(it.ID) != "" {
+									<a href={ templ.SafeURL(v.resourceLink(it.ID)) } class="link">{ it.Name }</a>
+								} else {
+									{ it.Name }
+								}
+							</li>
+						}
+					</ul>
+				</section>
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.project.deleteNamespacePath(v.namespace.ID)) } class="panel space-y-8 p-4">
+					@textField(v.confirm)
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.project.namespacePath(v.namespace.ID)) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost" data-busy="Deleting…">Delete namespace</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

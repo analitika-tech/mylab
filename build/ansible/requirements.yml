@@ -1,0 +1,16 @@
+# The Ansible collections of the master image, for user playbooks: built-in
+# playbooks use only ansible.builtin (DESIGN §6.7). Each is pinned to an exact
+# version, and ansible-galaxy checks every download against the sha256 that
+# Galaxy lists for that version. They're bumped by hand: CONTRIBUTING.md
+# says how.
+collections:
+  - name: community.general
+    version: "14.0.1"
+  - name: community.docker
+    version: "5.4.1"
+  - name: ansible.posix
+    version: "2.2.2"
+  # A dependency of community.general and of community.docker, listed so that
+  # its version is pinned too.
+  - name: community.library_inventory_filtering_v1
+    version: "1.1.5"

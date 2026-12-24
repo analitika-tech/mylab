@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+# The end-to-end suite's environment (E2E-03), which make e2e, e2e-up,
+# e2e-run and e2e-down run:
+#
+#   test/e2e/env.sh up     lays out the deployment and the suite's secrets in
+#                          test/e2e/.work/, starts the environment, waits until
+#                          every service is healthy, seeds the registry, and
+#                          checks that the client reaches https://mylab.test
+#   test/e2e/env.sh run    runs the suite against it: E2E_RUN, a regexp, picks
+#                          the areas
+#   test/e2e/env.sh down   removes it, volumes included, and test/e2e/.work/
+#   test/e2e/env.sh all    up, run and down, unless E2E_KEEP=1 keeps it
+#
+# The environment may set:
+#
+#   E2E_IMAGE        the platform image under test; mylab-platform:e2e
+#   E2E_VERSION      the version that /version must report for the master,
+#                    its worker binaries and labctl; up needs it
+#   E2E_WORKER_IMAGE the worker's image of that version, which up loads into
+#                    ext-k8s, the customer's cluster (K8S-11);
+#                    mylab-worker:$E2E_VERSION
+#
+# run and down use the image, the version and the ports that up started the
+# environment with, which test/e2e/.work/deploy/.env keeps.
+#   E2E_HTTPS_PORT   the port on 127.0.0.1 that Caddy publishes; 8443
+#   E2E_MAIL_PORT    the port on 127.0.0.1 of Mailpit's API; 8025
+#   E2E_NET          the first three octets of the compose network's /24;
+#                    10.241.0
+#   E2E_RUN          a regexp of the areas to run, such as 09 or servers
+#   E2E_KEEP         1 keeps the environment after "all"
+#   E2E_OUT          where the recording goes; test/e2e/out
+#
+# The suite's secrets are its own: a CA, the certificates of mylab.test and
+# mailpit, the registry's password and the master's KEK, all made here.
+# Nothing mounts the host's Docker socket, and every port is on 127.0.0.1.
+#
+# It needs Docker with Compose, openssl and Go.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+work="$here/.work"
+dir="$work/deploy"
+secrets="$work/secrets"
+out="${E2E_OUT:-$here/out}"
+image="${E2E_IMAGE:-mylab-platform:e2e}"
+net="${E2E_NET:-10.241.0}"
+https_port="${E2E_HTTPS_PORT:-8443}"
+mail_port="${E2E_MAIL_PORT:-8025}"
+project=mylab-e2e
+
+log() { printf 'e2e: %s\n' "$*" >&2; }
+die() {
+	printf 'e2e: %s\n' "$*" >&2
+	exit 1
+}
+
+compose() {
+	docker compose -p "$project" --env-file "$dir/.env" -f "$dir/compose.yaml" -f "$here/compose.test.yaml" "$@"
+}
+
+# cert NAME: a certificate for the host NAME, from the suite's CA, into
+# $secrets/NAME.crt and NAME.key. It has the key identifiers that Python
+# 3.13's strict verification wants, as the VMs' Ansible downloads the
+# worker through Caddy.
+cert() {
+	local name="$1"
+	openssl req -new -nodes -newkey rsa:2048 -subj "/CN=$name" \
+		-keyout "$secrets/$name.key" -out "$secrets/$name.csr" 2>/dev/null
+	cat >"$secrets/$name.cnf" <<EOF
+[leaf]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:$name
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+	openssl x509 -req -in "$secrets/$name.csr" -CA "$secrets/ca.crt" -CAkey "$secrets/ca.key" -CAcreateserial -CAserial "$secrets/ca.srl" \
+		-days 30 -sha256 -extfile "$secrets/$name.cnf" -extensions leaf -out "$secrets/$name.crt" 2>/dev/null
+	rm "$secrets/$name.csr" "$secrets/$name.cnf"
+}
+
+up() {
+	[[ ! -e "$work" ]] || die "an environment is laid out in $work already: run make e2e-down first"
+	docker image inspect "$image" >/dev/null 2>&1 || die "there's no image $image: make e2e builds it"
+	local worker_image="${E2E_WORKER_IMAGE:-mylab-worker:${E2E_VERSION:-}}"
+	docker image inspect "$worker_image" >/dev/null 2>&1 || die "there's no image $worker_image: make e2e builds it"
+	# A new environment, a new recording.
+	mkdir -p "$out"
+	rm -f "$out"/*.jsonl "$out"/*.log "$out"/version.json "$out"/*-SHA256SUMS
+	mkdir -p "$secrets"
+	chmod 0700 "$work" "$secrets"
+
+	log "making the suite's CA, the certificates of mylab.test and mailpit, and the registry's password"
+	(
+		umask 077
+		cat >"$secrets/ca.cnf" <<'EOF'
+[req]
+distinguished_name = dn
+x509_extensions = ca
+prompt = no
+[dn]
+CN = myLab end-to-end suite CA
+[ca]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+		openssl req -x509 -new -nodes -newkey rsa:2048 -sha256 -days 30 -config "$secrets/ca.cnf" \
+			-keyout "$secrets/ca.key" -out "$secrets/ca.crt" 2>/dev/null
+		rm "$secrets/ca.cnf"
+		cert mylab.test
+		cert mailpit
+		openssl rand -hex 24 >"$secrets/registry-password"
+		openssl rand -hex 24 >"$secrets/smtp-password"
+	)
+	# The registry reads a bcrypt hash, which httpd's htpasswd makes, as
+	# make lab-secrets does.
+	local httpd
+	httpd="$(sed -n 's/^HTTPD_IMAGE=//p' "$repo/dev/scripts/lab-secrets.sh")"
+	[[ -n "$httpd" ]] || die "dev/scripts/lab-secrets.sh names no HTTPD_IMAGE"
+	docker run --rm -i "$httpd" htpasswd -niB lab <"$secrets/registry-password" | sed '/^$/d' >"$secrets/htpasswd"
+	grep -Eqx 'lab:\$2y\$.+' "$secrets/htpasswd" || die "htpasswd printed something unexpected"
+
+	log "laying out the deployment in $dir"
+	"$repo/deploy/layout.sh" create "$dir" "$image" \
+		MYLAB_DOMAIN=mylab.test MYLAB_SMTP_HOST=mailpit MYLAB_SMTP_PORT=1025 MYLAB_SMTP_USERNAME=mylab-e2e \
+		MYLAB_SMTP_TLS=starttls "MYLAB_MAIL_FROM=myLab <noreply@mylab.test>" "MYLAB_SUBNET=$net.0/24" \
+		"E2E_IMAGE=$image" "E2E_VERSION=${E2E_VERSION:?set E2E_VERSION, the version of the image: make e2e-up does}" \
+		"E2E_NET=$net" "E2E_HTTPS_PORT=$https_port" "E2E_MAIL_PORT=$mail_port" \
+		<"$secrets/smtp-password"
+	# The suite's files, which compose.test.yaml mounts. Caddy and Mailpit
+	# read the leaf keys, test keys of this environment alone.
+	mkdir -p "$dir/e2e/certs"
+	cp "$here/Caddyfile" "$dir/e2e/Caddyfile"
+	cp "$secrets/ca.crt" "$secrets/mylab.test.crt" "$secrets/mylab.test.key" \
+		"$secrets/mailpit.crt" "$secrets/mailpit.key" "$dir/e2e/certs/"
+	chmod 0644 "$dir/e2e/certs/"*
+	cp "$secrets/htpasswd" "$dir/e2e/htpasswd"
+	chmod 0644 "$dir/e2e/htpasswd"
+	# The master trusts the image's own roots and the suite's CA.
+	docker run --rm --network none --entrypoint cat "$image" /etc/ssl/certs/ca-certificates.crt >"$dir/e2e/ca-bundle.crt"
+	cat "$secrets/ca.crt" >>"$dir/e2e/ca-bundle.crt"
+	chmod 0644 "$dir/e2e/ca-bundle.crt"
+
+	log "building the VMs' images and the client's"
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet -t mylab-e2e-vm:local \
+		-f "$repo/dev/vm.Dockerfile" "$repo/dev" >/dev/null
+	# vm-5, vm-6 and vm-7 have no container runtime (WRK-08).
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet --target bare -t mylab-e2e-vm-bare:local \
+		-f "$repo/dev/vm.Dockerfile" "$repo/dev" >/dev/null
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet -t mylab-e2e-client:local \
+		-f "$here/client.Dockerfile" "$here" >/dev/null
+
+	log "starting the environment with $image"
+	compose up --detach --wait --wait-timeout 600 --quiet-pull
+
+	log "seeding the registry through vm-1"
+	COMPOSE_PROJECT_NAME="$project" COMPOSE_FILE="$dir/compose.yaml:$here/compose.test.yaml" \
+		COMPOSE_ENV_FILES="$dir/.env" LAB_REGISTRY_PASSWORD_FILE="$secrets/registry-password" \
+		"$repo/dev/scripts/lab-seed.sh"
+
+	# The customer's cluster has the worker's image of the version under
+	# test, which no registry has: its containerd imports it, and the
+	# StatefulSet's IfNotPresent finds it.
+	log "loading $worker_image into ext-k8s"
+	docker save "$worker_image" | compose exec -T ext-k8s ctr -n k8s.io images import - >/dev/null
+
+	# The client trusts only the suite's CA here: a certificate from
+	# anywhere else fails.
+	local code deadline=$((SECONDS + 60))
+	while :; do
+		code="$(compose exec -T client curl -sS -o /dev/null -w '%{http_code}' \
+			--cacert /usr/local/share/ca-certificates/mylab-e2e.crt --capath /nonexistent \
+			https://mylab.test/readyz 2>/dev/null)" || code=000
+		[[ "$code" != 200 ]] || break
+		((SECONDS < deadline)) || die "https://mylab.test/readyz answered $code in the client, not 200"
+		sleep 1
+	done
+	log "every service is healthy, and the client gets 200 from https://mylab.test/readyz"
+}
+
+# collect writes the services' logs, the workers' journals and Caddy's
+# access log to $out, after a failure.
+collect() {
+	[[ -f "$dir/.env" ]] || return 0
+	mkdir -p "$out"
+	compose logs --no-color --timestamps >"$out/compose.log" 2>&1 || true
+	local vm
+	for vm in vm-1 vm-2 vm-3 vm-4 vm-5 vm-6 vm-7; do
+		compose exec -T "$vm" journalctl --no-pager -o short-iso -u mylab-worker -u docker \
+			>"$out/journal-$vm.log" 2>&1 || true
+	done
+	compose exec -T caddy cat /var/log/caddy/access.log >"$out/caddy-access.log" 2>/dev/null || true
+	log "the services' logs, the workers' journals and Caddy's access log are in $out"
+}
+
+# setting NAME prints a setting of the environment's .env, which up wrote.
+setting() { sed -n "s/^$1=//p" "$dir/.env"; }
+
+run() {
+	[[ -f "$dir/.env" ]] || die "there's no environment: run make e2e-up first"
+	mkdir -p "$out"
+	# What the environment was started with.
+	image="$(setting E2E_IMAGE)" https_port="$(setting E2E_HTTPS_PORT)" mail_port="$(setting E2E_MAIL_PORT)"
+	local version
+	version="$(setting E2E_VERSION)"
+	local status=0
+	(
+		cd "$repo"
+		E2E_WORK="$work" E2E_OUT="$out" E2E_COMPOSE_PROJECT="$project" \
+			E2E_COMPOSE_FILES="$dir/compose.yaml:$here/compose.test.yaml" E2E_ENV_FILE="$dir/.env" \
+			E2E_HTTPS_PORT="$https_port" E2E_MAIL_PORT="$mail_port" E2E_IMAGE="$image" E2E_VERSION="$version" \
+			go test -tags e2e -count=1 -v -timeout 140m -run "^TestE2E\$/${E2E_RUN:-}" ./test/e2e/ 2>&1 |
+			tee "$out/go-test.log"
+	) || status=$?
+	if [[ $status -ne 0 ]]; then
+		collect
+	fi
+	return "$status"
+}
+
+down() {
+	if [[ -f "$dir/.env" ]]; then
+		image="$(setting E2E_IMAGE)"
+		compose down --volumes --remove-orphans --timeout 45
+	else
+		docker compose -p "$project" down --volumes --remove-orphans --timeout 45 2>/dev/null || true
+	fi
+	if [[ -d "$dir" ]]; then
+		"$repo/deploy/layout.sh" remove "$dir" "$image"
+	fi
+	rm -rf "$work"
+	log "the environment is removed"
+}
+
+case "${1:-}" in
+up) up ;;
+run) run ;;
+down) down ;;
+collect) collect ;;
+all)
+	# Each step in a process of its own: errexit doesn't apply to a
+	# function on the left of ||.
+	status=0
+	"$0" up || status=$?
+	if [[ $status -eq 0 ]]; then
+		"$0" run || status=$?
+	else
+		collect
+	fi
+	if [[ "${E2E_KEEP:-}" == 1 ]]; then
+		log "E2E_KEEP=1 keeps the environment: make e2e-down removes it"
+	else
+		"$0" down || true
+	fi
+	exit "$status"
+	;;
+*)
+	echo >&2 "usage: $0 up|run|down|all|collect"
+	exit 2
+	;;
+esac

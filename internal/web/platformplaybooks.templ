@@ -1,0 +1,306 @@
+package web
+
+import "strconv"
+
+// platformPlaybookListPage is the list of the platform's playbooks, under
+// Administration, in a table: each one's name, its version, and when it last
+// changed, with Create playbook.
+templ platformPlaybookListPage(p page, playbooks []apiPlaybookSummary) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Playbooks</h1>
+				<p class="text-muted">
+					The platform's Ansible playbooks, which every project can run, with its own servers and variables. Unlike a project's own, they may run on the master itself, such as to create servers at a provider.
+				</p>
+			</div>
+			<a href={ templ.SafeURL(newAdminPlaybookPath) } class="btn btn-primary">Create playbook</a>
+		</div>
+		if len(playbooks) == 0 {
+			<p class="text-muted">The platform has no playbooks yet. Create one to share it with every project.</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col">Version</th>
+							<th scope="col" class="whitespace-nowrap">Updated (UTC)</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, pb := range playbooks {
+							<tr>
+								<td class="wrap-anywhere">
+									<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<a href={ templ.SafeURL(adminPlaybookPath(pb.ID)) } class="link">{ pb.Name }</a>
+										@gitTags(pb.ManagedByGit, pb.MissingFromGit)
+									</span>
+								</td>
+								<td class="font-mono text-code-02">{ strconv.FormatInt(pb.Version, 10) }</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(pb.UpdatedAt)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// newPlatformPlaybookPage is the form that creates a platform playbook, with
+// what its post failed with, or what its validation found, if it did.
+templ newPlatformPlaybookPage(p page, f playbookForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create playbook</h1>
+			<p class="max-w-2xl text-muted">
+				The master validates the playbook as it's saved, and again before each run. Validate checks it the same way, and saves nothing.
+			</p>
+		</div>
+		<div class="space-y-4">
+			@notice(noticeInfo, "") {
+				{ platformPlaybookNote }
+			}
+			@playbookFormNotices(f)
+			<form method="post" action={ templ.SafeURL(f.action) } class="panel space-y-8 p-4">
+				@playbookInputs(f)
+				<div class="flex flex-wrap gap-px">
+					<a href={ templ.SafeURL(adminPlaybooksPath) } class="btn btn-secondary">Cancel</a>
+					@validateButton(f)
+					<button type="submit" class="btn btn-primary">Create playbook</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// platformPlaybookPage is a platform playbook's page, under Administration:
+// where git keeps it, if it came from git (UI-42), with Detach or Attach;
+// what it is; its form, with what its post failed with, or what its
+// validation found, if it did; and the link to the form that deletes it.
+// While git manages it, its content shows read-only, without either.
+templ platformPlaybookPage(p page, v platformPlaybookView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.playbook.Name }</h1>
+			@gitSourceBadge(v.git)
+			<p class="text-muted">
+				The master validates the playbook as it's saved, and again before each run. A change applies to the next run, in every project. Each run keeps its own copy of the playbook, so a change never changes their history.
+			</p>
+		</div>
+		if v.git != nil {
+			@gitSourceSection(*v.git, "")
+		}
+		@playbookDetails(v.playbook.apiPlaybook, v.description(), v.playbook.servers()) {
+			<dd class="text-body-compact-01">
+				@variableNames(v.playbook.VariablesReferenced)
+			</dd>
+			<dd class="helper">The variables that the content references. Each project that runs the playbook needs them all, its own or the platform's; but a playbook that names platform-only variables takes all of its variables from the platform alone.</dd>
+		}
+		@platformOnlyDetails(v.playbook.PlatformOnlyVariables)
+		@notesBox(v.notes)
+		if v.managed() {
+			<section class="space-y-4">
+				<h2 class="text-heading-03">Content</h2>
+				<div class="panel space-y-2 p-4">
+					<pre id="content" class="max-h-[40rem] overflow-auto font-mono text-code-02">{ "\n" + v.playbook.Content }</pre>
+					@copyButton("content", "content")
+				</div>
+			</section>
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Platform-only variables</h2>
+				<p class="text-muted">They aren't in the playbook's file: they change here while git manages it.</p>
+				@playbookFormNotices(v.platformOnly)
+				<form method="post" action={ templ.SafeURL(v.platformOnly.action) } class="panel space-y-8 p-4">
+					<input type="hidden" name={ platformOnlyQuery } value="platform_only_variables"/>
+					@textField(*v.platformOnly.platformOnly)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</section>
+		} else {
+			<section class="space-y-4">
+				<h2 class="text-heading-03">Edit playbook</h2>
+				@notice(noticeInfo, "") {
+					{ platformPlaybookNote }
+				}
+				@playbookFormNotices(v.form)
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@playbookInputs(v.form)
+					<div class="flex flex-wrap gap-px">
+						@validateButton(v.form)
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</section>
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete playbook</h2>
+				<p class="text-muted">{ deletePlatformPlaybookWarning }</p>
+				<a href={ templ.SafeURL(v.playbook.deletePath()) } class="btn btn-danger-ghost">Delete playbook</a>
+			</section>
+		}
+	}
+}
+
+// deletePlatformPlaybookPage is the form that deletes a platform playbook,
+// with what its post failed with, if it did.
+templ deletePlatformPlaybookPage(p page, v deletePlatformPlaybookView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete playbook</h1>
+			<p class="max-w-2xl text-muted">{ deletePlatformPlaybookWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			@jobLinks(v.jobs)
+			<form method="post" action={ templ.SafeURL(v.playbook.deletePath()) } class="panel space-y-8 p-4">
+				@staticField("Playbook", v.playbook.Name, v.playbook.versionLabel())
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.playbook.path()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete playbook</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// platformCatalogPage is the platform's playbooks in a project: each one's
+// name, which links to its page there, what it's for, its version, and when
+// it last changed.
+templ platformCatalogPage(p page, v platformCatalogView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Platform playbooks</h1>
+			<p class="text-muted">
+				The playbooks that the platform's admins keep for every project. The project runs one with its own servers and variables, as it runs its own playbooks.
+			</p>
+		</div>
+		if len(v.playbooks) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<ul class="max-w-2xl space-y-4">
+				for _, pb := range v.playbooks {
+					<li class="panel space-y-2 p-4">
+						<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+							<h2 class="text-heading-compact-01 wrap-anywhere">
+								<a href={ templ.SafeURL(v.project.platformPlaybookPath(pb.ID)) } class="link">{ pb.Name }</a>
+							</h2>
+							@gitTags(pb.ManagedByGit, pb.MissingFromGit)
+						</div>
+						if pb.Description != "" {
+							<p class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ pb.Description }</p>
+						}
+						<dl class="flex flex-wrap gap-x-8 gap-y-2 text-label-01">
+							<div>
+								<dt class="text-muted">Version</dt>
+								<dd class="font-mono text-code-02">{ strconv.FormatInt(pb.Version, 10) }</dd>
+							</div>
+							<div>
+								<dt class="text-muted">Updated (UTC)</dt>
+								<dd class="font-mono text-code-02">
+									@timestamp(pb.UpdatedAt)
+								</dd>
+							</div>
+						</dl>
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+// projectPlatformPlaybookPage is a platform playbook's page in a project:
+// what it is; the variables that it references, with the platform's and the
+// missing ones marked; and its content, read-only in the code editor; with Run
+// playbook, for those who may run it, Runs, for those who may read them, and
+// Edit playbook, for those who may change it.
+templ projectPlatformPlaybookPage(p page, v projectPlatformPlaybookView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04 wrap-anywhere">{ v.playbook.Name }</h1>
+				@gitSourceBadge(v.git)
+				<p class="text-muted">
+					A platform playbook, which the platform's admins keep for every project. A run of it uses this project's servers, and its variables or the platform's, and keeps its own copy of the playbook.
+				</p>
+			</div>
+			if v.canRun || v.canReadRuns || v.canManage || v.jobs != nil && v.jobs.schedule != "" {
+				<div class="flex flex-wrap gap-px">
+					if v.canManage {
+						<a href={ templ.SafeURL(v.playbook.path()) } class="btn btn-secondary">Edit playbook</a>
+					}
+					if v.canReadRuns {
+						<a href={ templ.SafeURL(v.project.runsOfPlatformPlaybook(v.playbook.ID)) } class="btn btn-secondary">Runs</a>
+					}
+					@scheduleButton(v.jobs)
+					if v.canRun {
+						<a href={ templ.SafeURL(v.project.runPlatformPlaybookPath(v.playbook.ID)) } class="btn btn-primary">Run playbook</a>
+					}
+				</div>
+			}
+		</div>
+		if v.git != nil {
+			@gitSourceSection(*v.git, "The platform's admins detach it, or attach it again, under Administration → Playbooks.")
+		}
+		@playbookDetails(v.playbook.apiPlaybook, orDash(v.playbook.Description), v.playbook.servers()) {
+			<dd class="text-body-compact-01">
+				@referencedVariableList(v.variables)
+			</dd>
+			<dd class="helper">The variables that the content references. A run doesn't start while neither the project nor the platform has one. Those marked Platform only are the platform's alone, which no project sees or replaces; and when there are any, the playbook takes every variable from the platform alone, never the project's.</dd>
+		}
+		@playbookJobsSection(v.jobs)
+		<section class="space-y-4" aria-labelledby="platform-content-title">
+			<h2 id="platform-content-title" class="text-heading-03">Playbook</h2>
+			@codeEditor("playbook", "platform-"+v.playbook.ID, "") {
+				@textArea(v.contentField())
+			}
+		</section>
+	}
+}
+
+// platformOnlyDetails shows a platform playbook's platform-only variables
+// (RES-10), each in code, or "—" for none, with what they are.
+templ platformOnlyDetails(names []string) {
+	<dl class="panel max-w-2xl p-4">
+		<dt class="label">Platform-only variables</dt>
+		<dd class="text-body-compact-01">
+			@variableNames(names)
+		</dd>
+		<dd class="helper">The platform variables for platform playbooks only that the playbook may use, which reach only the playbooks that name them. A playbook that names any takes all of its variables from the platform alone, never a project's, and its runs take their extra vars as data.</dd>
+	</dl>
+}
+
+// referencedVariableList shows the variables that a platform playbook
+// references in a project, each in code, or "—" for none. One that comes from
+// the platform is marked Platform, and one that neither has Missing, with the
+// way to create it, if the viewer may.
+templ referencedVariableList(variables []referencedVariable) {
+	if len(variables) == 0 {
+		—
+	} else {
+		<ul class="space-y-1">
+			for _, x := range variables {
+				<li class="flex flex-wrap items-center gap-x-4 gap-y-1">
+					<span class="tag font-mono wrap-anywhere">{ x.name }</span>
+					if x.platformOnly {
+						<span class="tag">Platform only</span>
+					} else if x.platform {
+						<span class="tag">Platform</span>
+					}
+					if x.missing {
+						@statusLabel(statusWarning, "Missing")
+					}
+					if x.create != "" {
+						<a href={ templ.SafeURL(x.create) } class="link">Create variable<span class="sr-only">{ " " + x.name }</span></a>
+					}
+				</li>
+			}
+		</ul>
+	}
+}

@@ -1,0 +1,158 @@
+# The roles that the end-to-end suite expects (E2E-03): DESIGN §7.2's default
+# roles, and the suite's custom role, written by hand. The permission matrix
+# (area 18) checks them against what labctl role get answers, and runs every
+# permission's action for each project role, expecting success where the role
+# holds the permission and a refusal where it doesn't. Never derive this file
+# from what a master answers: a change to a role, or to the catalog, is a
+# deliberate change to the suite.
+#
+# "all" is every permission of the role's scope that labctl role permissions
+# lists: the built-in roles compute theirs from the catalog.
+
+roles:
+  admin:
+    scope: platform
+    kind: builtin
+    permissions: all
+
+  project-creator:
+    scope: platform
+    kind: seeded
+    permissions: [projects.create]
+
+  owner:
+    scope: project
+    kind: builtin
+    permissions: all
+
+  # Every project permission except project.delete and members.manage.
+  maintainer:
+    scope: project
+    kind: seeded
+    permissions:
+      - project.read
+      - project.update
+      - members.read
+      - audit.read
+      - ssh_keys.read
+      - ssh_keys.create
+      - ssh_keys.update
+      - ssh_keys.delete
+      - servers.read
+      - servers.create
+      - servers.update
+      - servers.delete
+      - servers.exec
+      - registries.read
+      - registries.create
+      - registries.update
+      - registries.delete
+      - variables.read
+      - variables.read_values
+      - variables.create
+      - variables.update
+      - variables.delete
+      - playbooks.read
+      - playbooks.create
+      - playbooks.update
+      - playbooks.delete
+      - playbook_runs.read
+      - playbook_runs.execute
+      - playbook_runs.cancel
+      - jobs.read
+      - jobs.manage
+      - join_tokens.manage
+      - workers.read
+      - workers.manage
+      - stacks.read
+      - stacks.create
+      - stacks.update
+      - stacks.delete
+      - stacks.undeploy
+      - deployments.read
+      - deployments.create
+      - deployments.cancel
+      - monitoring.read
+      - logs.read
+      - container_sessions.create
+      - container_sessions.manage
+      - webhooks.manage
+      - namespaces.read
+      - namespaces.manage
+      - resources.read
+      - resources.create
+      - resources.update
+      - resources.delete
+      - resources.undeploy
+      - alerts.read
+      - alerts.checks.manage
+      - git_bindings.manage
+      - notes.read
+      - notes.manage
+
+  # viewer's, and logs.read, playbook_runs.execute, playbook_runs.cancel,
+  # deployments.create, deployments.cancel, container_sessions.create and
+  # notes.manage; jobs.read is viewer's (RUN-10).
+  operator:
+    scope: project
+    kind: seeded
+    permissions:
+      - project.read
+      - members.read
+      - ssh_keys.read
+      - servers.read
+      - registries.read
+      - variables.read
+      - playbooks.read
+      - playbook_runs.read
+      - workers.read
+      - stacks.read
+      - deployments.read
+      - monitoring.read
+      - namespaces.read
+      - resources.read
+      - alerts.read
+      - logs.read
+      - playbook_runs.execute
+      - playbook_runs.cancel
+      - deployments.create
+      - deployments.cancel
+      - container_sessions.create
+      - notes.read
+      - notes.manage
+      - jobs.read
+
+  viewer:
+    scope: project
+    kind: seeded
+    permissions:
+      - project.read
+      - members.read
+      - ssh_keys.read
+      - servers.read
+      - registries.read
+      - variables.read
+      - playbooks.read
+      - playbook_runs.read
+      - workers.read
+      - stacks.read
+      - deployments.read
+      - monitoring.read
+      - namespaces.read
+      - resources.read
+      - alerts.read
+      - notes.read
+      - jobs.read
+
+  # The suite's custom role (area 5), as role replace leaves it, with
+  # audit.read.
+  e2e-reader:
+    scope: project
+    kind: custom
+    permissions:
+      - project.read
+      - stacks.read
+      - deployments.read
+      - monitoring.read
+      - logs.read
+      - audit.read

@@ -1,0 +1,195 @@
+package web
+
+// sshKeyListPage is the list of the project's SSH keys, in a table, with
+// Add SSH key for those who may add one.
+templ sshKeyListPage(p page, v sshKeyListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">SSH keys</h1>
+				<p class="text-muted">
+					The keys with which the master signs in to the project's servers. The master keeps their private keys encrypted, and no page shows one.
+				</p>
+			</div>
+			if v.canAdd {
+				<a href={ templ.SafeURL(v.project.sshKeysPath() + "/new") } class="btn btn-primary">Add SSH key</a>
+			}
+		</div>
+		if len(v.keys) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col">Type</th>
+							<th scope="col" class="min-w-48">Fingerprint</th>
+							<th scope="col">Created (UTC)</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, key := range v.keys {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.sshKeyPath(key.ID)) } class="link">{ key.Name }</a>
+								</td>
+								<td class="whitespace-nowrap">{ keyTypeLabel(key.KeyType) }</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ key.Fingerprint }</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(key.CreatedAt)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// newSSHKeyPage is the form that adds an SSH key, which the master
+// generates, or which it imports from the private key that the user pastes,
+// as its switch chose, with what its post failed with, if it did.
+templ newSSHKeyPage(p page, v newSSHKeyView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Add SSH key</h1>
+			<p class="max-w-2xl text-muted">
+				Once the key exists, its page shows its public key, which a server's ~/.ssh/authorized_keys needs for the master to sign in with the key.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.form.failed != nil {
+				@alertNotice(*v.form.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+				@formSwitch("source", "Key", sourceHint, v.form.sourceChoices(v.project))
+				if v.form.privateKey != nil {
+					@textArea(*v.form.privateKey)
+				}
+				@textField(v.form.name)
+				@textArea(v.form.description)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.project.sshKeysPath()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Add SSH key</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// sshKeyPage is an SSH key's page: what it is, with its public key and its
+// fingerprint, which buttons copy; for those who may change it, the form
+// of its name and description, with what its post failed with, if it did;
+// and for those who may delete it, the link to the form that does.
+templ sshKeyPage(p page, v sshKeyView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.key.Name }</h1>
+			<p class="max-w-2xl text-muted">
+				The master signs in to a server with the key once the server's ~/.ssh/authorized_keys has its public key. No page shows its private key.
+			</p>
+		</div>
+		@sshKeyDetails(v)
+		@notesBox(v.notes)
+		if v.form != nil {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Name and description</h2>
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@textField(v.form.name)
+					@textArea(v.form.description)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</section>
+		}
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete SSH key</h2>
+				<p class="text-muted">
+					Only a key that no server uses can be deleted. It can't be undone: the master forgets the private key.
+				</p>
+				<a href={ templ.SafeURL(v.key.deletePath()) } class="btn btn-danger-ghost">Delete SSH key</a>
+			</section>
+		}
+	}
+}
+
+// sshKeyDetails is what an SSH key is: its description, for those who
+// can't change it, whose form has it; its public key and its fingerprint,
+// each with a button that copies it; its type and ID; and when it was
+// created and last changed.
+templ sshKeyDetails(v sshKeyView) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		if v.form == nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.key.Description) }</dd>
+			</div>
+		}
+		<div class="sm:col-span-2">
+			<dt class="label">Public key</dt>
+			<dd id="public-key" class="font-mono text-code-02 break-all">{ v.key.PublicKey }</dd>
+			<dd class="mt-2">
+				@copyButton("public-key", "public key")
+			</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">Fingerprint (SHA-256)</dt>
+			<dd id="fingerprint" class="font-mono text-code-02 wrap-anywhere">{ v.key.Fingerprint }</dd>
+			<dd class="mt-2">
+				@copyButton("fingerprint", "fingerprint")
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Type</dt>
+			<dd class="text-body-compact-01">{ keyTypeLabel(v.key.KeyType) }</dd>
+		</div>
+		<div>
+			<dt class="label">ID</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.key.ID }</dd>
+		</div>
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.key.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Updated (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.key.UpdatedAt)
+			</dd>
+		</div>
+	</dl>
+}
+
+// deleteSSHKeyPage is the form that deletes an SSH key, with what its post
+// failed with, if it did: a key that servers use stays.
+templ deleteSSHKeyPage(p page, v deleteSSHKeyView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete SSH key</h1>
+			<p class="max-w-2xl text-muted">
+				Only a key that no server uses can be deleted. It can't be undone: the master forgets the private key.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.key.deletePath()) } class="panel space-y-8 p-4">
+				@staticField("SSH key", v.key.Name, v.key.summary())
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.key.path()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete SSH key</button>
+				</div>
+			</form>
+		</div>
+	}
+}

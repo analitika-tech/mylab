@@ -1,0 +1,189 @@
+# golangci-lint configuration. The version is pinned in .golangci-lint-version,
+# which both "make lint" and CI read.
+version: "2"
+
+run:
+  # The end-to-end suite (test/e2e) builds only with its tag.
+  build-tags: [e2e]
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - depguard
+    - errcheck
+    - errorlint
+    - forbidigo
+    - gosec
+    - govet
+    - ineffassign
+    - noctx
+    - revive
+    - sqlclosecheck
+    - staticcheck
+    - unused
+
+  settings:
+    depguard:
+      # The import rules of DESIGN §3. depguard checks only a file's direct
+      # imports, so the rules also cover each binary's cmd/ directory,
+      # internal/platform and internal/web: any of them could otherwise carry
+      # a forbidden import into the side that must not have it.
+      #
+      # Entries are prefixes; a "$" suffix makes one exact. Each denied
+      # package has an exact entry and a "/" entry for its subpackages, so
+      # that a package whose path merely starts the same way isn't denied.
+      # File globs start with "**/" because depguard matches them against
+      # absolute paths.
+      rules:
+        protocol:
+          list-mode: strict
+          files:
+            - "**/protocol/**"
+          allow:
+            - $gostd
+            - github.com/analitika-tech/myLab/protocol$
+            - github.com/analitika-tech/myLab/protocol/
+        master:
+          files:
+            - "**/internal/master/**"
+            - "**/cmd/mylab-master/**"
+          deny:
+            - pkg: github.com/analitika-tech/myLab/internal/worker$
+              desc: the master and the worker never import each other (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker/
+              desc: the master and the worker never import each other (DESIGN §3)
+            - pkg: github.com/moby/moby/client$
+              desc: only workers talk to Docker (DESIGN §3)
+            - pkg: github.com/moby/moby/client/
+              desc: only workers talk to Docker (DESIGN §3)
+        worker:
+          files:
+            - "**/internal/worker/**"
+            - "**/cmd/mylab-worker/**"
+          deny:
+            - pkg: github.com/analitika-tech/myLab/internal/master$
+              desc: the master and the worker never import each other (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/master/
+              desc: the master and the worker never import each other (DESIGN §3)
+        platform:
+          files:
+            - "**/internal/platform/**"
+          deny:
+            - pkg: github.com/analitika-tech/myLab/internal/master$
+              desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/master/
+              desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker$
+              desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker/
+              desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
+            - pkg: github.com/moby/moby/client$
+              desc: only workers talk to Docker, and the master imports internal/platform (DESIGN §3)
+            - pkg: github.com/moby/moby/client/
+              desc: only workers talk to Docker, and the master imports internal/platform (DESIGN §3)
+        web:
+          files:
+            - "**/internal/web/**"
+          deny:
+            - pkg: github.com/analitika-tech/myLab/internal/master$
+              desc: the web UI is a client of the API, like any other, so it imports no part of the master (DESIGN §13)
+            - pkg: github.com/analitika-tech/myLab/internal/master/
+              desc: the web UI is a client of the API, like any other, so it imports no part of the master (DESIGN §13)
+            - pkg: github.com/analitika-tech/myLab/internal/worker$
+              desc: the master serves the web UI, and the master and the worker never import each other (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker/
+              desc: the master serves the web UI, and the master and the worker never import each other (DESIGN §3)
+            - pkg: github.com/moby/moby/client$
+              desc: only workers talk to Docker, and the master imports internal/web (DESIGN §3)
+            - pkg: github.com/moby/moby/client/
+              desc: only workers talk to Docker, and the master imports internal/web (DESIGN §3)
+        # labctl and the packages that only it uses. Its gen is a build tool,
+        # under the same rule.
+        labctl:
+          files:
+            - "**/internal/labctl/**"
+            - "**/cmd/labctl/**"
+          deny:
+            - pkg: github.com/analitika-tech/myLab/internal/master$
+              desc: labctl is a client of the API, like any other, so it imports no part of the master (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/master/
+              desc: labctl is a client of the API, like any other, so it imports no part of the master (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker$
+              desc: labctl is a client of the API, like any other, so it imports no part of the worker (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker/
+              desc: labctl is a client of the API, like any other, so it imports no part of the worker (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/web$
+              desc: labctl is a client of the API of its own (DESIGN §3)
+            - pkg: github.com/moby/moby/client$
+              desc: only workers talk to Docker (DESIGN §3)
+            - pkg: github.com/moby/moby/client/
+              desc: only workers talk to Docker (DESIGN §3)
+        # What labctl cluster connect applies, and the worker inside the
+        # cluster finds (K8S-11): both import it, so it imports neither.
+        kubeconnect:
+          files:
+            - "**/internal/kubeconnect/**"
+          deny:
+            - pkg: github.com/analitika-tech/myLab/internal/master$
+              desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/master/
+              desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker$
+              desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
+            - pkg: github.com/analitika-tech/myLab/internal/worker/
+              desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
+        # The end-to-end suite sees myLab as a user does, through labctl and
+        # the API: it imports no package of the repository's.
+        e2e:
+          files:
+            - "**/test/e2e/**"
+          deny:
+            - pkg: github.com/analitika-tech/myLab/
+              desc: the end-to-end suite sees myLab as a user does, through labctl and the API, and imports none of its packages (E2E-03)
+        docker:
+          files:
+            - $all
+          deny:
+            - pkg: github.com/docker/docker$
+              desc: deprecated since Docker v29; use github.com/moby/moby/client and github.com/moby/moby/api
+            - pkg: github.com/docker/docker/
+              desc: deprecated since Docker v29; use github.com/moby/moby/client and github.com/moby/moby/api
+
+    forbidigo:
+      # The master pins every server's host key, and never skips checking it
+      # (DESIGN §6.4). analyze-types matches a function by its package,
+      # whatever name a file imports the package as.
+      analyze-types: true
+      forbid:
+        - pattern: ^ssh\.InsecureIgnoreHostKey$
+          pkg: ^golang\.org/x/crypto/ssh$
+          msg: "host keys are pinned, and always checked (DESIGN §6.4): use the pinned key's callback"
+
+    revive:
+      # revive's default rules, with one change below. Defining any rule
+      # would otherwise turn the defaults off.
+      enable-default-rules: true
+      rules:
+        # Default rules, named because the design relies on them.
+        - name: var-naming # initialisms: ID, URL, HTTP
+        - name: exported # doc comments on exported names, and no stutter
+        - name: package-comments # every package states its role
+        # Handlers and interface implementations often ignore a parameter,
+        # and naming it documents what it is.
+        - name: unused-parameter
+          disabled: true
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/analitika-tech/myLab
+
+issues:
+  # Report every issue, not just the first few of each kind.
+  max-issues-per-linter: 0
+  max-same-issues: 0

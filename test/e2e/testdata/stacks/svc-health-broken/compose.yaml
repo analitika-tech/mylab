@@ -1,0 +1,7 @@
+services:
+  app:
+    image: registry:5000/busybox:0.0.0-missing
+    command: [sh, -c, "trap '' TERM; while true; do sleep 1; done"]
+    stop_grace_period: 30s
+    deploy:
+      replicas: 2

@@ -1,0 +1,1 @@
+{"namespace":"shop","kind":"Deployment","name":"web","container":"","follow":true,"tail":100,"since":null,"timestamps":false}

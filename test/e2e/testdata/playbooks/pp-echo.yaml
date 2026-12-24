@@ -1,0 +1,7 @@
+- name: Print the platform playbooks' token
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Print PP_TOKEN, which the output masks
+      ansible.builtin.debug:
+        msg: "the token is {{ mylab_vars.PP_TOKEN }}"

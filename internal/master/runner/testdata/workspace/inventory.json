@@ -1,0 +1,45 @@
+{
+  "all": {
+    "hosts": {
+      "app-1": {
+        "ansible_host": "2001:db8::1",
+        "ansible_port": 2200,
+        "ansible_user": "deploy",
+        "ansible_ssh_private_key_file": "/var/lib/mylab-runs/019ae182-3c00-7a1b-8c2d-3e4f5a6b7c8d/keys/019ae182-3c00-7a1b-8c2d-0000000000a2",
+        "mylab_server_id": "019ae182-3c00-7a1b-8c2d-0000000000b2",
+        "mylab_cluster_role": "worker"
+      },
+      "db-1": {
+        "ansible_host": "db-1.lab.example.com",
+        "ansible_port": 2222,
+        "ansible_user": "deploy",
+        "ansible_ssh_private_key_file": "/var/lib/mylab-runs/019ae182-3c00-7a1b-8c2d-3e4f5a6b7c8d/keys/019ae182-3c00-7a1b-8c2d-0000000000a2",
+        "mylab_server_id": "019ae182-3c00-7a1b-8c2d-0000000000b3",
+        "mylab_cluster_role": "database"
+      },
+      "web-1": {
+        "ansible_host": "192.0.2.10",
+        "ansible_port": 22,
+        "ansible_user": "deploy",
+        "ansible_ssh_private_key_file": "/var/lib/mylab-runs/019ae182-3c00-7a1b-8c2d-3e4f5a6b7c8d/keys/019ae182-3c00-7a1b-8c2d-0000000000a1",
+        "mylab_server_id": "019ae182-3c00-7a1b-8c2d-0000000000b1",
+        "mylab_cluster_role": "manager"
+      }
+    },
+    "vars": {
+      "mylab_project_id": "019ae182-3c00-7a1b-8c2d-000000000001"
+    },
+    "children": {
+      "managers": {
+        "hosts": {
+          "web-1": {}
+        }
+      },
+      "workers": {
+        "hosts": {
+          "app-1": {}
+        }
+      }
+    }
+  }
+}

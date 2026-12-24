@@ -1,0 +1,433 @@
+# Builds the platform's candidate (REL-05), which release.yml calls: the
+# worker binaries, checked, and the platform image,
+# for the platforms asked, pushed to a package of its own, the candidate
+# repository, never the platform's, then checked; and the worker's image for
+# a connected Kubernetes cluster (K8S-11), of the same binaries, likewise. The image's isolation test
+# and the end-to-end suite test that candidate; release.yml publishes it,
+# by its digest, only once they've passed, and deletes it at the end of its
+# run.
+#
+# image.yml calls it too, for an image of any commit, built by hand without
+# the tests (REL-07): the same candidate repositories, under a name of the
+# form dev-*, never a version, which the nightly run deletes after 14 days.
+#
+# The images go to GitHub's container registry, GHCR, as packages of the
+# organization's, with the job's own token, GITHUB_TOKEN: the caller's job
+# grants it packages: write. A package that a workflow of this repository
+# creates is linked to it, and the repository's workflows may write and
+# delete it.
+#
+# The worker binaries are the artifact mylab-worker: linux/amd64/mylab-worker,
+# linux/arm64/mylab-worker, SHA256SUMS and VERSION.
+#
+# The platform image carries the docs of the earlier releases (REL-04),
+# which make docs-versions takes from the release tags: the checkout has the
+# whole history, tags included.
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version that the binaries and the image carry
+        required: true
+        type: string
+      commit:
+        description: The commit, which the job checks out
+        required: true
+        type: string
+      built_at:
+        description: The build time
+        required: true
+        type: string
+      platforms:
+        description: The image's platforms, such as linux/amd64,linux/arm64
+        required: true
+        type: string
+      candidate:
+        description: The candidate's repository, such as ghcr.io/analitika-tech/mylab/platform-candidate
+        required: true
+        type: string
+      worker_candidate:
+        description: The worker image's candidate repository, such as ghcr.io/analitika-tech/mylab/worker-candidate
+        required: true
+        type: string
+      tag:
+        description: The candidate's tag, which a release's run deletes, or image.yml's name, which the nightly run deletes
+        required: true
+        type: string
+      worker:
+        description: true to build the worker's image too, as a release does, or false (image.yml)
+        required: false
+        # A string, rather than a boolean, which image.yml's prepare
+        # computes from its dispatch's input.
+        type: string
+        default: "true"
+      cache:
+        description: The build cache's repository, such as ghcr.io/analitika-tech/mylab/platform-cache
+        required: true
+        type: string
+    outputs:
+      image:
+        description: The candidate, by its digest
+        value: ${{ jobs.build.outputs.image }}
+      digest:
+        description: The candidate's digest
+        value: ${{ jobs.build.outputs.digest }}
+      worker_image:
+        description: The worker image's candidate, by its digest
+        value: ${{ jobs.build.outputs.worker_image }}
+      worker_digest:
+        description: The worker image's candidate's digest
+        value: ${{ jobs.build.outputs.worker_digest }}
+
+defaults:
+  run:
+    # Unlike the default shell, this one runs with -o pipefail.
+    shell: bash
+
+# No GOTOOLCHAIN here: setup-go installs go.mod's toolchain line's Go, then
+# sets GOTOOLCHAIN=local itself for the steps after it (ci.yml says why).
+
+jobs:
+  build:
+    runs-on: [self-hosted, linux, x64, c1]
+    # Both platforms' images, arm64's package installs under QEMU.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # The candidates, and the build cache.
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+      worker_image: ${{ steps.worker-image.outputs.image }}
+      worker_digest: ${{ steps.worker.outputs.digest }}
+    steps:
+      # The commit, which is the tag's for a release, and image.yml's ref's,
+      # rather than the commit that the workflow runs from. The steps after
+      # it run that commit's make targets.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          # make require-commit needs the history.
+          fetch-depth: 0
+          persist-credentials: false
+      # The runner VM keeps Go's caches between jobs (ci.yml says why).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The caller computed the build information once, so that the worker
+      # binaries, the image and the end-to-end suite agree on it. This fails
+      # if the tree isn't exactly that commit's.
+      - name: Check the tree
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          make -s require-commit
+          if [[ "$(git rev-parse HEAD)" != "$COMMIT" ]]; then
+            echo "::error::the tree is $(git rev-parse HEAD)'s, not $COMMIT's"
+            exit 1
+          fi
+
+      - name: Build the worker binaries
+        env:
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+          BUILT_AT: ${{ inputs.built_at }}
+        run: make worker-binaries VERSION="$VERSION" COMMIT="$COMMIT" BUILT_AT="$BUILT_AT"
+      # The runner VM keeps it for the next jobs.
+      - name: Install QEMU, to run the arm64 binary
+        run: |
+          if ! command -v qemu-aarch64 >/dev/null; then
+            sudo apt-get -o DPkg::Lock::Timeout=600 update -q
+            sudo apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends qemu-user
+          fi
+      - name: Check the worker binaries
+        working-directory: dist/worker
+        env:
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+          BUILT_AT: ${{ inputs.built_at }}
+        run: |
+          # expect WANT COMMAND...: fails unless COMMAND succeeds and prints
+          # exactly WANT.
+          expect() {
+            local got
+            if ! got="$("${@:2}")"; then
+              printf '%s\n' "$got"
+              echo "::error::failed: ${*:2}"
+              return 1
+            fi
+            if [[ "$got" != "$1" ]]; then
+              echo "::error::unexpected output from: ${*:2}"
+              diff <(printf '%s\n' "$1") <(printf '%s\n' "$got") || true
+              return 1
+            fi
+            echo "ok: ${*:2}"
+          }
+          want="$(printf 'version: %s\ncommit: %s\nbuilt_at: %s\nprotocol_versions: 1' "$VERSION" "$COMMIT" "$BUILT_AT")"
+
+          # SHA256SUMS lists both binaries, and both match it; VERSION
+          # holds their version.
+          expect $'linux/amd64/mylab-worker: OK\nlinux/arm64/mylab-worker: OK' \
+            sha256sum --check --strict SHA256SUMS
+          expect "$VERSION" cat VERSION
+          expect "$want" ./linux/amd64/mylab-worker version
+          expect "$want" qemu-aarch64 ./linux/arm64/mylab-worker version
+      - name: Verify the worker's systemd unit, in Debian
+        run: make unit-check
+      - name: Upload the worker binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mylab-worker
+          path: dist/worker/
+          if-no-files-found: error
+          # Every release run uploads one; the releases (REL-01) are what's
+          # kept.
+          retention-days: 14
+
+      # The docs of the earlier releases, which the image carries beside its
+      # own (REL-04): of each minor line older than the version, the newest
+      # patch's, from the release tags, which the checkout fetched with the
+      # history. The image's build copies dist/docs/, since its context has
+      # no .git.
+      - name: Collect the docs of the earlier releases
+        env:
+          VERSION: ${{ inputs.version }}
+        run: make docs-versions VERSION="$VERSION"
+
+      # Its post step signs out again, from the runner VM's Docker, which
+      # the next jobs share.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The build stages cross-compile on the runner's platform; QEMU runs
+      # only the arm64 image's package installs.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The candidate, in a package of its own, never the platform's: the
+      # caller publishes this very index, by its digest, once everything has
+      # passed, and deletes the candidate at the end of the run, whatever
+      # its outcome.
+      - name: Build and push the candidate image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          # The build summary, but no build record: an artifact of each
+          # build, which the private repository's storage would pay for.
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          # The checked-out tree, rather than the action's default of fetching
+          # the commit from the forge.
+          context: .
+          file: build/master.Dockerfile
+          platforms: ${{ inputs.platforms }}
+          build-args: |
+            VERSION=${{ inputs.version }}
+            COMMIT=${{ inputs.commit }}
+            BUILT_AT=${{ inputs.built_at }}
+          tags: ${{ inputs.candidate }}:${{ inputs.tag }}
+          # The Dockerfile labels each platform's image with its source,
+          # version and revision. The index gets them as annotations, which
+          # the registry shows for a multi-platform image.
+          annotations: |
+            index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            index:org.opencontainers.image.version=${{ inputs.version }}
+            index:org.opencontainers.image.revision=${{ inputs.commit }}
+            index:org.opencontainers.image.description=The myLab platform
+          push: true
+          sbom: true
+          provenance: mode=max
+          # The isolation test's build reads it too. A cache that can't be
+          # saved doesn't fail the build.
+          cache-from: type=registry,ref=${{ inputs.cache }}:build
+          cache-to: type=registry,ref=${{ inputs.cache }}:build,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+      - name: Pull the amd64 image, for the checks
+        id: image
+        env:
+          IMAGE: ${{ inputs.candidate }}@${{ steps.build.outputs.digest }}
+        run: |
+          docker pull -q --platform linux/amd64 "$IMAGE"
+          docker tag "$IMAGE" mylab-platform:ci
+          echo "image=$IMAGE" | tee -a "$GITHUB_OUTPUT"
+      - name: Check the platform image
+        env:
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+          BUILT_AT: ${{ inputs.built_at }}
+        run: |
+          # expect WANT COMMAND...: fails unless COMMAND succeeds and prints
+          # exactly WANT.
+          expect() {
+            local got
+            if ! got="$("${@:2}")"; then
+              printf '%s\n' "$got"
+              echo "::error::failed: ${*:2}"
+              return 1
+            fi
+            if [[ "$got" != "$1" ]]; then
+              echo "::error::unexpected output from: ${*:2}"
+              diff <(printf '%s\n' "$1") <(printf '%s\n' "$got") || true
+              return 1
+            fi
+            echo "ok: ${*:2}"
+          }
+          image=mylab-platform:ci
+
+          expect "$(printf 'version: %s\ncommit: %s\nbuilt_at: %s' "$VERSION" "$COMMIT" "$BUILT_AT")" \
+            docker run --rm "$image" version
+          # The worker binaries of the same version (WRK-05), which the
+          # master serves, and their VERSION and checksums.
+          expect "$(printf 'version: %s\ncommit: %s\nbuilt_at: %s\nprotocol_versions: 1' "$VERSION" "$COMMIT" "$BUILT_AT")" \
+            docker run --rm --entrypoint /usr/share/mylab/worker/linux/amd64/mylab-worker "$image" version
+          expect "$VERSION" \
+            docker run --rm --entrypoint cat "$image" /usr/share/mylab/worker/VERSION
+          expect $'linux/amd64/mylab-worker: OK\nlinux/arm64/mylab-worker: OK' \
+            docker run --rm --workdir /usr/share/mylab/worker --entrypoint sha256sum "$image" --check --strict SHA256SUMS
+          expect 'root:root 555' \
+            docker run --rm --entrypoint stat "$image" -c '%U:%G %a' /usr/share/mylab/worker/linux/arm64/mylab-worker
+          # labctl of the same version, for each platform (REL-03). The
+          # end-to-end suite downloads and runs it.
+          expect "$(printf 'version: %s\ncommit: %s\nbuilt_at: %s' "$VERSION" "$COMMIT" "$BUILT_AT")" \
+            docker run --rm --entrypoint /usr/share/mylab/cli/linux/amd64/labctl "$image" version
+          expect "$VERSION" \
+            docker run --rm --entrypoint cat "$image" /usr/share/mylab/cli/VERSION
+          expect "$(printf '%s: OK\n' {linux,darwin}/{amd64,arm64}/labctl windows/{amd64,arm64}/labctl.exe)" \
+            docker run --rm --workdir /usr/share/mylab/cli --entrypoint sha256sum "$image" --check --strict SHA256SUMS
+          expect 'root:root 555' \
+            docker run --rm --entrypoint stat "$image" -c '%U:%G %a' /usr/share/mylab/cli/darwin/arm64/labctl
+          # The docs of the earlier releases (REL-04), as make docs-versions
+          # wrote them, each with its VERSION: root's, and read-only.
+          docs="$(mktemp -d "${RUNNER_TEMP:-/tmp}/docs.XXXXXX")"
+          id="$(docker create "$image")"
+          docker cp "$id:/usr/share/mylab/docs" "$docs/image"
+          docker rm "$id" >/dev/null
+          if ! diff -r dist/docs "$docs/image"; then
+            echo "::error::the image's /usr/share/mylab/docs isn't dist/docs, which make docs-versions wrote"
+            exit 1
+          fi
+          chmod -R u+w "$docs"
+          rm -rf "$docs"
+          for dir in dist/docs/*/; do
+            [[ -d "$dir" ]] || continue
+            line="$(basename "$dir")"
+            expect "$(cat "$dir/VERSION")" \
+              docker run --rm --entrypoint cat "$image" "/usr/share/mylab/docs/$line/VERSION"
+          done
+          expect '' \
+            docker run --rm --entrypoint find "$image" /usr/share/mylab/docs -mindepth 1 \
+              \( ! -user root -o ! -group root -o -type d ! -perm 555 -o -type f ! -perm 444 \) -print
+          expect 'uid=10001(mylab) gid=10001(mylab) groups=10001(mylab)' \
+            docker run --rm --entrypoint id "$image"
+          expect 'mylab:mylab 700' \
+            docker run --rm --entrypoint stat "$image" -c '%U:%G %a' /var/lib/mylab
+          expect 'no Docker CLI' \
+            docker run --rm --entrypoint sh "$image" -c 'command -v docker || echo "no Docker CLI"'
+          expect '"10001:10001" ["/usr/local/bin/mylab-master"] ["serve"] {"8080/tcp":{}}' \
+            docker image inspect "$image" \
+              --format '{{json .Config.User}} {{json .Config.Entrypoint}} {{json .Config.Cmd}} {{json .Config.ExposedPorts}}'
+
+          # The playbook runner's parts (DESIGN §6.7). The isolation job runs
+          # the runs themselves.
+          expect 'mylab:mylab 711' \
+            docker run --rm --entrypoint stat "$image" -c '%U:%G %a' /var/lib/mylab-runs
+          # What the operator installs for runs (RUN-05), which run uids read.
+          expect 'mylab:mylab 755' \
+            docker run --rm --entrypoint stat "$image" -c '%U:%G %a' /var/lib/mylab-ansible
+          expect 'root:mylab 750' \
+            docker run --rm --entrypoint stat "$image" -c '%U:%G %a' /usr/local/bin/mylab-master
+          # The binary's file capabilities, as vfs_cap_data holds them: revision
+          # 2 with the effective bit, then the permitted set, CAP_CHOWN (bit 0),
+          # CAP_KILL (5), CAP_SETGID (6) and CAP_SETUID (7), and no inheritable
+          # one.
+          expect '0x2000001 0xe1 0x0' \
+            docker run --rm --entrypoint python3 "$image" -c 'import os, struct
+          v = struct.unpack("<3I", os.getxattr("/usr/local/bin/mylab-master", "security.capability")[:12])
+          print(*map(hex, v))'
+          expect "$(printf 'mylab-run-%s:x:%s:%s::/nonexistent:/usr/sbin/nologin\n' 20001{,,} 20002{,,} 20003{,,} 20004{,,})" \
+            docker run --rm --entrypoint getent "$image" passwd 20001 20002 20003 20004
+          # No setuid or setgid program, which a run could gain a privilege
+          # through. root can read every directory.
+          expect '' \
+            docker run --rm --user 0 --entrypoint find "$image" / -xdev -perm /6000 -type f
+          expect '/usr/bin/ssh' \
+            docker run --rm --entrypoint sh "$image" -c 'command -v ssh'
+          expect "$(sed -n 's/^ansible-core==\([^ ]*\).*/\1/p' build/ansible/requirements.txt)" \
+            docker run --rm --entrypoint /opt/ansible/bin/python3 "$image" \
+              -c 'import importlib.metadata; print(importlib.metadata.version("ansible-core"))'
+          expect "$(sed -n 's/^pip==\([^ ]*\).*/\1/p' build/ansible/requirements.txt)" \
+            docker run --rm --entrypoint /opt/ansible/bin/python3 "$image" \
+              -c 'import importlib.metadata; print(importlib.metadata.version("pip"))'
+
+      # The worker's image (K8S-11): the Dockerfile's target worker, whose
+      # binary is the platform image's, of the same build stage, which the
+      # cache has from the step above. image.yml can leave it out.
+      - name: Build and push the worker image's candidate
+        id: worker
+        if: inputs.worker == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: build/master.Dockerfile
+          target: worker
+          platforms: ${{ inputs.platforms }}
+          build-args: |
+            VERSION=${{ inputs.version }}
+            COMMIT=${{ inputs.commit }}
+            BUILT_AT=${{ inputs.built_at }}
+          tags: ${{ inputs.worker_candidate }}:${{ inputs.tag }}
+          annotations: |
+            index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            index:org.opencontainers.image.version=${{ inputs.version }}
+            index:org.opencontainers.image.revision=${{ inputs.commit }}
+            index:org.opencontainers.image.description=The myLab worker, inside a connected Kubernetes cluster
+          push: true
+          sbom: true
+          provenance: mode=max
+          cache-from: type=registry,ref=${{ inputs.cache }}:build
+      - name: Pull the worker image's amd64 image, for the checks
+        id: worker-image
+        if: inputs.worker == 'true'
+        env:
+          IMAGE: ${{ inputs.worker_candidate }}@${{ steps.worker.outputs.digest }}
+        run: |
+          docker pull -q --platform linux/amd64 "$IMAGE"
+          docker tag "$IMAGE" mylab-worker:ci
+          echo "image=$IMAGE" | tee -a "$GITHUB_OUTPUT"
+      - name: Check the worker image
+        if: inputs.worker == 'true'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          image=mylab-worker:ci
+          # Its binary is the one that the platform image serves, of the
+          # same version.
+          id="$(docker create "$image")"
+          docker cp "$id:/usr/local/bin/mylab-worker" "$RUNNER_TEMP/mylab-worker"
+          docker rm "$id" >/dev/null
+          got="$(sha256sum "$RUNNER_TEMP/mylab-worker" | cut -d' ' -f1)"
+          want="$(docker run --rm --entrypoint cat mylab-platform:ci /usr/share/mylab/worker/SHA256SUMS |
+            awk '$2 == "linux/amd64/mylab-worker" {print $1}')"
+          if [[ "$got" != "$want" ]]; then
+            echo "::error::the worker image's binary is $got, and the platform image serves $want"
+            exit 1
+          fi
+          # Not piped into grep -q, which exits at its match, and can fail
+          # docker run on a closed pipe under pipefail.
+          grep -qF "$VERSION" <<<"$(docker run --rm "$image" version)"
+          # Non-root, its own entrypoint, and nothing else: no shell.
+          [[ "$(docker image inspect --format '{{.Config.User}} {{json .Config.Entrypoint}} {{json .Config.Cmd}}' "$image")" == \
+            '65532:65532 ["/usr/local/bin/mylab-worker"] ["run","--in-cluster"]' ]]
+          if docker run --rm --entrypoint /bin/sh "$image" -c true 2>/dev/null; then
+            echo "::error::the worker image has a shell"
+            exit 1
+          fi

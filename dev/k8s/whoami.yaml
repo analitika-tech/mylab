@@ -1,0 +1,58 @@
+# whoami, the dev lab's Kubernetes resource, which make lab-k8s deploys
+# (K8S-10), as the Swarm lab has hello: a Deployment of the lab registry's
+# whoami, its Service, and an Ingress that answers whoami.kube.test, in the
+# namespace shop.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whoami
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: whoami
+  template:
+    metadata:
+      labels:
+        app: whoami
+    spec:
+      containers:
+        - name: whoami
+          image: registry:5000/whoami:v1.12.0
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whoami
+  namespace: shop
+spec:
+  selector:
+    app: whoami
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: whoami
+  namespace: shop
+spec:
+  rules:
+    - host: whoami.kube.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whoami
+                port:
+                  number: 80

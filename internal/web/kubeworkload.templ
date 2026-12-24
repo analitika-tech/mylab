@@ -1,0 +1,291 @@
+package web
+
+import "strings"
+
+// workloadDrawerAside is a workload's drawer, over the Cluster page: its
+// kind and name, its actions, Logs of all pods, Pull latest image and
+// Restart, for those who may, its YAML, a link that closes it, its region, which
+// refreshes itself, and its Webhook section.
+templ workloadDrawerAside(d workloadDrawer) {
+	<aside id={ workloadDrawerID } aria-labelledby="workload-title" class="fixed inset-0 z-20 my-0 overflow-y-auto border-line bg-surface p-6 sm:top-12 sm:left-auto sm:w-xl sm:border-l">
+		<div class="space-y-6">
+			<div class="flex items-start justify-between gap-4">
+				<div class="min-w-0 space-y-1">
+					<p class="label">{ kubeKindLabel(d.kind) + " in " + d.namespace }</p>
+					<h2 id="workload-title" class="font-mono text-heading-03 wrap-anywhere">{ d.name }</h2>
+					<p class="flex flex-wrap gap-x-4">
+						if d.canLogs {
+							<a href={ templ.SafeURL(d.logsPath()) } class="link">Logs of all pods</a>
+						}
+						if d.canRefresh {
+							<a href={ templ.SafeURL(d.refreshPath()) } class="link">Pull latest image</a>
+						}
+						if d.canRestart {
+							<a href={ templ.SafeURL(d.restartPath()) } class="link">Restart</a>
+						}
+						if d.workload != nil {
+							<a href={ templ.SafeURL(d.project.objectPath(d.namespace, workloadGroupOf(d.workload.Kind), d.workload.Kind, d.name)) } class="link">YAML</a>
+						}
+					</p>
+				</div>
+				<a href={ templ.SafeURL(d.closePath()) } class="btn btn-ghost shrink-0">
+					@icon(iconClose, "size-4")
+					<span class="sr-only">Close the workload's drawer</span>
+				</a>
+			</div>
+			if d.alerts != nil {
+				@targetAlertsSection(*d.alerts)
+			}
+			@workloadPanel(d)
+			if d.webhook != nil {
+				@workloadWebhook(d, *d.webhook)
+			}
+		</div>
+	</aside>
+}
+
+// workloadPanel is a workload's drawer's region, which gets itself again
+// every serviceRefresh: its pods ready of desired, the resource that
+// manages it, its images, its conditions and a CronJob's schedule; then
+// its pods as a table, as a service's tasks are, or a CronJob's Jobs
+// (UI-55); or why the cluster couldn't answer.
+templ workloadPanel(d workloadDrawer) {
+	<div id={ workloadPanelID } hx-get={ d.panelPath() } hx-trigger={ d.trigger() } hx-swap="outerHTML" class="space-y-6">
+		if d.down != nil {
+			@alertNotice(*d.down)
+		} else if w := d.workload; w != nil {
+			<dl class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<dt class="label">Pods</dt>
+					<dd class="text-body-compact-01">
+						{{ st, label := w.statusOf() }}
+						@statusLabel(st, label)
+					</dd>
+				</div>
+				<div>
+					<dt class="label">Resource</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">
+						if w.Resource == nil {
+							<span class="font-sans text-muted">None: myLab doesn't manage it.</span>
+						} else if d.canResources && w.Resource.Name != nil {
+							<a href={ templ.SafeURL(d.project.resourcePath(w.Resource.ID)) } class="link">{ *w.Resource.Name }</a>
+						} else {
+							{ resourceLabel(w.Resource) }
+						}
+					</dd>
+				</div>
+				<div class="sm:col-span-2">
+					<dt class="label">Images</dt>
+					for _, img := range w.Images {
+						<dd class="font-mono text-code-02 wrap-anywhere">{ img }</dd>
+					}
+					if len(w.Images) == 0 {
+						<dd class="text-body-compact-01">—</dd>
+					}
+				</div>
+				if w.Schedule != nil {
+					<div>
+						<dt class="label">Schedule</dt>
+						<dd class="font-mono text-code-02">{ *w.Schedule }</dd>
+					</div>
+				}
+				if len(w.Conditions) > 0 {
+					<div class="sm:col-span-2">
+						<dt class="label">Conditions</dt>
+						for _, c := range w.Conditions {
+							<dd class="text-body-compact-01 wrap-anywhere">
+								<span class="font-mono text-code-02">{ c.Type + " " + c.Status }</span>
+								if c.Message != nil {
+									<span class="text-muted">{ " " + *c.Message }</span>
+								}
+							</dd>
+						}
+					</div>
+				}
+			</dl>
+			if w.Kind == "CronJob" {
+				<section aria-labelledby="workload-jobs" class="space-y-4">
+					<h3 id="workload-jobs" class="text-heading-compact-01">Jobs</h3>
+					if len(w.Jobs) == 0 {
+						<p class="text-muted">It has no Jobs.</p>
+					} else {
+						@kubeJobsTable(kubeData{project: d.project}, d.namespace, w.Jobs)
+					}
+				</section>
+			} else {
+				<section aria-labelledby="workload-pods" class="space-y-4">
+					<h3 id="workload-pods" class="text-heading-compact-01">Pods</h3>
+					if len(w.Pods) == 0 {
+						<p class="text-muted">It has no pods.</p>
+					} else {
+						@kubePodsTable(kubeData{project: d.project}, workloadPodsID, d.namespace, w.Pods, false, true)
+					}
+				</section>
+			}
+			<p class="helper">
+				{ "Observed " }
+				@relativeTime(d.observed.ObservedAt)
+				{ " by " + d.observed.Source.ServerName + "'s worker." }
+			</p>
+		}
+	</div>
+}
+
+// workloadWebhook is a workload's drawer's Webhook section, as a service's
+// (serviceWebhook), outside the region that polls.
+templ workloadWebhook(d workloadDrawer, w workloadWebhookSection) {
+	<section id={ webhookAnchor } aria-labelledby="workload-webhook-title" class="space-y-4 border-t border-line pt-6">
+		<h3 id="workload-webhook-title" class="text-heading-compact-01">Webhook</h3>
+		<p class="text-body-compact-01 text-muted">
+			A POST to the workload's webhook URL pulls its latest images, as Pull latest image does: paste it into a registry, to refresh the workload when its image is pushed, or into a CI job. The URL holds a secret token, so anyone who has it can refresh the workload.
+		</p>
+		if w.failed != nil {
+			@alertNotice(*w.failed)
+		}
+		if w.created != nil {
+			@newWebhookURL(*w.created)
+		}
+		if w.token != nil {
+			<dl class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<dt class="label">Created</dt>
+					<dd class="text-body-compact-01">
+						{ w.creator + ", " }
+						@relativeTime(w.token.CreatedAt)
+					</dd>
+				</div>
+				<div>
+					<dt class="label">Last used</dt>
+					<dd class="text-body-compact-01">
+						if w.token.LastUsedAt != nil {
+							@relativeTime(*w.token.LastUsedAt)
+						} else {
+							Never
+						}
+					</dd>
+				</div>
+				if w.token.LastOutcome != nil {
+					<div class="sm:col-span-2">
+						<dt class="label">Last outcome</dt>
+						@webhookOutcome(*w.token.LastOutcome)
+					</div>
+				}
+			</dl>
+			<div class="flex flex-wrap gap-px">
+				if w.canCreate {
+					<a href={ templ.SafeURL(d.rotatePath()) } class="btn btn-secondary">Rotate webhook</a>
+				}
+				<a href={ templ.SafeURL(d.revokePath()) } class="btn btn-danger-ghost">Revoke webhook</a>
+			</div>
+			@notesBox(w.notes)
+		} else if w.failed == nil || d.status != 0 {
+			<p class="text-body-compact-01">The workload has no webhook.</p>
+			if w.canCreate {
+				<form method="post" action={ templ.SafeURL(d.webhookPath()) }>
+					<button type="submit" class="btn btn-primary">Create webhook</button>
+				</form>
+			}
+		}
+		if !w.canCreate && w.failed == nil {
+			<p class="helper">Creating or rotating a webhook requires the permission deployments.create too, since its URL deploys.</p>
+		}
+	</section>
+}
+
+// rotateWorkloadWebhookPage is the page that rotates a workload's webhook,
+// as a service's (rotateWebhookPage).
+templ rotateWorkloadWebhookPage(p page, v workloadWebhookView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Rotate webhook</h1>
+			<p class="max-w-2xl text-muted">
+				Gives the workload a new webhook URL, which its drawer shows once. Rotate it when the URL may have leaked.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.token == nil {
+				@notice(noticeInfo, "") {
+					The workload has no webhook to rotate.
+				}
+				<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Back to the workload</a>
+			} else {
+				@notice(noticeWarning, "The current URL stops working at once.") {
+					A registry or a CI job that posts to it gets 404 until it has the new one.
+				}
+				<form method="post" action={ templ.SafeURL(v.drawer.webhookPath()) } class="panel space-y-8 p-4">
+					@hiddenInput("expected", v.token.ID)
+					@staticField("Workload", v.label(), "")
+					@staticField("Created", v.created(), "")
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary">Rotate webhook</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// revokeWorkloadWebhookPage is the page that revokes a workload's webhook,
+// from its drawer or from the list, which it goes back to.
+templ revokeWorkloadWebhookPage(p page, v workloadWebhookView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Revoke webhook</h1>
+			<p class="max-w-2xl text-muted">
+				The webhook's URL stops working at once: a registry or a CI job that posts to it gets 404. The workload and its deployments stay as they are, and a new webhook can be created in its drawer.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.token == nil {
+				@notice(noticeInfo, "") {
+					It's revoked already: the workload has no webhook.
+				}
+				<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Back</a>
+			} else {
+				<form method="post" action={ templ.SafeURL(v.drawer.revokePath()) } class="panel space-y-8 p-4">
+					if v.fromList {
+						@hiddenInput("from", "list")
+					}
+					@staticField("Workload", v.label(), "")
+					@staticField("Created", v.created(), "")
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost">Revoke webhook</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// refreshWorkloadPage is a workload's Pull latest image's page: what a
+// refresh does, and its form, which posts once, with an idempotency key.
+templ refreshWorkloadPage(p page, v workloadRefreshView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Pull latest image</h1>
+			<p class="max-w-2xl text-muted">
+				Pins the workload's images to the digests that their tags name now, as its webhook does: a refresh, which its resource's deployments list. When the registry has a new image under a tag, the workload rolls out to it; when it hasn't, nothing restarts.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.notice != nil {
+				@alertNotice(*v.notice)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.drawer.refreshPath()) } class="panel space-y-8 p-4">
+					@hiddenInput("idempotency_key", v.key)
+					@staticField("Workload", kubeKindLabel(v.drawer.kind)+" "+v.drawer.namespace+"/"+v.drawer.name, "")
+					if v.drawer.workload != nil {
+						@staticField("Images", strings.Join(v.drawer.workload.Images, ", "), "")
+					}
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.drawer.path()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary" data-busy="Pulling…">Pull latest image</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

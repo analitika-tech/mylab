@@ -1,0 +1,7 @@
+services:
+  app:
+    image: registry:5000/busybox:does-not-exist
+    command: [sleep, "86400"]
+    deploy:
+      update_config:
+        order: start-first

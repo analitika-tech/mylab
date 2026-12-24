@@ -1,0 +1,271 @@
+package web
+
+import "strconv"
+
+// podDrawerAside is a pod's drawer, over the Cluster page: its name, in
+// its namespace, its YAML, a link that closes it, and its region, which
+// refreshes itself.
+templ podDrawerAside(d podDrawer) {
+	<aside id={ podDrawerID } aria-labelledby="pod-title" class="fixed inset-0 z-20 my-0 overflow-y-auto border-line bg-surface p-6 sm:top-12 sm:left-auto sm:w-xl sm:border-l">
+		<div class="space-y-6">
+			<div class="flex items-start justify-between gap-4">
+				<div class="min-w-0 space-y-1">
+					<p class="label">{ "Pod in " + d.namespace }</p>
+					<h2 id="pod-title" class="font-mono text-heading-03 wrap-anywhere">{ d.name }</h2>
+					<p class="flex flex-wrap gap-x-4">
+						<a href={ templ.SafeURL(d.project.objectPath(d.namespace, "", "Pod", d.name)) } class="link">YAML</a>
+					</p>
+				</div>
+				<a href={ templ.SafeURL(d.closePath()) } class="btn btn-ghost shrink-0">
+					@icon(iconClose, "size-4")
+					<span class="sr-only">Close the pod's drawer</span>
+				</a>
+			</div>
+			@podPanel(d)
+		</div>
+	</aside>
+}
+
+// podPanel is a pod's drawer's region, which gets itself again every
+// serviceRefresh: its phase, node, IPs, owners and resource; each init
+// container and container, with its image and digest, its state, its
+// previous end, its restarts, and its logs and terminal, for those who may;
+// and its events, the newest first. Or why the cluster couldn't answer.
+templ podPanel(d podDrawer) {
+	<div id={ podPanelID } hx-get={ d.panelPath() } hx-trigger={ d.trigger() } hx-swap="outerHTML" class="space-y-6">
+		if d.down != nil {
+			@alertNotice(*d.down)
+		} else {
+			<dl class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<dt class="label">Phase</dt>
+					<dd class="text-body-compact-01">
+						{{ st, label := d.pod.statusOf() }}
+						@statusLabel(st, label)
+					</dd>
+					if d.pod.Reason != nil {
+						<dd class="helper wrap-anywhere">
+							{ *d.pod.Reason }
+							if d.pod.Message != nil {
+								{ ": " + *d.pod.Message }
+							}
+						</dd>
+					}
+				</div>
+				<div>
+					<dt class="label">Node</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(d.pod.Node) }</dd>
+					if d.pod.NodeServer != nil {
+						<dd class="helper">{ "Server " + d.pod.NodeServer.Name }</dd>
+					}
+				</div>
+				<div>
+					<dt class="label">IPs</dt>
+					if len(d.pod.IPs) == 0 {
+						<dd class="text-body-compact-01">—</dd>
+					}
+					for i, ip := range d.pod.IPs {
+						<dd>
+							@copyableAddress("pod-ip-"+strconv.Itoa(i), ip)
+						</dd>
+					}
+				</div>
+				<div>
+					<dt class="label">Created</dt>
+					<dd class="text-body-compact-01">
+						@relativeTime(d.pod.CreatedAt)
+					</dd>
+				</div>
+				<div class="sm:col-span-2">
+					<dt class="label">Owners</dt>
+					<dd class="text-body-compact-01">
+						if len(d.pod.Owners) == 0 {
+							None: no workload owns it.
+						} else {
+							<span class="flex flex-wrap items-baseline gap-x-2">
+								for i, o := range d.pod.Owners {
+									if i > 0 {
+										<span class="text-muted" aria-hidden="true">←</span>
+									}
+									if path := d.ownerPath(o, i == 0); path != "" {
+										<a href={ templ.SafeURL(path) } class="link">{ o.Kind + " " + o.Name }</a>
+									} else {
+										<span>{ o.Kind + " " + o.Name }</span>
+									}
+								}
+							</span>
+						}
+					</dd>
+					if len(d.pod.Owners) > 1 {
+						<dd class="helper">The nearest owner first.</dd>
+					}
+				</div>
+				if d.pod.Resource != nil {
+					<div class="sm:col-span-2">
+						<dt class="label">Resource</dt>
+						<dd class="font-mono text-code-02">
+							if d.canResources && d.pod.Resource.Name != nil {
+								<a href={ templ.SafeURL(d.project.resourcePath(d.pod.Resource.ID)) } class="link">{ *d.pod.Resource.Name }</a>
+							} else {
+								{ resourceLabel(d.pod.Resource) }
+							}
+						</dd>
+					</div>
+				}
+			</dl>
+			if note := d.terminalNote(); note != "" {
+				@notice(noticeInfo, "") {
+					{ note }
+				}
+			}
+			if len(d.pod.InitContainers) > 0 {
+				<section aria-labelledby="pod-init-containers" class="space-y-4">
+					<h3 id="pod-init-containers" class="text-heading-compact-01">Init containers</h3>
+					for i, c := range d.pod.InitContainers {
+						@podContainer(d, c, "pod-init-"+strconv.Itoa(i), false)
+					}
+				</section>
+			}
+			<section aria-labelledby="pod-containers" class="space-y-4">
+				<h3 id="pod-containers" class="text-heading-compact-01">Containers</h3>
+				for i, c := range d.pod.Containers {
+					@podContainer(d, c, "pod-container-"+strconv.Itoa(i), true)
+				}
+			</section>
+			<section aria-labelledby="pod-events" class="space-y-4">
+				<h3 id="pod-events" class="text-heading-compact-01">Events</h3>
+				if len(d.pod.Events) == 0 {
+					<p class="text-muted">No events: the cluster keeps them for an hour.</p>
+				} else {
+					<ul class="space-y-3">
+						for _, e := range d.pod.Events {
+							<li class="space-y-1 text-body-compact-01">
+								<p class="flex flex-wrap items-baseline gap-x-3">
+									@statusLabel(kubeEventStatus(e), e.Type)
+									<span class="font-semibold">{ e.Reason }</span>
+									if e.Count > 1 {
+										<span class="text-muted">{ kubeEventCount(e.Count) }</span>
+									}
+									if e.Last != nil {
+										@relativeTime(*e.Last)
+									}
+								</p>
+								<p class="wrap-anywhere">{ e.Message }</p>
+							</li>
+						}
+					</ul>
+				}
+			</section>
+			<p class="helper">
+				{ "Observed " }
+				@relativeTime(d.pod.ObservedAt)
+				{ " by " + d.pod.Source.ServerName + "'s worker." }
+			</p>
+		}
+	</div>
+}
+
+// podContainer is a container of a pod's drawer: its name, its state, its
+// restarts, its image and the digest that runs, with a copy button, its
+// previous end's reason and exit code; for a container, not an init one,
+// its logs, and its previous container's when it restarted, for those who
+// may; and, for either, while it runs, its terminal, for those who may, in
+// a managed namespace: a running init container's too, native sidecars
+// included, as the API opens them (#221).
+templ podContainer(d podDrawer, c apiKubeContainer, id string, logs bool) {
+	<article class="space-y-2 border-l border-line pl-4">
+		<div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+			<h4 class="font-mono text-heading-compact-01 wrap-anywhere">{ c.Name }</h4>
+			{{ st, label := c.stateOf() }}
+			@statusLabel(st, label)
+			<span class="text-body-compact-01 text-muted">{ plural(c.Restarts, "restart", "restarts") }</span>
+		</div>
+		<dl class="space-y-1 text-body-compact-01">
+			<div>
+				<dt class="sr-only">Image</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ c.Image }</dd>
+				@imageDigest(id+"-digest", c.ImageDigest)
+			</div>
+			if c.LastTermination != nil {
+				<div class="flex flex-wrap gap-x-2">
+					<dt class="text-muted">Last ended</dt>
+					<dd>{ c.LastTermination.Reason + ", exit code " + strconv.Itoa(c.LastTermination.ExitCode) }</dd>
+				</div>
+			}
+		</dl>
+		if logs && d.canLogs || d.canSession && d.managed && c.State == "running" {
+			<p class="flex flex-wrap gap-x-4">
+				if logs && d.canLogs {
+					<a href={ templ.SafeURL(d.logsPath(c.Name, false)) } class="link">Logs<span class="sr-only">{ " of " + c.Name }</span></a>
+					if c.hasPrevious() {
+						<a href={ templ.SafeURL(d.logsPath(c.Name, true)) } class="link">Previous logs<span class="sr-only">{ " of " + c.Name }</span></a>
+					}
+				}
+				if d.canSession && d.managed && c.State == "running" {
+					<a href={ templ.SafeURL(d.terminalPath(c.Name)) } class="link">Terminal<span class="sr-only">{ " in " + c.Name }</span></a>
+				}
+			</p>
+		}
+	</article>
+}
+
+// objectPage is an object's YAML, read-only, in the code editor, with a
+// copy button, and the resource that manages it; an Ingress's rules too,
+// each opening the app, as the Cluster page's (UI-53).
+templ objectPage(p page, v objectView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ v.kind + " " }
+				<span class="font-mono">{ v.namespace + "/" + v.name }</span>
+			</h1>
+			<p class="text-muted">The object as the API server has it, without its managedFields, read-only.</p>
+			<p class="flex flex-wrap gap-x-4">
+				<a href={ templ.SafeURL(v.project.clusterPath() + "#" + namespaceKey(v.namespace)) } class="link">The namespace</a>
+			</p>
+		</div>
+		if v.down != nil {
+			<div class="max-w-2xl">
+				@alertNotice(*v.down)
+			</div>
+		} else {
+			<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+				<div>
+					<dt class="label">Resource</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">
+						if v.resource == nil {
+							<span class="font-sans text-muted">None: myLab doesn't manage it.</span>
+						} else if v.canResources && v.resource.Name != nil {
+							<a href={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="link">{ *v.resource.Name }</a>
+						} else {
+							{ resourceLabel(v.resource) }
+						}
+					</dd>
+				</div>
+				<div>
+					<dt class="label">Observed</dt>
+					<dd class="text-body-compact-01">
+						@relativeTime(v.object.ObservedAt)
+					</dd>
+				</div>
+				if in := v.ingress; in != nil && len(in.Paths) > 0 {
+					<div class="sm:col-span-2">
+						<dt class="label">Rules</dt>
+						<dd class="font-mono text-code-02 wrap-anywhere">
+							for _, path := range in.Paths {
+								@ingressRule(*in, path)
+							}
+						</dd>
+					</div>
+				}
+			</dl>
+			<section aria-labelledby="object-yaml-title" class="space-y-2">
+				<h2 id="object-yaml-title" class="sr-only">YAML</h2>
+				@codeEditor("yaml", "object", "") {
+					@textArea(v.field())
+				}
+				@copyButton("object-yaml", "YAML")
+			</section>
+		}
+	}
+}

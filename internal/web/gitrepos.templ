@@ -1,0 +1,630 @@
+package web
+
+import "strconv"
+
+// gitRepoListPage is Administration → Git (UI-42): the git repositories
+// that myLab follows, each with its URL, its branch and its last sync, as
+// a list whose rows stack their cells on a phone, with Connect repository.
+templ gitRepoListPage(p page, repos []apiGitRepository) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Git</h1>
+				<p class="text-muted">
+					The git repositories that myLab follows. Bindings map their folders into myLab: the company's docs, the platform's playbooks, and each project's folder, which every push, or poll, syncs.{ " " }
+					@docsLink("guides/gitops", "How GitOps works")
+				</p>
+			</div>
+			<a href={ templ.SafeURL(adminGitPath + "/new") } class="btn btn-primary">Connect repository</a>
+		</div>
+		if len(repos) == 0 {
+			<p class="text-muted">No repository is connected yet. Connect one, then bind its folders.</p>
+		} else {
+			<div class="panel">
+				<div class="git-repo-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid" aria-hidden="true">
+					<span>Repository</span>
+					<span>Branch</span>
+					<span>Last sync</span>
+				</div>
+				<ul aria-label="Repositories">
+					for _, repo := range repos {
+						<li class="git-repo-cols grid border-t border-line py-3 text-muted first:border-t-0 lg:items-center lg:py-2">
+							<span class="min-w-0">
+								<span class="block text-label-01 lg:sr-only">Repository</span>
+								<a href={ templ.SafeURL(gitRepoPath(repo.ID)) } class="link block wrap-anywhere">{ repo.Name }</a>
+								<span class="block font-mono text-code-01 wrap-anywhere">{ repo.URL }</span>
+							</span>
+							<span class="min-w-0 font-mono text-code-02 wrap-anywhere">
+								<span class="block font-sans text-label-01 lg:sr-only">Branch</span>
+								{ repo.Branch }
+							</span>
+							<span class="flex flex-wrap items-center gap-x-2">
+								<span class="w-full text-label-01 lg:sr-only">Last sync</span>
+								@repoSyncLabel(repo)
+							</span>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+	}
+}
+
+// repoSyncLabel is how a repository's last sync went, and when.
+templ repoSyncLabel(repo apiGitRepository) {
+	{{ s, label := repoSyncStatus(repo) }}
+	@statusLabel(s, label)
+	if repo.LastSyncAt != nil {
+		<span class="text-label-01">
+			@relativeTime(*repo.LastSyncAt)
+		</span>
+	}
+}
+
+// newGitRepoPage is Connect repository: the form, with what its post failed
+// with, if it did.
+templ newGitRepoPage(p page, f gitRepoForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Connect repository</h1>
+			<p class="max-w-2xl text-muted">
+				Nothing connects to the forge yet. The repository's page then shows its deploy key, and its webhook's URL and secret, to set up on the forge; the first sync over SSH pins the forge's host key.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<form method="post" action={ templ.SafeURL(adminGitPath + "/new") } class="panel space-y-8 p-4">
+				@gitRepoInputs(f)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(adminGitPath) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Connect repository</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// gitRepoInputs are the fields of a repository's form.
+templ gitRepoInputs(f gitRepoForm) {
+	@textField(f.url)
+	@textField(f.name)
+	@textField(f.branch)
+	@radioGroup(f.auth)
+	@textField(f.httpsUser)
+	@textField(f.httpsToken)
+	@textField(f.poll)
+}
+
+// gitRepoPage is a repository's page: its name and URL, with Sync now; the
+// notice of a post that failed; its webhook's secret, once, after its
+// creation or a rotation; its pending host key, if a sync saw one; its last
+// sync's failure; its details, with the deploy key and the webhook's URL to
+// copy; the platform's bindings and the projects' that read it; its
+// webhook's deliveries, the most recent first; and Edit repository, Rotate
+// webhook secret and Delete repository.
+templ gitRepoPage(p page, v gitRepoView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04 wrap-anywhere">{ v.repo.Name }</h1>
+				<p class="font-mono text-code-02 text-muted wrap-anywhere">{ v.repo.URL }</p>
+			</div>
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(gitRepoPath(v.repo.ID) + "/sync") }>
+					<button type="submit" class="btn btn-primary" data-busy="Syncing…">Sync now</button>
+				</form>
+			}
+		</div>
+		if v.failed != nil {
+			<div class="max-w-2xl wrap-anywhere">
+				@alertNotice(*v.failed)
+			</div>
+		}
+		if v.secret != nil {
+			@gitSecretShown(v.repo, *v.secret)
+		}
+		if v.repo.PendingHostKey != nil {
+			@gitPendingHostKey(v.repo)
+		}
+		if v.repo.LastErrorCode != nil {
+			<div class="max-w-2xl wrap-anywhere">
+				@alertNotice(alert{kind: noticeError, title: "The last sync failed.", message: sentence(str(v.repo.LastError)), code: *v.repo.LastErrorCode})
+			</div>
+		}
+		@gitRepoDetails(v.repo)
+		@platformBindings(v)
+		@projectBindings(v.projects)
+		@gitDeliveries(v)
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Edit repository</h2>
+			<p class="text-muted">
+				A change of the URL, the branch or the credentials asks for a sync. Another host or port of the URL unpins the host key, which the next sync pins again.
+			</p>
+			if v.form.failed != nil {
+				@alertNotice(*v.form.failed)
+			}
+			<form method="post" action={ templ.SafeURL(gitRepoPath(v.repo.ID)) } class="panel space-y-8 p-4">
+				@gitRepoInputs(v.form)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Save</button>
+				</div>
+			</form>
+		</section>
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Rotate webhook secret</h2>
+			<p class="text-muted">
+				Makes a new secret for the forge's webhook, which the page shows once. Deliveries signed with the old one are refused from then on.
+			</p>
+			<a href={ templ.SafeURL(gitRepoPath(v.repo.ID) + "/webhook-secret") } class="btn btn-secondary">Rotate webhook secret</a>
+		</section>
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Delete repository</h2>
+			<p class="text-muted">
+				Deletes the repository, with its SSH key, its token, its webhook's secret and its deliveries. A repository that bindings read can't be deleted: delete them first.
+			</p>
+			<a href={ templ.SafeURL(gitRepoPath(v.repo.ID) + "/delete") } class="btn btn-danger-ghost">Delete repository</a>
+		</section>
+	}
+}
+
+// gitSecretShown is the webhook's secret that the repository's creation or
+// a rotation just made, once, with a copy button, and how to set up the
+// forge: the deploy key, read-only, and the webhook, for pushes, with its
+// URL and the secret, each with a copy button.
+templ gitSecretShown(repo apiGitRepository, n newGitSecret) {
+	<section class="max-w-2xl space-y-4">
+		<h2 class="text-heading-03">Set up the forge</h2>
+		if n.Rotated {
+			@notice(noticeSuccess, "Webhook secret rotated.") {
+				The old secret stopped working: give the forge's webhook this one. Copy it now: no page shows it again, not even this one once you leave it.
+			}
+		} else {
+			@notice(noticeWarning, "Copy the webhook's secret now.") {
+				No page shows it again, not even this one once you leave it. Rotate webhook secret makes a new one.
+			}
+		}
+		<dl class="panel space-y-6 p-4">
+			if repo.DeployKey != nil && !n.Rotated {
+				<div>
+					<dt class="label">1. Deploy key</dt>
+					<dd class="helper mb-2">Add it on the forge as a read-only deploy key: on Forgejo and Gitea, the repository's Settings → Deploy keys; on GitHub, Settings → Deploy keys; on GitLab, Settings → Repository → Deploy keys.</dd>
+					<dd id="new-deploy-key" class="font-mono text-code-02 break-all">{ *repo.DeployKey }</dd>
+					<dd class="mt-2">
+						@copyButton("new-deploy-key", "deploy key")
+					</dd>
+				</div>
+			}
+			<div>
+				<dt class="label">
+					if repo.DeployKey != nil && !n.Rotated {
+						2. Webhook
+					} else {
+						Webhook
+					}
+				</dt>
+				<dd class="helper mb-2">Add a webhook for push events, content type JSON, with this URL and secret: on Forgejo and Gitea, Settings → Webhooks; on GitHub, Settings → Webhooks, Just the push event; on GitLab, Settings → Webhooks, the secret as the Secret token, and Push events.</dd>
+				<dd class="label mt-4">URL</dd>
+				<dd id="new-webhook-url" class="font-mono text-code-02 break-all">{ repo.WebhookURL }</dd>
+				<dd class="mt-2">
+					@copyButton("new-webhook-url", "webhook URL")
+				</dd>
+				<dd class="label mt-4">Secret</dd>
+				<dd id="new-webhook-secret" class="font-mono text-code-02 break-all">{ n.Secret }</dd>
+				<dd class="mt-2">
+					@copyButton("new-webhook-secret", "webhook secret")
+				</dd>
+			</div>
+		</dl>
+	</section>
+}
+
+// gitPendingHostKey is the new host key that the forge presented, beside
+// the pinned one, with a warning that says what that means, and the form
+// that accepts it, which posts the fingerprint that the page shows, so that
+// a key that changed again since isn't the one accepted.
+templ gitPendingHostKey(repo apiGitRepository) {
+	<section class="max-w-2xl space-y-4">
+		<h2 class="sr-only">New host key</h2>
+		@notice(noticeWarning, "Host key changed.") {
+			The forge presented another SSH host key than the pinned one, so every sync fails. That's expected after the forge moved, or its host keys were made anew; otherwise, it may be an attack. Check the new key's fingerprint with the forge's admins before you accept it.
+		}
+		<div class="panel grid gap-6 p-4 sm:grid-cols-2">
+			if repo.HostKey != nil {
+				<dl>
+					<dt class="label">Pinned host key</dt>
+					<dd class="text-body-compact-01">{ keyTypeLabel(repo.HostKey.Type) }</dd>
+					<dd class="mt-1 font-mono text-code-02 wrap-anywhere">{ repo.HostKey.Fingerprint }</dd>
+				</dl>
+			}
+			<dl>
+				<dt class="label">New host key, seen { formatTime(repo.PendingHostKey.SeenAt) } UTC</dt>
+				<dd class="text-body-compact-01">{ keyTypeLabel(repo.PendingHostKey.Type) }</dd>
+				<dd id="new-host-key" class="mt-1 font-mono text-code-02 wrap-anywhere">{ repo.PendingHostKey.Fingerprint }</dd>
+				<dd class="mt-2">
+					@copyButton("new-host-key", "new host key's fingerprint")
+				</dd>
+			</dl>
+		</div>
+		@busyForm() {
+			<form method="post" action={ templ.SafeURL(gitRepoPath(repo.ID) + "/host-key/accept") }>
+				<input type="hidden" name="fingerprint" value={ repo.PendingHostKey.Fingerprint }/>
+				<button type="submit" class="btn btn-primary" data-busy="Accepting…">Accept new host key</button>
+			</form>
+		}
+	</section>
+}
+
+// gitRepoDetails is what the repository is: its branch, its credentials,
+// with the deploy key or the HTTPS user, its webhook's URL, its polling,
+// its pinned host key, its last sync and commit, its ID, and when it was
+// created and changed.
+templ gitRepoDetails(repo apiGitRepository) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		<div>
+			<dt class="label">Branch</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ repo.Branch }</dd>
+		</div>
+		<div>
+			<dt class="label">Credentials</dt>
+			<dd class="text-body-compact-01">{ authLabel(repo.Auth) }</dd>
+		</div>
+		if repo.DeployKey != nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Deploy key</dt>
+				<dd id="deploy-key" class="font-mono text-code-02 break-all">{ *repo.DeployKey }</dd>
+				<dd class="helper">Add it on the forge as a read-only deploy key.</dd>
+				<dd class="mt-2">
+					@copyButton("deploy-key", "deploy key")
+				</dd>
+			</div>
+		}
+		if repo.Auth == gitAuthHTTPS {
+			<div>
+				<dt class="label">HTTPS user</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(str(repo.HTTPSUsername)) }</dd>
+			</div>
+			<div>
+				<dt class="label">HTTPS token</dt>
+				<dd class="text-body-compact-01">
+					if repo.HasHTTPSToken {
+						Set
+					} else {
+						Not set
+					}
+				</dd>
+			</div>
+		}
+		if repo.Insecure {
+			<div class="sm:col-span-2">
+				<dt class="label">Connection</dt>
+				<dd class="text-body-compact-01">
+					@statusLabel(statusWarning, "Plain HTTP")
+				</dd>
+				<dd class="helper">The URL is http://: the token, and what the forge sends, go in the clear.</dd>
+			</div>
+		}
+		<div class="sm:col-span-2">
+			<dt class="label">Webhook URL</dt>
+			<dd id="webhook-url" class="font-mono text-code-02 break-all">{ repo.WebhookURL }</dd>
+			<dd class="helper">For push events, as JSON, with the secret that the repository's creation, or its last rotation, showed.</dd>
+			<dd class="mt-2">
+				@copyButton("webhook-url", "webhook URL")
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Polling</dt>
+			<dd class="text-body-compact-01">{ pollLabel(repo.PollIntervalSeconds) }</dd>
+			if repo.NextPollAt != nil {
+				<dd class="helper">
+					Next{ " " }
+					@relativeTime(*repo.NextPollAt)
+				</dd>
+			}
+		</div>
+		<div>
+			<dt class="label">Last sync</dt>
+			<dd class="flex flex-wrap items-center gap-x-2 text-body-compact-01">
+				@repoSyncLabel(repo)
+			</dd>
+			if repo.SyncRequested {
+				<dd class="helper">A sync waits to run.</dd>
+			}
+		</div>
+		<div>
+			<dt class="label">Last commit</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(str(repo.LastCommit)) }</dd>
+		</div>
+		<div>
+			<dt class="label">Host key fingerprint (SHA-256)</dt>
+			if repo.HostKey != nil {
+				<dd class="font-mono text-code-02 wrap-anywhere">{ repo.HostKey.Fingerprint }</dd>
+				<dd class="helper">{ keyTypeLabel(repo.HostKey.Type) }</dd>
+			} else if repo.Auth == gitAuthSSHKey {
+				<dd class="text-body-compact-01">Not pinned yet: the first sync pins it.</dd>
+			} else {
+				<dd class="text-body-compact-01">—</dd>
+			}
+		</div>
+		<div>
+			<dt class="label">ID</dt>
+			<dd id="repo-id" class="font-mono text-code-02 wrap-anywhere">{ repo.ID }</dd>
+			<dd class="mt-2">
+				@copyButton("repo-id", "ID")
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(repo.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Updated (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(repo.UpdatedAt)
+			</dd>
+		</div>
+	</dl>
+}
+
+// platformBindings are the platform's two bindings, as they concern the
+// repository: the company docs' and the platform's playbooks'.
+templ platformBindings(v gitRepoView) {
+	<section class="max-w-2xl space-y-4">
+		<h2 class="text-heading-03">The platform's bindings</h2>
+		<p class="text-muted">
+			The company docs are read from the folder of their binding, docs/ by default, and the platform's playbooks from playbooks/. The platform has one binding of each, of any repository.
+		</p>
+		@platformBindingPanel(v.docs)
+		@platformBindingPanel(v.playbooks)
+	</section>
+}
+
+// platformBindingPanel is one of the platform's bindings: what it reads and
+// how it went, with Pause or Resume and Delete binding, when it reads this
+// repository; the repository that it reads, when it's another; or the form
+// that binds it, when there's none.
+templ platformBindingPanel(b platformBindingView) {
+	<div class="panel space-y-4 p-4">
+		<h3 class="text-heading-compact-01">{ b.title }</h3>
+		if b.failed != nil {
+			@alertNotice(*b.failed)
+		}
+		if !b.allowed {
+			<p class="helper">{ gitPlaybooksNotAllowed }</p>
+		} else if b.binding != nil {
+			@gitBindingFacts(*b.binding)
+			<div class="flex flex-wrap gap-px">
+				if b.binding.Status == "paused" {
+					<form method="post" action={ templ.SafeURL(b.basePath() + "/resume") }>
+						<button type="submit" class="btn btn-secondary btn-sm">Resume<span class="sr-only">{ " the binding of the " + b.title }</span></button>
+					</form>
+				} else {
+					<form method="post" action={ templ.SafeURL(b.basePath() + "/pause") }>
+						<button type="submit" class="btn btn-secondary btn-sm">Pause<span class="sr-only">{ " the binding of the " + b.title }</span></button>
+					</form>
+				}
+				<a href={ templ.SafeURL(b.basePath() + "/delete") } class="btn btn-danger-ghost btn-sm">Delete binding<span class="sr-only">{ " of the " + b.title }</span></a>
+			</div>
+		} else if b.elsewhere != "" {
+			<p class="text-body-compact-01 text-muted">
+				Bound to another repository:
+				<a href={ templ.SafeURL(gitRepoPath(b.elsewhere)) } class="link wrap-anywhere">
+					if b.elsewhereName != "" {
+						{ b.elsewhereName }
+					} else {
+						{ b.elsewhere }
+					}
+				</a>.
+			</p>
+		} else {
+			<p class="text-body-compact-01 text-muted">Not bound.</p>
+			<form method="post" action={ templ.SafeURL(b.basePath()) } class="space-y-4">
+				@textField(b.path)
+				<button type="submit" class="btn btn-primary btn-sm">Bind<span class="sr-only">{ " the " + b.title }</span></button>
+			</form>
+		}
+	</div>
+}
+
+// projectBindings are the projects' bindings of the repository, each with
+// its project, which links to the project's Git settings, its folder, its
+// status and its last commit.
+templ projectBindings(rows []projectBindingRow) {
+	<section class="space-y-4">
+		<h2 class="text-heading-03">Projects' bindings</h2>
+		if len(rows) == 0 {
+			<p class="text-muted">No project reads the repository. A project's maintainer binds its folder in the project's Settings → Git.</p>
+		} else {
+			<div class="panel">
+				<div class="git-binding-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid" aria-hidden="true">
+					<span>Project</span>
+					<span>Folder</span>
+					<span>Status</span>
+					<span>Last commit</span>
+				</div>
+				<ul aria-label="Projects' bindings">
+					for _, row := range rows {
+						<li class="git-binding-cols grid border-t border-line py-3 text-muted first:border-t-0 lg:items-center lg:py-2">
+							<span class="min-w-0">
+								<span class="block text-label-01 lg:sr-only">Project</span>
+								<a href={ templ.SafeURL(projectSettingsGitPath(row.projectID)) } class="link wrap-anywhere">
+									if row.projectRef != "" {
+										{ row.projectRef }
+									} else {
+										{ row.projectID }
+									}
+								</a>
+							</span>
+							<span class="min-w-0 font-mono text-code-02 wrap-anywhere">
+								<span class="block font-sans text-label-01 lg:sr-only">Folder</span>
+								{ bindingFolder(row.binding.Path) }
+							</span>
+							<span>
+								<span class="block text-label-01 lg:sr-only">Status</span>
+								@bindingStatusLabel(row.binding)
+							</span>
+							<span class="font-mono text-code-02">
+								<span class="block font-sans text-label-01 lg:sr-only">Last commit</span>
+								{ orDash(shortCommit(str(row.binding.LastCommit))) }
+							</span>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+	</section>
+}
+
+// gitDeliveries are the deliveries to the repository's webhook, the most
+// recent first, a page at a time: each one's time, forge and event, the
+// branch and commit of a push, its outcome, why, and the HTTP status that
+// it got, and its address.
+templ gitDeliveries(v gitRepoView) {
+	<section id="deliveries" class="space-y-4">
+		<h2 class="text-heading-03">Webhook deliveries</h2>
+		if len(v.deliveries) == 0 {
+			if v.cursor != "" {
+				<p class="text-muted">There are no older deliveries.</p>
+			} else {
+				<p class="text-muted">No delivery has come yet. The webhook's URL, above, takes the forge's pushes. myLab keeps the 100 most recent.</p>
+			}
+		} else {
+			<p class="max-w-2xl text-muted">The most recent first. myLab keeps the 100 most recent.</p>
+			<div class="panel">
+				<div class="git-delivery-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid" aria-hidden="true">
+					<span>Received (UTC)</span>
+					<span>Event</span>
+					<span>Push</span>
+					<span>Outcome</span>
+					<span>From</span>
+				</div>
+				<ul aria-label="Deliveries">
+					for _, d := range v.deliveries {
+						<li class="git-delivery-cols grid border-t border-line py-3 text-muted first:border-t-0 lg:items-center lg:py-2">
+							<span class="font-mono text-code-02 whitespace-nowrap">
+								<span class="block font-sans text-label-01 lg:sr-only">Received (UTC)</span>
+								@timestamp(d.ReceivedAt)
+							</span>
+							<span class="min-w-0 wrap-anywhere">
+								<span class="block text-label-01 lg:sr-only">Event</span>
+								{ forgeLabel(d.Forge) }{ " " }
+								<span class="font-mono text-code-02">{ d.Event }</span>
+							</span>
+							<span class="min-w-0 font-mono text-code-02 wrap-anywhere">
+								<span class="block font-sans text-label-01 lg:sr-only">Push</span>
+								{ pushLabel(d) }
+							</span>
+							<span class="min-w-0">
+								<span class="block text-label-01 lg:sr-only">Outcome</span>
+								{{ s, label := deliveryStatus(d) }}
+								<span class="flex flex-wrap items-center gap-x-2">
+									@statusLabel(s, label)
+									<span class="font-mono text-code-02">{ strconv.Itoa(d.Status) }</span>
+								</span>
+								<span class="block text-label-01">{ deliveryReason(d) }</span>
+							</span>
+							<span class="min-w-0 font-mono text-code-02 wrap-anywhere">
+								<span class="block font-sans text-label-01 lg:sr-only">From</span>
+								{ orDash(d.IP) }
+							</span>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+		if v.next != "" || v.cursor != "" {
+			<div class="flex flex-wrap gap-px">
+				if v.cursor != "" {
+					<a href={ templ.SafeURL(v.deliveriesPath("")) } class="btn btn-ghost">Most recent deliveries</a>
+				}
+				if v.next != "" {
+					<a href={ templ.SafeURL(v.deliveriesPath(v.next)) } class="btn btn-ghost">Older deliveries</a>
+				}
+			</div>
+		}
+	</section>
+}
+
+// rotateGitSecretPage is the page that rotates a repository's webhook
+// secret: it warns that the old one stops working at once.
+templ rotateGitSecretPage(p page, repo apiGitRepository, failed *alert) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Rotate webhook secret</h1>
+			<p class="max-w-2xl text-muted">
+				Makes a new secret for the webhook of { repo.Name }, which its page shows once. Deliveries signed with the old one are refused from then on, until the forge's webhook has the new one.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if failed != nil {
+				@alertNotice(*failed)
+			}
+			<form method="post" action={ templ.SafeURL(gitRepoPath(repo.ID) + "/webhook-secret") } class="panel space-y-8 p-4">
+				@staticField("Repository", repo.Name, repo.URL)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(gitRepoPath(repo.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Rotate webhook secret</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// deleteGitRepoPage is the page that deletes a repository.
+templ deleteGitRepoPage(p page, repo apiGitRepository, failed *alert) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete repository</h1>
+			<p class="max-w-2xl text-muted">
+				Deletes the repository, with its SSH key, its token, its webhook's secret and its deliveries. What its bindings brought into myLab stays. A repository that bindings read can't be deleted: delete them first. It can't be undone.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if failed != nil {
+				@alertNotice(*failed)
+			}
+			<form method="post" action={ templ.SafeURL(gitRepoPath(repo.ID) + "/delete") } class="panel space-y-8 p-4">
+				@staticField("Repository", repo.Name, repo.URL)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(gitRepoPath(repo.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete repository</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// deletePlatformBindingPage is the page that deletes one of the platform's
+// bindings.
+templ deletePlatformBindingPage(p page, repo apiGitRepository, b platformBindingView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete binding</h1>
+			<p class="max-w-2xl text-muted">
+				if b.name == "docs" {
+					Deletes the binding of the company docs, with the files that it recorded, and the company docs themselves: they're gone from Docs until a binding reads them again.
+				} else {
+					Deletes the binding of the platform's playbooks, with the files that it recorded.
+				}
+				What else its syncs brought into myLab stays. The repository stays.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if b.failed != nil {
+				@alertNotice(*b.failed)
+			}
+			<form method="post" action={ templ.SafeURL(b.basePath() + "/delete") } class="panel space-y-8 p-4">
+				@staticField("Binding", b.title, "")
+				@staticField("Repository", repo.Name, repo.URL)
+				@staticField("Folder", bindingFolder(b.binding.Path), "")
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(gitRepoPath(repo.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete binding</button>
+				</div>
+			</form>
+		</div>
+	}
+}

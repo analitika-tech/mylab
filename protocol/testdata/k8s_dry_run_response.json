@@ -1,0 +1,1 @@
+{"objects":[{"group":"apps","kind":"Deployment","namespace":"shop","name":"web","action":"changed","changes":[{"path":"spec.replicas","before":"1","after":"2"}],"warnings":["would violate PodSecurity \"restricted:latest\": runAsNonRoot != true"]},{"group":"","kind":"Secret","namespace":"shop","name":"db","action":"changed","keys":["password"]}],"pruned":[],"kept":[]}

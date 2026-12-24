@@ -1,0 +1,466 @@
+# The dev lab: the master with hot reload, Mailpit, a private registry,
+# Forgejo, four systemd "VMs" with sshd and Docker Engine, and a client
+# where labctl runs. "make lab-up" starts it, and dev/README.md describes it.
+# Two more VMs without a container runtime, vm-5 and vm-6, start with the
+# profile bare (WRK-08): "make lab-bare".
+#
+# The lab follows a source directory, the repository by default, or the
+# worktree that LAB_SRC names, which "make lab-use DIR=<path>" writes into
+# dev/.env (DEV-01). The master's build lands the worker and labctl of that
+# source in volumes, which the VMs and the client run them from.
+#
+# - Every published port is bound to 127.0.0.1, so the lab isn't reachable
+#   from the network.
+# - The images are pinned by digest, and bumped by hand, the tags and the
+#   digests together (CONTRIBUTING.md).
+# - Nothing mounts the host's Docker socket: each VM runs its own Docker
+#   Engine.
+# - The secrets come from dev/.secrets/, which "make lab-secrets" creates.
+
+name: mylab-lab
+
+# The four VMs differ only in their name, address, SSH port and volumes, and
+# in that vm-1 builds their image.
+x-vm: &vm
+  image: mylab-lab-vm
+  # systemd runs as PID 1, and Docker Engine runs inside: both need a
+  # privileged container that shares the host's cgroup namespace.
+  privileged: true
+  cgroup: host
+  tmpfs:
+    - /run
+    - /run/lock
+  # The unit mylab-lab-ssh.service installs it as root's authorized key.
+  secrets:
+    - source: lab-ssh-pub
+      target: /etc/mylab-lab/lab_ed25519.pub
+  healthcheck:
+    test: [CMD-SHELL, systemctl is-active --quiet ssh.service && docker info >/dev/null]
+    start_period: 2m
+    start_interval: 2s
+    interval: 30s
+    timeout: 10s
+    retries: 3
+  # The image's stop signal makes systemd shut down cleanly, which stops
+  # Docker's containers first.
+  stop_grace_period: 30s
+  restart: unless-stopped
+
+services:
+  master:
+    build:
+      context: .
+      dockerfile: master.Dockerfile
+      # The pinned Ansible of the master image (dev/master.Dockerfile).
+      additional_contexts:
+        ansible: ../build/ansible
+    init: true
+    # The master runs as root, so that it can read the repository and the
+    # secrets whoever owns them on the host. Without the capabilities that
+    # switch uids, playbook runs take the development fallback: they run as
+    # the master's own uid (DESIGN §6.7).
+    cap_drop: [CHOWN, KILL, SETGID, SETUID]
+    environment:
+      MYLAB_ENV: development
+      MYLAB_PUBLIC_URL: http://localhost:8080
+      MYLAB_WORKER_URL: http://master:8080
+      MYLAB_KEK_FILE: /run/secrets/kek
+      MYLAB_SETUP_TOKEN_FILE: /run/secrets/setup-token
+      MYLAB_SMTP_HOST: mailpit
+      MYLAB_SMTP_PORT: "1025"
+      MYLAB_SMTP_TLS: none
+      MYLAB_MAIL_FROM: noreply@mylab.test
+      MYLAB_LOG_FORMAT: text
+      MYLAB_LOG_LEVEL: debug
+      # The worker and labctl that the master's build lands, for the lab's
+      # platform, in the layout of make worker-binaries and cli-binaries
+      # (WRK-05, REL-03, DEV-01): dev/scripts/lab-build.sh.
+      MYLAB_WORKER_BINARIES_DIR: /var/lib/mylab-dev/worker
+      MYLAB_CLI_BINARIES_DIR: /var/lib/mylab-dev/cli
+      # The worker's image, which make lab-ext-k8s builds and loads into
+      # ext-k8s, tagged with the served worker's VERSION (K8S-11).
+      MYLAB_WORKER_IMAGE: mylab-worker
+      # MYLAB_DOCS_FIXTURES=1 make lab-up serves the docs' test fixtures in
+      # place of docs/site, in two versions (DOC-01). Unset, it's off.
+      MYLAB_DOCS_FIXTURES: ${MYLAB_DOCS_FIXTURES:-}
+      # The docs of the earlier releases, when the followed source has
+      # them: make docs-versions writes them there, or a test lays out a
+      # fake one, and a restart of the master loads them (REL-04). Air
+      # doesn't watch dist/, so that an image's build doesn't restart the
+      # master.
+      MYLAB_DOCS_DIR: /src/dist/docs
+      # The alerts' rules hold for a tenth of their durations, and the
+      # attention items are evaluated every 5 s, as in the end-to-end suite
+      # (test/e2e/compose.test.yaml), so that area 29 runs on the lab and an
+      # alert shows within seconds (DEV-03): service_down fires after 18 s,
+      # and a user's alert emails wait 6 s.
+      MYLAB_ALERTS_DURATION_SCALE: "0.1"
+      MYLAB_ALERTS_INTERVAL: 5s
+    secrets: [kek, setup-token]
+    volumes:
+      # Read-only: air builds outside the repository (dev/air.toml). LAB_SRC
+      # is the worktree that make lab-use points the lab at.
+      - ${LAB_SRC:-..}:/src:ro
+      - master-data:/var/lib/mylab
+      - worker-dist:/var/lib/mylab-dev/worker
+      - cli-dist:/var/lib/mylab-dev/cli
+      # What "mylab-master ansible" installs for playbook runs (RUN-05).
+      - ansible:/var/lib/mylab-ansible
+      - go-cache:/var/cache/go
+    ports:
+      - 127.0.0.1:8080:8080
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, http://localhost:8080/readyz]
+      # The first start downloads the modules and builds the master.
+      start_period: 10m
+      start_interval: 2s
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # Where labctl runs (DEV-01): the labctl of the master's build, each seeded
+  # user with a context of their own in HOME, /home/lab, which make
+  # lab-seed-data signs in, and a HOME of their own, /home/<user>, for make
+  # lab-test. Never the machine's labctl config. Its localhost:8080 is the
+  # master's (client.Dockerfile). Its homes are a volume, which the snapshot
+  # keeps with the master's database, whose sessions they hold.
+  client:
+    build:
+      context: .
+      dockerfile: client.Dockerfile
+    image: mylab-lab-client
+    hostname: client
+    init: true
+    environment:
+      HOME: /home/lab
+      MYLAB_URL: http://localhost:8080
+    # Compose turns each $$ into a $.
+    command:
+      - sh
+      - -c
+      - |
+        ln -sf "/opt/mylab-dev/cli/linux/$$(dpkg --print-architecture)/labctl" /usr/local/bin/labctl
+        mkdir -p /home/lab
+        (while :; do socat TCP-LISTEN:8080,bind=127.0.0.1,fork,reuseaddr TCP:master:8080; sleep 1; done) &
+        exec sleep infinity
+    volumes:
+      - cli-dist:/opt/mylab-dev/cli:ro
+      - client-home:/home
+    depends_on: [master]
+    healthcheck:
+      test: [CMD, test, -x, /usr/local/bin/labctl]
+      start_period: 10m
+      start_interval: 2s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    # The web UI and the API. SMTP, on port 1025, is only reachable inside
+    # the lab.
+    ports:
+      - 127.0.0.1:8025:8025
+    restart: unless-stopped
+
+  # Forgejo, the forge of GitOps (GIT-01): the master's syncs fetch from it
+  # over SSH, at forgejo:2222, or HTTP, at http://forgejo:3000, and its
+  # webhooks post to the master at http://master:8080, a private address,
+  # which a forge refuses by default. Its web UI is on http://localhost:3300,
+  # with SQLite in a volume; dev/README.md makes its user. The image is the
+  # company's pinned Forgejo.
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.2-rootless@sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04
+    environment:
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__server__DOMAIN: localhost
+      FORGEJO__server__ROOT_URL: http://localhost:3300/
+      FORGEJO__server__SSH_DOMAIN: forgejo
+      FORGEJO__server__SSH_PORT: "2222"
+      FORGEJO__server__SSH_LISTEN_PORT: "2222"
+      FORGEJO__server__START_SSH_SERVER: "true"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__webhook__ALLOWED_HOST_LIST: "*"
+      FORGEJO__repository__DEFAULT_BRANCH: main
+      FORGEJO__log__LEVEL: Warn
+    ports:
+      - 127.0.0.1:3300:3000
+    volumes:
+      - forgejo-data:/var/lib/gitea
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:3000/api/healthz]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  registry:
+    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    environment:
+      REGISTRY_AUTH: htpasswd
+      REGISTRY_AUTH_HTPASSWD_REALM: mylab-lab
+      REGISTRY_AUTH_HTPASSWD_PATH: /run/secrets/htpasswd
+      REGISTRY_LOG_LEVEL: info
+      # There's no OpenTelemetry collector to send traces to.
+      OTEL_TRACES_EXPORTER: none
+    secrets: [htpasswd]
+    volumes:
+      - registry-data:/var/lib/registry
+    ports:
+      # On macOS, AirPlay Receiver listens on port 5000 too, and answers
+      # localhost:5000 over IPv6. So use 127.0.0.1:5000, or set
+      # LAB_REGISTRY_PORT to another port.
+      - 127.0.0.1:${LAB_REGISTRY_PORT:-5000}:5000
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:5000/]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  vm-1:
+    <<: *vm
+    # If each VM built the image, compose would label each build with its own
+    # service. The builds would differ, the image would be whichever finished
+    # last, and every lab-up would recreate the VMs: new host keys, new
+    # machine IDs.
+    build:
+      context: .
+      dockerfile: vm.Dockerfile
+    hostname: vm-1
+    networks:
+      default:
+        ipv4_address: 10.213.0.11
+    ports:
+      - 127.0.0.1:2221:22
+    volumes:
+      - vm-1-docker:/var/lib/docker
+      - vm-1-containerd:/var/lib/containerd
+      - worker-dist:/opt/mylab-dev/worker:ro
+
+  vm-2:
+    <<: *vm
+    # vm-1 builds the image. There's nothing to pull.
+    pull_policy: never
+    hostname: vm-2
+    networks:
+      default:
+        ipv4_address: 10.213.0.12
+    ports:
+      - 127.0.0.1:2222:22
+    volumes:
+      - vm-2-docker:/var/lib/docker
+      - vm-2-containerd:/var/lib/containerd
+      - worker-dist:/opt/mylab-dev/worker:ro
+
+  vm-3:
+    <<: *vm
+    pull_policy: never
+    hostname: vm-3
+    networks:
+      default:
+        ipv4_address: 10.213.0.13
+    ports:
+      - 127.0.0.1:2223:22
+    volumes:
+      - vm-3-docker:/var/lib/docker
+      - vm-3-containerd:/var/lib/containerd
+      - worker-dist:/opt/mylab-dev/worker:ro
+
+  # Project e2e-b's server, in no cluster, as the end-to-end suite's vm-4 is
+  # (DEV-03): make lab-seed-data adds it, for the areas that use it, such as
+  # 18.
+  vm-4:
+    <<: *vm
+    pull_policy: never
+    hostname: vm-4
+    networks:
+      default:
+        ipv4_address: 10.213.0.14
+    ports:
+      - 127.0.0.1:2224:22
+    volumes:
+      - vm-4-docker:/var/lib/docker
+      - vm-4-containerd:/var/lib/containerd
+      - worker-dist:/opt/mylab-dev/worker:ro
+
+  # The VMs without a container runtime (WRK-08): no Docker Engine and no
+  # containerd, as a new server is before worker-install. vm-5 builds their
+  # image, of vm.Dockerfile's target bare. Their volumes are empty: they're
+  # for a runtime that a playbook installs later, whose data can't live on
+  # the container's overlay root: k3s-cluster's k3s, in /var/lib/rancher, or
+  # swarm-cluster's Docker Engine (K8S-02).
+  #
+  # Each has a cgroup namespace of its own, unlike vm-1 to vm-3: k3s's kubelet
+  # puts its pods in /kubepods, which would be the Docker VM's otherwise, and
+  # the kubelets of two VMs would remove each other's pods. vm-7, of the
+  # profile k8s-ha, is a third control-plane node (make lab-k8s K8S_HA=1).
+  vm-5:
+    <<: *vm
+    profiles: [bare]
+    image: mylab-lab-vm-bare
+    cgroup: private
+    build:
+      context: .
+      dockerfile: vm.Dockerfile
+      target: bare
+    healthcheck:
+      test: [CMD-SHELL, systemctl is-active --quiet ssh.service]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    hostname: vm-5
+    networks:
+      default:
+        ipv4_address: 10.213.0.15
+    ports:
+      - 127.0.0.1:2225:22
+    volumes:
+      - vm-5-docker:/var/lib/docker
+      - vm-5-containerd:/var/lib/containerd
+      - vm-5-rancher:/var/lib/rancher
+      - worker-dist:/opt/mylab-dev/worker:ro
+
+  vm-6:
+    <<: *vm
+    profiles: [bare]
+    image: mylab-lab-vm-bare
+    cgroup: private
+    pull_policy: never
+    healthcheck:
+      test: [CMD-SHELL, systemctl is-active --quiet ssh.service]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    hostname: vm-6
+    networks:
+      default:
+        ipv4_address: 10.213.0.16
+    ports:
+      - 127.0.0.1:2226:22
+    volumes:
+      - vm-6-docker:/var/lib/docker
+      - vm-6-containerd:/var/lib/containerd
+      - vm-6-rancher:/var/lib/rancher
+      - worker-dist:/opt/mylab-dev/worker:ro
+
+  vm-7:
+    <<: *vm
+    profiles: [k8s-ha]
+    image: mylab-lab-vm-bare
+    cgroup: private
+    pull_policy: never
+    healthcheck:
+      test: [CMD-SHELL, systemctl is-active --quiet ssh.service]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    hostname: vm-7
+    networks:
+      default:
+        ipv4_address: 10.213.0.17
+    ports:
+      - 127.0.0.1:2227:22
+    volumes:
+      - vm-7-rancher:/var/lib/rancher
+      - worker-dist:/opt/mylab-dev/worker:ro
+
+  # A customer's existing Kubernetes cluster, which the lab doesn't form
+  # (K8S-11): k3s's own image, as test/e2e/compose.test.yaml runs it, without
+  # an ingress controller or metrics-server, as a kubeadm cluster has none.
+  # make lab-ext-k8s starts it, and dev/README.md connects it. Its API
+  # server is on 127.0.0.1:6444, for labctl on this machine.
+  ext-k8s:
+    profiles: [ext-k8s]
+    image: rancher/k3s:v1.37.3-k3s1@sha256:80bfd663457d6bab8f12c97a6023bd681ceca2a3e9de8279e995665a33a2b956
+    hostname: ext-k8s
+    privileged: true
+    cgroup: private
+    command: [server, --tls-san=127.0.0.1, --tls-san=ext-k8s, --disable=traefik, --disable=metrics-server]
+    tmpfs:
+      - /run
+      - /var/run
+    configs:
+      - source: ext-k8s-registries
+        target: /etc/rancher/k3s/registries.yaml
+    healthcheck:
+      test: [CMD, kubectl, get, --raw=/readyz]
+      start_period: 2m
+      start_interval: 2s
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    ports:
+      - 127.0.0.1:6444:6443
+    volumes:
+      - ext-k8s-rancher:/var/lib/rancher/k3s
+
+networks:
+  default:
+    name: mylab-lab
+    ipam:
+      config:
+        # The VMs have fixed addresses below .128, because a Swarm breaks
+        # when a node's address changes. The other containers get theirs
+        # from ip_range.
+        - subnet: 10.213.0.0/24
+          ip_range: 10.213.0.128/25
+
+# Docker Engine's data can't live on the container's overlay root, so each VM
+# has volumes for it. Docker Engine 29 keeps images in containerd's store.
+# worker-dist and cli-dist hold the master's builds of the worker and labctl,
+# and client-home the client's homes (DEV-01).
+volumes:
+  master-data:
+  worker-dist:
+  cli-dist:
+  client-home:
+  forgejo-data:
+  ansible:
+  go-cache:
+  registry-data:
+  vm-1-docker:
+  vm-1-containerd:
+  vm-2-docker:
+  vm-2-containerd:
+  vm-3-docker:
+  vm-3-containerd:
+  vm-4-docker:
+  vm-4-containerd:
+  vm-5-docker:
+  vm-5-containerd:
+  vm-6-docker:
+  vm-6-containerd:
+  vm-5-rancher:
+  vm-6-rancher:
+  vm-7-rancher:
+  ext-k8s-rancher:
+
+# ext-k8s's containerd trusts the lab's registry, which serves plain HTTP, as
+# the VMs' does (vm/k3s-registries.yaml).
+configs:
+  ext-k8s-registries:
+    file: vm/k3s-registries.yaml
+
+secrets:
+  kek:
+    file: .secrets/kek
+  setup-token:
+    file: .secrets/setup-token
+  htpasswd:
+    file: .secrets/htpasswd
+  lab-ssh-pub:
+    file: .secrets/lab_ed25519.pub

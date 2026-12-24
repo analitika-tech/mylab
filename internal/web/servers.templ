@@ -1,0 +1,427 @@
+package web
+
+import "strconv"
+
+// serverListPage is the list of the project's servers, in a table, with
+// Add server for those who may add one. A server whose host key changed
+// says so. For the holders of servers.exec, each row has Run a command,
+// which opens the server commands' form with the server checked.
+templ serverListPage(p page, v serverListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Servers</h1>
+				<p class="text-muted">
+					The hosts that the master manages over SSH. Each has its host key pinned: the master refuses a server that presents another one, until someone checks the new key and accepts it.
+				</p>
+			</div>
+			if v.canAdd {
+				<a href={ templ.SafeURL(v.project.newServerPath(connection{})) } class="btn btn-primary">Add server</a>
+			}
+		</div>
+		if len(v.servers) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col" class="min-w-48">Address</th>
+							<th scope="col">User</th>
+							<th scope="col">Cluster role</th>
+							<th scope="col">Host key</th>
+							if v.canExec {
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for _, srv := range v.servers {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.serverPath(srv.ID)) } class="link">{ srv.Name }</a>
+								</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ hostPort(srv.Address, srv.Port) }</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ srv.SSHUser }</td>
+								<td class="whitespace-nowrap">{ clusterRoleLabel(v.project.ClusterType, srv.ClusterRole) }</td>
+								<td class="whitespace-nowrap">
+									if srv.PendingHostKey != nil {
+										@statusLabel(statusWarning, "Changed")
+									} else {
+										@statusLabel(statusSuccess, "Pinned")
+									}
+								</td>
+								if v.canExec {
+									<td class="py-0 text-right whitespace-nowrap">
+										<a href={ templ.SafeURL(v.project.runCommandPath(srv.ID)) } class="btn btn-sm btn-ghost">
+											Run a command<span class="sr-only">{ " on " + srv.Name }</span>
+										</a>
+									</td>
+								}
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// newServerPage is step 1 of Add server: the form of how the master
+// reaches the server, which Probe server checks, with what the probe
+// failed with, if it did. A project without SSH keys gets a notice
+// instead, with Add SSH key for those who may add one.
+templ newServerPage(p page, v newServerView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Add server</h1>
+			<p class="max-w-2xl text-muted">
+				Step 1 of 2. The master connects to the server, signs in as the user with the SSH key, and runs hostname && uname -m. It saves nothing yet: next, you check the host key that the server presented.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.form == nil {
+				@notice(noticeInfo, "No SSH keys.") {
+					The master signs in to a server with one of the project's SSH keys, and the project has none yet.
+					if v.canAddKey {
+						Add one, then add its public key to the server's ~/.ssh/authorized_keys.
+					} else {
+						Someone who may add SSH keys has to add one first.
+					}
+				}
+				if v.canAddKey {
+					<a href={ templ.SafeURL(v.project.newSSHKeyPath(sourceGenerate)) } class="btn btn-primary">Add SSH key</a>
+				}
+			} else {
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				@busyForm() {
+					<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+						@connectionInputs(*v.form)
+						<div class="flex gap-px">
+							<a href={ templ.SafeURL(v.project.serversPath()) } class="btn btn-secondary">Cancel</a>
+							<button type="submit" class="btn btn-primary" data-busy="Probing…">Probe server</button>
+						</div>
+					</form>
+				}
+			}
+		</div>
+	}
+}
+
+// connectionInputs are the fields of how the master reaches a server: its
+// address and port, and the user and the SSH key that the master signs in
+// with. A viewer who can't see the project's SSH keys sees the server's,
+// which the form posts as it is.
+templ connectionInputs(f serverForm) {
+	@textField(f.address)
+	@textField(f.port)
+	@textField(f.sshUser)
+	if f.keyFixed {
+		@staticField(f.sshKey.label, f.sshKey.value, "Choosing another key requires the permission ssh_keys.read.")
+		<input type="hidden" name={ f.sshKey.name } value={ f.sshKey.value }/>
+	} else {
+		@selectBox(f.sshKey)
+	}
+}
+
+// confirmServerPage is step 2 of Add server: what the probe found, with
+// the host key that the server presented, and the command that prints its
+// fingerprint on the server, each with a button that copies it; and the
+// form of what the server is, which adds it, with that key pinned, with
+// what its post failed with, if it did. The form posts how the master
+// reaches the server, and what the probe found, in hidden fields; Back
+// goes to step 1, filled in, to change them.
+templ confirmServerPage(p page, v confirmServerView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Add server</h1>
+			<p class="max-w-2xl text-muted">
+				Step 2 of 2. The master reached the server. Check that the host key is the server's: run the command below on the server, from its console or a session that you trust, and compare the fingerprint that it prints. Adding the server pins the key, and the master then refuses the server should it present another one.
+			</p>
+		</div>
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div class="sm:col-span-2">
+				<dt class="label">Host key fingerprint (SHA-256)</dt>
+				<dd id="host-key" class="font-mono text-code-02 wrap-anywhere">{ v.found.hostKey.Fingerprint }</dd>
+				<dd class="mt-2">
+					@copyButton("host-key", "host key's fingerprint")
+				</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">Command that prints it on the server</dt>
+				<dd id="check-command" class="font-mono text-code-02 wrap-anywhere">{ checkCommand(v.found.hostKey.Type) }</dd>
+				<dd class="mt-2">
+					@copyButton("check-command", "command")
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Host key type</dt>
+				<dd class="text-body-compact-01">{ keyTypeLabel(v.found.hostKey.Type) }</dd>
+			</div>
+			<div>
+				<dt class="label">Latency</dt>
+				<dd class="text-body-compact-01">{ v.found.latency() }</dd>
+			</div>
+			<div>
+				<dt class="label">Host name</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(v.found.hostname) }</dd>
+			</div>
+			<div>
+				<dt class="label">Architecture</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(v.found.arch) }</dd>
+			</div>
+			<div>
+				<dt class="label">Address</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ hostPort(v.form.address.value, v.port()) }</dd>
+			</div>
+			<div>
+				<dt class="label">User</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.form.sshUser.value }</dd>
+			</div>
+			<div>
+				<dt class="label">SSH key</dt>
+				<dd class="text-body-compact-01 wrap-anywhere">{ v.keyName }</dd>
+			</div>
+		</dl>
+		<div class="max-w-md space-y-4">
+			if v.form.failed != nil {
+				@alertNotice(*v.form.failed)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@hiddenInput(v.form.address.name, v.form.address.value)
+					@hiddenInput(v.form.port.name, v.form.port.value)
+					@hiddenInput(v.form.sshUser.name, v.form.sshUser.value)
+					@hiddenInput(v.form.sshKey.name, v.form.sshKey.value)
+					@hiddenInput("hostname", v.found.hostname)
+					@hiddenInput("arch", v.found.arch)
+					@hiddenInput("host_key_type", v.found.hostKey.Type)
+					@hiddenInput("host_key_fingerprint", v.found.hostKey.Fingerprint)
+					@hiddenInput("latency_ms", strconv.FormatInt(v.found.latencyMS, 10))
+					@textField(v.form.name)
+					@textArea(v.form.description)
+					@selectBox(v.form.clusterRole)
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.back()) } class="btn btn-secondary">Back</a>
+						<button type="submit" class="btn btn-primary" data-busy="Adding…">Add server</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// hiddenInput is a field of a form that the page doesn't show: name, which
+// posts value.
+templ hiddenInput(name, value string) {
+	<input type="hidden" name={ name } value={ value }/>
+}
+
+// serverPage is a server's page: Ping server; what the post of Ping
+// server, or of Accept new host key, failed with, if it did; the new host
+// key, beside the pinned one, should the server have presented another
+// one; what the server is; for those who may change it, its form, with
+// what its post failed with, if it did; and for those who may delete it,
+// the link to the form that does.
+templ serverPage(p page, v serverView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04 wrap-anywhere">{ v.server.Name }</h1>
+				<p class="text-muted">
+					The master manages the server over SSH, and refuses it should it present another host key than the pinned one. Ping server checks that the master can still sign in.
+				</p>
+			</div>
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.server.pingPath()) }>
+					<button type="submit" class="btn btn-primary" data-busy="Pinging…">Ping server</button>
+				</form>
+			}
+		</div>
+		if v.failed != nil {
+			<div class="max-w-2xl">
+				@alertNotice(*v.failed)
+			</div>
+		}
+		if v.server.PendingHostKey != nil {
+			@pendingHostKey(v)
+		}
+		if v.alerts != nil {
+			@targetAlertsSection(*v.alerts)
+		}
+		@serverDetails(v)
+		@notesBox(v.notes)
+		if v.form != nil {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Edit server</h2>
+				<p class="text-muted">
+					A change of the address, the port, the user or the SSH key probes the server before it's saved. After a change of the address or the port, the master pins the host key that the server presents there: check its fingerprint on the server then.
+				</p>
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				@busyForm() {
+					<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+						@textField(v.form.name)
+						@textArea(v.form.description)
+						@selectBox(v.form.clusterRole)
+						@connectionInputs(*v.form)
+						<div class="flex gap-px">
+							<button type="submit" class="btn btn-primary" data-busy="Saving…">Save</button>
+						</div>
+					</form>
+				}
+			</section>
+		}
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete server</h2>
+				<p class="text-muted">{ deleteServerWarning }</p>
+				<a href={ templ.SafeURL(v.server.deletePath()) } class="btn btn-danger-ghost">Delete server</a>
+			</section>
+		}
+	}
+}
+
+// pendingHostKey is the new host key that the server presented, beside the
+// pinned one, with a warning that says what that means, the command that
+// prints the new key's fingerprint on the server, and, for those who may
+// change the server, the form that accepts the key. The form posts the
+// fingerprint that the page shows, so that a key that changed again since
+// isn't the one accepted.
+templ pendingHostKey(v serverView) {
+	<section class="max-w-2xl space-y-4">
+		<h2 class="sr-only">New host key</h2>
+		@notice(noticeWarning, "Host key changed.") {
+			The server presented another host key than the pinned one, so the master refuses to connect to it. That's expected after the server is reinstalled, or its host keys are made anew; otherwise, it may be an attack. Check the new key's fingerprint on the server, with the command below, before anyone accepts it.
+		}
+		<div class="panel grid gap-6 p-4 sm:grid-cols-2">
+			<dl>
+				<dt class="label">Pinned host key</dt>
+				<dd class="text-body-compact-01">{ keyTypeLabel(v.server.HostKey.Type) }</dd>
+				<dd class="mt-1 font-mono text-code-02 wrap-anywhere">{ v.server.HostKey.Fingerprint }</dd>
+			</dl>
+			<dl>
+				<dt class="label">New host key, seen { formatTime(v.server.PendingHostKey.SeenAt) } UTC</dt>
+				<dd class="text-body-compact-01">{ keyTypeLabel(v.server.PendingHostKey.Type) }</dd>
+				<dd id="new-host-key" class="mt-1 font-mono text-code-02 wrap-anywhere">{ v.server.PendingHostKey.Fingerprint }</dd>
+				<dd class="mt-2">
+					@copyButton("new-host-key", "new host key's fingerprint")
+				</dd>
+			</dl>
+			<dl class="sm:col-span-2">
+				<dt class="label">Command that prints the new key's fingerprint on the server</dt>
+				<dd id="check-command" class="font-mono text-code-02 wrap-anywhere">{ checkCommand(v.server.PendingHostKey.Type) }</dd>
+				<dd class="mt-2">
+					@copyButton("check-command", "command")
+				</dd>
+			</dl>
+		</div>
+		if v.canAccept {
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.server.acceptPath()) }>
+					<input type="hidden" name="fingerprint" value={ v.server.PendingHostKey.Fingerprint }/>
+					<button type="submit" class="btn btn-primary" data-busy="Accepting…">Accept new host key</button>
+				</form>
+			}
+		} else {
+			<p class="helper">Accepting the new key requires the permission servers.update.</p>
+		}
+	</section>
+}
+
+// serverDetails is what a server is: its description, for those who can't
+// change it, whose form has it; how the master reaches it, with the SSH
+// key, which links to its page for those who may see the project's keys;
+// its cluster role; its pinned host key and its ID, each with a button
+// that copies it; and when it was created and last changed.
+templ serverDetails(v serverView) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		if v.form == nil {
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.server.Description) }</dd>
+			</div>
+		}
+		<div>
+			<dt class="label">Address</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ hostPort(v.server.Address, v.server.Port) }</dd>
+		</div>
+		<div>
+			<dt class="label">User</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.server.SSHUser }</dd>
+		</div>
+		<div>
+			<dt class="label">SSH key</dt>
+			if v.key != nil {
+				<dd class="text-body-compact-01 wrap-anywhere">
+					<a href={ templ.SafeURL(v.server.project.sshKeyPath(v.key.ID)) } class="link">{ v.key.Name }</a>
+				</dd>
+			} else {
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.server.SSHKeyID }</dd>
+			}
+		</div>
+		<div>
+			<dt class="label">Cluster role</dt>
+			<dd class="text-body-compact-01">{ clusterRoleLabel(v.server.project.ClusterType, v.server.ClusterRole) }</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">Host key fingerprint (SHA-256)</dt>
+			<dd id="host-key" class="font-mono text-code-02 wrap-anywhere">{ v.server.HostKey.Fingerprint }</dd>
+			<dd class="mt-2">
+				@copyButton("host-key", "host key's fingerprint")
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Host key type</dt>
+			<dd class="text-body-compact-01">{ keyTypeLabel(v.server.HostKey.Type) }</dd>
+		</div>
+		<div>
+			<dt class="label">ID</dt>
+			<dd id="server-id" class="font-mono text-code-02 wrap-anywhere">{ v.server.ID }</dd>
+			<dd class="mt-2">
+				@copyButton("server-id", "ID")
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.server.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Updated (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.server.UpdatedAt)
+			</dd>
+		</div>
+	</dl>
+}
+
+// deleteServerPage is the form that deletes a server, with what its post
+// failed with, if it did.
+templ deleteServerPage(p page, v deleteServerView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete server</h1>
+			<p class="max-w-2xl text-muted">{ deleteServerWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.server.deletePath()) } class="panel space-y-8 p-4">
+					@staticField("Server", v.server.Name, v.server.target())
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.server.path()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost" data-busy="Deleting…">Delete server</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

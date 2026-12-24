@@ -1,0 +1,11 @@
+services:
+  web:
+    image: registry:5000/busybox:1.38.0
+    command: [sh, -c, "trap 'exit 0' TERM; sleep 86400 & wait"]
+    environment:
+      REV: "1"
+    deploy:
+      mode: global
+      update_config:
+        parallelism: 1
+        delay: 10s

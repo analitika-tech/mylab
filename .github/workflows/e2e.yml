@@ -1,0 +1,226 @@
+# The end-to-end suite (E2E-03), which release.yml calls on a release tag,
+# on the candidate images that build.yml pushed, and nightly.yml every night,
+# on images that the job builds itself and pushes nowhere: it runs
+# "make e2e" on the linux/amd64 image, the same as a local
+# run: a fresh deployment of deploy/compose.yaml, with a mail server, a
+# registry and six VMs, which the Go suite in test/e2e drives through
+# labctl. Its own secrets the suite makes; it pulls the candidate, and reads
+# the build cache, from GHCR with the job's own token, which the caller's
+# job grants packages: read.
+#
+# The suite runs on the runner VM's own Docker: the self-hosted runners run
+# a job on the VM itself, not in a container, so that Docker sees the
+# workspace that the suite's compose files mount from, and the job reaches
+# the ports on 127.0.0.1 that the suite publishes, as on a developer's
+# machine. The forge's runners ran each job in a container, which saw
+# neither, so the suite had a Docker daemon of its job's own there
+# (.forgejo/job-docker.sh, gone with them). A runner runs one job at a time,
+# and the job removes what an earlier one left before it starts: an
+# environment that a cancelled run didn't remove, and the files of its
+# containers in the workspace, which aren't the runner's to delete.
+#
+# It keeps the master's /version, and the image's checksums of the worker
+# binaries and of labctl, as the artifact e2e, which release.yml's release
+# checks the published image against. When the suite fails, the recording
+# (go-test.log among it), the services' logs and the workers' journals are
+# the artifact e2e-logs.
+name: E2E
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version that /version must report
+        required: true
+        type: string
+      image:
+        description: The candidate image, by its digest, which build.yml pushed; without it, the job builds the images itself, and pushes none (nightly.yml)
+        required: false
+        type: string
+        default: ""
+      worker_image:
+        description: The worker image's candidate, by its digest, which build.yml pushed, and area 27 runs in its cluster (K8S-11); with image only
+        required: false
+        type: string
+        default: ""
+      commit:
+        description: The commit, for the images that the job builds without image
+        required: false
+        type: string
+        default: ""
+      built_at:
+        description: The build time, for the images that the job builds without image
+        required: false
+        type: string
+        default: ""
+      cache:
+        description: The build cache's repository, which the job reads without image
+        required: false
+        type: string
+        default: ""
+      areas:
+        description: A regexp of the suite's areas to run, E2E_RUN; all of them when empty
+        required: false
+        type: string
+        default: ""
+
+defaults:
+  run:
+    shell: bash
+
+# No GOTOOLCHAIN here: while it's local, setup-go reads go.mod's go line
+# rather than its toolchain line, and takes the newest Go of that minor
+# version that the runner has cached (v0.1.1-rc.1's run got go1.27.4 for a
+# go1.27.5 toolchain line). setup-go installs the toolchain line's Go, then
+# sets GOTOOLCHAIN=local itself for the steps after it, so the go command
+# never switches to, or downloads, any other.
+
+jobs:
+  e2e:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      # The candidates, and the build cache.
+      packages: read
+    steps:
+      # Before the checkout, whose clean can't delete the files that the
+      # environment's containers wrote into the workspace as root or as
+      # their own users.
+      - name: Remove what an earlier run left
+        run: |
+          docker compose -p mylab-e2e down --volumes --remove-orphans --timeout 10 2>/dev/null || :
+          sudo rm -rf "$GITHUB_WORKSPACE/test/e2e/.work" "$GITHUB_WORKSPACE/test/e2e/out"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release tags, whose docs make docs-versions takes for the
+          # images that the job builds itself, as build.yml's carry them.
+          fetch-depth: 0
+          persist-credentials: false
+      # The runner VM keeps Go's caches between jobs (ci.yml says why).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The log says how big the runner is, should the suite run out of
+      # time or room.
+      - name: Show the runner's resources
+        run: |
+          nproc
+          free -m
+          df -h /
+          docker version --format 'Docker {{.Server.Version}}'
+          docker compose version
+          docker system df
+      # A release's candidates that build.yml pushed: the suite tests those
+      # very images, and only a release whose candidates passed publishes
+      # them.
+      # Its post step signs out again, from the runner VM's Docker, which
+      # the next jobs share.
+      - if: inputs.image != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull the candidate's amd64 images
+        if: inputs.image != ''
+        env:
+          IMAGE: ${{ inputs.image }}
+          WORKER_IMAGE: ${{ inputs.worker_image }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          docker pull -q --platform linux/amd64 "$IMAGE"
+          docker tag "$IMAGE" mylab-platform:e2e
+          docker pull -q --platform linux/amd64 "$WORKER_IMAGE"
+          docker tag "$WORKER_IMAGE" "mylab-worker:$VERSION"
+      # Without candidates (nightly.yml): the job builds the amd64 images
+      # into the VM's Docker, from the release builds' cache, and pushes
+      # nothing. A cache that can't be read only makes the build longer, as
+      # before the first release has written one.
+      - if: inputs.image == ''
+        continue-on-error: true
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: inputs.image == ''
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The docs of the earlier releases, which a release's image carries
+      # (REL-04, build.yml): area 1 reads each.
+      - name: Collect the docs of the earlier releases
+        if: inputs.image == ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: make docs-versions VERSION="$VERSION"
+      - name: Build the platform image
+        if: inputs.image == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          # The build summary, but no build record (build.yml says why).
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: build/master.Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            VERSION=${{ inputs.version }}
+            COMMIT=${{ inputs.commit }}
+            BUILT_AT=${{ inputs.built_at }}
+          tags: mylab-platform:e2e
+          push: false
+          load: true
+          cache-from: type=registry,ref=${{ inputs.cache }}:build
+      - name: Build the worker image
+        if: inputs.image == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: .
+          file: build/master.Dockerfile
+          target: worker
+          platforms: linux/amd64
+          build-args: |
+            VERSION=${{ inputs.version }}
+            COMMIT=${{ inputs.commit }}
+            BUILT_AT=${{ inputs.built_at }}
+          tags: mylab-worker:${{ inputs.version }}
+          push: false
+          load: true
+          cache-from: type=registry,ref=${{ inputs.cache }}:build
+      # The images are there: make e2e builds none for an E2E_IMAGE given on
+      # its command line.
+      - name: Run the end-to-end suite
+        env:
+          VERSION: ${{ inputs.version }}
+          E2E_RUN: ${{ inputs.areas }}
+        run: make e2e E2E_IMAGE=mylab-platform:e2e E2E_VERSION="$VERSION" E2E_WORKER_IMAGE="mylab-worker:$VERSION"
+      - name: Keep version.json
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e
+          path: |
+            test/e2e/out/version.json
+            test/e2e/out/worker-SHA256SUMS
+            test/e2e/out/cli-SHA256SUMS
+          # A run of some areas only (nightly.yml's areas) may have none;
+          # release.yml's release job fails without it.
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload the recording and the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs
+          path: test/e2e/out/
+          if-no-files-found: ignore
+          retention-days: 14
+      # make e2e removes it, unless the run was cancelled, or failed before
+      # it could.
+      - name: Remove the environment
+        if: always()
+        run: |
+          docker compose -p mylab-e2e down --volumes --remove-orphans --timeout 10 2>/dev/null || :
+          sudo rm -rf test/e2e/.work

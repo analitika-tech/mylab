@@ -1,0 +1,30 @@
+# Everything here stays out of the image build context. Unlike .gitignore,
+# a pattern matches from the context root, so "**/" makes it match at any
+# depth.
+
+.git
+
+# Build output, but the docs of the earlier releases, which "make
+# docs-versions" writes for the image (build/master.Dockerfile)
+bin/
+dist/
+!dist/docs/
+mylab-master
+mylab-worker
+labctl
+**/*.test
+
+# Databases, with their WAL and shared-memory files, and the data directory
+**/*.db
+**/*.db-*
+data/
+
+# Local secrets
+**/.env
+kek
+
+# The dev lab's secrets (dev/README.md)
+dev/.secrets/
+
+# The secrets of a production deployment run from this tree (docs/site/operations/install.md)
+deploy/secrets/

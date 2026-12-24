@@ -1,0 +1,17 @@
+# The smoke test's override of deploy/compose.yaml (deploy/smoke/run.sh): the
+# image under test, Caddy with its internal CA's certificate for localhost,
+# published on 127.0.0.1's SMOKE_HTTPS_PORT, and a mail server that doesn't
+# exist, since nothing in the test sends mail.
+
+services:
+  master:
+    image: ${MYLAB_SMOKE_IMAGE:-mylab-platform:smoke}
+    environment:
+      MYLAB_PUBLIC_URL: https://localhost:${SMOKE_HTTPS_PORT:-8443}
+      MYLAB_SMTP_HOST: smtp.invalid
+
+  caddy:
+    ports: !override
+      - 127.0.0.1:${SMOKE_HTTPS_PORT:-8443}:443
+    volumes:
+      - ./smoke/Caddyfile:/etc/caddy/Caddyfile:ro

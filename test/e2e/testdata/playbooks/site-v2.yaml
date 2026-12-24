@@ -1,0 +1,7 @@
+- name: The site
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Version 2
+      ansible.builtin.debug:
+        msg: site version 2

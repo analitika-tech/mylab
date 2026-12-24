@@ -1,0 +1,256 @@
+package web
+
+import "strconv"
+
+// roleListPage is the list of roles, of both scopes, in a table, with
+// Create role for those who may create one.
+templ roleListPage(p page, v roleListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Roles</h1>
+				<p class="text-muted">
+					A role is a set of permissions. Platform roles apply on the whole platform, and project roles in the projects that they're granted in.
+				</p>
+			</div>
+			if v.canManage {
+				<a href="/admin/roles/new" class="btn btn-primary">Create role</a>
+			}
+		</div>
+		<div class="panel overflow-x-auto">
+			<table class="table">
+				<thead>
+					<tr>
+						<th scope="col" class="min-w-48">Name</th>
+						<th scope="col">Scope</th>
+						<th scope="col">Type</th>
+						<th scope="col">Permissions</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, role := range v.roles {
+						<tr>
+							<td class="wrap-anywhere">
+								<a href={ templ.SafeURL(role.path()) } class="link">{ role.Name }</a>
+							</td>
+							<td class="whitespace-nowrap">{ scopeLabel(role.Scope) }</td>
+							<td class="whitespace-nowrap">{ kindLabel(role.Kind) }</td>
+							<td class="whitespace-nowrap">{ strconv.Itoa(len(role.Permissions)) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+// newRolePage is the form that creates a role, of the scope that its switch
+// chose, with what its post failed with, if it did.
+templ newRolePage(p page, f roleForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create role</h1>
+			<p class="max-w-2xl text-muted">
+				Once the role exists, it can be granted: a platform role to users, and a project role to a project's members.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<form method="post" action={ templ.SafeURL(f.action) } class="panel space-y-8 p-4">
+				@scopeSwitch(f)
+				@textField(f.name)
+				@textArea(f.description)
+				@permissionsField(f)
+				<div class="flex gap-px">
+					<a href="/admin/roles" class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Create role</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// scopeSwitch is Create role's scope: a content switch of links, each to
+// the form of its scope, whose permissions differ. The link of the form's
+// scope is current.
+templ scopeSwitch(f roleForm) {
+	@formSwitch("scope", "Scope", scopeHint, f.scopeChoices())
+}
+
+// permissionsField is the permissions of a role's form: a checkbox for each
+// permission of the role's scope, by group, under their hint or their
+// error. A restricted permission has no checkbox, since only the built-in
+// admin role may hold it.
+templ permissionsField(f roleForm) {
+	<fieldset class="min-w-0" aria-describedby={ f.permissionsDescribedBy() }>
+		<legend class="label mb-0">Permissions</legend>
+		if f.permissionsErr != "" {
+			<p id={ permissionsErrID } class="error flex items-start gap-2">
+				@icon(iconWarningFilled, "size-4 shrink-0")
+				{ f.permissionsErr }
+			</p>
+		} else {
+			<p id={ permissionsHintID } class="helper">{ f.permissionsHint() }</p>
+		}
+		<div class="mt-6 space-y-6">
+			for _, group := range f.groups {
+				<fieldset class="min-w-0">
+					<legend class="text-heading-compact-01">{ group.label }</legend>
+					<div class="mt-3 space-y-3">
+						for _, perm := range group.permissions {
+							if perm.Restricted {
+								<div class="flex gap-2">
+									<span class="size-4 shrink-0"></span>
+									<div class="min-w-0">
+										<p class="flex min-h-5 flex-wrap items-center gap-x-2">
+											@permissionName(perm.apiPermission)
+										</p>
+										<p class="helper">{ perm.restrictedHint() }</p>
+									</div>
+								</div>
+							} else {
+								@checkbox(perm.field()) {
+									@permissionName(perm.apiPermission)
+								}
+							}
+						}
+					</div>
+				</fieldset>
+			}
+		</div>
+	</fieldset>
+}
+
+// permissionName shows a permission's name, in code, with the Sensitive tag
+// after it, if it's sensitive.
+templ permissionName(perm apiPermission) {
+	<span class="font-mono text-code-02 wrap-anywhere">{ perm.Name }</span>
+	if perm.Sensitive {
+		<span class="tag tag-sm">Sensitive</span>
+	}
+}
+
+// rolePage is a role's page: for those who may change it, its form, with
+// what its post failed with, if it did, and the link to the form that
+// deletes it; for the others, and for a built-in role, what it is, and the
+// permissions that it holds.
+templ rolePage(p page, v roleView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.role.Name }</h1>
+			<p class="max-w-2xl text-muted">{ v.intro() }</p>
+		</div>
+		if v.form != nil {
+			<div class="max-w-md space-y-4">
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@staticField("Scope", scopeLabel(v.form.scope), "The scope can't change once the role exists.")
+					@staticField("Type", kindLabel(v.form.kind), kindHint(v.form.kind))
+					@textField(v.form.name)
+					@textArea(v.form.description)
+					@permissionsField(*v.form)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</div>
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete role</h2>
+				<p class="text-muted">
+					Only a role that no one holds, and that no pending invite gives, can be deleted. It can't be undone.
+				</p>
+				<a href={ templ.SafeURL(v.role.deletePath()) } class="btn btn-danger-ghost">Delete role</a>
+			</section>
+		} else {
+			@roleDetails(v)
+		}
+	}
+}
+
+// roleDetails is what a role is, as its page shows it to those who can't
+// change it: its description, scope and type, when it was created and last
+// changed, and its ID; then the permissions that it holds, by group.
+templ roleDetails(v roleView) {
+	<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+		<div class="sm:col-span-2">
+			<dt class="label">Description</dt>
+			<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.role.Description) }</dd>
+		</div>
+		<div>
+			<dt class="label">Scope</dt>
+			<dd class="text-body-compact-01">{ scopeLabel(v.role.Scope) }</dd>
+		</div>
+		<div>
+			<dt class="label">Type</dt>
+			<dd class="text-body-compact-01">{ kindLabel(v.role.Kind) }</dd>
+			<dd class="helper">{ kindHint(v.role.Kind) }</dd>
+		</div>
+		<div>
+			<dt class="label">Created (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.role.CreatedAt)
+			</dd>
+		</div>
+		<div>
+			<dt class="label">Updated (UTC)</dt>
+			<dd class="font-mono text-code-02">
+				@timestamp(v.role.UpdatedAt)
+			</dd>
+		</div>
+		<div class="sm:col-span-2">
+			<dt class="label">ID</dt>
+			<dd class="font-mono text-code-02 wrap-anywhere">{ v.role.ID }</dd>
+		</div>
+	</dl>
+	<section class="max-w-2xl space-y-4">
+		<h2 class="text-heading-03">Permissions</h2>
+		<p class="text-muted">{ v.heldSummary() }</p>
+		<div class="panel space-y-6 p-4">
+			for _, group := range v.held {
+				<div>
+					<h3 class="text-heading-compact-01">{ group.label }</h3>
+					<ul class="mt-3 space-y-3">
+						for _, perm := range group.permissions {
+							<li>
+								<p class="flex min-h-5 flex-wrap items-center gap-x-2">
+									@permissionName(perm.apiPermission)
+								</p>
+								<p class="helper">{ perm.Description }</p>
+							</li>
+						}
+					</ul>
+				</div>
+			}
+		</div>
+	</section>
+}
+
+// deleteRolePage is the form that deletes a role, with what its post failed
+// with, if it did: a role that a user holds, or that a pending invite gives,
+// stays.
+templ deleteRolePage(p page, v roleDeleteView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete role</h1>
+			<p class="max-w-2xl text-muted">
+				Only a role that no one holds, and that no pending invite gives, can be deleted. It can't be undone.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.role.deletePath()) } class="panel space-y-8 p-4">
+				@staticField("Role", v.role.Name, v.role.summary())
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.role.path()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete role</button>
+				</div>
+			</form>
+		</div>
+	}
+}

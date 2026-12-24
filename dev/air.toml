@@ -1,0 +1,35 @@
+# air's configuration for the dev lab's master (dev/compose.yaml): build the
+# worker, labctl and the master, and run "serve", and do it again when the
+# source changes (DEV-01). dev/scripts/lab-build.sh is the build: it lands
+# the worker and labctl in the volumes that the VMs and the client run them
+# from, and compiles the web UI's changed templates on the way. If a build
+# fails, the last good master keeps running.
+#
+# /src, the directory that the lab follows (make lab-use), is mounted
+# read-only, so the binaries and air's own files go to /tmp/air, outside it.
+
+root = "."
+tmp_dir = "/tmp/air"
+
+[build]
+cmd = "sh dev/scripts/lab-build.sh"
+entrypoint = ["/tmp/air/mylab-master", "serve"]
+
+# Go code, the web UI's templates, and the files the master embeds: the
+# migrations, the web UI's styles, scripts, fonts and icons, the mail
+# templates, the built-in playbooks, the docs' pages (docs/site) and their
+# fixtures.
+include_ext = ["go", "templ", "sql", "yaml", "yml", "css", "js", "woff2", "svg", "txt", "md", "py"]
+include_file = ["go.mod", "go.sum"]
+exclude_dir = [".git", ".github", ".claude", "api", "bin", "build", "data", "deploy", "dev", "dist", "packaging", "test"]
+# Generated Go follows its template, which triggers the build already; the
+# docs outside docs/site aren't embedded.
+exclude_regex = ["_test\\.go$", "_templ\\.go$", "docs/[A-Z]+\\.md$"]
+
+# Let a burst of saves settle before building, in milliseconds.
+delay = 500
+
+# serve shuts down cleanly on SIGINT (DESIGN §4). It's killed if it's still
+# running 10s later.
+send_interrupt = true
+kill_delay = "10s"

@@ -1,0 +1,124 @@
+package web
+
+// gitTags are the tags, in a list, of a playbook (GIT-02), a stack or a
+// resource (GIT-03), UI-42: Git, while git manages it, and Missing from git,
+// once its file is gone.
+templ gitTags(managed, missing bool) {
+	if managed || missing {
+		<span class="flex flex-wrap gap-1">
+			if managed {
+				<span class="tag tag-sm">Git</span>
+			}
+			if missing {
+				<span class="tag tag-sm">Missing from git</span>
+			}
+		</span>
+	}
+}
+
+// gitSourceBadge is the line under the title of what git manages that says
+// so, with the commit that its content came from: its SHA's first 12
+// characters, and its subject.
+templ gitSourceBadge(g *gitSourceView) {
+	if g != nil && !g.git.Detached {
+		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-compact-01 text-muted">
+			<span class="tag">Git</span>
+			<span class="font-mono text-code-02">{ shortCommit(g.git.Commit) }</span>
+			<span class="wrap-anywhere">{ g.git.Subject }</span>
+		</p>
+	}
+}
+
+// gitSourceSection is where git keeps a playbook, a stack or a resource: a
+// notice when its file is gone from git, and one when a restore paused the
+// binding's auto-deploy for it, with why; its state, its file, a link to it
+// on the forge when the repository's URL names one, and the commit; what
+// that means; and Detach, while git manages it, or Attach, once it's
+// detached, for those who may. admins says who may, when the viewer may
+// not.
+templ gitSourceSection(g gitSourceView, admins string) {
+	<section aria-labelledby="source-git" class="max-w-2xl space-y-4">
+		<h2 id="source-git" class="text-heading-03">Git</h2>
+		if g.failed != nil {
+			@alertNotice(*g.failed)
+		}
+		if g.missing && !g.git.Detached {
+			@notice(noticeWarning, "Missing from git.") {
+				{ "Its file is gone from the repository. The " + g.noun + " stays as it was" }
+				if g.restores {
+					{ ", and nothing is undeployed" }
+				}
+				{ ": git still manages it, so detach it to change or delete it." }
+			}
+		}
+		if g.git.AutoDeployPaused && !g.git.Detached {
+			@notice(noticeWarning, "Auto-deploy is paused.") {
+				{ g.pausedReason() }
+			}
+		}
+		<dl class="panel grid gap-6 p-4 sm:grid-cols-2">
+			<div>
+				<dt class="label">State</dt>
+				<dd class="text-body-compact-01">
+					{{ st, label := g.status() }}
+					@statusLabel(st, label)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Commit</dt>
+				<dd class="font-mono text-code-02">{ shortCommit(g.git.Commit) }</dd>
+				<dd class="helper wrap-anywhere">{ g.git.Subject }</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">File</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ g.git.Path }</dd>
+				if g.forge != "" {
+					<dd class="mt-1 text-body-compact-01"><a href={ templ.SafeURL(g.forge) } class="link">View on the forge</a></dd>
+				}
+			</div>
+		</dl>
+		if g.git.Detached {
+			<p class="text-muted">
+				{ "Detached from git: it's a normal " + g.noun + ", which you may change and delete, and its binding's syncs skip its file. Attach makes git manage it again: the binding's next sync writes its file to it, as a new " + g.newer() + " when they differ." }
+			</p>
+		} else {
+			<p class="text-muted">
+				{ "Git manages the " + g.noun + ": it changes only with its file, at each sync of its binding, never here." }
+				if g.restores {
+					{ " Deploying and removing it from the cluster stay as they are, and a restore of an older revision too, as in an emergency, which pauses the binding's auto-deploy for it until the next push that changes its file." }
+				}
+				{ " To change it by hand, or delete it, detach it first." }
+			</p>
+		}
+		if g.action != "" {
+			<form method="post" action={ templ.SafeURL(g.action) }>
+				if g.git.Detached {
+					<button type="submit" class="btn btn-primary">Attach to git</button>
+				} else {
+					<button type="submit" class="btn btn-secondary">Detach from git</button>
+				}
+			</form>
+		} else if admins != "" {
+			<p class="helper">{ admins }</p>
+		}
+	</section>
+}
+
+// revisionSource says where a stack's or a resource's revision came from,
+// in a list: Git with its commit's first 12 characters (GIT-03), restored
+// from another revision, or saved.
+templ revisionSource(rev apiRevision) {
+	if rev.Git != nil {
+		<span class="whitespace-nowrap">Git <span class="font-mono text-code-02">{ shortCommit(rev.Git.Commit) }</span></span>
+	} else {
+		{ rev.sourceLabel() }
+	}
+}
+
+// restoreGitNote says, above a restore of what git manages, that the
+// restore pauses the binding's auto-deploy for it (GIT-03).
+templ restoreGitNote(noun string) {
+	@notice(noticeWarning, "") {
+		{ "Git manages the " + noun + ": a restore pauses its binding's auto-deploy for it, until the next push that changes its file, which writes the file as a revision, and deploys it." }
+	}
+}

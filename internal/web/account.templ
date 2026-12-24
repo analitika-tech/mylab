@@ -1,0 +1,103 @@
+package web
+
+// accountPage is the signed-in user's account: their profile, their
+// password, if they have one, their sessions, each with what its post
+// failed with, if it did, and their personal access tokens. The password's form has the email address in a
+// hidden field, so that password managers know whose password changes.
+templ accountPage(p page, v accountView) {
+	@layout(p) {
+		<h1 class="text-heading-04">Account</h1>
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">Profile</h2>
+			if v.profileFailed != nil {
+				@alertNotice(*v.profileFailed)
+			}
+			<form method="post" action="/account/profile" class="panel space-y-8 p-4">
+				<dl>
+					<dt class="label">Email</dt>
+					<dd class="text-body-compact-01 wrap-anywhere">{ v.user.Email }</dd>
+					<dd class="helper">Your email address can't change.</dd>
+				</dl>
+				@textField(v.displayName)
+				<div class="flex gap-px">
+					<button type="submit" class="btn btn-primary">Save</button>
+				</div>
+			</form>
+		</section>
+		if v.user.HasPassword {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Password</h2>
+				<p class="text-muted">Changing it signs out your other sessions.</p>
+				if v.passwordFailed != nil {
+					@alertNotice(*v.passwordFailed)
+				}
+				<form method="post" action="/account/password" class="panel space-y-8 p-4">
+					<input type="email" autocomplete="username" value={ v.user.Email } hidden/>
+					@textField(v.currentPassword)
+					@textField(v.newPassword)
+					@textField(v.confirmPassword)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Change password</button>
+					</div>
+				</form>
+			</section>
+		}
+		@mfaAccountSection(v.mfa)
+		<section id="sessions" class="space-y-4">
+			<h2 class="text-heading-03">Sessions</h2>
+			<p class="max-w-2xl text-muted">
+				Each browser or client that signs in as you has a session. Revoke one that you don't use or don't know, and it's signed out. Revoking this browser's session signs you out here. The name under a device login is what its client calls itself, such as labctl, the command-line client: <a href="/cli" class="link">install it</a>.
+			</p>
+			if v.sessionsFailed != nil {
+				@alertNotice(*v.sessionsFailed)
+			}
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col">Signed in with</th>
+							<th scope="col">Created (UTC)</th>
+							<th scope="col">Last seen (UTC)</th>
+							<th scope="col">Expires (UTC)</th>
+							<th scope="col"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, se := range v.sessions {
+							<tr>
+								<td class="whitespace-nowrap">
+									<span class="flex items-center gap-2">
+										{ se.methodLabel() }
+										if se.Current {
+											<span class="tag">This browser</span>
+										}
+									</span>
+									if se.clientName() != "" {
+										<bdi class="block max-w-64 whitespace-normal wrap-anywhere text-muted">{ se.clientName() }</bdi>
+									}
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(se.CreatedAt)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(se.LastSeenAt)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(se.endsAt())
+								</td>
+								<td class="py-0 text-right whitespace-nowrap">
+									<form method="post" action={ templ.SafeURL(se.revokePath()) }>
+										<button type="submit" class="btn btn-sm btn-danger-ghost">
+											Revoke<span class="sr-only">{ se.rowName() }</span>
+										</button>
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+		@tokensSection(v.tokens)
+	}
+}

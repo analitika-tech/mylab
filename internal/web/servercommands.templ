@@ -1,0 +1,398 @@
+package web
+
+// serverCommandsPage is the form that runs a command on a project's
+// servers (UI-39), and where its output shows: the server-command element
+// (static/server-command.js) posts the form, reads the stream that the
+// UI's route answers, and puts each event's fragment in its place; it
+// asks before a command as root on more than one server, in its dialog,
+// and before leaving the page while a command runs. The output keeps the
+// latest 10,000 lines (static/log-viewer.js), with a filter to one server.
+// A setting that's off disables the form, and one of reads Run as root.
+templ serverCommandsPage(p page, f commandForm) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Server commands</h1>
+				<p class="text-muted">
+					Run a shell command on the project's servers, over SSH, and watch each server's output and result. The output shows on this page only, and isn't kept: the history has each command's record, and the audit log each command.
+				</p>
+			</div>
+			<a href={ templ.SafeURL(f.project.serverCommandsHistoryPath()) } class="btn btn-secondary">History</a>
+		</div>
+		<script type="module" src={ staticPath("log-viewer.js") }></script>
+		<script type="module" src={ staticPath("server-command.js") }></script>
+		<server-command
+			class="block space-y-12"
+			data-running="Running…"
+			data-stopping="Stopping: each server where the command still runs is cancelled."
+			data-stopped="Stopped."
+			data-lost="The connection to the master closed before the command's end. Each server where it still ran was cancelled."
+			data-failed="The command didn't start: the master answered"
+			data-every="Every server of the project"
+		>
+			<section class="max-w-2xl space-y-4">
+				if f.again != nil {
+					@alertNotice(*f.again)
+				}
+				if f.failed != nil {
+					@alertNotice(*f.failed)
+				}
+				if f.disabled() {
+					@notice(noticeWarning, "Commands are off.") {
+						The project's settings refuse every command on its servers. Someone who holds members.manage can turn them on in the project's settings.
+					}
+				}
+				<div data-refused></div>
+				<form method="post" action={ templ.SafeURL(f.project.serverCommandsPath()) } class="panel space-y-8 p-4" data-command>
+					<fieldset class="space-y-8" disabled?={ f.disabled() }>
+						<legend class="sr-only">The command</legend>
+						@commandServers(f)
+						@textArea(f.command)
+						@commandVariables(f)
+						@checkbox(f.root) {
+							Run as root
+						}
+						<div class="max-w-md">
+							@textField(f.timeout)
+						</div>
+					</fieldset>
+					<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+						<div class="flex gap-px">
+							<button type="button" class="btn btn-danger-ghost" data-stop hidden>Stop</button>
+							<button type="submit" class="btn btn-primary" data-run disabled?={ f.disabled() }>Run</button>
+						</div>
+						<p class="helper" role="status" data-status>Running a command needs the page's script.</p>
+					</div>
+				</form>
+			</section>
+			<section aria-labelledby="output-title" class="space-y-4" data-output hidden>
+				<div class="max-w-2xl space-y-4">
+					<h2 id="output-title" class="text-heading-03">Output</h2>
+					<p class="text-muted">
+						Each server's lines, after its name, as they come, masked: a secret variable's value shows as [masked:NAME]. Nothing keeps them: Stop, or leaving the page, ends the command.
+					</p>
+				</div>
+				<div data-results></div>
+				<log-viewer max-lines="10000" class="block space-y-2">
+					<div class="flex flex-wrap items-end gap-x-4 gap-y-2">
+						<div class="w-56">
+							<label for="output-server" class="label">Show</label>
+							<div class="relative">
+								<select id="output-server" class="field" data-filter>
+									<option value="">Every server</option>
+								</select>
+								@icon(iconChevronDown, "pointer-events-none absolute top-3 right-4 size-4")
+							</div>
+						</div>
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+							<button type="button" class="btn btn-secondary btn-sm" data-action="pause" aria-pressed="false" hidden>Pause</button>
+							<button type="button" class="btn btn-ghost btn-sm" data-action="end" hidden>Scroll to end</button>
+							<p class="helper" data-count></p>
+							<p class="sr-only" role="status" data-status></p>
+						</div>
+					</div>
+					<div data-lines role="log" aria-live="off" aria-label="Output lines" tabindex="0" class="panel h-[32rem] overflow-auto p-4 font-mono text-code-02"></div>
+				</log-viewer>
+			</section>
+			<dialog class="dialog" aria-labelledby="confirm-title" data-confirm>
+				<form method="dialog" class="space-y-6 p-4">
+					<h2 id="confirm-title" class="text-heading-03">Run as root on these servers?</h2>
+					<div class="space-y-2">
+						<p class="label">Servers</p>
+						<ul class="space-y-1 font-mono text-code-02 wrap-anywhere" data-confirm-servers></ul>
+					</div>
+					<div class="space-y-2">
+						<p class="label">Command</p>
+						<pre class="max-h-48 overflow-auto border border-line bg-field p-2 font-mono text-code-02 whitespace-pre-wrap wrap-anywhere" data-confirm-command></pre>
+					</div>
+					<p class="text-body-compact-01">It runs as root on each of them, through sudo -n where the SSH user isn't root.</p>
+					<div class="flex gap-px">
+						<button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+						<button type="submit" value="run" class="btn btn-primary">Run as root</button>
+					</div>
+				</form>
+			</dialog>
+		</server-command>
+	}
+}
+
+// commandServers is the form's servers: All, then each of the project's,
+// with the user and the address that the master signs in with, or why they
+// aren't listed.
+templ commandServers(f commandForm) {
+	<fieldset class="space-y-2" aria-describedby="servers-hint">
+		<legend class="label">Servers</legend>
+		<p id="servers-hint" class="helper">
+			if f.serversUnknown != "" {
+				{ f.serversUnknown }
+			} else if len(f.servers) == 0 {
+				The project has no servers yet.
+			} else {
+				The command runs on each, 10 at a time.
+			}
+		</p>
+		@checkbox(f.allField()) {
+			All servers
+		}
+		if len(f.servers) > 0 {
+			<div class="ml-6 space-y-2">
+				for _, srv := range f.servers {
+					@checkbox(f.serverField(srv)) {
+						<span class="wrap-anywhere">{ srv.Name }</span>
+					}
+				}
+			</div>
+		}
+	</fieldset>
+}
+
+// commandVariables lists the variables that a command may reference as
+// ${NAME}, the project's and the platform's, each with the Secret tag for
+// a secret one, whose value no page shows, and the Platform tag; or why
+// they aren't listed.
+templ commandVariables(f commandForm) {
+	<div class="space-y-2">
+		<p class="label">Variables</p>
+		if f.variablesUnknown != "" {
+			<p class="helper">{ f.variablesUnknown }</p>
+		}
+		if len(f.variables) == 0 {
+			if f.variablesUnknown == "" {
+				<p class="helper">Neither the project nor the platform has variables.</p>
+			}
+		} else {
+			<p class="helper">
+				The command may reference these as ${ "{" }NAME{ "}" }. The output shows a secret one's value as [masked:NAME].
+			</p>
+			<ul class="flex flex-wrap gap-2">
+				for _, x := range f.variables {
+					<li class="flex flex-wrap items-center gap-1">
+						<code class="font-mono text-code-02 wrap-anywhere">{ "${" + x.name + "}" }</code>
+						if x.secret {
+							<span class="tag tag-sm">Secret</span>
+						}
+						if x.platform {
+							<span class="tag tag-sm">Platform</span>
+						}
+					</li>
+				}
+			</ul>
+		}
+	</div>
+}
+
+// execResults is a command's servers, and each one's result, with how the
+// command stands: what the stream's started and ended events, and the
+// script's request after Stop, swap into the page, and what a record
+// shows. Its data says the command's ID, whether it ended, and where to
+// get its results again.
+templ execResults(v execView) {
+	<div
+		class="space-y-4"
+		data-exec={ v.exec.ID }
+		data-results-path={ v.project.serverCommandResultsPath(v.exec.ID) }
+		if v.running() {
+			data-state="running"
+		} else {
+			data-state="ended"
+		}
+	>
+		<p class="flex flex-wrap items-center gap-x-4 gap-y-1">
+			{{ st, label := v.statusOf() }}
+			@statusLabel(st, label)
+			<span class="text-muted" data-end>{ v.endText() }</span>
+		</p>
+		<div class="panel overflow-x-auto">
+			<table class="table">
+				<thead>
+					<tr>
+						<th scope="col" class="min-w-48">Server</th>
+						<th scope="col" class="min-w-48">Result</th>
+					</tr>
+				</thead>
+				<tbody>
+					for i, r := range v.exec.Servers {
+						@execResultRow(r, serverColor(i), v.serverRowID(i))
+					}
+				</tbody>
+			</table>
+		</div>
+	</div>
+}
+
+// execResultRow is a server's row of a command's results: its name, in its
+// color, and its result, with its error's message, if it has one. Its key
+// is the server's, which a result's row replaces.
+templ execResultRow(r apiExecServer, color, key string) {
+	<tr data-server-row={ key }>
+		<td class={ "font-mono text-code-02 font-semibold wrap-anywhere", color }>{ r.Name }</td>
+		<td class="wrap-anywhere">
+			{{ st, label, message := resultOf(r) }}
+			@statusLabel(st, label)
+			if message != "" {
+				<span class="block helper">{ sentence(message) }</span>
+			}
+		</td>
+	</tr>
+}
+
+// execOutputLine is a line of a command's output: its server's name, in
+// its color, then err for stderr's, in warning, as a service's logs mark
+// it, then the line, as text that templ escapes, without the terminal's
+// escape sequences. Its data names the server, which the filter shows or
+// hides it by.
+templ execOutputLine(l execLine) {
+	<div class="whitespace-pre-wrap wrap-anywhere" data-server={ l.ServerID }>
+		<span class={ "font-semibold", l.color }>{ l.Name }</span>
+		if l.streamLabel() != "" {
+			<span class="text-warning">{ l.streamLabel() }</span>
+		}
+		{ plainText(l.Line) }
+	</div>
+}
+
+// serverCommandHistoryPage is the history of a project's commands on its
+// servers, newest first: the filter, a GET form, so that a filtered view
+// is a link, with the user's select for those who see everyone's; then the
+// commands, each with when it started, who ran it, the command, which
+// links to its record, its servers, what it came to, and Run again; then
+// the links to the next page and back to the first.
+templ serverCommandHistoryPage(p page, v historyView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Server command history</h1>
+				<p class="text-muted">{ v.intro() }</p>
+			</div>
+			<a href={ templ.SafeURL(v.project.serverCommandsPath()) } class="btn btn-primary">Run a command</a>
+		</div>
+		<form method="get" action={ templ.SafeURL(v.project.serverCommandsHistoryPath()) } class="panel flex flex-wrap items-end gap-4 p-4">
+			if v.canManage {
+				<div class="w-56">
+					@selectBox(v.userField())
+				</div>
+			}
+			<div class="w-56">
+				@selectBox(v.serverField())
+			</div>
+			<div class="flex gap-px">
+				<button type="submit" class="btn btn-secondary">Filter</button>
+				if v.filter.filtered() {
+					<a href={ templ.SafeURL(v.project.serverCommandsHistoryPath()) } class="btn btn-ghost">Clear</a>
+				}
+			</div>
+		</form>
+		if len(v.list) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="whitespace-nowrap">Started</th>
+							if v.canManage {
+								<th scope="col" class="min-w-48">User</th>
+							}
+							<th scope="col" class="min-w-48">Command</th>
+							<th scope="col" class="min-w-24">Servers</th>
+							<th scope="col">Results</th>
+							<th scope="col"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, e := range v.list {
+							{{ ev := v.execOf(e) }}
+							<tr>
+								<td class="whitespace-nowrap">
+									@relativeTime(e.StartedAt)
+								</td>
+								if v.canManage {
+									<td class="wrap-anywhere">{ v.userName(e.UserID) }</td>
+								}
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(v.project.serverCommandPath(e.ID)) } class="link font-mono text-code-02">{ commandLine(e.Command) }</a>
+									if e.NoRoot {
+										<span class="block helper">As the SSH user</span>
+									}
+								</td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ ev.serverNames() }</td>
+								<td>
+									{{ st, label := ev.statusOf() }}
+									<span class="whitespace-nowrap">
+										@statusLabel(st, label)
+									</span>
+									<span class="block helper">{ ev.resultsSummary() }</span>
+								</td>
+								<td class="py-0 text-right whitespace-nowrap">
+									<a href={ templ.SafeURL(v.project.runAgainPath(e.ID)) } class="btn btn-sm btn-ghost">
+										Run again<span class="sr-only">{ " " + commandLine(e.Command) }</span>
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if v.next != "" || v.filter.cursor != "" {
+			<nav aria-label="Pages" class="flex gap-px">
+				if v.filter.cursor != "" {
+					<a href={ templ.SafeURL(v.newestPath()) } class="btn btn-secondary">Newest commands</a>
+				}
+				if v.next != "" {
+					<a href={ templ.SafeURL(v.olderPath()) } class="btn btn-secondary">Older commands</a>
+				}
+			</nav>
+		}
+	}
+}
+
+// serverCommandPage is a command's record: the command as written, who
+// ran it, when, as whom, its time limit, how long it took, and each
+// server's result, with Run again, which fills the form in with it.
+templ serverCommandPage(p page, v commandRecordView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Server command</h1>
+				<p class="text-muted">
+					The command's record: its output was never kept.
+					<a href={ templ.SafeURL(v.project.serverCommandsHistoryPath()) } class="link">All commands</a>
+				</p>
+			</div>
+			<a href={ templ.SafeURL(v.project.runAgainPath(v.exec.ID)) } class="btn btn-primary">Run again</a>
+		</div>
+		<div class="max-w-2xl space-y-2">
+			<p class="label">Command</p>
+			<pre class="panel overflow-x-auto p-4 font-mono text-code-02 whitespace-pre-wrap wrap-anywhere">{ v.exec.Command }</pre>
+		</div>
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div>
+				<dt class="label">Ran by</dt>
+				<dd class="text-body-compact-01 wrap-anywhere">{ v.user }</dd>
+			</div>
+			<div>
+				<dt class="label">Started (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.exec.StartedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">As</dt>
+				<dd class="text-body-compact-01">{ v.runAs() }</dd>
+			</div>
+			<div>
+				<dt class="label">Time limit</dt>
+				<dd class="text-body-compact-01">{ v.timeLimit() }</dd>
+			</div>
+			<div>
+				<dt class="label">Took</dt>
+				<dd class="font-mono text-code-02">{ orDash(v.took()) }</dd>
+			</div>
+		</dl>
+		<section class="max-w-2xl space-y-4" aria-labelledby="results-title">
+			<h2 id="results-title" class="text-heading-03">Results</h2>
+			@execResults(v.execView)
+		</section>
+	}
+}

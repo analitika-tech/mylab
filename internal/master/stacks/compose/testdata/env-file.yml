@@ -1,0 +1,4 @@
+services:
+  web:
+    image: app
+    env_file: .env

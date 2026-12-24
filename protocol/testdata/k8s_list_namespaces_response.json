@@ -1,0 +1,1 @@
+{"items":[{"name":"web","phase":"Active","labels":{"kubernetes.io/metadata.name":"web"},"created_at":"2026-12-08T16:01:09.637773264Z","workloads":2,"pods":3,"pods_not_ready":1}],"truncated":false}

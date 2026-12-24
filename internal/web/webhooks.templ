@@ -1,0 +1,320 @@
+package web
+
+// serviceWebhook is a service's drawer's Webhook section, for holders of
+// webhooks.manage, outside the region that polls: the URL that was just
+// created or rotated, once, with a copy button and how to set it up; then
+// the service's webhook, who created it and when, when it was last used,
+// and how that went, with Rotate and Revoke, or none, with Create. Create
+// and Rotate need deployments.create too, or a note says why they're
+// missing. The Cluster page loads the copy buttons' script.
+templ serviceWebhook(d serviceDrawer, w webhookSection) {
+	<section id={ webhookAnchor } aria-labelledby="service-webhook-title" class="space-y-4 border-t border-line pt-6">
+		<h3 id="service-webhook-title" class="text-heading-compact-01">Webhook</h3>
+		<p class="text-body-compact-01 text-muted">
+			A POST to the service's webhook URL pulls its latest image, as Pull latest image does: paste it into a registry, to refresh the service when its image is pushed, or into a CI job. The URL holds a secret token, so anyone who has it can refresh the service.
+		</p>
+		if w.failed != nil {
+			@alertNotice(*w.failed)
+		}
+		if w.created != nil {
+			@newWebhookURL(*w.created)
+		}
+		if w.token != nil {
+			<dl class="grid gap-4 sm:grid-cols-2">
+				<div>
+					<dt class="label">Created</dt>
+					<dd class="text-body-compact-01">
+						{ w.creator + ", " }
+						@relativeTime(w.token.CreatedAt)
+					</dd>
+				</div>
+				<div>
+					<dt class="label">Last used</dt>
+					<dd class="text-body-compact-01">
+						if w.token.LastUsedAt != nil {
+							@relativeTime(*w.token.LastUsedAt)
+						} else {
+							Never
+						}
+					</dd>
+				</div>
+				if w.token.LastOutcome != nil {
+					<div class="sm:col-span-2">
+						<dt class="label">Last outcome</dt>
+						@webhookOutcome(*w.token.LastOutcome)
+					</div>
+				}
+			</dl>
+			<div class="flex flex-wrap gap-px">
+				if w.canCreate {
+					<a href={ templ.SafeURL(d.project.rotateWebhookPath(d.id)) } class="btn btn-secondary">Rotate webhook</a>
+				}
+				<a href={ templ.SafeURL(d.project.revokeWebhookPath(d.detail.Name, d.id)) } class="btn btn-danger-ghost">Revoke webhook</a>
+			</div>
+			@notesBox(w.notes)
+		} else if w.failed == nil || d.status != 0 {
+			<p class="text-body-compact-01">The service has no webhook.</p>
+			if w.canCreate {
+				<form method="post" action={ templ.SafeURL(d.project.webhookPath(d.id)) }>
+					<button type="submit" class="btn btn-primary">Create webhook</button>
+				</form>
+			}
+		}
+		if !w.canCreate && w.failed == nil {
+			<p class="helper">Creating or rotating a webhook requires the permission deployments.create too, since its URL deploys.</p>
+		}
+	</section>
+}
+
+// webhookOutcome says how a webhook's last trigger went, with why it was
+// ignored.
+templ webhookOutcome(o apiWebhookOutcome) {
+	<dd class="text-body-compact-01">
+		{{ st, label := o.label() }}
+		@statusLabel(st, label)
+	</dd>
+	if o.reason() != "" {
+		<dd class="helper wrap-anywhere">{ o.reason() }</dd>
+	}
+}
+
+// newWebhookURL is a webhook's URL that was just created or rotated, shown
+// once, with a copy button, a note that no page shows it again and that
+// it's a secret, and how to set it up in a registry or a CI job.
+templ newWebhookURL(n newWebhook) {
+	if n.Rotated {
+		@notice(noticeSuccess, "Webhook rotated.") {
+			Its old URL stopped working: give this one to the registries and CI jobs that used it. Copy it now, and keep it secret: no page shows it again, not even this one once you leave it.
+		}
+	} else {
+		@notice(noticeSuccess, "Webhook created.") {
+			Copy it now, and keep it secret: no page shows it again, not even this one once you leave it.
+		}
+	}
+	<dl class="panel space-y-2 p-4">
+		<dt class="label">Webhook URL</dt>
+		<dd id="new-webhook-url" class="font-mono text-code-02 break-all">{ n.URL }</dd>
+		<dd>
+			@copyButtonElement("new-webhook-url", "webhook URL")
+		</dd>
+	</dl>
+	<div class="space-y-3">
+		<h4 class="text-heading-compact-01">Set it up</h4>
+		<dl class="space-y-3">
+			<div>
+				<dt class="label">Harbor</dt>
+				<dd class="text-body-compact-01">In the Harbor project's Webhooks, add a webhook whose Endpoint URL is the URL, for the event Artifact pushed. Leave its Auth Header empty.</dd>
+			</div>
+			<div>
+				<dt class="label">Docker Hub</dt>
+				<dd class="text-body-compact-01">In the repository's Webhooks, paste the URL.</dd>
+			</div>
+			<div>
+				<dt class="label">GitHub (GHCR)</dt>
+				<dd class="text-body-compact-01">
+					In the repository's or the organization's Settings → Webhooks, add a webhook whose Payload URL is the URL, with the content type <span class="font-mono text-code-02">application/json</span>, for the event Packages, or Registry packages. Leave its Secret empty.
+				</dd>
+			</div>
+			<div>
+				<dt class="label">CI</dt>
+				<dd class="text-body-compact-01">Keep the URL in the CI's secrets, as <span class="font-mono text-code-02">MYLAB_WEBHOOK_URL</span>, and once the job has pushed the image, run:</dd>
+				<dd class="flex flex-wrap items-center gap-x-2">
+					<code id="webhook-curl" class="font-mono text-code-02 break-all">curl -fsS -X POST "$MYLAB_WEBHOOK_URL"</code>
+					@copyButtonElement("webhook-curl", "curl command")
+				</dd>
+			</div>
+		</dl>
+	</div>
+}
+
+// rotateWebhookPage is the page that rotates a service's webhook: it warns
+// that the URL stops working at once, and posts the ID of the webhook that
+// it shows, so that one rotated since isn't rotated again.
+templ rotateWebhookPage(p page, v webhookActionView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Rotate webhook</h1>
+			<p class="max-w-2xl text-muted">
+				Gives the service a new webhook URL, which its drawer shows once. Rotate it when the URL may have leaked.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.token == nil {
+				@notice(noticeInfo, "") {
+					The service has no webhook to rotate.
+				}
+				<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Back to the service</a>
+			} else {
+				@notice(noticeWarning, "The current URL stops working at once.") {
+					A registry or a CI job that posts to it gets 404 until it has the new one.
+				}
+				<form method="post" action={ templ.SafeURL(v.project.webhookPath(v.serviceID)) } class="panel space-y-8 p-4">
+					@hiddenInput("expected", v.token.ID)
+					@staticField("Service", v.service, "")
+					@staticField("Created", v.created(), "")
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary">Rotate webhook</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// revokeWebhookPage is the page that revokes a service's webhook, from its
+// drawer or from the list, which it goes back to.
+templ revokeWebhookPage(p page, v webhookActionView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Revoke webhook</h1>
+			<p class="max-w-2xl text-muted">
+				The webhook's URL stops working at once: a registry or a CI job that posts to it gets 404. The service and its deployments stay as they are, and a new webhook can be created in its drawer.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.token == nil {
+				@notice(noticeInfo, "") {
+					It's revoked already: the service has no webhook.
+				}
+				<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Back</a>
+			} else {
+				<form method="post" action={ templ.SafeURL(v.project.revokeWebhookPath(v.service, "")) } class="panel space-y-8 p-4">
+					if v.serviceID != "" {
+						@hiddenInput("service_id", v.serviceID)
+					}
+					@staticField("Service", v.service, "")
+					@staticField("Created", v.created(), "")
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.backPath()) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost">Revoke webhook</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// webhooksPage is the project's Webhooks page: one row for each service's
+// webhook, which links to the service's drawer, or says that the cluster
+// no longer has it, with who created it and when, when it was last used,
+// how that went, and Revoke.
+templ webhooksPage(p page, v webhookListView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Webhooks</h1>
+			<p class="text-muted">
+				if v.project.isKubernetes() {
+					The webhook URLs of the project's workloads, for review: a POST to one pulls its workload's latest images. Create or rotate one in its workload's drawer, on the <a href={ templ.SafeURL(v.project.clusterPath()) } class="link">Cluster</a> page. The master keeps only a URL's token's hash, so no page shows a URL again once it's created.
+				} else {
+					The webhook URLs of the project's services, for review: a POST to one pulls its service's latest image. Create or rotate one in its service's drawer, on the <a href={ templ.SafeURL(v.project.clusterPath()) } class="link">Cluster</a> page. The master keeps only a URL's token's hash, so no page shows a URL again once it's created.
+				}
+			</p>
+		</div>
+		if len(v.items) == 0 {
+			<p class="text-muted">No webhooks.</p>
+		} else {
+			if v.clusterUnknown() {
+				@notice(noticeInfo, "") {
+					The cluster can't answer now, so the list doesn't say which services it has.
+				}
+			}
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-40">
+								if v.project.isKubernetes() {
+									Workload
+								} else {
+									Service
+								}
+							</th>
+							<th scope="col" class="whitespace-nowrap">Created</th>
+							<th scope="col" class="whitespace-nowrap">Last used</th>
+							<th scope="col" class="min-w-48">Last outcome</th>
+							<th scope="col"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, wh := range v.items {
+							<tr>
+								<td>
+									<div class="flex flex-wrap items-center gap-2">
+										if wh.Workload != nil && (wh.InCluster == nil || *wh.InCluster) {
+											<a href={ templ.SafeURL(wh.workloadPath(v.project)) } class="link font-mono text-code-02 wrap-anywhere">{ wh.name() }</a>
+										} else if wh.ServiceID != nil {
+											<a href={ templ.SafeURL(v.project.servicePath(*wh.ServiceID, false)) } class="link font-mono text-code-02 wrap-anywhere">{ wh.ServiceName }</a>
+										} else {
+											<span class="font-mono text-code-02 wrap-anywhere">{ wh.name() }</span>
+										}
+										if wh.InCluster != nil && !*wh.InCluster {
+											<span class="tag">Not in the cluster</span>
+										}
+									</div>
+								</td>
+								<td class="whitespace-nowrap">
+									{ v.namer.name(wh.CreatedBy) + ", " }
+									@relativeTime(wh.CreatedAt)
+								</td>
+								<td class="whitespace-nowrap">
+									if wh.LastUsedAt != nil {
+										@relativeTime(*wh.LastUsedAt)
+									} else {
+										Never
+									}
+								</td>
+								<td>
+									if wh.LastOutcome != nil {
+										<dl>
+											@webhookOutcome(*wh.LastOutcome)
+										</dl>
+									} else {
+										—
+									}
+								</td>
+								<td class="whitespace-nowrap">
+									<a href={ templ.SafeURL(wh.revokePath(v.project)) } class="btn btn-sm btn-danger-ghost">
+										Revoke<span class="sr-only">{ " " + wh.name() + "'s webhook" }</span>
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// refreshPage is Pull latest image's page: what a refresh does, and its
+// form, which posts once, with an idempotency key.
+templ refreshPage(p page, v refreshView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Pull latest image</h1>
+			<p class="max-w-2xl text-muted">
+				Updates the service to the image that its tag names now, as its webhook does: a refresh, which its stack's deployments list. When the registry has a new image under the tag, the service's tasks restart on it, as its update config says; when it hasn't, nothing restarts.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.notice != nil {
+				@alertNotice(*v.notice)
+			}
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.project.refreshPath(v.drawer.id)) } class="panel space-y-8 p-4">
+					@hiddenInput("idempotency_key", v.key)
+					@staticField("Service", v.drawer.detail.Name, "")
+					@staticField("Image", v.drawer.detail.Image, "")
+					if v.drawer.detail.stackName() != "" {
+						@staticField("Stack", v.drawer.detail.stackName(), "")
+					}
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.project.servicePath(v.drawer.id, false)) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary" data-busy="Pulling…">Pull latest image</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}

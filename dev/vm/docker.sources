@@ -1,0 +1,6 @@
+# Docker's apt repository, for Docker Engine (dev/vm.Dockerfile).
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: trixie
+Components: stable
+Signed-By: /etc/apt/keyrings/docker.asc

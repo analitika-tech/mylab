@@ -1,0 +1,1 @@
+{"applied":[{"group":"","kind":"ConfigMap","namespace":"shop","name":"a"}],"pruned":[{"group":"networking.k8s.io","kind":"Ingress","namespace":"shop","name":"old"}],"kept":[{"group":"","kind":"PersistentVolumeClaim","namespace":"shop","name":"data"}]}

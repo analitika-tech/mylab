@@ -1,0 +1,268 @@
+package web
+
+// projectListPage is the home page, /: the projects that the viewer sees,
+// in a table, with Create project for those who may create one, under the
+// bar of their alerts that fire or are pending (UI-45), which links to
+// /alerts.
+templ projectListPage(p page, v projectListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Projects</h1>
+				<p class="text-muted">{ v.intro() }</p>
+			</div>
+			if v.canCreate {
+				<a href="/projects/new" class="btn btn-primary">Create project</a>
+			}
+		</div>
+		if v.alerts != nil {
+			@alertSummaryPanel(*v.alerts)
+		}
+		if len(v.projects) == 0 {
+			<p class="text-muted">{ v.empty() }</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col">Cluster</th>
+							<th scope="col">Created (UTC)</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, proj := range v.projects {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(projectPath(proj.ID)) } class="link">{ proj.Name }</a>
+								</td>
+								<td class="whitespace-nowrap">{ clusterLabel(proj.ClusterType) }</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(proj.CreatedAt)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// newProjectPage is the form that creates a project, with what its post
+// failed with, if it did.
+templ newProjectPage(p page, f projectForm) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create project</h1>
+			<p class="max-w-2xl text-muted">
+				A project holds one cluster, with its servers, SSH keys, registries and variables, and only its members see it. You become its owner.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<form method="post" action="/projects/new" class="panel space-y-8 p-4">
+				@textField(f.name)
+				@textArea(f.description)
+				@radioGroup(f.cluster)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(projectsPath) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Create project</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// clusterField shows the kind of a project's cluster in a form, where it
+// can't change, with hint below it.
+templ clusterField(clusterType, hint string) {
+	@staticField("Cluster", clusterLabel(clusterType), hint)
+}
+
+// projectOverviewPage is a project's overview: its description, its
+// cluster, the viewer's roles in it, and when it was created and last
+// changed.
+templ projectOverviewPage(p page, v overviewView) {
+	@layout(p) {
+		<h1 class="text-heading-04 wrap-anywhere">{ v.project.Name }</h1>
+		if v.alerts != nil {
+			@alertSummaryPanel(*v.alerts)
+		}
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.project.Description) }</dd>
+			</div>
+			<div>
+				<dt class="label">Cluster</dt>
+				<dd class="text-body-compact-01">{ v.project.clusterName() }</dd>
+			</div>
+			<div>
+				<dt class="label">Your roles</dt>
+				<dd class="text-body-compact-01">
+					if len(v.roles) > 0 {
+						<span class="flex flex-wrap gap-1">
+							for _, role := range v.roles {
+								<span class="tag">{ role }</span>
+							}
+						</span>
+					} else {
+						—
+					}
+				</dd>
+				if v.isAdmin {
+					<dd class="helper">You're an admin, so you act as an owner in every project.</dd>
+				}
+			</div>
+			<div>
+				<dt class="label">Created (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.project.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Updated (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.project.UpdatedAt)
+				</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">ID</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ v.project.ID }</dd>
+			</div>
+		</dl>
+		if v.connection != nil {
+			@connectionSection(v.project, *v.connection)
+		}
+		@notesBox(v.notes)
+	}
+}
+
+// connectionSection is a connected cluster's part of the overview (K8S-11):
+// the command that connects it, until a worker inside it is connected, and
+// then those workers, with the cluster's version.
+templ connectionSection(proj apiProject, c connectionView) {
+	<section aria-labelledby="connection" class="max-w-2xl space-y-4">
+		<h2 id="connection" class="text-heading-03">The cluster</h2>
+		if c.unknown != "" {
+			<p class="text-muted">{ c.unknown }</p>
+		} else if !c.connected() {
+			<p class="text-muted">
+				The cluster exists already: myLab's workers run inside it, once its admin connects it, with their own kubeconfig, which never reaches the master. Until then, nothing can be deployed.
+			</p>
+			if c.canConnect {
+				@cliCommand("connect-command", c.command, "the command that connects the cluster")
+			} else {
+				<p class="text-muted">Connecting it requires the permission join_tokens.manage.</p>
+			}
+		} else {
+			<p class="text-muted">
+				{ "Kubernetes " + orDash(c.version()) + ", connected: myLab's workers run inside it, and no server is needed." }
+			</p>
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-40">Pod</th>
+							<th scope="col">Worker</th>
+							<th scope="col">Version</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, w := range c.workers {
+							<tr>
+								<td class="wrap-anywhere">
+									<a href={ templ.SafeURL(proj.workerPath(w.ID)) } class="link">{ w.Hostname }</a>
+								</td>
+								<td class="whitespace-nowrap">
+									@workerConnection(w)
+								</td>
+								<td class="font-mono text-code-02">{ w.WorkerVersion }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+// projectSettingsPage is a project's settings: the switch to its Git tab,
+// for a holder of git_bindings.manage (UI-42); the form that changes its
+// name and description, and its server_exec setting, as radio buttons for
+// those who hold members.manage, and shown as it is to the others, with
+// what its post failed with, if it did, for those who may change it; and
+// the link to the form that deletes it, for those who may delete it.
+templ projectSettingsPage(p page, v settingsView) {
+	@layout(p) {
+		if v.canGit {
+			<div class="space-y-4">
+				<h1 class="text-heading-04">Settings</h1>
+				@linkSwitch("Settings", settingsTabs(v.project, false))
+			</div>
+		} else {
+			<h1 class="text-heading-04">Settings</h1>
+		}
+		if v.canUpdate {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">General</h2>
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				<form method="post" action={ templ.SafeURL(v.project.settingsPath()) } class="panel space-y-8 p-4">
+					@textField(v.form.name)
+					@textArea(v.form.description)
+					@clusterField(v.project.ClusterType, "The cluster can't change once the project exists.")
+					if v.canManage {
+						@radioGroup(v.form.serverExec)
+					} else {
+						@staticField("Server commands", serverExecLabel(v.form.serverExec.value), v.serverExecHint())
+					}
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</section>
+		}
+		if v.project.isKubernetes() {
+			@clusterKindsSection(v)
+		}
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete project</h2>
+				<p class="text-muted">
+					Deleting the project deletes everything that it owns in myLab. It can't be undone.
+				</p>
+				<a href={ templ.SafeURL(v.project.deletePath()) } class="btn btn-danger-ghost">Delete project</a>
+			</section>
+		}
+	}
+}
+
+// deleteProjectPage is the form that deletes a project, once its name is
+// typed, with what its post failed with, if it did.
+templ deleteProjectPage(p page, v deleteView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete project</h1>
+			<p class="max-w-2xl text-muted">
+				Deleting the project deletes everything that it owns in myLab, such as its servers, SSH keys, registries and variables, and its members' roles. Its audit events stay. It can't be undone.
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.project.deletePath()) } class="panel space-y-8 p-4">
+				@textField(v.confirm)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.project.settingsPath()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete project</button>
+				</div>
+			</form>
+		</div>
+	}
+}

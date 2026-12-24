@@ -1,0 +1,554 @@
+# Every permission of the catalog (DESIGN §7.1), each mapped by hand to one
+# action that needs it, which the permission matrix (area 18) runs. Never
+# derive this file from what a master answers: a permission that labctl role
+# permissions lists, and this file doesn't map, fails the suite, and so does
+# one that this file maps and the catalog lacks.
+#
+# A project permission's action runs in project e2e, as the user of each
+# project role (testdata/roles.yaml), and as a user without a binding there.
+# A platform permission's runs as the admin, as a project-creator, and as a
+# user without a platform role. Expected:
+#
+#   - a principal who holds the permission, and every one of needs: success;
+#   - one who lacks one of them: exit 3, 403 permission_denied, unless
+#     refused_by says otherwise for a principal who holds that permission;
+#   - a user without a binding in e2e: exit 3, 404 project_not_found.
+#
+# Each action is read-only, reversible, or acts on a throwaway resource that
+# its setup creates first. The fields:
+#
+#   labctl         the action: labctl's arguments, run as the principal, with
+#                  --project {project} for a project permission. exit is the
+#                  code of a success, 0 unless it says otherwise
+#   web            the action where labctl has none: a page of the web UI,
+#                  with the principal's session: 200, or 403 when refused
+#   needs          the other permissions that the action needs
+#   refused_by     for a principal who lacks the permission, but holds the
+#                  one named here: the code of the refusal instead
+#   stdin          what the action reads from stdin
+#   setup          run by the admin before the action. save takes a field of
+#                  its -o json answer as a placeholder
+#   after_success  run by the admin after the action succeeded
+#   after_refusal  run by the admin after the action was refused
+#   hook           more that the harness does around it, in Go (area18_test.go):
+#                  kubernetes runs the action in e2e-k8s, the Kubernetes
+#                  project, with the principal bound there in its role
+#   also           more actions of the permission, each with these fields
+#                  but scope, checked as the permission's own: such as the
+#                  Kubernetes form of a Swarm project's command
+#
+# Placeholders: {principal} is the principal's name, such as owner or
+# e2e-reader, and {PRINCIPAL} the same for a variable's name, such as
+# E2E_READER. {project} is e2e's ID. The others are IDs and names that the
+# earlier areas made, which area 18 lists.
+
+permissions:
+  # ---- platform
+
+  projects.create:
+    scope: platform
+    labctl: [project, create, "matrix-{principal}"]
+    after_success:
+      - labctl: [project, delete, "matrix-{principal}", --confirm, "matrix-{principal}"]
+
+  users.read:
+    scope: platform
+    labctl: [user, list]
+
+  users.invite:
+    scope: platform
+    labctl: [invite, list]
+
+  # The auditor's display name, as it is: no change.
+  users.manage:
+    scope: platform
+    labctl: [user, update, "{auditor_id}", --display-name, "E2E Auditor"]
+
+  # Through the API, every signed-in user reads the roles: roles.read is the
+  # web UI's Administration section.
+  roles.read:
+    scope: platform
+    web: /admin/roles
+
+  roles.manage:
+    scope: platform
+    labctl: [role, create, "matrix-{principal}", --scope, project, --permission, project.read]
+    after_success:
+      - labctl: [role, delete, "matrix-{principal}"]
+
+  audit.read_all:
+    scope: platform
+    labctl: [audit, list-all, --limit, "1"]
+
+  platform_playbooks.manage:
+    scope: platform
+    labctl: [platform-playbook, validate, -f, /e2e/playbooks/debug.yaml]
+
+  platform_variables.manage:
+    scope: platform
+    labctl: [platform-variable, list]
+
+  # Every project's alerts (ALR-01), which --platform asks for.
+  alerts.read_all:
+    scope: platform
+    labctl: [alert, list, --platform, --limit, "1"]
+
+  # A repository that's never fetched: its URL's host doesn't resolve, and
+  # nothing syncs it but a binding (GIT-01).
+  git_repositories.manage:
+    scope: platform
+    labctl: [git, repo, create, --url, "https://forgejo.invalid/matrix-{principal}.git", --name, "matrix-{principal}",
+      --poll-interval-seconds, "0"]
+    after_success:
+      - labctl: [git, repo, delete, "matrix-{principal}"]
+
+  # The platform's notes (NOTE-01): a change of one that the admin creates,
+  # and deletes after.
+  platform_notes.read:
+    scope: platform
+    labctl: [note, list, --platform, --limit, "1"]
+
+  platform_notes.manage:
+    scope: platform
+    setup:
+      - labctl: [note, create, --platform, --title, "matrix-{principal}"]
+        save: {note: id}
+    labctl: [note, update, --platform, "{note}", --title, "matrix-{principal}, changed"]
+    after_success:
+      - labctl: [note, delete, --platform, "{note}"]
+    after_refusal:
+      - labctl: [note, delete, --platform, "{note}"]
+
+  # ---- project
+
+  project.read:
+    scope: project
+    labctl: [project, get, "{project}"]
+
+  # The description, as it is: no change.
+  project.update:
+    scope: project
+    labctl: [project, update, "{project}", --description, "The cluster of vm-1 to vm-3"]
+
+  # In a throwaway project, in which the hook binds the principal with the
+  # role, so that the action needn't delete e2e.
+  project.delete:
+    scope: project
+    hook: throwaway-project
+    labctl: [project, delete, "{project}", --confirm, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [project, delete, "{project}", --confirm, "matrix-{principal}"]
+
+  members.read:
+    scope: project
+    labctl: [member, list]
+
+  # The viewer's role, as it is: no change.
+  members.manage:
+    scope: project
+    labctl: [member, set, "{viewer_id}", --role, viewer]
+
+  audit.read:
+    scope: project
+    labctl: [audit, list, --limit, "1"]
+
+  ssh_keys.read:
+    scope: project
+    labctl: [ssh-key, list]
+
+  ssh_keys.create:
+    scope: project
+    labctl: [ssh-key, create, "matrix-{principal}", --generate]
+    after_success:
+      - labctl: [ssh-key, delete, "matrix-{principal}"]
+
+  ssh_keys.update:
+    scope: project
+    labctl: [ssh-key, update, "{e2e_key}", --description, "The key of e2e's servers"]
+
+  ssh_keys.delete:
+    scope: project
+    setup:
+      - labctl: [ssh-key, create, "matrix-{principal}", --generate]
+    labctl: [ssh-key, delete, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [ssh-key, delete, "matrix-{principal}"]
+
+  servers.read:
+    scope: project
+    labctl: [server, list]
+
+  # Probing a server takes servers.create, and saves nothing.
+  servers.create:
+    scope: project
+    labctl: [server, probe, "{vm1_address}", --ssh-user, root, --ssh-key, "{e2e_key}"]
+
+  servers.update:
+    scope: project
+    labctl: [server, update, "{vm1}", --description, "The manager"]
+
+  # vm-4, which the hook moves from e2e-b to e2e for the throwaway, and back.
+  servers.delete:
+    scope: project
+    hook: vm-4
+    setup:
+      - labctl: [server, create, "matrix-{principal}", --address, "{vm4_address}", --ssh-user, root, --ssh-key, "{e2e_key}"]
+    labctl: [server, delete, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [server, delete, "matrix-{principal}"]
+
+  # A command on vm-1, as root, which the project's server_exec allows.
+  servers.exec:
+    scope: project
+    labctl: [server, exec, vm-1, --, "true"]
+
+  registries.read:
+    scope: project
+    labctl: [registry, list]
+
+  registries.create:
+    scope: project
+    labctl: [registry, create, "matrix-{principal}", --url, "https://matrix-{principal}.example.test", --username, matrix, --password-file, "-"]
+    stdin: "not a secret: the registry doesn't exist"
+    after_success:
+      - labctl: [registry, delete, "matrix-{principal}"]
+
+  registries.update:
+    scope: project
+    labctl: [registry, update, "{registry}", --description, "The suite's registry"]
+
+  registries.delete:
+    scope: project
+    setup:
+      - labctl: [registry, create, "matrix-{principal}", --url, "https://matrix-{principal}.example.test", --username, matrix, --password-file, "-"]
+        stdin: "not a secret: the registry doesn't exist"
+    labctl: [registry, delete, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [registry, delete, "matrix-{principal}"]
+
+  variables.read:
+    scope: project
+    labctl: [variable, list]
+
+  variables.read_values:
+    scope: project
+    labctl: [variable, get, E2E_PLAIN, --include-values]
+    needs: [variables.read]
+
+  variables.create:
+    scope: project
+    labctl: [variable, create, "MATRIX_{PRINCIPAL}", --value-file, "-"]
+    stdin: "matrix"
+    after_success:
+      - labctl: [variable, delete, "MATRIX_{PRINCIPAL}"]
+
+  variables.update:
+    scope: project
+    labctl: [variable, update, E2E_PLAIN, --description, "A plain variable"]
+
+  variables.delete:
+    scope: project
+    setup:
+      - labctl: [variable, create, "MATRIX_{PRINCIPAL}", --value-file, "-"]
+        stdin: "matrix"
+    labctl: [variable, delete, "MATRIX_{PRINCIPAL}"]
+    after_refusal:
+      - labctl: [variable, delete, "MATRIX_{PRINCIPAL}"]
+
+  playbooks.read:
+    scope: project
+    labctl: [playbook, list]
+
+  playbooks.create:
+    scope: project
+    labctl: [playbook, create, "matrix-{principal}", -f, /e2e/playbooks/debug.yaml]
+    after_success:
+      - labctl: [playbook, delete, "matrix-{principal}"]
+
+  playbooks.update:
+    scope: project
+    labctl: [playbook, update, e2e-check, --description, "Checks the servers"]
+
+  playbooks.delete:
+    scope: project
+    setup:
+      - labctl: [playbook, create, "matrix-{principal}", -f, /e2e/playbooks/debug.yaml]
+    labctl: [playbook, delete, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [playbook, delete, "matrix-{principal}"]
+
+  playbook_runs.read:
+    scope: project
+    labctl: [playbook-run, list]
+
+  # A dry run on vm-1.
+  playbook_runs.execute:
+    scope: project
+    labctl: [run, e2e-check, --server, vm-1, --check, --follow]
+
+  playbook_runs.cancel:
+    scope: project
+    setup:
+      - labctl: [run, e2e-sleep, --server, vm-1]
+        save: {run: id}
+    labctl: [playbook-run, cancel, "{run}"]
+    after_success:
+      - labctl: [playbook-run, output, "{run}", --follow]
+        exit: 2
+    after_refusal:
+      - labctl: [playbook-run, cancel, "{run}"]
+      - labctl: [playbook-run, output, "{run}", --follow]
+        exit: 2
+
+  # The project's jobs (RUN-10): the list; and a paused job of e2e-check,
+  # which never fires, created and deleted. Creating one also needs
+  # playbook_runs.execute, and playbooks.read, to approve the playbook
+  # (#231), whose name labctl resolves with it too.
+  jobs.read:
+    scope: project
+    labctl: [job, list]
+
+  jobs.manage:
+    scope: project
+    labctl: [job, create, "matrix-{principal}", e2e-check, --schedule, "@daily", --paused]
+    needs: [playbook_runs.execute, playbooks.read]
+    after_success:
+      - labctl: [job, delete, "matrix-{principal}"]
+
+  join_tokens.manage:
+    scope: project
+    labctl: [join-token, list]
+
+  workers.read:
+    scope: project
+    labctl: [worker, list]
+
+  # vm-3's first worker, which area 14 revoked: revoking it again does
+  # nothing.
+  workers.manage:
+    scope: project
+    labctl: [worker, revoke, "{revoked_worker}"]
+
+  stacks.read:
+    scope: project
+    labctl: [stack, list]
+
+  stacks.create:
+    scope: project
+    labctl: [stack, apply, -f, /e2e/stacks/matrix/compose.yaml, --stack, "matrix-{principal}"]
+    after_success:
+      - labctl: [stack, delete, "matrix-{principal}"]
+
+  stacks.update:
+    scope: project
+    labctl: [stack, update, alpha, --description, "The suite's first stack"]
+
+  stacks.delete:
+    scope: project
+    setup:
+      - labctl: [stack, apply, -f, /e2e/stacks/matrix/compose.yaml, --stack, "matrix-{principal}"]
+    labctl: [stack, delete, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [stack, delete, "matrix-{principal}"]
+
+  # A stack that was never deployed, whose removal succeeds at once.
+  stacks.undeploy:
+    scope: project
+    setup:
+      - labctl: [stack, apply, -f, /e2e/stacks/matrix/compose.yaml, --stack, "matrix-{principal}"]
+    labctl: [stack, undeploy, "matrix-{principal}", --confirm, "matrix-{principal}", --follow]
+    after_success:
+      - labctl: [stack, delete, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [stack, delete, "matrix-{principal}"]
+
+  deployments.read:
+    scope: project
+    labctl: [deployment, list, alpha]
+
+  # alpha's latest revision again, which changes nothing.
+  # In e2e-k8s too (K8S-09): a refresh of ticker, which area 26 deploys in
+  # shop, whose tag still names its digest.
+  deployments.create:
+    scope: project
+    labctl: [deploy, alpha, --follow]
+    also:
+      - labctl: [workload, refresh, deployment/ticker, --namespace, shop]
+        hook: kubernetes
+
+  # A deployment of a stack whose service turns healthy only after 120 s,
+  # which the hook undeploys once it's cancelled.
+  deployments.cancel:
+    scope: project
+    hook: slow-deployment
+    labctl: [deployment, cancel, "{deployment}"]
+
+  monitoring.read:
+    scope: project
+    labctl: [cluster, get]
+
+  # In e2e-k8s too (K8S-08): ticker's workload's logs, and a terminal in
+  # its pod, which area 26 deploys in shop.
+  logs.read:
+    scope: project
+    labctl: [logs, beta_ticker, --tail, "1"]
+    also:
+      - labctl: [logs, deployment/ticker, --namespace, shop, --tail, "1"]
+        hook: kubernetes
+
+  container_sessions.create:
+    scope: project
+    labctl: [exec, beta_ticker, --, "true"]
+    also:
+      - labctl: [exec, "pod/{ticker_pod}", --namespace, shop, -c, ticker, --, "true"]
+        hook: kubernetes
+
+  # Another user's session, which the hook opens as the admin, and ends when
+  # the action didn't. Who holds container_sessions.create alone doesn't
+  # see it.
+  container_sessions.manage:
+    scope: project
+    hook: admin-session
+    labctl: [container-session, end, "{session}"]
+    refused_by: {container_sessions.create: container_session_not_found}
+
+  # Creating a webhook takes deployments.create too.
+  webhooks.manage:
+    scope: project
+    labctl: [webhook, create, beta_ticker]
+    needs: [deployments.create]
+    after_success:
+      - labctl: [webhook, revoke, beta_ticker]
+    also:
+      - labctl: [webhook, create, deployment/ticker, --namespace, shop]
+        needs: [deployments.create]
+        hook: kubernetes
+        after_success:
+          - labctl: [webhook, revoke, deployment/ticker, --namespace, shop]
+
+  # A Kubernetes project's (K8S-04): the hook runs the action in e2e-k8s,
+  # whose workers reach its cluster, with the principal bound there in its
+  # role, and unbinds it after. A namespace's name is a DNS label.
+  namespaces.read:
+    scope: project
+    labctl: [namespace, list]
+    hook: kubernetes
+
+  namespaces.manage:
+    scope: project
+    labctl: [namespace, create, "matrix-{principal}"]
+    hook: kubernetes
+    after_success:
+      - labctl: [namespace, delete, "matrix-{principal}", --confirm, "matrix-{principal}"]
+
+  # Resources (K8S-05), in e2e-k8s's namespace shop, each a ConfigMap of
+  # its own, which stdin gives.
+  resources.read:
+    scope: project
+    labctl: [resource, list]
+    hook: kubernetes
+
+  resources.create:
+    scope: project
+    labctl: [resource, apply, -f, "-", --resource, "matrix-{principal}"]
+    stdin: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: matrix-create\n  namespace: shop"
+    hook: kubernetes
+    after_success:
+      - labctl: [resource, delete, "matrix-{principal}"]
+
+  resources.update:
+    scope: project
+    labctl: [resource, update, matrix-update, --description, "Changed by the matrix"]
+    hook: kubernetes
+    setup:
+      - labctl: [resource, apply, -f, "-", --resource, matrix-update]
+        stdin: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: matrix-update\n  namespace: shop"
+    after_success:
+      - labctl: [resource, delete, matrix-update]
+    after_refusal:
+      - labctl: [resource, delete, matrix-update]
+
+  resources.delete:
+    scope: project
+    labctl: [resource, delete, matrix-delete]
+    hook: kubernetes
+    setup:
+      - labctl: [resource, apply, -f, "-", --resource, matrix-delete]
+        stdin: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: matrix-delete\n  namespace: shop"
+    after_refusal:
+      - labctl: [resource, delete, matrix-delete]
+
+  # A resource that was never deployed (K8S-06), whose removal finds none of
+  # its objects in the cluster, and succeeds.
+  resources.undeploy:
+    scope: project
+    labctl: [resource, undeploy, matrix-undeploy, --confirm, matrix-undeploy, --follow]
+    hook: kubernetes
+    setup:
+      - labctl: [resource, apply, -f, "-", --resource, matrix-undeploy]
+        stdin: "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: matrix-undeploy\n  namespace: shop"
+    after_success:
+      - labctl: [resource, delete, matrix-undeploy]
+    after_refusal:
+      - labctl: [resource, delete, matrix-undeploy]
+
+  # The project's alerts (ALR-01): list asks for --project's.
+  alerts.read:
+    scope: project
+    labctl: [alert, list, --limit, "1"]
+
+  # A URL check of the receiver's stub, which answers 200, so that it
+  # raises nothing (ALR-04).
+  alerts.checks.manage:
+    scope: project
+    labctl: [alert, check, create, "matrix-{principal}", --url, "http://receiver/cgi-bin/status"]
+    after_success:
+      - labctl: [alert, check, delete, "matrix-{principal}"]
+    # A change, and Run now (UI-43), of a check that the admin creates.
+    also:
+      - labctl: [alert, check, update, "matrix-{principal}", --description, "changed"]
+        setup:
+          - labctl: [alert, check, create, "matrix-{principal}", --url, "http://receiver/cgi-bin/status"]
+        after_success:
+          - labctl: [alert, check, delete, "matrix-{principal}"]
+        after_refusal:
+          - labctl: [alert, check, delete, "matrix-{principal}"]
+      - labctl: [alert, check, run, "matrix-{principal}"]
+        setup:
+          - labctl: [alert, check, create, "matrix-{principal}", --url, "http://receiver/cgi-bin/status"]
+        after_success:
+          - labctl: [alert, check, delete, "matrix-{principal}"]
+        after_refusal:
+          - labctl: [alert, check, delete, "matrix-{principal}"]
+
+  # The project's binding of its own folder, projects/e2e/, of a repository
+  # that the admin connects first, whose host doesn't resolve: its sync
+  # fails, harmlessly (GIT-01).
+  git_bindings.manage:
+    scope: project
+    labctl: [git, binding, create, --repo, "matrix-{principal}"]
+    setup:
+      - labctl: [git, repo, create, --url, "https://forgejo.invalid/matrix-{principal}.git", --name, "matrix-{principal}",
+          --poll-interval-seconds, "0"]
+    after_success:
+      - labctl: [git, binding, delete]
+      - labctl: [git, repo, delete, "matrix-{principal}"]
+    after_refusal:
+      - labctl: [git, repo, delete, "matrix-{principal}"]
+
+  # The project's notes (NOTE-01): a change of one that the admin creates,
+  # and deletes after.
+  notes.read:
+    scope: project
+    labctl: [note, list, --limit, "1"]
+
+  notes.manage:
+    scope: project
+    setup:
+      - labctl: [note, create, --title, "matrix-{principal}"]
+        save: {note: id}
+    labctl: [note, update, "{note}", --title, "matrix-{principal}, changed"]
+    after_success:
+      - labctl: [note, delete, "{note}"]
+    after_refusal:
+      - labctl: [note, delete, "{note}"]

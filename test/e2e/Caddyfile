@@ -1,0 +1,15 @@
+# The end-to-end suite's Caddy (test/e2e/compose.test.yaml): deploy/Caddyfile's
+# site, with the suite's certificate instead of an automatic one, and an
+# access log in JSON. The coverage step matches its lines, each with the
+# method, the URI and the status of a request, to the API's operations. Caddy
+# leaves the Authorization and Cookie headers out of it.
+{$MYLAB_DOMAIN} {
+	tls /etc/caddy/e2e/mylab.test.crt /etc/caddy/e2e/mylab.test.key
+	log {
+		output file /var/log/caddy/access.log {
+			roll_disabled
+		}
+		format json
+	}
+	reverse_proxy {$MYLAB_UPSTREAM:master:8080}
+}

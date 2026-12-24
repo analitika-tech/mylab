@@ -1,0 +1,804 @@
+package web
+
+import (
+	"strconv"
+	"strings"
+)
+
+// deleteResourceWarning says what deleting a resource does.
+const deleteResourceWarning = "The master forgets the resource, its revisions and its deployments' history. " +
+	"Deleting never touches the cluster, so a resource that may be deployed must be removed from it first."
+
+// undeployResourceWarning says what removing a resource from the cluster
+// does, and how it differs from deleting it.
+const undeployResourceWarning = "Removes the resource's objects from the project's cluster, by their label " +
+	"mylab.resource_id, and waits until they're gone. Its persistent volume claims stay, with their data, unless " +
+	"Also delete volumes is checked. The resource and its revisions stay too: deploy it again to bring it back, " +
+	"or delete it once it's removed."
+
+	// resourceListPage is a page of the project's resources, in a table: each
+	// one's name, which links to its page, its description, its latest
+	// revision, its objects' kinds, as tags, with their namespaces under them,
+	// and when it last changed, with Create resource for those who may.
+
+templ resourceListPage(p page, v resourceListView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Resources</h1>
+				<p class="text-muted">
+					The project's Kubernetes resources, each a YAML file of one or more objects, such as a Deployment and its Service, whose revisions the master keeps: a new one for each change, and none ever changes.
+				</p>
+			</div>
+			if v.canCreate {
+				<div class="flex flex-wrap gap-px">
+					<a href={ templ.SafeURL(v.project.newResourcePath()) } class="btn btn-primary">Create resource</a>
+				</div>
+			}
+		</div>
+		if len(v.resources) == 0 {
+			<p class="text-muted">
+				if v.canCreate {
+					The project has no resources yet. Create one from a file of Kubernetes objects.
+				} else {
+					The project has no resources yet.
+				}
+			</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-40">Name</th>
+							<th scope="col" class="min-w-48">Description</th>
+							<th scope="col">Revision</th>
+							<th scope="col" class="min-w-48">Objects</th>
+							<th scope="col" class="whitespace-nowrap">Updated</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, res := range v.resources {
+							<tr>
+								<td class="font-mono text-code-02 wrap-anywhere">
+									<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<a href={ templ.SafeURL(v.project.resourcePath(res.ID)) } class="link">{ res.Name }</a>
+										<span class="font-sans">
+											@gitTags(res.ManagedByGit, res.MissingFromGit)
+										</span>
+									</span>
+								</td>
+								<td class="wrap-anywhere">{ orDash(res.Description) }</td>
+								<td class="font-mono text-code-02">{ strconv.FormatInt(res.LatestRevision.Number, 10) }</td>
+								<td>
+									if res.loaded {
+										<span class="flex flex-wrap gap-1">
+											for _, kind := range kindsOf(res.objects) {
+												<span class="tag">{ kind }</span>
+											}
+										</span>
+										if len(res.objects) > 0 {
+											<p class="mt-1 text-label-01 wrap-anywhere">
+												In
+												<span class="font-mono">{ strings.Join(namespacesOf(res.objects), ", ") }</span>
+											</p>
+										}
+									} else {
+										<span class="whitespace-nowrap">
+											@statusLabel(statusWarning, "Objects unavailable")
+										</span>
+									}
+								</td>
+								<td class="whitespace-nowrap">
+									@relativeTime(res.UpdatedAt)
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		@pageLinks(v.cursor != "", v.pagePath(""), v.next, v.pagePath(v.next))
+	}
+}
+
+// newResourcePage is the form that creates a resource, with what its post
+// failed with, or what its validation found, if it did.
+templ newResourcePage(p page, v newResourceView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Create resource</h1>
+			<p class="max-w-2xl text-muted">
+				The master validates the file as it's saved, as revision 1: it refuses what a resource can't hold, such as a cluster-scoped kind, or an object in a namespace that isn't the project's, and says where. Validate checks it the same way, and saves nothing.
+			</p>
+		</div>
+		<div class="space-y-4">
+			@resourceFormNotices(v.form)
+			<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+				<div class="max-w-md space-y-8">
+					@textField(v.form.name)
+					@textArea(v.form.description)
+					@namespaceField(v.form.namespace)
+				</div>
+				@resourceContentInputs(v.form)
+				<div class="flex flex-wrap gap-px">
+					<a href={ templ.SafeURL(v.project.resourcesPath()) } class="btn btn-secondary">Cancel</a>
+					@resourceValidateButton(v.form)
+					<button type="submit" class="btn btn-primary">Create resource</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// namespaceField is a resource's default namespace: a select of the
+// project's namespaces, or a text field.
+templ namespaceField(n namespaceInput) {
+	if n.choice != nil {
+		@selectBox(*n.choice)
+	} else {
+		@textField(*n.text)
+	}
+}
+
+// resourceFormNotices are what a resource's form's post failed with, or
+// what its validation found: the notice, the link to the comparison after
+// a conflict, the report's objects and variables, and the errors and
+// warnings, by position, which the code editor shows too.
+templ resourceFormNotices(f resourceForm) {
+	if f.notice != nil {
+		@alertNotice(*f.notice)
+	}
+	if f.compare != "" {
+		<p>
+			<a href={ templ.SafeURL(f.compare) } class="link">{ "Compare " + strings.ToLower(revisionLabel(f.compareFrom)) + ", which yours started from, with the latest" }</a>
+		</p>
+	}
+	if f.report != nil {
+		<div class="panel space-y-4 p-4">
+			<div>
+				<h2 class="label">Objects</h2>
+				if len(f.report.objects) == 0 {
+					<p class="text-body-compact-01">—</p>
+				} else {
+					<ul class="space-y-1">
+						for _, o := range f.report.objects {
+							<li class="font-mono text-code-02 wrap-anywhere">{ o.ref() }</li>
+						}
+					</ul>
+				}
+			</div>
+			<div>
+				<h2 class="label">Variables</h2>
+				<div class="text-body-compact-01">
+					@variableNames(f.report.variableNames())
+				</div>
+				if len(f.report.missing) > 0 {
+					<p class="helper">Some are neither the project's nor the platform's: the warnings say which, and deploying fails until they exist.</p>
+				}
+			</div>
+		</div>
+	}
+	if f.problems != nil {
+		<div id={ contentProblemsID } class="space-y-4">
+			@playbookProblemList("Errors", "resource-errors", "error", f.problems.errors)
+			@playbookProblemList("Warnings", "resource-warnings", "warning", f.problems.warnings)
+		</div>
+	}
+}
+
+// resourceContentInputs are the file, in a code editor of the yaml kind,
+// which shows the problems that the page lists, and what the revision
+// changes. A resource's form has its resource's ID, which Validate posts,
+// and the revision it starts from, which a save posts.
+templ resourceContentInputs(f resourceForm) {
+	if f.resourceID != "" {
+		<input type="hidden" name="resource_id" value={ f.resourceID }/>
+		<input type="hidden" name="base_revision" value={ strconv.FormatInt(f.baseRevision, 10) }/>
+	}
+	<div class="space-y-2">
+		@codeEditor("yaml", f.document(), f.problemsID()) {
+			@textArea(f.content)
+		}
+	</div>
+	<div class="max-w-md">
+		@textField(f.revision)
+	</div>
+}
+
+// resourceValidateButton is a resource's form's Validate, which posts the
+// form to its validation, unless the viewer may not validate.
+templ resourceValidateButton(f resourceForm) {
+	if f.validate != "" {
+		<button type="submit" formaction={ templ.SafeURL(f.validate) } class="btn btn-secondary">Validate</button>
+	}
+}
+
+// resourceObjects is a table of a resource's latest revision's objects:
+// each one's kind, namespace, name and API version.
+templ resourceObjects(objects []apiResourceObject) {
+	if len(objects) == 0 {
+		<p class="text-muted">The latest revision has no objects.</p>
+	} else {
+		<div class="panel overflow-x-auto">
+			<table class="table">
+				<thead>
+					<tr>
+						<th scope="col">Kind</th>
+						<th scope="col" class="min-w-32">Namespace</th>
+						<th scope="col" class="min-w-40">Name</th>
+						<th scope="col" class="whitespace-nowrap">API version</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, o := range objects {
+						<tr>
+							<td class="whitespace-nowrap">{ o.Kind }</td>
+							<td class="font-mono text-code-02 wrap-anywhere">{ orDash(o.Namespace) }</td>
+							if o.Missing {
+								<td class="font-mono text-code-02 wrap-anywhere">{ o.Name } <span class="tag tag-sm">Missing</span></td>
+							} else {
+								<td class="font-mono text-code-02 wrap-anywhere">{ o.Name }</td>
+							}
+							<td class="font-mono text-code-02 whitespace-nowrap">{ orDash(o.apiVersion()) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		if anyMissing(objects) {
+			<p class="helper max-w-2xl">
+				Missing: the latest revision no longer has the CRD, and the cluster keeps it, since deleting a CRD deletes every object of its kind, and a deploy never does. An admin deletes it with Remove from the cluster, and Also delete its CRDs; a file of the project that has it again takes it back.
+			</p>
+		}
+	}
+}
+
+// resourcePage is a resource's page: its name, its latest revision, links
+// to its revisions, and its objects; its deployment section; its details'
+// form and the form that saves a new revision, for those who may change
+// it, or its file, read-only; and the ways to remove it from the cluster,
+// and to delete it, for those who may.
+templ resourcePage(p page, v resourceView) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="font-mono text-heading-04 wrap-anywhere">{ v.resource.Name }</h1>
+				@gitSourceBadge(v.git)
+				<p class="text-muted">
+					The resource's desired state is its latest revision. Each save adds a revision, and none ever changes, so any can be read, and restored.
+				</p>
+			</div>
+			<div class="flex flex-wrap gap-px">
+				<a href={ templ.SafeURL(v.project.resourceRevisionsPath(v.resource.ID)) } class="btn btn-secondary">Revisions</a>
+			</div>
+		</div>
+		if v.git != nil {
+			@gitSourceSection(*v.git, detachResourceNotAllowed)
+		}
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			if v.details == nil || v.managed() {
+				<div class="sm:col-span-2">
+					<dt class="label">Description</dt>
+					<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.resource.Description) }</dd>
+				</div>
+				<div class="sm:col-span-2">
+					<dt class="label">Default namespace</dt>
+					<dd class="font-mono text-code-02 wrap-anywhere">{ orDash(v.resource.Namespace) }</dd>
+				</div>
+			}
+			<div>
+				<dt class="label">Latest revision</dt>
+				<dd class="text-body-compact-01">
+					<a href={ templ.SafeURL(v.project.resourceRevisionPath(v.resource.ID, v.resource.LatestRevision.Number)) } class="link">{ revisionLabel(v.resource.LatestRevision.Number) }</a>
+				</dd>
+				<dd class="helper">
+					{ "Saved " }
+					@relativeTime(v.resource.LatestRevision.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Content hash (SHA-256)</dt>
+				<dd class="font-mono text-code-01 break-all">{ v.resource.LatestRevision.ContentHash }</dd>
+			</div>
+		</dl>
+		<section aria-labelledby="resource-objects" class="space-y-4">
+			<h2 id="resource-objects" class="text-heading-03">Objects</h2>
+			<p class="max-w-2xl text-muted">{ "The objects of " + strings.ToLower(revisionLabel(v.resource.LatestRevision.Number)) + ", which a deploy applies, by namespace, kind and name." }</p>
+			@resourceObjects(v.resource.Objects)
+		</section>
+		@resourceDeploySection(v)
+		@notesBox(v.notes)
+		if v.details != nil && !v.managed() {
+			<section aria-labelledby="resource-details" class="max-w-xl space-y-4">
+				<h2 id="resource-details" class="text-heading-03">Details</h2>
+				if v.detailsNotice != nil {
+					@alertNotice(*v.detailsNotice)
+				}
+				<form method="post" action={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="panel space-y-8 p-4">
+					@textArea(*v.details)
+					@namespaceField(*v.namespace)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-secondary">Save details</button>
+					</div>
+				</form>
+			</section>
+		}
+		if v.form != nil && !v.managed() {
+			<section aria-labelledby="resource-file" class="space-y-4">
+				<h2 id="resource-file" class="text-heading-03">File</h2>
+				@resourceFormNotices(*v.form)
+				<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
+					@resourceContentInputs(*v.form)
+					<div class="flex flex-wrap gap-px">
+						@resourceValidateButton(*v.form)
+						<button type="submit" class="btn btn-primary">Save revision</button>
+					</div>
+				</form>
+			</section>
+		} else {
+			<section aria-labelledby="resource-file" class="space-y-4">
+				<h2 id="resource-file" class="text-heading-03">File</h2>
+				@codeEditor("yaml", v.resource.ID, "") {
+					@textArea(v.contentField())
+				}
+			</section>
+		}
+		if v.canRemove {
+			<section aria-labelledby="resource-remove" class="max-w-md space-y-4">
+				<h2 id="resource-remove" class="text-heading-03">Remove from the cluster</h2>
+				<p class="text-muted">{ undeployResourceWarning }</p>
+				<a href={ templ.SafeURL(v.project.undeployResourcePath(v.resource.ID)) } class="btn btn-danger-ghost">Remove from the cluster</a>
+			</section>
+		}
+		if v.canDelete {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete resource</h2>
+				<p class="text-muted">{ deleteResourceWarning }</p>
+				<a href={ templ.SafeURL(v.project.deleteResourcePath(v.resource.ID)) } class="btn btn-danger-ghost">Delete resource</a>
+			</section>
+		}
+	}
+}
+
+// resourceDeploySection is a resource's page's section about the cluster:
+// its latest deployment, which links to its page, and the link to the
+// others, for those who may read them; and, for those who may deploy, the
+// form that deploys the latest revision, with what its post failed with,
+// beside Preview deploy. It posts once, as a busy form, with the key that
+// makes the API start one deployment however often it's sent, and the
+// revision that it expects.
+templ resourceDeploySection(v resourceView) {
+	if v.canReadDeployments || v.deploy != nil {
+		<section aria-labelledby="resource-deploy" class="max-w-2xl space-y-4">
+			<div class="flex flex-wrap items-baseline justify-between gap-4">
+				<h2 id="resource-deploy" class="text-heading-03">Deployment</h2>
+				if v.canReadDeployments {
+					<a href={ templ.SafeURL(v.project.resourceDeploymentsPath(v.resource.ID)) } class="link">All deployments</a>
+				}
+			</div>
+			if v.canReadDeployments {
+				if v.latest != nil {
+					<dl class="panel grid gap-4 p-4 sm:grid-cols-3">
+						<div class="sm:col-span-2">
+							<dt class="label">Latest deployment</dt>
+							<dd class="text-body-compact-01">
+								<a href={ templ.SafeURL(v.project.deploymentPath(v.latest.ID)) } class="link">{ v.latest.label() }</a>
+							</dd>
+							<dd class="helper">
+								{ "Created " }
+								@relativeTime(v.latest.CreatedAt)
+							</dd>
+						</div>
+						<div>
+							<dt class="label">Status</dt>
+							<dd class="text-body-compact-01">
+								@deploymentStatusLabel(*v.latest)
+							</dd>
+						</div>
+					</dl>
+				} else {
+					<p class="text-muted">The resource has never been deployed.</p>
+				}
+			}
+			if v.deploy != nil {
+				@deployNotices(v.deploy.failed)
+				@resourceDeployForm(v.project, v.resource, *v.deploy, true)
+			}
+		</section>
+	}
+}
+
+// resourceDeployForm is the form that deploys a resource's latest
+// revision, d.expected, with Preview deploy beside it when preview.
+templ resourceDeployForm(proj apiProject, res apiResourceDetail, d deployForm, preview bool) {
+	@busyForm() {
+		<form method="post" action={ templ.SafeURL(proj.deployResourcePath(res.ID)) } class="panel space-y-4 p-4">
+			<input type="hidden" name="idempotency_key" value={ d.key }/>
+			<input type="hidden" name="expected_revision" value={ strconv.FormatInt(d.expected, 10) }/>
+			<p class="text-body-01">
+				{ "Applies " + strings.ToLower(revisionLabel(d.expected)) + ", the latest, to the project's cluster, with server-side apply. Objects that the file no longer has are pruned, but persistent volume claims, and deploying the same revision again restarts no pod." }
+			</p>
+			if d.adopt != nil {
+				@checkbox(*d.adopt) {
+					Adopt existing objects
+				}
+			}
+			<div class="flex flex-wrap gap-px">
+				if preview {
+					<a href={ templ.SafeURL(proj.previewResourcePath(res.ID)) } class="btn btn-secondary">Preview deploy</a>
+				}
+				<button type="submit" class="btn btn-primary" data-busy="Deploying…">
+					if d.redeploy {
+						{ "Redeploy " + strings.ToLower(revisionLabel(d.expected)) }
+					} else {
+						{ "Deploy " + strings.ToLower(revisionLabel(d.expected)) }
+					}
+				</button>
+			</div>
+		</form>
+	}
+}
+
+// previewPage is a preview of a deploy of a resource's latest revision:
+// when the worker observed the cluster; each object of the file, with what
+// the deploy would do to it, the fields that it would change, before and
+// after, a Secret's keys whose values would change, or why it would fail;
+// what it would prune; the PVCs that it would keep; the file's warnings;
+// and the form that deploys it. A preview that couldn't be made says why.
+templ previewPage(p page, v previewView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Preview of " }
+				<a href={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="link font-mono">{ v.resource.Name }</a>
+			</h1>
+			<p class="max-w-2xl text-muted">
+				{ "What a deploy of " + strings.ToLower(revisionLabel(v.resource.LatestRevision.Number)) + ", the latest, would do: a worker's server-side dry run of each object, as the deploy would apply it. Nothing changes until you deploy." }
+			</p>
+		</div>
+		if v.preview == nil {
+			<div class="max-w-2xl space-y-4">
+				@deployNotices(v.failed)
+			</div>
+		} else {
+			<p class="text-muted">
+				{ "Observed " }
+				@relativeTime(v.preview.ObservedAt)
+				if !v.changed() {
+					{ ". A deploy would change nothing." }
+				}
+			</p>
+			<section aria-labelledby="preview-objects" class="space-y-4">
+				<h2 id="preview-objects" class="text-heading-03">Objects</h2>
+				<ul class="space-y-2">
+					for _, o := range v.preview.Objects {
+						<li class="panel space-y-2 p-4">
+							<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+								<span class="font-mono text-code-02 wrap-anywhere">{ o.label() }</span>
+								{{ st, label := o.statusOf() }}
+								@statusLabel(st, label)
+							</div>
+							if o.failure() != "" {
+								<p class="text-body-compact-01 wrap-anywhere">{ sentence(o.failure()) }</p>
+							}
+							for _, w := range o.Warnings {
+								<p class="text-body-compact-01 wrap-anywhere">{ "Warning: " + sentence(w) }</p>
+							}
+							if len(o.Keys) > 0 {
+								<p class="text-body-compact-01 wrap-anywhere">
+									{ "The values of " }
+									<span class="font-mono text-code-02">{ strings.Join(o.Keys, ", ") }</span>
+									{ " would change: compared by the hashes of their sources, never by their values." }
+								</p>
+							}
+							if len(o.Changes) > 0 {
+								@previewChanges(o.Changes)
+							}
+						</li>
+					}
+				</ul>
+			</section>
+			if len(v.preview.Pruned) > 0 {
+				<section aria-labelledby="preview-pruned" class="max-w-2xl space-y-4">
+					<h2 id="preview-pruned" class="text-heading-03">Pruned</h2>
+					<p class="text-muted">The resource's objects that the file no longer has, which the deploy would delete from the cluster.</p>
+					@objectRefs(v.preview.Pruned)
+				</section>
+			}
+			if len(v.preview.Kept) > 0 {
+				<section aria-labelledby="preview-kept" class="max-w-2xl space-y-4">
+					<h2 id="preview-kept" class="text-heading-03">Kept</h2>
+					<p class="text-muted">The resource's persistent volume claims that the file no longer has. The deploy keeps them, with their data: only a removal from the cluster with Also delete volumes deletes them.</p>
+					@objectRefs(v.preview.Kept)
+				</section>
+			}
+			if len(v.preview.Warnings) > 0 {
+				<section aria-labelledby="preview-warnings" class="max-w-2xl space-y-4">
+					<h2 id="preview-warnings" class="text-heading-03">Warnings</h2>
+					<ul class="panel space-y-1 p-4">
+						for _, w := range v.preview.Warnings {
+							<li class="text-body-compact-01 wrap-anywhere">
+								if w.Line > 0 {
+									<span class="font-mono text-code-02">{ "Line " + strconv.Itoa(w.Line) + ", column " + strconv.Itoa(w.Column) + ": " }</span>
+								}
+								{ w.Message }
+							</li>
+						}
+					</ul>
+				</section>
+			}
+		}
+		if v.deploy != nil {
+			<section aria-labelledby="preview-deploy" class="max-w-2xl space-y-4">
+				<h2 id="preview-deploy" class="text-heading-03">Deploy</h2>
+				@resourceDeployForm(v.project, v.resource, *v.deploy, false)
+			</section>
+		}
+	}
+}
+
+// previewChanges are the fields that a deploy would change, each its path,
+// then its value before, marked −, on danger's tint, and after, marked +,
+// on success's, as JSON; a field that the deploy adds has no before, and
+// one that it removes no after.
+templ previewChanges(changes []apiPreviewChange) {
+	<div class="overflow-x-auto">
+		<table class="w-full font-mono text-code-02">
+			for _, c := range changes {
+				<tbody>
+					<tr class="bg-line">
+						<th scope="rowgroup" colspan="2" class="px-2 py-1 text-left text-label-01 text-fg wrap-anywhere">{ c.Path }</th>
+					</tr>
+					if c.Before != "" {
+						<tr class="bg-danger/10">
+							<td class="w-6 text-center text-danger select-none" aria-hidden="true">−</td>
+							<td class="pr-2 whitespace-pre-wrap wrap-anywhere"><span class="sr-only">Before: </span>{ c.Before }</td>
+						</tr>
+					}
+					if c.After != "" {
+						<tr class="bg-success/10">
+							<td class="w-6 text-center text-success select-none" aria-hidden="true">+</td>
+							<td class="pr-2 whitespace-pre-wrap wrap-anywhere"><span class="sr-only">After: </span>{ c.After }</td>
+						</tr>
+					}
+				</tbody>
+			}
+		</table>
+	</div>
+}
+
+// objectRefs lists objects, each "Kind namespace/name".
+templ objectRefs(refs []apiObjectRef) {
+	<ul class="panel space-y-1 p-4">
+		for _, o := range refs {
+			<li class="font-mono text-code-02 wrap-anywhere">{ o.label() }</li>
+		}
+	</ul>
+}
+
+// resourceRevisionListPage is a page of a resource's revisions, newest
+// first: each one's number, which links to its page, its description, how
+// it came, and when.
+templ resourceRevisionListPage(p page, v resourceRevisionListView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Revisions of " }
+				<a href={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="link font-mono">{ v.resource.Name }</a>
+			</h1>
+			<p class="max-w-2xl text-muted">Newest first. A revision never changes: restoring one saves its file as a new revision.</p>
+		</div>
+		<div class="panel overflow-x-auto">
+			<table class="table">
+				<thead>
+					<tr>
+						<th scope="col" class="whitespace-nowrap">Revision</th>
+						<th scope="col" class="min-w-48">Description</th>
+						<th scope="col">Source</th>
+						<th scope="col" class="whitespace-nowrap">Saved</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, rev := range v.revisions {
+						<tr>
+							<td class="whitespace-nowrap">
+								<a href={ templ.SafeURL(v.project.resourceRevisionPath(v.resource.ID, rev.Number)) } class="link">{ revisionLabel(rev.Number) }</a>
+								if rev.Number == v.resource.LatestRevision.Number {
+									<span class="tag">Latest</span>
+								}
+							</td>
+							<td class="wrap-anywhere">{ orDash(rev.Description) }</td>
+							<td class="whitespace-nowrap">
+								@revisionSource(rev)
+							</td>
+							<td class="whitespace-nowrap">
+								@relativeTime(rev.CreatedAt)
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		@pageLinks(v.cursor != "", v.pagePath(""), v.next, v.pagePath(v.next))
+	}
+}
+
+// resourceRevisionPage is a resource's revision's page: what it is, the
+// form that restores it, unless it's the latest, for those who may, with
+// Restore and deploy, for those who may deploy too (UI-59), and what its
+// post failed with; how it differs from the latest, and its file,
+// read-only.
+templ resourceRevisionPage(p page, v resourceRevisionView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ revisionLabel(v.revision.Number) + " of " }
+				<a href={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="link font-mono">{ v.resource.Name }</a>
+			</h1>
+			if v.isLatest() {
+				<p class="text-muted">The resource's latest revision: its desired state.</p>
+			}
+		</div>
+		<dl class="panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2">
+			<div class="sm:col-span-2">
+				<dt class="label">Description</dt>
+				<dd class="text-body-01 wrap-anywhere">{ orDash(v.revision.Description) }</dd>
+			</div>
+			<div>
+				<dt class="label">Source</dt>
+				<dd class="text-body-compact-01">
+					if v.revision.RestoredFrom != nil {
+						{ "Restored from " }
+						<a href={ templ.SafeURL(v.project.resourceRevisionPath(v.resource.ID, *v.revision.RestoredFrom)) } class="link">{ strings.ToLower(revisionLabel(*v.revision.RestoredFrom)) }</a>
+					} else {
+						@revisionSource(v.revision)
+					}
+				</dd>
+				if v.revision.Git != nil {
+					<dd class="helper wrap-anywhere">{ v.revision.Git.Subject }</dd>
+				}
+			</div>
+			<div>
+				<dt class="label">Saved (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(v.revision.CreatedAt)
+				</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">Content hash (SHA-256)</dt>
+				<dd class="font-mono text-code-01 break-all">{ v.revision.ContentHash }</dd>
+			</div>
+		</dl>
+		if v.notice != nil {
+			<div class="max-w-xl space-y-4">
+				@alertNotice(*v.notice)
+				if len(v.problems) > 0 {
+					@deployNotices(deployFailure{problems: v.problems})
+				}
+			</div>
+		}
+		if v.restore != nil {
+			<section aria-labelledby="restore-title" class="max-w-xl space-y-4">
+				<h2 id="restore-title" class="text-heading-03">Restore</h2>
+				if v.resource.ManagedByGit {
+					@restoreGitNote("resource")
+				}
+				<p class="text-muted">
+					{ "Saves this file as a new revision, " + strings.ToLower(revisionLabel(v.resource.LatestRevision.Number+1)) + ": the resource's desired state, which the master validates again. The revisions in between stay as they are." }
+					if v.canDeploy {
+						{ " Restore and deploy saves it and deploys it to the cluster: both, or neither." }
+					}
+				</p>
+				@deployNotices(v.deployFailed)
+				@busyForm() {
+					<form method="post" action={ templ.SafeURL(v.project.restoreResourcePath(v.resource.ID, v.revision.Number)) } class="panel space-y-8 p-4">
+						<input type="hidden" name="idempotency_key" value={ v.key }/>
+						@textField(*v.restore)
+						if v.adopt != nil {
+							@checkbox(*v.adopt) {
+								Adopt existing objects
+							}
+						}
+						<div class="flex flex-wrap gap-px">
+							<button type="submit" class="btn btn-primary" data-busy="Restoring…">{ "Restore " + strings.ToLower(revisionLabel(v.revision.Number)) }</button>
+							if v.canDeploy {
+								<button type="submit" name="deploy" value="true" class="btn btn-secondary" data-busy="Deploying…">Restore and deploy</button>
+							}
+						</div>
+					</form>
+				}
+			</section>
+		}
+		if !v.isLatest() {
+			<section aria-labelledby="diff-title" class="space-y-4">
+				<h2 id="diff-title" class="text-heading-03">{ "Compared with the latest, " + strings.ToLower(revisionLabel(v.resource.LatestRevision.Number)) }</h2>
+				if len(v.diff) == 0 {
+					<p class="text-muted">Their files are the same.</p>
+				} else {
+					<p class="text-muted">
+						{ "Lines marked − are this revision's, and lines marked + the latest's." }
+					</p>
+					@diffTable(v.diff)
+				}
+			</section>
+		}
+		<section aria-labelledby="revision-file" class="space-y-4">
+			<h2 id="revision-file" class="text-heading-03">File</h2>
+			@codeEditor("yaml", v.resource.ID+"-"+strconv.FormatInt(v.revision.Number, 10), "") {
+				@textArea(v.contentField())
+			}
+		</section>
+	}
+}
+
+// undeployResourcePage is the form that removes a resource's objects from
+// the cluster, once its name is typed, its PVCs too if Also delete volumes
+// is checked, or forgets it, with what its post failed with.
+templ undeployResourcePage(p page, v undeployResourceView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">
+				{ "Remove " }
+				<span class="font-mono">{ v.resource.Name }</span>
+				{ " from the cluster" }
+			</h1>
+			<p class="max-w-2xl text-muted">{ undeployResourceWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			@deployNotices(v.failed)
+			@busyForm() {
+				<form method="post" action={ templ.SafeURL(v.project.undeployResourcePath(v.resource.ID)) } class="panel space-y-8 p-4">
+					<input type="hidden" name="idempotency_key" value={ v.key }/>
+					@textField(v.confirm)
+					@checkbox(v.deleteVolumes) {
+						Also delete volumes
+					}
+					if v.deleteCRDs != nil {
+						@notice(noticeWarning, "Deleting a CRD deletes every object of its kind.") {
+							In every namespace, whichever project or tool made it. It can't be undone.
+						}
+						@checkbox(*v.deleteCRDs) {
+							Also delete its CRDs
+						}
+					}
+					@checkbox(v.forget) {
+						Forget the resource: its cluster is gone
+					}
+					<div class="flex gap-px">
+						<a href={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-danger-ghost" data-busy="Removing…">Remove from the cluster</button>
+					</div>
+				</form>
+			}
+		</div>
+	}
+}
+
+// deleteResourcePage is the form that deletes a resource, with what its
+// post failed with, if it did.
+templ deleteResourcePage(p page, v deleteResourceView) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete resource</h1>
+			<p class="max-w-2xl text-muted">{ deleteResourceWarning }</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			if v.remove != "" {
+				<p><a href={ templ.SafeURL(v.remove) } class="link">Remove the resource from the cluster</a></p>
+			}
+			if v.active != "" {
+				<p><a href={ templ.SafeURL(v.active) } class="link">See the deployment in progress</a></p>
+			}
+			<form method="post" action={ templ.SafeURL(v.project.deleteResourcePath(v.resource.ID)) } class="panel space-y-8 p-4">
+				@staticField("Resource", v.resource.Name, revisionLabel(v.resource.LatestRevision.Number)+" is its latest.")
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete resource</button>
+				</div>
+			</form>
+		</div>
+	}
+}

@@ -1,0 +1,3 @@
+# Adds the Python packages that the operator installed (RUN-05) after the venv's own, which therefore win: PYTHONPATH would put them before.
+# MYLAB_ANSIBLE_DIR names the generation that a run started with. pip and ansible-galaxy get it empty, so that they import none of them.
+import os, sys; d = os.environ.get("MYLAB_ANSIBLE_DIR", "/var/lib/mylab-ansible/current"); p = d and os.path.join(d, "python%d.%d" % sys.version_info[:2]); p and p not in sys.path and sys.path.append(p)

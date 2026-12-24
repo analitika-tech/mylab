@@ -1,0 +1,19 @@
+x-settings: &settings
+  content: "mode: fast\n"
+services:
+  web:
+    image: registry:5000/whoami
+    configs: [settings, slow, banner]
+    secrets: [token]
+configs:
+  settings: *settings
+  slow:
+    <<: *settings
+    content: "mode: slow\n"
+  banner:
+    content: &banner "welcome\n"
+secrets:
+  token: &token
+    environment: API_TOKEN
+x-banner: *banner
+x-token: *token

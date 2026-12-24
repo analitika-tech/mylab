@@ -1,0 +1,1576 @@
+# postgres-server: makes a project's database server a PostgreSQL server of
+# its own, from PGDG's packages, outside any cluster, with PgBouncer as the
+# only thing that clients reach (RUN-11). A built-in playbook: the master
+# types its parameters, the extra vars, and checks them before the run
+# starts; `labctl builtin-playbook get postgres-server` lists them. Its run
+# targets one server, whose cluster role is database (RES-09):
+#
+#   labctl run postgres-server --builtin --extra-vars-file postgres-server.yaml \
+#     --server <server> --check --follow --project <project>
+#
+# Running it again changes nothing. Its dry run (--check) works to the end:
+# on a new server, it skips what needs the packages that it would install,
+# and it rolls its SQL back. It uses ansible.builtin alone, which no
+# collection that an operator installs can replace (DESIGN §6.7).
+#
+# On the server, it:
+#   - refuses anything but Debian or Ubuntu, a server with Docker, or another
+#     container runtime, whose published ports bypass the firewall, by its
+#     binary, its service, or its chains, and a run on more than one server;
+#   - refuses secrets of more than one line, which would add lines to the
+#     files that they go into, and passwords that aren't printable ASCII
+#     without spaces, as the master did before the run;
+#   - turns ufw on, with rules commented "postgres-server: ...": SSH from the
+#     address that myLab signs in from, always, on the port that it signs in
+#     on, so that a run can't lock myLab out, and from `ssh_from`, and only
+#     once a rule lets SSH in on that port; PgBouncer's port from each of
+#     `clients`, on the listening interface only. Everything else that comes
+#     in is dropped. It deletes its own rules that the parameters no longer
+#     ask for, and leaves the others, such as cloud-init's;
+#   - tunes the kernel for a database: swappiness 1, transparent huge pages
+#     off, a limit on dirty pages. In a container, whose kernel is its
+#     host's, it leaves the kernel alone;
+#   - installs PostgreSQL, pgAudit, PgBouncer and pgBackRest from PGDG's apt
+#     repository, whose key it checks against its fingerprint. The OS's
+#     security updates stay unattended; PGDG's minor versions come from this
+#     playbook, with upgrade=true, which restarts PostgreSQL and PgBouncer;
+#   - sets PostgreSQL up: on 127.0.0.1 only, tuned for the server's memory,
+#     with data checksums, the builtin C.UTF-8 locale, pgAudit for roles and
+#     DDL, sign-ins logged, and the WAL archived by pgBackRest every 60 s at
+#     most. pg_hba lets in the OS user postgres by its socket, and PgBouncer's
+#     connections from 127.0.0.1 with SCRAM, and nothing else;
+#   - records pg_test_fsync's result once, in /var/lib/postgresql/pg_test_fsync.txt;
+#   - makes the roles: an owner for each of `databases`, with LOGIN alone, and
+#     CONNECT revoked from PUBLIC; pgbouncer_auth, which reads the passwords
+#     through one SECURITY DEFINER function, with a password made on the server
+#     that never leaves it; monitoring, with pg_monitor;
+#   - sets PgBouncer up on one address, port 6432: TLS 1.2 or newer required,
+#     with a certificate from a CA that it makes on the server; one hba line per
+#     database, its owner and each client; session pooling, with
+#     max_db_connections per database; no admin_users;
+#   - sets pgBackRest up, encrypted: the stanza, a check, a first full backup,
+#     then a full backup weekly and a differential one daily, from systemd
+#     timers;
+#   - ends by checking what listens where, and PgBouncer's TLS from the
+#     server, with its CA and its address, and prints what a client needs:
+#     the CA's certificate, the names, the versions.
+#
+# The parameters, which the master checks. A secret is never in them: a
+# secret reference names a secret variable, the project's or the
+# platform's, which the run resolves as {{ mylab_vars.NAME }}, and masks.
+# The playbook itself references none.
+#
+#   databases         a list of {name, password, max_db_connections}. name
+#                     is the database's and its owner's. password is a
+#                     secret reference: printable ASCII without spaces, such
+#                     as `openssl rand -hex 32`. max_db_connections, 10 by
+#                     default: all of them together, pg_max_connections - 10
+#                     at most
+#   clients           a list of {name, address}, the only addresses that
+#                     reach PgBouncer, IPv4 or IPv4/prefix
+#   backup            where pgBackRest keeps the backups: repo, s3, posix or
+#                     none; cipher_pass, a secret reference; s3, {endpoint,
+#                     region, bucket, uri_style, key, key_secret}, the last
+#                     two secret references; path, posix's directory;
+#                     retention_days; full_calendar and diff_calendar
+#   listen_interface  optional: the interface on whose IPv4 address PgBouncer
+#                     listens, such as a private network's: the default
+#                     route's by default
+#   ssh_from          where else SSH is allowed from: IPv4, IPv4/prefix, or any
+#   tls_names         DNS names for PgBouncer's certificate, besides the
+#                     listening address, the first its CN
+#   pgbouncer_port    6432
+#   pg_major          17
+#   pg_max_connections  100
+#   pg_settings       PostgreSQL's settings, {name: value}, over the tuning
+#   upgrade           installs PGDG's new minor versions
+
+- name: A PostgreSQL server of its own
+  hosts: all
+  become: true
+  gather_facts: true
+
+  vars:
+    pg_major: "17"
+    pg_cluster: main
+    pg_port: 5432
+    pgbouncer_port: 6432
+    pg_max_connections: 100
+    pg_reserved_connections: 10
+    pg_settings: {}
+    ssh_from: []
+    tls_names: []
+    upgrade: false
+    # PGDG's signing key, checked by its fingerprint before apt trusts it.
+    pgdg_key_url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    pgdg_key_fingerprint: B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+
+    backup_defaults:
+      repo: ""
+      cipher_pass: ""
+      path: /var/lib/pgbackrest
+      retention_days: 30
+      full_calendar: "Sun *-*-* 01:00:00 UTC"
+      diff_calendar: "Mon..Sat *-*-* 01:00:00 UTC"
+      s3: { endpoint: "", region: "", bucket: "", uri_style: host, key: "", key_secret: "" }
+    bk: "{{ backup_defaults | combine(backup | default({}), recursive=true) }}"
+    backup_on: "{{ bk.repo in ['s3', 'posix'] }}"
+    listen_interface: "{{ ansible_facts.default_ipv4.interface | default('') }}"
+
+    db_names: "{{ databases | default([]) | map(attribute='name') | list }}"
+    client_cidrs: >-
+      {{ clients | default([]) | map(attribute='address') | map('regex_replace', '^([0-9.]+)$', '\1/32') | list }}
+
+    pg_data: "/var/lib/postgresql/{{ pg_major }}/{{ pg_cluster }}"
+    pg_conf_dir: "/etc/postgresql/{{ pg_major }}/{{ pg_cluster }}"
+    pg_service: "postgresql@{{ pg_major }}-{{ pg_cluster }}"
+    pg_bin: "/usr/lib/postgresql/{{ pg_major }}/bin"
+    pg_packages:
+      - "postgresql-{{ pg_major }}"
+      - "postgresql-client-{{ pg_major }}"
+      - "postgresql-{{ pg_major }}-pgaudit"
+      - pgbouncer
+      - pgbackrest
+    # The tuning, from the memory rounded to whole GB, so that a kernel's few MB
+    # more or less don't change it: a quarter for shared_buffers, three for the
+    # cache, a sixteenth for maintenance, 2 GB at most.
+    mem_gb: "{{ [((ansible_facts.memtotal_mb | int) / 1024) | round | int, 1] | max }}"
+    pg_tuning:
+      shared_buffers: "{{ (mem_gb | int) * 256 }}MB"
+      effective_cache_size: "{{ (mem_gb | int) * 768 }}MB"
+      maintenance_work_mem: "{{ [(mem_gb | int) * 64, 2048] | min }}MB"
+      work_mem: 8MB
+      max_wal_size: 2GB
+      wal_compression: "on"
+      random_page_cost: "1.1"
+    # What the playbook sets itself, which pg_settings may not change.
+    pg_owned_settings: [listen_addresses, port, max_connections, password_encryption, archive_mode, archive_command,
+                        archive_timeout, log_connections, log_disconnections, shared_preload_libraries, pgaudit.log,
+                        pgaudit.log_parameter, data_directory, hba_file, ident_file, unix_socket_directories, ssl]
+    psql: [runuser, -u, postgres, --, psql, -X, -q, -v, ON_ERROR_STOP=1]
+    # What the password helper's session turns off besides what it sets
+    # itself, pgAudit, log_statement and log_min_error_statement: the
+    # settings that pg_settings may turn on, and that would log its ALTER
+    # ROLE, with the password's SCRAM verifier, by its duration, a sample,
+    # or its parse tree.
+    helper_pgoptions: >-
+      -c log_min_duration_statement=-1 -c log_min_duration_sample=-1 -c log_statement_sample_rate=0
+      -c log_transaction_sample_rate=0 -c debug_print_parse=off -c debug_print_rewritten=off -c debug_print_plan=off
+    sql_end: "{{ 'ROLLBACK' if ansible_check_mode else 'COMMIT' }};"
+    # The words that head the files that it writes: a change of them would
+    # rewrite each of those files, once, on every server that it set up.
+    written_by: "Written by myLab's built-in playbook postgres-server: run it rather than edit this."
+
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+  tasks:
+    # --- checks ------------------------------------------------------------------------
+    # A container's kernel is its host's: the run leaves its settings alone.
+    - name: Note whether the server is a container
+      ansible.builtin.set_fact:
+        in_container: >-
+          {{ ansible_facts.virtualization_role | default('') == 'guest' and ansible_facts.virtualization_type | default('')
+             in ['docker', 'podman', 'container', 'containerd', 'lxc', 'systemd-nspawn'] }}
+
+    - name: Refuse anything but Debian or Ubuntu
+      ansible.builtin.assert:
+        that: ansible_facts.distribution in ['Debian', 'Ubuntu']
+        fail_msg: >-
+          {{ inventory_hostname }} runs {{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}:
+          this playbook is for Debian and Ubuntu, from PGDG's apt repository.
+        quiet: true
+
+    - name: Refuse a run on more than one server, as there's no standby
+      run_once: true
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all | length == 1
+        fail_msg: >-
+          This run has {{ ansible_play_hosts_all | length }} servers. The playbook sets up one server, with no standby:
+          run it with --server.
+        quiet: true
+
+    # Docker's binary, wherever it is, a container runtime's service, or the
+    # chains or tables that Docker makes for its published ports, which
+    # bypass ufw: DOCKER and DOCKER-*, or the table docker-bridges. Not
+    # DOCKER_OUTPUT, DOCKER_POSTROUTING or the table docker-dns: those are
+    # the rules of Docker's embedded DNS, which Docker writes into the network
+    # namespace of each of its containers on a user-defined network, such as
+    # a server that is itself a container, with no Docker of its own.
+    - name: Read whether Docker, or another container runtime, is there
+      ansible.builtin.shell: |
+        found=""
+        command -v dockerd >/dev/null 2>&1 && found="$found dockerd"
+        [ -e /usr/bin/dockerd ] && found="$found /usr/bin/dockerd"
+        [ -e /snap/bin/docker ] && found="$found /snap/bin/docker"
+        for unit in docker containerd podman; do
+          systemctl is-active --quiet "$unit" 2>/dev/null && found="$found $unit.service"
+        done
+        # Docker's chains, and rootful podman's, netavark's or CNI's.
+        if command -v iptables >/dev/null 2>&1; then
+          chains=$({ iptables -n -L; iptables -t nat -n -L; } 2>/dev/null |
+            awk '$1 == "Chain" && $2 ~ /^(DOCKER|DOCKER-.*|NETAVARK_.*|CNI-.*)$/ { print $2 }' | sort -u | tr '\n' ' ')
+          [ -n "$chains" ] && found="$found iptables:$chains"
+        fi
+        if command -v nft >/dev/null 2>&1; then
+          tables=$(nft list tables 2>/dev/null | awk '$3 != "docker-dns"' | grep -wE 'docker|netavark' | tr '\n' ' ')
+          [ -n "$tables" ] && found="$found nftables:$tables"
+        fi
+        echo "$found"
+      register: dockerd
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse a server with Docker, whose published ports bypass the firewall
+      ansible.builtin.assert:
+        that: dockerd.stdout | trim == ''
+        fail_msg: "{{ inventory_hostname }} has Docker, or another container runtime ({{ dockerd.stdout | trim }}): a database server of its own runs none."
+        quiet: true
+
+    - name: Refuse extra vars without databases, clients or backup
+      ansible.builtin.assert:
+        that:
+          - databases is defined and databases is sequence and databases is not string
+          - clients is defined and clients is sequence and clients is not string
+          - backup is defined and backup is mapping
+        fail_msg: >-
+          The extra vars need databases and clients, each a list, which may be empty, and backup, which says where
+          the backups go. The playbook's header lists them.
+        quiet: true
+
+    - name: Refuse invalid databases, or more connections than PostgreSQL has
+      ansible.builtin.assert:
+        that:
+          - pg_major | int >= 17
+          - db_names | select('match', '^[a-z][a-z0-9_]{0,62}$') | list | length == db_names | length
+          - db_names | unique | list | length == db_names | length
+          - db_names | reject('in', reserved) | list | length == db_names | length
+          - databases | selectattr('password', 'defined') | list | length == databases | length
+          - databases | map(attribute='max_db_connections', default=10) | map('int') | sum <= pg_max_connections | int - pg_reserved_connections
+        fail_msg: >-
+          pg_major must be 17 or newer. Each database needs a password, and a name of a lowercase letter, then
+          lowercase letters, digits and _, unique, and none of {{ reserved | join(', ') }}. Their max_db_connections
+          add up to {{ databases | map(attribute='max_db_connections', default=10) | map('int') | sum }}, and may be
+          {{ pg_max_connections | int - pg_reserved_connections }} at most.
+        quiet: true
+      vars:
+        reserved: [postgres, pgbouncer, pgbouncer_auth, monitoring, template0, template1]
+
+    - name: Refuse invalid clients, SSH sources or names
+      ansible.builtin.assert:
+        that:
+          - clients | map(attribute='name') | unique | list | length == clients | length
+          - client_cidrs | reject('match', cidr) | list | length == 0
+          - ssh_from | reject('match', cidr) | reject('equalto', 'any') | list | length == 0
+          - tls_names | reject('match', '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') | list | length == 0
+          - pg_settings | dict2items | map(attribute='key') | select('in', pg_owned_settings) | list | length == 0
+        fail_msg: >-
+          Each client needs a unique name, and an address, IPv4 or IPv4/prefix. ssh_from has IPv4, IPv4/prefix or
+          any; tls_names has DNS names. pg_settings may not set {{ pg_owned_settings | join(', ') }}.
+        quiet: true
+      vars:
+        cidr: '^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])$'
+
+    - name: Refuse a run that doesn't say where the backups go
+      ansible.builtin.assert:
+        that:
+          - bk.repo in ['s3', 'posix', 'none']
+          - bk.repo == 'none' or bk.cipher_pass | trim | length >= 20
+          - bk.repo != 's3' or (bk.s3.endpoint | length > 0 and bk.s3.region | length > 0 and bk.s3.bucket | length > 0
+                                and bk.s3.uri_style in ['host', 'path'] and bk.s3.key | length > 0 and bk.s3.key_secret | length > 0)
+          - bk.repo != 'posix' or bk.path is match('^/[A-Za-z0-9_./-]+$')
+        fail_msg: >-
+          backup.repo must be s3, posix or none. s3 and posix need cipher_pass, a secret variable of 20 characters or
+          more; s3 needs s3's endpoint, region, bucket, uri_style, key and key_secret; posix, an absolute path.
+        quiet: true
+
+    # The secrets that go into files of settings are one line each, and the
+    # owners' passwords printable ASCII without spaces, as the master checks
+    # before the run: a line break would add a line to the file. The
+    # messages name the parameters, never the values.
+    - name: Refuse secrets with a control character, such as a line break
+      ansible.builtin.assert:
+        that:
+          - not backup_on | bool or bk.cipher_pass | trim is not search('[\x00-\x1f\x7f]')
+          - bk.repo != 's3' or bk.s3.key | trim is not search('[\x00-\x1f\x7f]')
+          - bk.repo != 's3' or bk.s3.key_secret | trim is not search('[\x00-\x1f\x7f]')
+        fail_msg: >-
+          backup.cipher_pass, backup.s3.key and backup.s3.key_secret must each be one line, without a control
+          character.
+        quiet: true
+
+    # A failed assert of a loop prints its whole item, the password with it,
+    # whatever its label: so no_log, and the task's name says what failed.
+    - name: Refuse a password that isn't printable ASCII without spaces
+      ansible.builtin.assert:
+        that: item.password | trim is match('^[!-~]+$')
+        fail_msg: "{{ item.name }}'s password must be printable ASCII without spaces."
+        quiet: true
+      loop: "{{ databases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+
+    - name: Read whether PostgreSQL is installed, before this run
+      ansible.builtin.stat:
+        path: "{{ pg_bin }}/postgres"
+      register: pg_binary
+
+    # A dry run on a new server installs nothing, so what needs the packages is
+    # skipped.
+    - name: Note whether PostgreSQL's tasks can run
+      ansible.builtin.set_fact:
+        pg_ready: "{{ not ansible_check_mode or pg_binary.stat.exists }}"
+
+    - name: Wait until apt is free, as a new server upgrades itself first, up to 20 minutes
+      ansible.builtin.command:
+        argv: [python3, -c, "import fcntl; fcntl.lockf(open('/var/lib/dpkg/lock-frontend', 'w'), fcntl.LOCK_EX | fcntl.LOCK_NB)"]
+      register: apt_free
+      until: apt_free.rc == 0
+      retries: 120
+      delay: 10
+      changed_when: false
+      check_mode: false
+
+    # apt's module needs python3-apt for a dry run, and installs it for a
+    # run: a dry run on a server without it skips what apt would install.
+    - name: Read whether python3-apt is there
+      ansible.builtin.command:
+        argv: [python3, -c, import apt]
+      register: python_apt
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Note whether apt's tasks can run
+      ansible.builtin.set_fact:
+        apt_ready: "{{ not ansible_check_mode or python_apt.rc == 0 }}"
+
+    - name: Install the base packages
+      ansible.builtin.apt:
+        name: [ca-certificates, gnupg, openssl, ufw, unattended-upgrades]
+        update_cache: true
+        cache_valid_time: 3600
+      when: apt_ready | bool
+
+    - name: Read whether ufw is there
+      ansible.builtin.stat:
+        path: /usr/sbin/ufw
+      register: ufw_binary
+
+    - name: Note whether the firewall's tasks can run
+      ansible.builtin.set_fact:
+        ufw_ready: "{{ not ansible_check_mode or ufw_binary.stat.exists }}"
+
+    - name: Keep the OS's security updates unattended. PGDG isn't among their origins
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        mode: "0644"
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+
+    - name: Keep apt's keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    # --- where PgBouncer listens ------------------------------------------------------------
+    # The IPv4 address of listen_interface: the default route's, unless the
+    # parameters name another, such as a private network's.
+    - name: Keep the listening address
+      ansible.builtin.set_fact:
+        listen_ip: >-
+          {{ ansible_facts[listen_interface | replace('-', '_')].ipv4.address | default('')
+             if listen_interface | length > 0 else '' }}
+
+    - name: Refuse a server without an address to listen on
+      ansible.builtin.assert:
+        that: listen_ip is match('^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$')
+        fail_msg: "{{ inventory_hostname }} has no IPv4 address on {{ listen_interface or 'a default route' }}."
+        quiet: true
+
+    # --- the firewall --------------------------------------------------------------------
+    # SSH from where myLab signs in from is always allowed, so that a run can't
+    # lock myLab out. Each rule's comment names it, and the rules that this
+    # playbook made, which this run doesn't want, are deleted after the others
+    # are added.
+    - name: Read where myLab signs in from
+      ansible.builtin.command:
+        argv: [printenv, SSH_CONNECTION]
+      become: false
+      register: ssh_connection
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # SSH_CONNECTION is the client's address and port, then the server's:
+    # its fourth field is the port that sshd listens on for myLab, which the
+    # rules open, or the inventory's port when it doesn't say. A port other
+    # than 22 is in the rules' comments, so that a change of it changes them.
+    - name: Keep it, and SSH's port
+      ansible.builtin.set_fact:
+        ssh_client: "{{ (ssh_connection.stdout | default('')).split(' ') | first }}"
+        ssh_port: "{{ (ssh_connection.stdout | default('')).split(' ')[3] | default(ansible_port | default(22), true) | string }}"
+
+    - name: Note how the rules name SSH's port
+      ansible.builtin.set_fact:
+        ssh_port_note: "{{ '' if ssh_port == '22' else ', port ' ~ ssh_port }}"
+
+    - name: Refuse a run that can't tell where myLab signs in from
+      ansible.builtin.assert:
+        that: ssh_client | length > 0 or 'any' in ssh_from
+        fail_msg: >-
+          SSH_CONNECTION is empty on {{ inventory_hostname }}, so the run can't keep SSH open to myLab: add the
+          master's address to ssh_from.
+        quiet: true
+
+    # ufw's rules, by the comments that this playbook gives them: a rule is
+    # added when no rule has its comment, and deleted when this run doesn't
+    # want its comment. ansible.builtin alone, which no installed collection
+    # can replace (DESIGN §6.7): a dry run asks ufw's own --dry-run.
+    - name: Read ufw's rules
+      ansible.builtin.command:
+        argv: [ufw, show, added]
+      register: ufw_added
+      changed_when: false
+      check_mode: false
+      when: ufw_binary.stat.exists
+
+    - name: Keep the comments of the rules that are there
+      ansible.builtin.set_fact:
+        ufw_present: >-
+          {{ ufw_added.stdout_lines | default([]) | select('match', "^ufw .* comment '[^']*'$")
+             | map('regex_replace', "^.* comment '([^']*)'$", '\1') | list }}
+
+    - name: Allow SSH from myLab, {{ ssh_client }}, to port {{ ssh_port }}
+      ansible.builtin.command:
+        argv: "{{ ['ufw'] + (['--dry-run'] if ansible_check_mode else []) + ['allow', 'from', ssh_client, 'to', 'any',
+                  'port', ssh_port, 'proto', 'tcp', 'comment', comment] }}"
+      vars:
+        comment: "postgres-server: SSH from myLab, {{ ssh_client }}{{ ssh_port_note }}"
+      when: ufw_ready | bool and ssh_client | length > 0 and comment not in ufw_present
+      changed_when: true
+      check_mode: false
+
+    - name: Allow SSH from ssh_from, to port {{ ssh_port }}
+      ansible.builtin.command:
+        argv: "{{ ['ufw'] + (['--dry-run'] if ansible_check_mode else []) + ['allow', 'from', item, 'to', 'any',
+                  'port', ssh_port, 'proto', 'tcp', 'comment', comment] }}"
+      vars:
+        comment: "postgres-server: SSH from {{ 'anywhere' if item == 'any' else item }}{{ ssh_port_note }}"
+      loop: "{{ ssh_from }}"
+      when: ufw_ready | bool and comment not in ufw_present
+      changed_when: true
+      check_mode: false
+
+    - name: Allow PgBouncer's port from each client, on {{ listen_interface }} only
+      ansible.builtin.command:
+        argv: "{{ ['ufw'] + (['--dry-run'] if ansible_check_mode else []) + ['allow', 'in', 'on', listen_interface,
+                  'from', item.1, 'to', 'any', 'port', pgbouncer_port | string, 'proto', 'tcp', 'comment', comment] }}"
+      vars:
+        comment: "postgres-server: PgBouncer from {{ item.0.name }}, {{ item.1 }}, on {{ listen_interface }}"
+      loop: "{{ clients | zip(client_cidrs) | list }}"
+      loop_control:
+        label: "{{ item.0.name }} {{ item.1 }}"
+      when: ufw_ready | bool and comment not in ufw_present
+      changed_when: true
+      check_mode: false
+
+    - name: Keep the comments of the rules that this run wants
+      ansible.builtin.set_fact:
+        ufw_wanted: >-
+          {{ (['postgres-server: SSH from myLab, ' ~ ssh_client ~ ssh_port_note] if ssh_client | length > 0 else [])
+             + (ssh_from | map('regex_replace', '^any$', 'anywhere') | map('regex_replace', '^', 'postgres-server: SSH from ')
+                | map('regex_replace', '$', ssh_port_note) | list)
+             + (clients | map(attribute='name') | zip(client_cidrs)
+                | map('join', ', ') | map('regex_replace', '^', 'postgres-server: PgBouncer from ')
+                | map('regex_replace', '$', ', on ' ~ listen_interface) | list) }}
+
+    # `ufw show added` prints each rule as the command that added it, such as
+    # ufw allow from 10.0.0.1 to any port 22 proto tcp comment '...': the same
+    # words after `ufw delete` delete it. A dry run asks ufw's own --dry-run,
+    # so that it lists the rules that it would delete.
+    - name: Delete the rules of this playbook that this run doesn't want
+      ansible.builtin.command:
+        argv: >-
+          {{ ['ufw'] + (['--dry-run'] if ansible_check_mode else []) + ['delete']
+             + (item | regex_replace(" comment '.*'$", '') | regex_replace('^ufw ', '')).split() }}
+      check_mode: false
+      loop: >-
+        {{ ufw_added.stdout_lines | default([]) | select('match', "^ufw .* comment 'postgres-server: [^']*'$") | list }}
+      # No regex back-reference here: in a bare expression, Jinja reads '\1' as
+      # the character 1, and every rule would look unwanted.
+      when: (item.split(" comment '") | last)[:-1] not in ufw_wanted
+      changed_when: true
+
+    # ufw drops what comes in once it's on: not without a rule that lets SSH
+    # in, on the port that myLab signs in on, which a dry run doesn't add.
+    - name: Read ufw's rules now
+      ansible.builtin.command:
+        argv: [ufw, show, added]
+      register: ufw_added_now
+      changed_when: false
+      check_mode: false
+      when: ufw_ready | bool and not ansible_check_mode
+
+    - name: Refuse to drop what comes in without a rule for SSH's port, {{ ssh_port }}
+      ansible.builtin.assert:
+        that: >-
+          ufw_added_now.stdout_lines | select('search', '^ufw allow (.* )?(port ' ~ ssh_port ~ ' proto tcp|' ~ ssh_port ~ '/tcp)( |$)')
+          | list | length > 0
+        fail_msg: "ufw has no rule that lets SSH in on port {{ ssh_port }}, so turning it on would lock myLab out."
+        quiet: true
+      when: ufw_ready | bool and not ansible_check_mode
+
+    - name: Read ufw's policy for what comes in
+      ansible.builtin.command:
+        argv: [grep, -qx, 'DEFAULT_INPUT_POLICY="DROP"', /etc/default/ufw]
+      register: ufw_policy
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: ufw_ready | bool
+
+    - name: Drop everything else that comes in
+      ansible.builtin.command:
+        argv: "{{ ['ufw'] + (['--dry-run'] if ansible_check_mode else []) + ['default', 'deny', 'incoming'] }}"
+      when: ufw_ready | bool and ufw_policy.rc | default(0) != 0
+      changed_when: true
+      check_mode: false
+
+    - name: Read whether ufw is on
+      ansible.builtin.command:
+        argv: [ufw, status]
+      register: ufw_status
+      changed_when: false
+      check_mode: false
+      when: ufw_ready | bool
+
+    - name: Turn ufw on
+      ansible.builtin.command:
+        argv: "{{ ['ufw'] + (['--dry-run'] if ansible_check_mode else []) + ['--force', 'enable'] }}"
+      when:
+        - ufw_ready | bool
+        - "ufw_status.stdout | default('') is not search('^Status: active', multiline=true)"
+      changed_when: true
+      check_mode: false
+
+    # --- the kernel ----------------------------------------------------------------------
+    # ip_nonlocal_bind lets PgBouncer start before its address is up, such as
+    # at boot on an interface that comes up late. In a container, the kernel
+    # is its host's, whose settings aren't the database's to change: they're
+    # left alone.
+    - name: Tune the kernel for a database
+      when: not in_container | bool
+      block:
+        - name: Write the kernel's settings
+          ansible.builtin.copy:
+            dest: /etc/sysctl.d/90-postgres-server.conf
+            mode: "0644"
+            content: |
+              vm.swappiness=1
+              vm.dirty_background_bytes=67108864
+              vm.dirty_bytes=268435456
+              net.ipv4.ip_nonlocal_bind=1
+
+        - name: Read the kernel's settings
+          ansible.builtin.command:
+            argv: [sysctl, -n, vm.swappiness, vm.dirty_background_bytes, vm.dirty_bytes, net.ipv4.ip_nonlocal_bind]
+          register: sysctl_now
+          changed_when: false
+          check_mode: false
+
+        - name: Apply them
+          ansible.builtin.command:
+            argv: [sysctl, -p, /etc/sysctl.d/90-postgres-server.conf]
+          when: sysctl_now.stdout_lines != ['1', '67108864', '268435456', '1']
+          changed_when: true
+
+        - name: Write the unit that turns transparent huge pages off
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/thp-never.service
+            mode: "0644"
+            content: |
+              [Unit]
+              Description=Transparent huge pages off, for PostgreSQL
+              DefaultDependencies=no
+              After=sysinit.target local-fs.target
+              Before=basic.target postgresql.service
+
+              [Service]
+              Type=oneshot
+              RemainAfterExit=yes
+              ExecStart=/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled && echo never > /sys/kernel/mm/transparent_hugepage/defrag'
+
+              [Install]
+              WantedBy=basic.target
+          register: thp_unit
+
+        - name: Turn them off now, and at every boot
+          ansible.builtin.systemd:
+            name: thp-never
+            enabled: true
+            state: "{{ 'restarted' if thp_unit is changed else 'started' }}"
+            daemon_reload: "{{ thp_unit is changed }}"
+          when: not ansible_check_mode or thp_unit is not changed
+
+    # --- PGDG's packages -----------------------------------------------------------------
+    - name: Read whether PGDG's key is there
+      ansible.builtin.stat:
+        path: /etc/apt/keyrings/pgdg.asc
+      register: pgdg_key
+
+    - name: Download PGDG's key beside it, to check it before apt trusts it
+      ansible.builtin.get_url:
+        url: "{{ pgdg_key_url }}"
+        dest: /etc/apt/keyrings/pgdg.asc.download
+        mode: "0644"
+        force: true
+      when: not pgdg_key.stat.exists
+
+    - name: Read the key's fingerprint
+      ansible.builtin.command:
+        argv: [gpg, --show-keys, --with-colons, "/etc/apt/keyrings/pgdg.asc{{ '' if pgdg_key.stat.exists else '.download' }}"]
+      register: pgdg_key_colons
+      changed_when: false
+      check_mode: false
+      when: pgdg_key.stat.exists or not ansible_check_mode
+
+    - name: Refuse a key that isn't PGDG's
+      ansible.builtin.assert:
+        that:
+          - pgdg_key_colons.stdout_lines | select('match', '^pub:') | list | length == 1
+          - (pgdg_key_colons.stdout_lines | select('match', '^fpr:') | first).split(':')[9] == pgdg_key_fingerprint
+        fail_msg: >-
+          The key from {{ pgdg_key_url }} isn't PGDG's {{ pgdg_key_fingerprint }}: it's
+          {{ pgdg_key_colons.stdout_lines | select('match', '^fpr:') | map('regex_replace', '^fpr:+([0-9A-F]+):.*$', '\1') | join(', ') }}.
+        quiet: true
+      when: pgdg_key_colons is not skipped
+
+    - name: Trust it
+      ansible.builtin.command:
+        argv: [mv, /etc/apt/keyrings/pgdg.asc.download, /etc/apt/keyrings/pgdg.asc]
+        creates: /etc/apt/keyrings/pgdg.asc
+      when: not pgdg_key.stat.exists
+
+    - name: Add PGDG's apt repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/pgdg.list
+        mode: "0644"
+        content: "deb [signed-by=/etc/apt/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt {{ ansible_facts.distribution_release }}-pgdg main\n"
+      register: pgdg_repo
+
+    - name: Take PostgreSQL's packages, PgBouncer and pgBackRest from PGDG alone
+      ansible.builtin.copy:
+        dest: /etc/apt/preferences.d/pgdg.pref
+        mode: "0644"
+        content: |
+          Explanation: {{ written_by }} These come from PGDG, never from the OS.
+          Package: postgresql* libpq* pgbouncer pgbackrest
+          Pin: release o=apt.postgresql.org
+          Pin-Priority: 900
+      register: pgdg_pref
+
+    - name: Read whether apt has PGDG's list
+      ansible.builtin.find:
+        paths: /var/lib/apt/lists
+        patterns: "apt.postgresql.org_*_Packages*"
+      register: pgdg_lists
+
+    - name: Install postgresql-common, whose settings come before the cluster's creation
+      ansible.builtin.apt:
+        name: postgresql-common
+        update_cache: "{{ pgdg_repo is changed or pgdg_pref is changed or pgdg_lists.matched == 0 }}"
+      register: pg_common
+      when: apt_ready | bool and not (ansible_check_mode and (pgdg_repo is changed or not pgdg_key.stat.exists))
+
+    - name: Create the cluster with data checksums, in UTF-8 and the builtin C.UTF-8 locale
+      ansible.builtin.lineinfile:
+        path: /etc/postgresql-common/createcluster.conf
+        regexp: '^#?\s*initdb_options\s*='
+        line: "initdb_options = '--data-checksums --encoding=UTF8 --locale=C.UTF-8 --locale-provider=builtin --builtin-locale=C.UTF-8'"
+      when: pg_common is not skipped and not (ansible_check_mode and pg_common is changed)
+
+    - name: Install PostgreSQL {{ pg_major }}, pgAudit, PgBouncer and pgBackRest
+      ansible.builtin.apt:
+        name: "{{ pg_packages }}"
+        state: "{{ 'latest' if upgrade | bool else 'present' }}"
+      register: pg_install
+      when: pg_ready | bool and pg_common is not skipped
+
+    - name: Restart PostgreSQL and PgBouncer on their new versions
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: restarted
+      loop: ["{{ pg_service }}", pgbouncer]
+      when: upgrade | bool and pg_install is changed and pg_binary.stat.exists and not ansible_check_mode
+
+    - name: Refuse a server whose cluster {{ pg_major }}/{{ pg_cluster }} wasn't created
+      ansible.builtin.stat:
+        path: "{{ pg_data }}/PG_VERSION"
+      register: pg_version_file
+      failed_when: pg_ready | bool and not pg_version_file.stat.exists
+
+    # --- the helpers ------------------------------------------------------------------------
+    - name: Write the helper that sets a role's password from stdin
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/pg-role-password
+        mode: "0755"
+        content: |
+          #!/usr/bin/python3
+          """Sets a PostgreSQL role's password, read from stdin, as a SCRAM-SHA-256
+          verifier, only when it differs from the role's. Written by myLab's
+          built-in playbook postgres-server.
+
+          Usage: runuser -u postgres -- pg-role-password [--check] ROLE < password
+          Prints "unchanged", "changed" or, with --check, "would change". The
+          password is never on a command line, and the verifier goes to psql's
+          stdin, with pgAudit and statement logging off for that session.
+          """
+          import base64, hashlib, hmac, os, re, subprocess, sys
+
+
+          def verifier(password, salt, iterations):
+              salted = hashlib.pbkdf2_hmac("sha256", password, salt, iterations)
+              client_key = hmac.new(salted, b"Client Key", hashlib.sha256).digest()
+              stored_key = hashlib.sha256(client_key).digest()
+              server_key = hmac.new(salted, b"Server Key", hashlib.sha256).digest()
+              b64 = lambda b: base64.b64encode(b).decode()
+              return f"SCRAM-SHA-256${iterations}:{b64(salt)}${b64(stored_key)}:{b64(server_key)}"
+
+
+          def psql(sql):
+              return subprocess.run(["psql", "-X", "-A", "-t", "-q", "-v", "ON_ERROR_STOP=1", "-d", "postgres"],
+                                    input=sql, text=True, capture_output=True, check=True).stdout
+
+
+          def main():
+              args = sys.argv[1:]
+              check = args[:1] == ["--check"]
+              args = args[1:] if check else args
+              if len(args) != 1 or not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", args[0]):
+                  sys.exit("usage: pg-role-password [--check] ROLE < password")
+              role = args[0]
+              password = sys.stdin.read().rstrip("\n")
+              # Printable ASCII without spaces, which SASLprep leaves as it is, so
+              # that this verifier is the one PostgreSQL would make.
+              if not password or not all(0x21 <= ord(c) <= 0x7E for c in password):
+                  sys.exit(f"{role}'s password must be printable ASCII without spaces, and not empty")
+              current = psql(f"SELECT coalesce(rolpassword, '') FROM pg_authid WHERE rolname = '{role}';").strip()
+              m = re.fullmatch(r"SCRAM-SHA-256\$(\d+):([^$]+)\$([^:]+):(.+)", current)
+              if m and hmac.compare_digest(verifier(password.encode(), base64.b64decode(m[2]), int(m[1])), current):
+                  print("unchanged")
+                  return
+              if check:
+                  print("would change")
+                  return
+              new = verifier(password.encode(), os.urandom(16), 4096)
+              psql("SET pgaudit.log = 'none'; SET log_statement = 'none'; SET log_min_error_statement = 'panic';\n"
+                   f"ALTER ROLE \"{role}\" PASSWORD '{new}';\n")
+              print("changed")
+
+
+          try:
+              main()
+          except subprocess.CalledProcessError as e:
+              sys.exit(f"psql failed: {e.stderr.strip()}")
+      register: role_password_helper
+
+    - name: Write the helper that keeps PgBouncer's CA and certificate
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/pgbouncer-tls
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # pgbouncer-tls: PgBouncer's TLS, from a CA of this server's own. Written by
+          # myLab's built-in playbook postgres-server.
+          #
+          # Usage: pgbouncer-tls [--check] NAME...
+          #   Each NAME is a DNS name or an IPv4 address, for the certificate's
+          #   subjectAltName; the first is also its CN. It makes the CA once, for 10
+          #   years, and issues the certificate again, for 2 years, when it's missing,
+          #   not from the CA, without exactly these names, or within 60 days of its
+          #   end. Prints "unchanged", or "issued: <why>" ("would issue" with --check).
+          set -eu
+          dir=/etc/pgbouncer/tls
+          check=0
+          if [ "${1:-}" = --check ]; then check=1; shift; fi
+          [ $# -gt 0 ] || { echo "usage: pgbouncer-tls [--check] NAME..." >&2; exit 2; }
+          san="" want=""
+          for n in "$@"; do
+            case $n in
+              *[!0-9.]*) san="$san${san:+,}DNS:$n" want="$want${want:+, }DNS:$n" ;;
+              *) san="$san${san:+,}IP:$n" want="$want${want:+, }IP Address:$n" ;;
+            esac
+          done
+          why=""
+          if [ ! -s "$dir/ca.key" ] || [ ! -s "$dir/ca.crt" ]; then why="no CA yet"
+          elif [ ! -s "$dir/server.key" ] || [ ! -s "$dir/server.crt" ]; then why="no certificate yet"
+          elif ! openssl verify -CAfile "$dir/ca.crt" "$dir/server.crt" >/dev/null 2>&1; then why="the certificate isn't from the CA"
+          elif ! openssl x509 -in "$dir/server.crt" -noout -checkend 5184000 >/dev/null; then why="the certificate ends within 60 days"
+          else
+            have=$(openssl x509 -in "$dir/server.crt" -noout -ext subjectAltName | sed -n '2s/^ *//p')
+            [ "$have" = "$want" ] || why="its names are $have, not $want"
+          fi
+          if [ -z "$why" ]; then echo unchanged; exit 0; fi
+          if [ "$check" = 1 ]; then echo "would issue: $why"; exit 0; fi
+          umask 077
+          mkdir -p "$dir"
+          if [ ! -s "$dir/ca.key" ] || [ ! -s "$dir/ca.crt" ]; then
+            openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$dir/ca.key"
+            openssl req -x509 -new -key "$dir/ca.key" -days 3650 -subj "/CN=$(hostname) PgBouncer CA" \
+              -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+              -addext "keyUsage=critical,keyCertSign,cRLSign" -out "$dir/ca.crt"
+            chmod 0644 "$dir/ca.crt"
+          fi
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$dir/server.key.new"
+          ext=$(mktemp)
+          trap 'rm -f "$ext"' EXIT
+          printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=%s\n' "$san" > "$ext"
+          openssl req -new -key "$dir/server.key.new" -subj "/CN=$1" |
+            openssl x509 -req -CA "$dir/ca.crt" -CAkey "$dir/ca.key" -set_serial "0x$(openssl rand -hex 16)" \
+              -days 730 -extfile "$ext" -out "$dir/server.crt.new" 2>/dev/null
+          chgrp postgres "$dir/server.key.new"
+          chmod 0640 "$dir/server.key.new"
+          chmod 0644 "$dir/server.crt.new"
+          mv "$dir/server.key.new" "$dir/server.key"
+          mv "$dir/server.crt.new" "$dir/server.crt"
+          echo "issued: $why"
+      register: tls_helper
+
+    - name: Note whether the helpers can run
+      ansible.builtin.set_fact:
+        helpers_ready: "{{ not ansible_check_mode or (role_password_helper is not changed and tls_helper is not changed) }}"
+
+    # --- pgBackRest's settings, which PostgreSQL's archive_command needs ------------------
+    - name: Set pgBackRest up
+      when: pg_ready | bool and backup_on | bool
+      block:
+        - name: Create pgBackRest's directories
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: directory
+            owner: "{{ item.owner }}"
+            group: postgres
+            mode: "{{ item.mode }}"
+          loop: >-
+            {{ [{'path': '/etc/pgbackrest', 'owner': 'root', 'mode': '0755'},
+                {'path': '/etc/pgbackrest/conf.d', 'owner': 'root', 'mode': '0750'},
+                {'path': '/var/log/pgbackrest', 'owner': 'postgres', 'mode': '0750'}]
+               + ([{'path': bk.path, 'owner': 'postgres', 'mode': '0750'}] if bk.repo == 'posix' else []) }}
+          loop_control:
+            label: "{{ item.path }}"
+
+        - name: Write pgBackRest's settings
+          ansible.builtin.copy:
+            dest: /etc/pgbackrest/pgbackrest.conf
+            owner: root
+            group: postgres
+            mode: "0644"
+            content: |
+              # {{ written_by }}
+              # The secrets are in conf.d/secrets.conf.
+              [global]
+              {% if bk.repo == 's3' %}
+              repo1-type=s3
+              repo1-s3-endpoint={{ bk.s3.endpoint }}
+              repo1-s3-region={{ bk.s3.region }}
+              repo1-s3-bucket={{ bk.s3.bucket }}
+              repo1-s3-uri-style={{ bk.s3.uri_style }}
+              repo1-path=/{{ inventory_hostname }}
+              {% else %}
+              repo1-type=posix
+              repo1-path={{ bk.path }}
+              {% endif %}
+              repo1-cipher-type=aes-256-cbc
+              repo1-retention-full-type=time
+              repo1-retention-full={{ bk.retention_days }}
+              repo1-bundle=y
+              repo1-block=y
+              compress-type=zst
+              process-max=2
+              start-fast=y
+              delta=y
+              log-level-console=info
+              log-level-file=info
+
+              [{{ pg_cluster }}]
+              pg1-path={{ pg_data }}
+              pg1-port={{ pg_port }}
+              pg1-socket-path=/var/run/postgresql
+
+        - name: Write pgBackRest's secrets, for root and postgres only
+          ansible.builtin.copy:
+            dest: /etc/pgbackrest/conf.d/secrets.conf
+            owner: root
+            group: postgres
+            mode: "0640"
+            content: |
+              [global]
+              repo1-cipher-pass={{ bk.cipher_pass | trim }}
+              {% if bk.repo == 's3' %}
+              repo1-s3-key={{ bk.s3.key | trim }}
+              repo1-s3-key-secret={{ bk.s3.key_secret | trim }}
+              {% endif %}
+          no_log: true
+
+    # --- PostgreSQL ----------------------------------------------------------------------
+    - name: Write PostgreSQL's settings
+      ansible.builtin.copy:
+        dest: "{{ pg_conf_dir }}/conf.d/50-postgres-server.conf"
+        owner: postgres
+        group: postgres
+        mode: "0644"
+        content: |
+          # {{ written_by }}
+
+          # PgBouncer connects on 127.0.0.1, and the OS user postgres by the socket.
+          listen_addresses = '127.0.0.1'
+          port = {{ pg_port }}
+          max_connections = {{ pg_max_connections }}
+          password_encryption = scram-sha-256
+
+          # Tuned for {{ mem_gb }} GB of memory, with the extra vars' pg_settings over it.
+          {% for name, value in (pg_tuning | combine(pg_settings)).items() %}
+          {{ name }} = '{{ value | string | replace("'", "''") }}'
+          {% endfor %}
+
+          {% if backup_on | bool %}
+          # The WAL, to pgBackRest's repository, a segment at least every 60 s.
+          archive_mode = on
+          archive_command = 'pgbackrest --stanza={{ pg_cluster }} archive-push %p'
+          archive_timeout = 60
+          {% else %}
+          # No backups: the extra vars' backup.repo is none.
+          archive_mode = off
+          {% endif %}
+
+          # Audit: sign-ins, and with pgAudit, role changes and DDL. Failed
+          # sign-ins are logged as FATAL anyway.
+          log_connections = on
+          log_disconnections = on
+          shared_preload_libraries = 'pgaudit'
+          pgaudit.log = 'role, ddl'
+          pgaudit.log_parameter = off
+      register: pg_conf
+      when: pg_ready | bool
+
+    - name: Let in the OS user postgres by its socket, and PgBouncer from 127.0.0.1, and nothing else
+      ansible.builtin.copy:
+        dest: "{{ pg_conf_dir }}/pg_hba.conf"
+        owner: postgres
+        group: postgres
+        mode: "0640"
+        content: |
+          # {{ written_by }}
+          # TYPE  DATABASE  USER      ADDRESS        METHOD
+          local   all       postgres                 peer
+          host    all       postgres  127.0.0.1/32   reject
+          host    all       all       127.0.0.1/32   scram-sha-256
+      register: pg_hba
+      when: pg_ready | bool
+
+    - name: Run PostgreSQL at every boot
+      ansible.builtin.systemd:
+        name: "{{ pg_service }}"
+        enabled: true
+        state: started
+      when: pg_ready | bool
+
+    - name: Reload PostgreSQL's settings
+      ansible.builtin.command:
+        argv: "{{ psql + ['-c', 'SELECT pg_reload_conf(), pg_sleep(1)'] }}"
+      when: pg_conf is changed or pg_hba is changed
+      changed_when: true
+
+    - name: Read the settings that wait for a restart
+      ansible.builtin.command:
+        argv: "{{ psql + ['-At', '-c', \"SELECT coalesce(string_agg(name, ', '), '') FROM pg_settings WHERE pending_restart\"] }}"
+      register: pending_restart
+      changed_when: false
+      check_mode: false
+      when: pg_ready | bool
+
+    - name: "Restart PostgreSQL, for {{ pending_restart.stdout | default('') }}"
+      ansible.builtin.systemd:
+        name: "{{ pg_service }}"
+        state: restarted
+      when: pending_restart.stdout | default('') | length > 0
+
+    - name: Wait until PostgreSQL answers
+      ansible.builtin.command:
+        argv: ["{{ pg_bin }}/pg_isready", -h, /var/run/postgresql, -p, "{{ pg_port | string }}"]
+      register: pg_isready
+      until: pg_isready.rc == 0
+      retries: 30
+      delay: 2
+      changed_when: false
+      check_mode: false
+      when: pg_ready | bool
+
+    # --- pgBackRest's stanza, before the archiver's first segment --------------------------
+    - name: Read the backups' state
+      ansible.builtin.command:
+        argv: [runuser, -u, postgres, --, pgbackrest, "--stanza={{ pg_cluster }}", --output=json, info]
+      register: backup_info
+      changed_when: false
+      check_mode: false
+      when: backup_on | bool and pg_ready | bool and not (ansible_check_mode and not pg_binary.stat.exists)
+
+    - name: Keep its status
+      ansible.builtin.set_fact:
+        backup_status: >-
+          {{ (backup_info.stdout | from_json | first).status if backup_info is not skipped
+             else {'code': -1, 'message': 'no backups' if not backup_on | bool else 'not installed yet'} }}
+
+    - name: Refuse a repository that pgBackRest can't read
+      ansible.builtin.assert:
+        that: backup_status.code in [-1, 0, 1, 2, 3, 6]
+        fail_msg: "pgBackRest's stanza {{ pg_cluster }}: {{ backup_status.message }}"
+        quiet: true
+
+    # Codes 1 and 3: no stanza yet in the repository.
+    - name: Create pgBackRest's stanza in the repository
+      ansible.builtin.command:
+        argv: [runuser, -u, postgres, --, pgbackrest, "--stanza={{ pg_cluster }}", stanza-create]
+      when: backup_status.code in [1, 3]
+      changed_when: true
+
+    - name: Measure the disk's fsync, once
+      ansible.builtin.shell: |
+        set -eu
+        cd /var/lib/postgresql
+        {{ pg_bin }}/pg_test_fsync -s 2 -f /var/lib/postgresql/pg_test_fsync.tmp > pg_test_fsync.txt.new
+        rm -f pg_test_fsync.tmp
+        mv pg_test_fsync.txt.new pg_test_fsync.txt
+      args:
+        creates: /var/lib/postgresql/pg_test_fsync.txt
+      when: pg_ready | bool
+
+    # --- roles and databases -------------------------------------------------------------
+    # Each block of SQL changes only what differs, says so in a NOTICE "changed:",
+    # and in a dry run, rolls back.
+    - name: Make pgbouncer_auth, its function, and monitoring
+      ansible.builtin.command:
+        argv: "{{ psql + ['-d', 'postgres'] }}"
+        stdin: |
+          BEGIN;
+          DO $do$
+          DECLARE
+            body text := $body$
+            SELECT rolname::text, rolpassword
+              FROM pg_catalog.pg_authid
+             WHERE rolname = p_usename
+               AND rolcanlogin AND NOT rolsuper AND NOT rolreplication AND NOT rolbypassrls
+               AND rolname <> 'pgbouncer_auth'
+               AND (rolvaliduntil IS NULL OR rolvaliduntil > now())
+          $body$;
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pgbouncer_auth') THEN
+              CREATE ROLE pgbouncer_auth LOGIN;
+              RAISE NOTICE 'changed: created the role pgbouncer_auth';
+            END IF;
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'monitoring') THEN
+              CREATE ROLE monitoring LOGIN;
+              RAISE NOTICE 'changed: created the role monitoring';
+            END IF;
+            IF NOT pg_has_role('monitoring', 'pg_monitor', 'MEMBER') THEN
+              GRANT pg_monitor TO monitoring;
+              RAISE NOTICE 'changed: granted pg_monitor to monitoring';
+            END IF;
+            IF NOT EXISTS (SELECT FROM pg_namespace WHERE nspname = 'pgbouncer') THEN
+              CREATE SCHEMA pgbouncer AUTHORIZATION postgres;
+              RAISE NOTICE 'changed: created the schema pgbouncer';
+            END IF;
+            IF NOT EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                            WHERE n.nspname = 'pgbouncer' AND p.proname = 'get_auth'
+                              AND p.prosrc = body AND p.prosecdef) THEN
+              EXECUTE format($f$CREATE OR REPLACE FUNCTION pgbouncer.get_auth(p_usename text)
+                RETURNS TABLE (usename text, passwd text) LANGUAGE sql STABLE SECURITY DEFINER
+                SET search_path = pg_catalog, pg_temp AS %L$f$, body);
+              RAISE NOTICE 'changed: wrote the function pgbouncer.get_auth';
+            END IF;
+            IF has_function_privilege('public', 'pgbouncer.get_auth(text)', 'EXECUTE') THEN
+              REVOKE ALL ON FUNCTION pgbouncer.get_auth(text) FROM PUBLIC;
+              RAISE NOTICE 'changed: revoked pgbouncer.get_auth from PUBLIC';
+            END IF;
+            IF NOT has_schema_privilege('pgbouncer_auth', 'pgbouncer', 'USAGE') THEN
+              GRANT USAGE ON SCHEMA pgbouncer TO pgbouncer_auth;
+              RAISE NOTICE 'changed: granted the schema pgbouncer to pgbouncer_auth';
+            END IF;
+            IF NOT has_function_privilege('pgbouncer_auth', 'pgbouncer.get_auth(text)', 'EXECUTE') THEN
+              GRANT EXECUTE ON FUNCTION pgbouncer.get_auth(text) TO pgbouncer_auth;
+              RAISE NOTICE 'changed: granted pgbouncer.get_auth to pgbouncer_auth';
+            END IF;
+            IF has_database_privilege('public', 'postgres', 'CONNECT') OR has_database_privilege('public', 'postgres', 'TEMPORARY') THEN
+              REVOKE CONNECT, TEMPORARY ON DATABASE postgres FROM PUBLIC;
+              RAISE NOTICE 'changed: revoked CONNECT on postgres from PUBLIC';
+            END IF;
+            IF NOT has_database_privilege('pgbouncer_auth', 'postgres', 'CONNECT') OR NOT has_database_privilege('monitoring', 'postgres', 'CONNECT') THEN
+              GRANT CONNECT ON DATABASE postgres TO pgbouncer_auth, monitoring;
+              RAISE NOTICE 'changed: granted CONNECT on postgres to pgbouncer_auth and monitoring';
+            END IF;
+            IF NOT EXISTS (SELECT FROM pg_extension WHERE extname = 'pgaudit') THEN
+              CREATE EXTENSION pgaudit;
+              RAISE NOTICE 'changed: created the extension pgaudit in postgres';
+            END IF;
+          END
+          $do$;
+          {{ sql_end }}
+      register: base_sql
+      changed_when: "'changed:' in base_sql.stderr"
+      check_mode: false
+      when: pg_ready | bool
+
+    - name: Make each database's owner, with LOGIN and no other right
+      ansible.builtin.command:
+        argv: "{{ psql + ['-d', 'postgres'] }}"
+        stdin: |
+          BEGIN;
+          DO $do$
+          DECLARE r pg_roles;
+          BEGIN
+            SELECT * INTO r FROM pg_roles WHERE rolname = '{{ item }}';
+            IF NOT FOUND THEN
+              CREATE ROLE {{ item }} LOGIN;
+              RAISE NOTICE 'changed: created the role {{ item }}';
+            ELSIF NOT r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolbypassrls THEN
+              ALTER ROLE {{ item }} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+              RAISE NOTICE 'changed: took the role {{ item }} back to LOGIN alone';
+            END IF;
+          END
+          $do$;
+          {{ sql_end }}
+      loop: "{{ db_names }}"
+      register: owner_sql
+      changed_when: "'changed:' in owner_sql.stderr"
+      check_mode: false
+      when: pg_ready | bool
+
+    - name: Set each owner's password from its variable, where it differs
+      ansible.builtin.command:
+        argv: "{{ ['runuser', '-u', 'postgres', '--', '/usr/local/sbin/pg-role-password'] + (['--check'] if ansible_check_mode else []) + [item.name] }}"
+        stdin: "{{ item.password | trim }}"
+      loop: "{{ databases }}"
+      loop_control:
+        label: "{{ item.name }}"
+      environment:
+        PGOPTIONS: "{{ helper_pgoptions }}"
+      register: owner_password
+      changed_when: owner_password.stdout != 'unchanged'
+      check_mode: false
+      no_log: true
+      when: pg_ready | bool and helpers_ready | bool
+
+    - name: Read which databases exist
+      ansible.builtin.command:
+        argv: "{{ psql + ['-At', '-d', 'postgres', '-c', 'SELECT datname FROM pg_database'] }}"
+      register: existing_databases
+      changed_when: false
+      check_mode: false
+      when: pg_ready | bool
+
+    - name: Create the databases that don't exist, each owned by its owner
+      ansible.builtin.command:
+        argv: "{{ psql + ['-d', 'postgres', '-c', 'CREATE DATABASE ' ~ item ~ ' OWNER ' ~ item ~ ' TEMPLATE template0'] }}"
+      loop: "{{ db_names }}"
+      when: pg_ready | bool and item not in existing_databases.stdout_lines | default([])
+      changed_when: true
+
+    - name: Read which databases exist now
+      ansible.builtin.command:
+        argv: "{{ psql + ['-At', '-d', 'postgres', '-c', 'SELECT datname FROM pg_database'] }}"
+      register: databases_now
+      changed_when: false
+      check_mode: false
+      when: pg_ready | bool
+
+    - name: Keep each database's owner, and its CONNECT for its owner and monitoring alone
+      ansible.builtin.command:
+        argv: "{{ psql + ['-d', 'postgres'] }}"
+        stdin: |
+          BEGIN;
+          DO $do$
+          BEGIN
+            IF (SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = '{{ item }}') <> '{{ item }}' THEN
+              ALTER DATABASE {{ item }} OWNER TO {{ item }};
+              RAISE NOTICE 'changed: gave the database {{ item }} to its owner';
+            END IF;
+            IF has_database_privilege('public', '{{ item }}', 'CONNECT') OR has_database_privilege('public', '{{ item }}', 'TEMPORARY') THEN
+              REVOKE CONNECT, TEMPORARY ON DATABASE {{ item }} FROM PUBLIC;
+              RAISE NOTICE 'changed: revoked CONNECT on {{ item }} from PUBLIC';
+            END IF;
+            IF NOT has_database_privilege('monitoring', '{{ item }}', 'CONNECT') THEN
+              GRANT CONNECT ON DATABASE {{ item }} TO monitoring;
+              RAISE NOTICE 'changed: granted CONNECT on {{ item }} to monitoring';
+            END IF;
+          END
+          $do$;
+          {{ sql_end }}
+      loop: "{{ db_names }}"
+      register: database_sql
+      changed_when: "'changed:' in database_sql.stderr"
+      check_mode: false
+      when: pg_ready | bool and item in databases_now.stdout_lines | default([])
+
+    - name: Create pgAudit's extension in each database, for its DDL's details
+      ansible.builtin.command:
+        argv: "{{ psql + ['-d', item] }}"
+        stdin: |
+          BEGIN;
+          DO $do$
+          BEGIN
+            IF NOT EXISTS (SELECT FROM pg_extension WHERE extname = 'pgaudit') THEN
+              CREATE EXTENSION pgaudit;
+              RAISE NOTICE 'changed: created the extension pgaudit in {{ item }}';
+            END IF;
+          END
+          $do$;
+          {{ sql_end }}
+      loop: "{{ db_names }}"
+      register: audit_sql
+      changed_when: "'changed:' in audit_sql.stderr"
+      check_mode: false
+      when: pg_ready | bool and item in databases_now.stdout_lines | default([])
+
+    # --- PgBouncer -------------------------------------------------------------------------
+    # pgbouncer_auth's password is made on the server, and never leaves it: it's
+    # in userlist.txt, which PgBouncer reads as the OS user postgres.
+    - name: Read whether pgbouncer_auth has its password
+      ansible.builtin.command:
+        argv: [grep, -q, '^"pgbouncer_auth" "', /etc/pgbouncer/userlist.txt]
+      register: auth_password_file
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: pg_ready | bool
+
+    - name: Make pgbouncer_auth's password, once, on the server alone
+      ansible.builtin.shell: |
+        set -eu
+        umask 027
+        printf '"pgbouncer_auth" "%s"\n' "$(openssl rand -hex 32)" > /etc/pgbouncer/userlist.txt.new
+        chgrp postgres /etc/pgbouncer/userlist.txt.new
+        mv /etc/pgbouncer/userlist.txt.new /etc/pgbouncer/userlist.txt
+      when: pg_ready | bool and auth_password_file.rc | default(0) != 0
+      changed_when: true
+
+    - name: Give pgbouncer_auth that password, where it differs
+      ansible.builtin.shell: >-
+        set -o pipefail;
+        sed -n 's/^"pgbouncer_auth" "\(.*\)"$/\1/p' /etc/pgbouncer/userlist.txt |
+        runuser -u postgres -- /usr/local/sbin/pg-role-password {{ '--check' if ansible_check_mode else '' }} pgbouncer_auth
+      args:
+        executable: /bin/bash
+      environment:
+        PGOPTIONS: "{{ helper_pgoptions }}"
+      register: auth_password
+      changed_when: auth_password.stdout != 'unchanged'
+      check_mode: false
+      when: pg_ready | bool and helpers_ready | bool and not (ansible_check_mode and auth_password_file.rc | default(0) != 0)
+
+    - name: Keep PgBouncer's TLS directory, which the OS user postgres reads
+      ansible.builtin.file:
+        path: /etc/pgbouncer/tls
+        state: directory
+        owner: root
+        group: postgres
+        mode: "0750"
+      when: pg_ready | bool
+
+    - name: Keep the certificate's names
+      ansible.builtin.set_fact:
+        tls_all_names: "{{ (tls_names + ([listen_ip] if listen_ip | length > 0 else [])) | unique | list }}"
+
+    - name: Keep PgBouncer's CA and certificate, for {{ tls_all_names | join(', ') }}
+      ansible.builtin.command:
+        argv: "{{ ['/usr/local/sbin/pgbouncer-tls'] + (['--check'] if ansible_check_mode else []) + tls_all_names }}"
+      register: pgbouncer_tls
+      changed_when: pgbouncer_tls.stdout is search('issue')
+      check_mode: false
+      when: pg_ready | bool and helpers_ready | bool and listen_ip | length > 0
+
+    - name: Write PgBouncer's settings
+      ansible.builtin.copy:
+        dest: /etc/pgbouncer/pgbouncer.ini
+        owner: root
+        group: postgres
+        mode: "0640"
+        content: |
+          ;; {{ written_by }}
+          [databases]
+          ;; auth_query's database alone: no line of hba.conf lets a client in.
+          postgres = host=127.0.0.1 port={{ pg_port }} dbname=postgres
+          {% for db in databases %}
+          {{ db.name }} = host=127.0.0.1 port={{ pg_port }} dbname={{ db.name }} max_db_connections={{ db.max_db_connections | default(10) }}
+          {% endfor %}
+
+          [pgbouncer]
+          listen_addr = {{ listen_ip }}
+          listen_port = {{ pgbouncer_port }}
+          unix_socket_dir = /var/run/postgresql
+
+          ;; Each client by a line of hba.conf, with the password that auth_query
+          ;; reads from PostgreSQL as pgbouncer_auth, and passes on to PostgreSQL.
+          auth_type = hba
+          auth_hba_file = /etc/pgbouncer/hba.conf
+          auth_file = /etc/pgbouncer/userlist.txt
+          auth_user = pgbouncer_auth
+          auth_query = SELECT usename, passwd FROM pgbouncer.get_auth($1)
+          auth_dbname = postgres
+          admin_users =
+          stats_users = monitoring
+
+          pool_mode = session
+          max_client_conn = 300
+          default_pool_size = 20
+          max_db_connections = 20
+
+          client_tls_sslmode = require
+          client_tls_protocols = secure
+          client_tls_key_file = /etc/pgbouncer/tls/server.key
+          client_tls_cert_file = /etc/pgbouncer/tls/server.crt
+          server_tls_sslmode = disable
+
+          ignore_startup_parameters = extra_float_digits
+          log_connections = 1
+          log_disconnections = 1
+          log_pooler_errors = 1
+      register: pgbouncer_ini
+      when: pg_ready | bool and listen_ip | length > 0
+
+    - name: Let in each database's owner from each client, over TLS, and no one else
+      ansible.builtin.copy:
+        dest: /etc/pgbouncer/hba.conf
+        owner: root
+        group: postgres
+        mode: "0640"
+        content: |
+          # {{ written_by }}
+          # Whatever no line matches is refused.
+          {% for db in db_names %}
+          {% for client in clients | zip(client_cidrs) %}
+          # {{ db }} from {{ client.0.name }}
+          hostssl {{ db }} {{ db }} {{ client.1 }} scram-sha-256
+          {% endfor %}
+          {% endfor %}
+      register: pgbouncer_hba
+      when: pg_ready | bool
+
+    - name: Keep PgBouncer's drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/pgbouncer.service.d
+        state: directory
+        mode: "0755"
+
+    - name: Start PgBouncer after the network, and again if it stops
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/pgbouncer.service.d/postgres-server.conf
+        mode: "0644"
+        content: |
+          # {{ written_by }}
+          [Unit]
+          Wants=network-online.target
+          After=network-online.target {{ pg_service }}.service
+
+          [Service]
+          Restart=on-failure
+          RestartSec=5s
+      notify: Reload systemd
+      when: pg_ready | bool
+
+    - name: Reload systemd now, for PgBouncer's
+      ansible.builtin.meta: flush_handlers
+
+    - name: Run PgBouncer at every boot
+      ansible.builtin.systemd:
+        name: pgbouncer
+        enabled: true
+        state: started
+      when: pg_ready | bool
+
+    - name: Reload PgBouncer's settings, certificate and hba
+      ansible.builtin.systemd:
+        name: pgbouncer
+        state: reloaded
+      when: pgbouncer_ini is changed or pgbouncer_hba is changed or pgbouncer_tls is changed
+
+    # A reload can't move PgBouncer's listener: a restart does, when it isn't
+    # where it should be.
+    - name: Read where PgBouncer listens
+      ansible.builtin.command:
+        argv: [ss, -Hltn, "sport = :{{ pgbouncer_port }}"]
+      register: pgbouncer_listen
+      changed_when: false
+      check_mode: false
+      when: pg_ready | bool and listen_ip | length > 0
+
+    - name: Restart PgBouncer, to listen on {{ listen_ip }}:{{ pgbouncer_port }} alone
+      ansible.builtin.systemd:
+        name: pgbouncer
+        state: restarted
+      when:
+        - pgbouncer_listen is not skipped
+        - pgbouncer_listen.stdout_lines | map('split') | map(attribute=3) | list != [listen_ip ~ ':' ~ pgbouncer_port]
+
+    # --- backups ---------------------------------------------------------------------------
+    - name: Check that the WAL reaches the repository
+      ansible.builtin.command:
+        argv: [runuser, -u, postgres, --, pgbackrest, "--stanza={{ pg_cluster }}", check]
+      when: backup_on | bool and pg_ready | bool and not ansible_check_mode
+      changed_when: false
+
+    # Codes 1, 2 and 3: no backup yet.
+    - name: Take a first full backup
+      ansible.builtin.command:
+        argv: [runuser, -u, postgres, --, pgbackrest, "--stanza={{ pg_cluster }}", --type=full, backup]
+      when: backup_status.code in [1, 2, 3]
+      changed_when: true
+
+    - name: Write the backups' services and timers
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}"
+        mode: "0644"
+        content: "{{ item.content }}"
+      loop:
+        - name: pgbackrest-full.service
+          content: |
+            [Unit]
+            Description=pgBackRest's full backup of {{ pg_major }}/{{ pg_cluster }}
+            After={{ pg_service }}.service
+
+            [Service]
+            Type=oneshot
+            User=postgres
+            Group=postgres
+            ExecStart=/usr/bin/pgbackrest --stanza={{ pg_cluster }} --type=full backup
+        - name: pgbackrest-full.timer
+          content: |
+            [Unit]
+            Description=pgBackRest's full backup, {{ bk.full_calendar }}
+
+            [Timer]
+            OnCalendar={{ bk.full_calendar }}
+            RandomizedDelaySec=30min
+            Persistent=true
+
+            [Install]
+            WantedBy=timers.target
+        - name: pgbackrest-diff.service
+          content: |
+            [Unit]
+            Description=pgBackRest's differential backup of {{ pg_major }}/{{ pg_cluster }}
+            After={{ pg_service }}.service
+
+            [Service]
+            Type=oneshot
+            User=postgres
+            Group=postgres
+            ExecStart=/usr/bin/pgbackrest --stanza={{ pg_cluster }} --type=diff backup
+        - name: pgbackrest-diff.timer
+          content: |
+            [Unit]
+            Description=pgBackRest's differential backup, {{ bk.diff_calendar }}
+
+            [Timer]
+            OnCalendar={{ bk.diff_calendar }}
+            RandomizedDelaySec=30min
+            Persistent=true
+
+            [Install]
+            WantedBy=timers.target
+      loop_control:
+        label: "{{ item.name }}"
+      register: backup_units
+      notify: Reload systemd
+      when: backup_on | bool
+
+    - name: Reload systemd now, for the timers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Start the timers
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [pgbackrest-full.timer, pgbackrest-diff.timer]
+      when: backup_on | bool and (not ansible_check_mode or backup_units is not changed)
+
+    - name: Without backups, read whether an earlier run made the timers
+      ansible.builtin.stat:
+        path: /etc/systemd/system/pgbackrest-full.timer
+      register: old_timer
+      when: not backup_on | bool
+
+    - name: Without backups, stop the timers of an earlier run
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop: [pgbackrest-full.timer, pgbackrest-diff.timer]
+      when: not backup_on | bool and old_timer.stat.exists
+
+    # --- what runs now --------------------------------------------------------------------
+    - name: Read what listens on TCP
+      ansible.builtin.command:
+        argv: [ss, -Hltn]
+      register: listeners
+      changed_when: false
+      check_mode: false
+
+    - name: Refuse PostgreSQL or PgBouncer listening anywhere else
+      ansible.builtin.assert:
+        that:
+          - listeners.stdout_lines | map('split') | map(attribute=3) | select('match', '.*:' ~ pg_port ~ '$') | list == ['127.0.0.1:' ~ pg_port]
+          - listeners.stdout_lines | map('split') | map(attribute=3) | select('match', '.*:' ~ pgbouncer_port ~ '$') | list == [listen_ip ~ ':' ~ pgbouncer_port]
+        fail_msg: "Listening on TCP: {{ listeners.stdout_lines | map('split') | map(attribute=3) | join(', ') }}."
+        quiet: true
+      when: pg_ready | bool and not ansible_check_mode
+
+    - name: Check PgBouncer's TLS from the server, with its CA and its address
+      ansible.builtin.command:
+        argv: [openssl, s_client, -starttls, postgres, -connect, "{{ listen_ip }}:{{ pgbouncer_port }}",
+               -CAfile, /etc/pgbouncer/tls/ca.crt, -verify_ip, "{{ listen_ip }}", -verify_return_error, -brief]
+        stdin: ""
+      register: tls_check
+      changed_when: false
+      when: pg_ready | bool and not ansible_check_mode
+
+    - name: Read the versions, the backups and the fsync measure
+      ansible.builtin.shell: |
+        set -eu
+        {{ psql | join(' ') }} -At -c "SELECT current_setting('server_version') || ', data checksums ' || current_setting('data_checksums')"
+        apt-cache policy {{ pg_packages | join(' ') }} | awk '/^[^ ]/ {p=$1} /Installed:/ {i=$2} /Candidate:/ {print p, i, "(PGDG has " $2 ")"}'
+        {% if backup_on | bool %}
+        runuser -u postgres -- pgbackrest --stanza={{ pg_cluster }} info | sed -n '/full backup\|diff backup\|wal archive min\/max\|status/p'
+        {% else %}
+        echo "No backups: backup.repo is none."
+        {% endif %}
+        sed -n '/^Compare file sync methods using one 8kB write/,/^$/p' /var/lib/postgresql/pg_test_fsync.txt
+      register: state
+      changed_when: false
+      check_mode: false
+      when: pg_ready | bool and not ansible_check_mode
+
+    - name: Read PgBouncer's CA
+      ansible.builtin.slurp:
+        src: /etc/pgbouncer/tls/ca.crt
+      register: ca_cert
+      when: pg_ready | bool and not ansible_check_mode
+
+    - name: Say how the server is
+      ansible.builtin.debug:
+        msg:
+          - >-
+            {{ inventory_hostname }}: PgBouncer on {{ listen_ip }}:{{ pgbouncer_port }} ({{ listen_interface }}), for
+            {{ clients | map(attribute='name') | join(', ') or 'no client yet' }}. TLS:
+            {{ tls_check.stderr_lines | default(['not checked']) | select('match', '^(Verification|Protocol version)') | join('; ') }}.
+          - "SSH from myLab ({{ ssh_client or 'an address it did not say' }}){{ (' and ' ~ ssh_from | join(', ')) if ssh_from | length > 0 else ' alone' }}, by this playbook's rules."
+          - "Databases: {{ db_names | join(', ') or 'none yet' }}. Clients connect with host={{ tls_all_names | first | default('<its address>') }} port={{ pgbouncer_port }} sslmode=verify-full sslrootcert=<the CA below>."
+          - "Backups: {{ ('pgBackRest, ' ~ bk.repo ~ ', kept ' ~ bk.retention_days ~ ' days') if backup_on | bool else 'none, as backup.repo says' }}."
+          - "{{ state.stdout_lines | default(['A dry run: nothing was read.']) }}"
+          - "PgBouncer's CA, public, for the clients' sslrootcert: {{ (ca_cert.content | b64decode) if ca_cert is not skipped else 'not made yet' }}"
