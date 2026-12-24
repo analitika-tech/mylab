@@ -211,7 +211,7 @@ public-check: ## Fail if a tracked file names an internal host, address, VPN or 
 check: ## Run the local checks: build, and vet, lint and tests of the changed packages; generated code, NOTICE, compose files, workflows, e2e list
 	@$(HEAVY) $(MAKE) --no-print-directory check-steps
 
-check-steps: build vet-changed lint-changed test-changed generate-check notice-check compose-check actionlint e2e-coverage
+check-steps: build vet-changed lint-changed test-changed generate-check notice-check compose-check actionlint e2e-coverage public-check
 
 # The runners' checks, all of them: on the runners, not the laptop.
 ci: ## Run the checks of CI's lint, test, authz and generate jobs: the full suites

@@ -18,14 +18,15 @@
 #   examples and tests (RFC 2606, RFC 6761), such as forgejo.example.com or
 #   forgejo.test. Any other forgejo host is a real one.
 # - The company's name only in the repository's own paths, on GitHub and on
-#   GHCR.
+#   GHCR, and in the project's public contact address, support@analitika.tech.
 # - Addresses: examples use the documentation ranges (RFC 5737), or the dev
 #   lab's and Docker's private ones. VPNs such as mesh VPNs hand out
 #   100.64.0.0/10, and offices and homes use 192.168.0.0/16: only the few
 #   that the code names on purpose are allowed.
 # - An email address at a reserved domain (example.com, example.org,
 #   example.net, .example, .test, .invalid, .localhost), git@ in an SSH URL,
-#   a URL's user info, and OpenSSH's algorithm names. The licences of third
+#   a URL's user info, OpenSSH's algorithm names, and the project's public
+#   contact address, support@analitika.tech. The licences of third
 #   parties (NOTICE, LICENSE, the vendored files' licences) are exempt.
 set -euo pipefail
 
@@ -75,7 +76,7 @@ rule "a host named after the maintainers' servers" '-vps-' \
 
 rule "the company's name outside the repository's paths" 'analitika' \
 	'analitika' \
-	'(github\.com|ghcr\.io)/analitika-tech/mylab(?![a-z0-9_-])' \
+	'(github\.com|ghcr\.io)/analitika-tech/mylab(?![a-z0-9_-])|support@analitika\.tech(?![a-z0-9-]|\.[a-z0-9])' \
 	'only github.com/analitika-tech/mylab and ghcr.io/analitika-tech/mylab name it: use "Example Co" or example-org in examples'
 
 rule "the maintainers' VPN" 'netbird' \
@@ -99,7 +100,7 @@ rule "a LAN's address (192.168.0.0/16)" '192[.]168[.]' \
 
 rule "an email address" '@[a-z0-9-]+[.][a-z]' \
 	'[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(?![a-z0-9-])' \
-	"[a-z0-9._%+-]+@([a-z0-9-]+\.)*$reserved|(?<![a-z0-9._%+-])git@[a-z0-9.-]+|://[^/@\s]+@[a-z0-9.-]+|[a-z0-9.-]+@openssh\.com" \
+	"[a-z0-9._%+-]+@([a-z0-9-]+\.)*$reserved|(?<![a-z0-9._%+-])git@[a-z0-9.-]+|://[^/@\s]+@[a-z0-9.-]+|[a-z0-9.-]+@openssh\.com|(?<![a-z0-9._%+-])support@analitika\.tech(?![a-z0-9-]|\.[a-z0-9])" \
 	'use an address at a reserved domain, such as ada@example.com or admin@lab.test' \
 	':!NOTICE' ':!LICENSE' ':(exclude,glob)**/*LICENSE*'
 
