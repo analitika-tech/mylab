@@ -137,7 +137,7 @@ make lab-use                                  # done: back to the shared tree, a
 
 **Every worktree drives the one lab,** the shared tree's: `dev/compose.yaml` and `dev/.secrets/` of the tree that git's common directory names, whichever worktree you run `make` in. `LAB_HOME=.` drives it with this tree's compose file and scripts, to work on the lab itself: a link `dev/.secrets` to the shared tree's keeps its secrets, its snapshot and its lock, which git ignores too. It's still the same lab, the compose project `mylab-lab`, whose containers the others use: take its lock first.
 
-**A lab that another checkout runs:** git's setting `mylab.labhome` names the tree whose lab the Makefile drives, in place of the shared tree, for every worktree of the checkout whose git config holds it. The maintainers' laptop runs its lab from its older checkout of the forge's repository, and its checkout of GitHub's repository drives that lab. Once, in that checkout, whose worktrees share its config:
+**A lab that another checkout runs:** git's setting `mylab.labhome` names the tree whose lab the Makefile drives, in place of the shared tree, for every worktree of the checkout whose git config holds it. A maintainer's laptop may run its lab from an older checkout, which a newer checkout drives this way. Once, in that checkout, whose worktrees share its config:
 
 ```sh
 git config mylab.labhome <the lab's tree>

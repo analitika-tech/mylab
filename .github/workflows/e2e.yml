@@ -12,12 +12,10 @@
 # a job on the VM itself, not in a container, so that Docker sees the
 # workspace that the suite's compose files mount from, and the job reaches
 # the ports on 127.0.0.1 that the suite publishes, as on a developer's
-# machine. The forge's runners ran each job in a container, which saw
-# neither, so the suite had a Docker daemon of its job's own there
-# (.forgejo/job-docker.sh, gone with them). A runner runs one job at a time,
-# and the job removes what an earlier one left before it starts: an
-# environment that a cancelled run didn't remove, and the files of its
-# containers in the workspace, which aren't the runner's to delete.
+# machine. A runner runs one job at a time, and the job removes what an
+# earlier one left before it starts: an environment that a cancelled run
+# didn't remove, and the files of its containers in the workspace, which
+# aren't the runner's to delete.
 #
 # It keeps the master's /version, and the image's checksums of the worker
 # binaries and of labctl, as the artifact e2e, which release.yml's release

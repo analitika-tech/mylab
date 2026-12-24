@@ -74,7 +74,7 @@ const (
 	defaultDocsDir            = "/usr/share/mylab/docs"
 	// DefaultWorkerImage is the repository of the worker's image, which the
 	// release publishes beside the platform's (K8S-11).
-	DefaultWorkerImage    = "forgejo.internal.analitika.tech/analitika-tech/mylab/worker"
+	DefaultWorkerImage    = "ghcr.io/analitika-tech/mylab/worker"
 	defaultRunnerUIDs     = "20001-20004"
 	defaultRunMaxDuration = 2 * time.Hour
 	// defaultDeployTimeout is a deployment's timeout when it sets none

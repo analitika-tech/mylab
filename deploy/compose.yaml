@@ -13,7 +13,7 @@ name: mylab
 
 services:
   master:
-    image: ${MYLAB_IMAGE:-forgejo.internal.analitika.tech/analitika-tech/mylab/platform}:${MYLAB_VERSION:?set MYLAB_VERSION in .env}
+    image: ${MYLAB_IMAGE:-ghcr.io/analitika-tech/mylab/platform}:${MYLAB_VERSION:?set MYLAB_VERSION in .env}
     restart: unless-stopped
     # An init reaps the processes that playbook runs orphan (DESIGN §6.7).
     init: true

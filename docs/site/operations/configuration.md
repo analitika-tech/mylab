@@ -103,7 +103,7 @@ The master reads its settings from environment variables that start with
 | Variable | Default | What it does |
 |---|---|---|
 | `MYLAB_WORKER_BINARIES_DIR` | `/usr/share/mylab/worker` | the worker binaries that the master serves, which its image carries |
-| `MYLAB_WORKER_IMAGE` | `forgejo.internal.analitika.tech/analitika-tech/mylab/worker` | the repository of the worker's image, without a tag, which `labctl cluster connect` runs in a connected Kubernetes cluster, tagged with the master's worker version: a mirror of the release's, for a cluster that can't reach it ([Connect an existing cluster](../guides/connect-a-cluster.md)) |
+| `MYLAB_WORKER_IMAGE` | `ghcr.io/analitika-tech/mylab/worker` | the repository of the worker's image, without a tag, which `labctl cluster connect` runs in a connected Kubernetes cluster, tagged with the master's worker version: a mirror of the release's, for a cluster that can't reach it ([Connect an existing cluster](../guides/connect-a-cluster.md)) |
 | `MYLAB_CLI_BINARIES_DIR` | `/usr/share/mylab/cli` | the `labctl` binaries that the master serves, which its image carries |
 | `MYLAB_DOCS_DIR` | `/usr/share/mylab/docs` | the docs of the earlier releases that the master serves beside its own, which its image carries: [Versions of these docs](../index.md#versions-of-these-docs) |
 

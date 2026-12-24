@@ -1,33 +1,20 @@
 #!/usr/bin/env bash
-# Reports a nightly run that failed (nightly.yml): an issue on the
-# maintainers' Forgejo, where myLab's issues are, labelled bug, area:e2e and
-# type:test, titled "Nightly e2e fails", with the run on GitHub, the commit,
-# which jobs failed and the suite's failed areas. While such an issue is
-# open, it comments on it instead, so a failure that lasts a week is one
-# issue with a comment for each night.
+# Reports a nightly run that failed (nightly.yml): an issue in the GitHub
+# repository, labelled bug, area:e2e and type:test, titled "Nightly e2e
+# fails", with the run, the commit, which jobs failed and the suite's failed
+# areas. While such an issue is open, it comments on it instead, so a
+# failure that lasts a week is one issue with a comment for each night.
 #
-# The environment: FORGEJO_URL (Forgejo's, such as
-# https://forgejo.internal.analitika.tech), FORGEJO_REPOSITORY (such as
-# analitika-tech/mylab), TOKEN (a Forgejo token that writes the repository's
-# issues, the secret FORGEJO_TOKEN), RUN_URL, COMMIT, COMMIT_URL, VERSION,
-# RESULTS (each job's result), AREAS (the areas asked for, if only some) and
-# LOG (the suite's go test output, if it ran).
-#
-# Without TOKEN, it says so, as a notice, and reports nothing: the run has
-# failed anyway. A Forgejo that the runner can't reach fails it, with an
-# error that says so.
+# The environment: GH_TOKEN (the job's own token, GITHUB_TOKEN, which the
+# job's permissions grant issues: write), GITHUB_REPOSITORY (such as
+# analitika-tech/mylab) and GITHUB_API_URL, which Actions sets, RUN_URL,
+# COMMIT, COMMIT_URL, VERSION, RESULTS (each job's result), AREAS (the areas
+# asked for, if only some) and LOG (the suite's go test output, if it ran).
+# It creates the labels that the repository doesn't have yet.
 set -euo pipefail
 
-: "${FORGEJO_URL:?}" "${FORGEJO_REPOSITORY:?}" "${RUN_URL:?}" "${RESULTS:?}"
-if [[ -z "${TOKEN:-}" ]]; then
-	echo "::notice::There's no secret FORGEJO_TOKEN, so no issue on Forgejo about this failure: $RUN_URL"
-	exit 0
-fi
-API="${FORGEJO_URL%/}/api/v1/repos/$FORGEJO_REPOSITORY"
-if ! curl -sS -o /dev/null --max-time 30 "${FORGEJO_URL%/}/api/v1/version"; then
-	echo "::error::This runner can't reach $FORGEJO_URL, so no issue on Forgejo about this failure: set the repository variable FORGEJO_URL to an address of Forgejo's that the runners reach"
-	exit 1
-fi
+: "${GH_TOKEN:?}" "${GITHUB_REPOSITORY:?}" "${RUN_URL:?}" "${RESULTS:?}"
+API="${GITHUB_API_URL:-https://api.github.com}/repos/$GITHUB_REPOSITORY"
 title_prefix="Nightly e2e fails"
 labels=(bug area:e2e type:test)
 
@@ -35,7 +22,8 @@ labels=(bug area:e2e type:test)
 api() {
 	local out code
 	out="$(mktemp)"
-	code="$(curl -sS -o "$out" -w '%{http_code}' -X "$1" -H "Authorization: token $TOKEN" \
+	code="$(curl -sS -o "$out" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $GH_TOKEN" \
+		-H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
 		-H 'Content-Type: application/json' ${3:+--data "$3"} "$API$2")"
 	if [[ "$code" != 2* ]]; then
 		echo "::error::$1 $2: HTTP $code: $(head -c 500 "$out")" >&2
@@ -67,16 +55,23 @@ body="$(
 	fi
 )"
 
-# The open issue of an earlier night, if any.
-open="$(api GET "/issues?state=open&type=issues&labels=area:e2e&limit=50" |
-	jq -r --arg p "$title_prefix" '[.[] | select(.title | startswith($p))][0].number // empty')"
+# The open issue of an earlier night, if any: the list has pull requests
+# too, which have a pull_request.
+open="$(api GET "/issues?state=open&labels=area:e2e&per_page=100" |
+	jq -r --arg p "$title_prefix" '[.[] | select(.pull_request == null and (.title | startswith($p)))][0].number // empty')"
 if [[ -n "$open" ]]; then
 	api POST "/issues/$open/comments" "$(jq -n --arg body "$body" '{body: $body}')" >/dev/null
 	echo "Commented on #$open"
 	exit 0
 fi
 
-ids="$(api GET "/labels?limit=100" | jq -c --args '[.[] | select(.name as $n | $ARGS.positional | index($n)) | .id]' "${labels[@]}")"
+# The labels: those that the repository doesn't have yet first.
+existing="$(api GET "/labels?per_page=100" | jq -r '.[].name')"
+for label in "${labels[@]}"; do
+	if ! grep -qxF -- "$label" <<<"$existing"; then
+		api POST /labels "$(jq -n --arg name "$label" '{name: $name, color: "ededed"}')" >/dev/null
+	fi
+done
 number="$(api POST /issues "$(jq -n --arg title "$title_prefix since $(date -u '+%Y-%m-%d')" --arg body "$body" \
-	--argjson labels "$ids" '{title: $title, body: $body, labels: $labels}')" | jq -r .number)"
+	'{title: $title, body: $body, labels: $ARGS.positional}' --args "${labels[@]}")" | jq -r .number)"
 echo "Opened #$number"

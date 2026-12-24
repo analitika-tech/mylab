@@ -138,8 +138,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # - ansible-galaxy checks each collection against the hash that Galaxy lists,
 #   and the check after it fails the build when a collection is installed
 #   at another version than requirements.yml's, or as an unpinned dependency.
-#   Galaxy fails a download now and then (a 502 failed v0.2.0-rc.2's e2e
-#   on Forgejo), and ansible-galaxy doesn't retry one: the install is tried
+#   Galaxy fails a download now and then (a 502 failed v0.2.0-rc.2's
+#   e2e), and ansible-galaxy doesn't retry one: the install is tried
 #   up to four times, and each try skips the collections installed already.
 # - pip stays, pinned like the rest, since "mylab-master ansible python
 #   install" uses it. mylab-ansible.pth adds the packages that it installs

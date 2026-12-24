@@ -225,7 +225,7 @@ jobs:
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           # The checked-out tree, rather than the action's default of fetching
-          # the commit from the forge.
+          # the commit from GitHub.
           context: .
           file: build/master.Dockerfile
           platforms: ${{ inputs.platforms }}

@@ -25,8 +25,8 @@ import (
 // the commit's release tags, and prints this one when it can't.
 const DevVersion = "0.0.0-dev"
 
-// Repository is where myLab's source is published: GitHub's mirror of the
-// forge that it's developed on. Info.Source links into it.
+// Repository is where myLab's source is published, and developed, on
+// GitHub. Info.Source links into it.
 const Repository = "https://github.com/analitika-tech/myLab"
 
 // devBuild matches the versions that build/version.sh gives a commit after

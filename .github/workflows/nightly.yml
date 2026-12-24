@@ -3,15 +3,12 @@
 # linux/amd64 images, the platform's and the worker's, into the runner VM's
 # Docker, and runs the suite on them. It publishes nothing and pushes
 # nothing: images are a release's (release.yml). The job's own token reads
-# the release builds' cache. When a job of the suite fails, an issue on the
-# maintainers' Forgejo, where the issues are, says so, labelled bug, area:e2e
-# and type:test, with the run, the commit and the suite's failed areas
-# (.github/scripts/nightly-report.sh); while that issue is open, each night
-# that fails again comments on it instead. It needs the secret FORGEJO_TOKEN,
-# a Forgejo token that can write the repository's issues: without it, the
-# report says so, and opens nothing. The repository variables FORGEJO_URL
-# and FORGEJO_REPOSITORY name another Forgejo and repository than
-# forgejo.internal.analitika.tech's analitika-tech/mylab.
+# the release builds' cache. When a job of the suite fails, an issue in the
+# repository says so, labelled bug, area:e2e and type:test, with the run, the
+# commit and the suite's failed areas (.github/scripts/nightly-report.sh);
+# while that issue is open, each night that fails again comments on it
+# instead. The report writes them with the job's own token, which its
+# permissions grant issues: write.
 #
 # Beside it, retention deletes the images that image.yml built by hand
 # (REL-07), dev-* in the candidate repositories, once they're older than 14
@@ -104,6 +101,9 @@ jobs:
     if: failure()
     runs-on: [self-hosted, linux, x64, c1]
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -114,11 +114,9 @@ jobs:
         with:
           name: e2e-logs
           path: e2e-logs
-      - name: Open an issue on Forgejo, or comment on the open one
+      - name: Open an issue, or comment on the open one
         env:
-          TOKEN: ${{ secrets.FORGEJO_TOKEN }}
-          FORGEJO_URL: ${{ vars.FORGEJO_URL || 'https://forgejo.internal.analitika.tech' }}
-          FORGEJO_REPOSITORY: ${{ vars.FORGEJO_REPOSITORY || 'analitika-tech/mylab' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ needs.prepare.outputs.commit }}
           COMMIT: ${{ needs.prepare.outputs.commit }}

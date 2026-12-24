@@ -48,7 +48,7 @@ The master runs as one container, behind Caddy, which gets its TLS certificate. 
 The dev lab runs everything in containers: the master, three Debian "VMs" with Docker Engine that stand in for your servers, a mail catcher, a registry and a forge. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`. `make lab-up` builds and starts the lab, with the master on <http://localhost:8080>, and `make lab-seed-data` gives it users, projects, servers, workers, a swarm and a stack:
 
 ```sh
-git clone https://github.com/analitika-tech/myLab.git && cd myLab
+git clone https://github.com/analitika-tech/mylab.git && cd mylab
 make lab-up
 make lab-seed-data
 ```
@@ -60,7 +60,7 @@ Sign in at <http://localhost:8080> as `admin@lab.test`, with the password `corre
 You need a Linux server with Docker Engine and Compose, a domain whose DNS points at it, ports 80 and 443 open, and an SMTP account for the emails. `deploy/` is the whole deployment, and `/opt/mylab` its directory. Paste each block on its own: a command that may ask you something, such as `sudo` or the password, ends its block, so that it never takes the next lines as your answer.
 
 ```sh
-git clone --depth 1 --branch <release> https://github.com/analitika-tech/myLab.git /tmp/mylab
+git clone --depth 1 --branch <release> https://github.com/analitika-tech/mylab.git /tmp/mylab
 sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
 ```
 
@@ -142,7 +142,7 @@ myLab is young and moving fast. Releases so far are release candidates, while we
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). The issues are on the maintainers' Forgejo: an issue number in a commit message, such as `Closes #233`, is that forge's.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Report a bug or ask for a feature in the [issues](https://github.com/analitika-tech/mylab/issues), and send a change as a [pull request](https://github.com/analitika-tech/mylab/pulls).
 
 ## Licence
 

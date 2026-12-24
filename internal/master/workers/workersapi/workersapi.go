@@ -571,7 +571,7 @@ type ConnectRequest struct {
 type Connection struct {
 	JoinToken     CreatedJoinToken `json:"join_token" doc:"The join token with which the workers inside the cluster register, shown this once: it works for a day, for as many workers as use it, and the next connect or a disconnect revokes it."`
 	WorkerURL     string           `json:"worker_url" doc:"The master's URL for the workers, MYLAB_WORKER_URL, which the cluster's pods must reach." example:"https://mylab.example.com"`
-	WorkerImage   string           `json:"worker_image" doc:"The worker's image, MYLAB_WORKER_IMAGE, tagged with worker_version: static, non-root, with a read-only root filesystem, which meets Pod Security's restricted profile." example:"forgejo.internal.analitika.tech/analitika-tech/mylab/worker:1.4.0"`
+	WorkerImage   string           `json:"worker_image" doc:"The worker's image, MYLAB_WORKER_IMAGE, tagged with worker_version: static, non-root, with a read-only root filesystem, which meets Pod Security's restricted profile." example:"ghcr.io/analitika-tech/mylab/worker:1.4.0"`
 	WorkerVersion string           `json:"worker_version" doc:"The version of the workers that the master serves." example:"1.4.0"`
 	AllowInsecure bool             `json:"allow_insecure" doc:"Whether the workers may use an http:// worker_url, as in development only."`
 }

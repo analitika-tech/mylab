@@ -3207,7 +3207,7 @@
           "worker_image": {
             "description": "The worker's image, MYLAB_WORKER_IMAGE, tagged with worker_version: static, non-root, with a read-only root filesystem, which meets Pod Security's restricted profile.",
             "examples": [
-              "forgejo.internal.analitika.tech/analitika-tech/mylab/worker:1.4.0"
+              "ghcr.io/analitika-tech/mylab/worker:1.4.0"
             ],
             "type": "string"
           },

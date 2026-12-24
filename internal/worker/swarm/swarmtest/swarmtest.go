@@ -256,7 +256,7 @@ const socketSendBuffer = 64 << 10
 // the kernel holds at most about that much of what the engine writes and
 // the worker doesn't read, however the host tunes its sockets: over TCP,
 // that's megabytes, and grows with the host's buffers (TestLogsBackpressure
-// failed on a Forgejo runner for it).
+// failed on a CI runner for it).
 func StartUnix(t testing.TB) *Engine {
 	// Not t.TempDir: a socket's path has at most 104 bytes on macOS, and a
 	// test's name can be long.

@@ -13,9 +13,8 @@
 # Go caching: setup-go's own cache is off in every job, and there's no
 # actions/cache step. The jobs run on the runner VMs themselves, which keep
 # Go's module and build caches, and golangci-lint's, in the runner's home
-# between jobs, as the forge's per-VM cache server kept them before
-# (REL-05): saving them to GitHub's cache service and restoring them over
-# what's on the disk would only cost time.
+# between jobs: saving them to GitHub's cache service and restoring them
+# over what's on the disk would only cost time.
 name: CI
 
 on:
@@ -60,9 +59,7 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         env:
           # golangci-lint peaks at 3.9 GB without a cache, and at 2.6 GB
-          # with this limit, no slower: the runner VMs have 8 GB, and
-          # v0.2.1-rc.3's lint was killed beside test and generate on the
-          # forge's runners, which ran three jobs at once.
+          # with this limit, no slower: the runner VMs have 8 GB.
           GOMEMLIMIT: 2GiB
         with:
           # The pin that "make lint" uses too.
@@ -91,7 +88,7 @@ jobs:
 
   # The authorization matrix, in a job of its own and without the race
   # detector (REL-06): under -race it took about 30 minutes of the test
-  # job's 32 on the forge's runners. make authz's own timeout is 45 minutes.
+  # job's 32. make authz's own timeout is 45 minutes.
   authz:
     runs-on: [self-hosted, linux, x64, c1]
     timeout-minutes: 60

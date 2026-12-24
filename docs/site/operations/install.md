@@ -62,7 +62,7 @@ cp .env.example .env
 
 | Variable | Meaning |
 |---|---|
-| `MYLAB_IMAGE` | where the image comes from: `forgejo.internal.analitika.tech/analitika-tech/mylab/platform` when it's unset, or another registry with the same images, such as a mirror of your own |
+| `MYLAB_IMAGE` | where the image comes from: `ghcr.io/analitika-tech/mylab/platform` when it's unset, or another registry with the same images, such as a mirror of your own |
 | `MYLAB_VERSION` | the image's tag: a release's version without the `v`, such as `0.1.0`, or a pre-release's, such as `0.2.0-rc.1`. Every image is a release's, which CI and the end-to-end suite passed. Never `latest`, which moves to each newest release: the version changes only when you change it |
 | `MYLAB_DOMAIN` | the master's domain. Caddy gets its certificate, and the master's public URL is `https://MYLAB_DOMAIN` |
 | `MYLAB_SMTP_HOST`, `MYLAB_SMTP_PORT`, `MYLAB_SMTP_USERNAME`, `MYLAB_SMTP_TLS`, `MYLAB_MAIL_FROM` | the mail server, and the sender of the emails. `MYLAB_SMTP_TLS` is `starttls`, or `tls` for implicit TLS, usually on port 465 |

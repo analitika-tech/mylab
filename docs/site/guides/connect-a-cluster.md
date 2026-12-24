@@ -49,8 +49,9 @@ cluster hasn't.
   administrator of myLab knows (`MYLAB_WORKER_URL`), through the cluster's
   egress and DNS.
 - The cluster pulls the worker's image, which the master names, of its own
-  version: from Forgejo's registry, or a mirror that `MYLAB_WORKER_IMAGE`
-  names ([Configuration](../operations/configuration.md)).
+  version: from GitHub's container registry,
+  `ghcr.io/analitika-tech/mylab/worker`, or a mirror that
+  `MYLAB_WORKER_IMAGE` names ([Configuration](../operations/configuration.md)).
 
 ## Connect it
 
