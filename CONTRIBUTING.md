@@ -279,7 +279,7 @@ There are no build attestations: BuildKit attaches an SBOM and provenance to the
 
 - **Approve a pull request's run only after reading it.** The repository's setting "Require approval for all external contributors" (Settings, Actions, General) holds every run of an outside contributor's pull request until a maintainer approves it, on the pull request's page. The run executes the pull request's code on the runners, which keep their state between jobs, with Docker and sudo: read the diff first, and above all what it changes in `.github/`, the `Makefile`, `build/`, `dev/`, the scripts and the tests. A new push to the pull request needs a new approval.
 - **Merge with "Rebase and merge",** so that `main` stays linear and each commit keeps its author and its sign-off. Your own commits, pushed to `main` or in a pull request, are signed off too.
-- **The code of conduct's contact address** is support@analitika.tech, which `build/check-public.sh` allows by name. `make public-check`, part of `make check`, and CI's `public` job still refuse the `[CONTACT ADDRESS]` placeholder, should it come back.
+- **The code of conduct's contact address** is support@analitika.tech, which `build/check-public.sh` allows by name. `make public-check`, part of `make check`, and CI's `public` job still refuse the code of conduct's placeholder, should it come back.
 - **Private vulnerability reporting,** which [`SECURITY.md`](SECURITY.md) names as the way to report, can only be turned on once the repository is public (Settings, Code security).
 - **A report from the nightly run** is an issue labelled `bug`, `area:e2e` and `type:test` ([CI](#ci)): fix the cause on `main`, or file the flake, and close it.
 
