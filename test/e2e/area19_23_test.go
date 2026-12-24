@@ -67,6 +67,21 @@ func auditHas(t *testing.T, where string, items []obj, action, actor string) {
 	t.Fatalf("%s has no %s by %s", where, action, actor)
 }
 
+// formAt is the form of page that starts with tag, its opening tag, up to
+// its end.
+func formAt(t *testing.T, what, page, tag string) string {
+	t.Helper()
+	i := strings.Index(page, tag)
+	if i < 0 {
+		t.Fatalf("%s: no %q in:\n%s", what, tag, page)
+	}
+	n := strings.Index(page[i:], "</form>")
+	if n < 0 {
+		t.Fatalf("%s: the form %q has no end", what, tag)
+	}
+	return page[i : i+n+len("</form>")]
+}
+
 // areaInventory: the project's inventory, the overview stream, and the audit
 // logs, the platform's and e2e's.
 func areaInventory(t *testing.T, s *suite) {
@@ -158,9 +173,10 @@ func areaInventory(t *testing.T, s *suite) {
 // revision 1 is the last that deployed (#254), suggests the restore, and has
 // the output's command in its message, as the web UI's Inventory page
 // shows; the stack's page offers Restore revision 1 and deploy in place of
-// the deploy. A revision saved since is outdated again, and the stack's
-// page deploys it. The restore leaves nothing to attend to, and the stack
-// is gone afterwards.
+// the deploy's form, with Deploy revision 2 again, a secondary button that
+// posts the stack's deploy, under it (UI-59). A revision saved since is
+// outdated again, and the stack's page deploys it. The restore leaves
+// nothing to attend to, and the stack is gone afterwards.
 func (s *suite) failedDeploy(t *testing.T, maintainer *user) {
 	t.Helper()
 	project := s.id(t, "project", "e2e")
@@ -205,10 +221,20 @@ func (s *suite) failedDeploy(t *testing.T, maintainer *user) {
 		">"+message+"</td>", "<code>"+restore+"</code>")
 	stackPage := "/projects/" + project + "/stacks/" + s.labObj(t, maintainer, "stack", "get", "inv-fail").str("id")
 	page := s.webBody(t, maintainer, stackPage)
-	mustContain(t, "the web UI's stack page", page, "Revision 2 failed to deploy; revision 1 is the last that deployed.",
-		`action="`+stackPage+`/revisions/1/restore"`, ">Restore revision 1 and deploy</button>")
-	if strings.Contains(page, `action="`+stackPage+`/deploy"`) {
-		t.Fatal("after the failed deploy, the web UI's stack page offers to deploy it again")
+	mustContain(t, "the web UI's stack page", page, "Revision 2 failed to deploy; revision 1 is the last that deployed.")
+	restoreAt := `<form method="post" action="` + stackPage + `/revisions/1/restore" class="panel space-y-4 p-4">`
+	retryAt := `<form method="post" action="` + stackPage + `/deploy" class="space-y-2">`
+	mustContain(t, "the web UI's stack page's restore", formAt(t, "the web UI's stack page", page, restoreAt),
+		`<input type="hidden" name="deploy" value="true">`,
+		`<button type="submit" class="btn btn-primary" data-busy="Deploying…">Restore revision 1 and deploy</button>`)
+	mustContain(t, "the web UI's stack page's retry", formAt(t, "the web UI's stack page", page, retryAt),
+		`<input type="hidden" name="expected_revision" value="2">`,
+		`<button type="submit" class="btn btn-ghost" data-busy="Deploying…">Deploy revision 2 again</button>`)
+	if strings.Index(page, retryAt) < strings.Index(page, restoreAt) {
+		t.Fatal("after the failed deploy, the web UI's stack page has Deploy revision 2 again before the restore, want it under it")
+	}
+	if n := strings.Count(page, `action="`+stackPage+`/deploy"`); n != 1 {
+		t.Fatalf("after the failed deploy, the web UI's stack page has %d forms that deploy, want Deploy revision 2 again alone", n)
 	}
 
 	// A revision saved since is a file that nobody has tried yet.
@@ -228,9 +254,11 @@ func (s *suite) failedDeploy(t *testing.T, maintainer *user) {
 		t.Fatalf("after revision 3, deployment_failed is %v", it)
 	}
 	page = s.webBody(t, maintainer, stackPage)
-	mustContain(t, "the web UI's stack page after revision 3", page, `action="`+stackPage+`/deploy"`, ">Deploy revision 3")
-	if strings.Contains(page, "Restore revision") {
-		t.Fatal("after revision 3, the web UI's stack page offers a restore")
+	mustContain(t, "the web UI's stack page after revision 3", formAt(t, "the web UI's stack page after revision 3", page,
+		`<form method="post" action="`+stackPage+`/deploy" class="panel space-y-4 p-4">`),
+		`<button type="submit" class="btn btn-primary" data-busy="Deploying…">Deploy revision 3</button>`)
+	if strings.Contains(page, "Restore revision") || strings.Contains(page, " again</button>") {
+		t.Fatal("after revision 3, the web UI's stack page offers a restore, or a deploy again")
 	}
 
 	// The restore, revision 4, leaves nothing to attend to.
