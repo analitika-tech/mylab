@@ -74,10 +74,11 @@ GO_INSTALL = GOBIN='$(CURDIR)/bin' GOTOOLCHAIN=$(GO_TOOLCHAIN) go install
 
 # The dev lab (dev/README.md): the shared tree's, which git's common directory
 # names, so that every worktree drives the one lab, with its secrets, and
-# make lab-use points it at the worktree (DEV-01). LAB_HOME=. drives this
-# tree's, to work on the lab itself. LABSH is its script, which runs the
-# tests of this tree.
-LAB_HOME ?= $(shell d="$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" && dirname "$$d" || pwd)
+# make lab-use points it at the worktree (DEV-01), or the tree that git's
+# setting mylab.labhome names, a lab that another checkout runs. LAB_HOME=.
+# drives this tree's, to work on the lab itself. LABSH is its script, which
+# runs the tests of this tree.
+LAB_HOME ?= $(shell git config --get mylab.labhome 2>/dev/null || { d="$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" && dirname "$$d"; } || pwd)
 LAB := docker compose -f $(LAB_HOME)/dev/compose.yaml
 LABSH := REPO='$(CURDIR)' $(LAB_HOME)/dev/scripts/lab.sh
 

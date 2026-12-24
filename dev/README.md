@@ -137,6 +137,15 @@ make lab-use                                  # done: back to the shared tree, a
 
 **Every worktree drives the one lab,** the shared tree's: `dev/compose.yaml` and `dev/.secrets/` of the tree that git's common directory names, whichever worktree you run `make` in. `LAB_HOME=.` drives it with this tree's compose file and scripts, to work on the lab itself: a link `dev/.secrets` to the shared tree's keeps its secrets, its snapshot and its lock, which git ignores too. It's still the same lab, the compose project `mylab-lab`, whose containers the others use: take its lock first.
 
+**A lab that another checkout runs:** git's setting `mylab.labhome` names the tree whose lab the Makefile drives, in place of the shared tree, for every worktree of the checkout whose git config holds it. The maintainers' laptop runs its lab from its older checkout of the forge's repository, and its checkout of GitHub's repository drives that lab. Once, in that checkout, whose worktrees share its config:
+
+```sh
+git config mylab.labhome <the lab's tree>
+ln -s <the lab's tree>/dev/.secrets dev/.secrets
+```
+
+Then `make lab-status`, `make lab-use DIR=$PWD`, `make lab-test` and the rest, from any of its worktrees, drive the other tree's lab, with its compose file and scripts, and `make lab-test` runs this tree's tests. The link, which git ignores, gives the same secrets, snapshot and locks, and `dev/scripts/heavy.sh`, which finds its lock through git's common directory, the same heavy lock. Without the setting, the checkout's `make lab-*` would run its own `dev/compose.yaml`, of the same compose project, `mylab-lab`, from other paths, and recreate the other tree's containers, VMs included. To make the checkout the lab's home instead, a step for the lab's owner: stop the lab (`make lab-stop`), move `dev/.secrets/` and `dev/.env` into the checkout, unset the setting (`git config --unset mylab.labhome`), and start the lab from there (`make lab-up`).
+
 - **`make lab-use DIR=<path>`** writes `LAB_SRC=<path>` into `dev/.env`, which compose reads, and recreates the master on it in seconds; `make lab-use` points it back at the shared tree. When it changes directory, it restores the snapshot first, so a branch's migrations never stay in the database (`NO_RESET=1` keeps the state). `make lab-status` says which directory the lab follows.
 - **The `lab` lock:** one agent uses the lab at a time. `make lab-use DIR=<worktree>` takes `dev/.secrets/locks/lab` for that worktree, and keeps it; `make lab-use`, from that worktree, keeps it until its reset has ended, so that no other worktree takes the lab in the middle of it, then frees it. Every other command but `lab-status` holds it while it runs, and frees it at its end if it was free: `lab-seed-data`, `lab-snapshot`, `lab-reset`, `lab-test` and `lab-down`. It's a directory, which `mkdir` takes atomically, so two commands that race for it never both get it (DEV-03). While another worktree holds it, they all refuse, naming it; `FORCE=1` overrides that.
 
