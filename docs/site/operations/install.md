@@ -12,17 +12,17 @@ Every command below runs in the deployment's directory, `/opt/mylab` in the exam
 - **A Linux host**, amd64 or arm64, with Docker Engine and the Compose v2 plugin (`docker compose version`).
 - **A domain name** whose DNS record points at the host, and the ports 80 and 443 open to the internet: Caddy gets the certificate from Let's Encrypt, and serves HTTP/3 on 443/udp. The managed servers must reach the domain too, since their workers connect to it.
 - **An SMTP account**, with which the master sends invites and sign-in links.
-- **Access to the image,** which the release's registry serves without a login. To take the same image from another registry, such as a mirror of your own, set `MYLAB_IMAGE`, and log in to that registry if it asks.
+- **Access to the image,** which the release's registry serves without a login. To take the same image from another registry, such as a mirror of your own, set `MYLAB_IMAGE`, and log in to that registry if it asks. Until the first release, there's none to pull: you build it, [below](#before-the-first-release).
 
 
 ## Installing
 
 Paste each block below on its own: a command that may ask you something, such as `sudo` or the SMTP password, ends its block, so that it never takes the next lines as your answer.
 
-Copy `deploy/` of the release that you install to the host, here `v0.1.0`:
+Copy `deploy/` to the host. There's no release yet, so this copies `main`'s. Once there are releases, add `--branch` and the tag of the one that you install, so that `deploy/` matches its image:
 
 ```sh
-git clone --depth 1 --branch v0.1.0 https://github.com/analitika-tech/mylab.git /tmp/mylab
+git clone https://github.com/analitika-tech/mylab.git /tmp/mylab
 sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
 ```
 
@@ -117,3 +117,13 @@ docker compose up -d
 ```
 
 Once the admin exists, remove the file and the override: setup is closed, and the master no longer needs it.
+
+## Before the first release
+
+There's no release yet, so no registry has the platform's image: build it on the host, from the clone, before you start the master. It takes GNU Make, Git and Docker's buildx plugin, which Docker Engine's packages include, and a few minutes:
+
+```sh
+cd /tmp/mylab && make image
+```
+
+It builds `mylab-platform:dev`, with the version of `main`'s commit, such as `0.8.0-dev.312`, a development build. Then set `MYLAB_IMAGE=mylab-platform` and `MYLAB_VERSION=dev` in `/opt/mylab/.env`, and start the master as above.

@@ -1,19 +1,39 @@
 # Contributing
 
+Thanks for helping with myLab. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md). A vulnerability is reported privately, as [`SECURITY.md`](SECURITY.md) says, never in an issue or a pull request.
+
 ## Workflow
 
-- **One ticket per PR.** The tickets are the repository's [issues](https://github.com/analitika-tech/mylab/issues), and a change is a [pull request](https://github.com/analitika-tech/mylab/pulls) on GitHub. Title the PR after its ticket, for example `FND-01: Repository skeleton, layout and tooling`, and close the issue from the description (`Closes #1`).
-- **Design changes update [`docs/DESIGN.md`](docs/DESIGN.md) in the same PR.** That includes what the PR decides: the packages it adds go in §3, tables in §8.1, internal seams in §11.
-- Fill in the checklist in the PR template.
-- **A push to `main` runs the checks** (lint, test, authz, generate, compose, vuln); the image, its isolation test and the end-to-end suite run on release tags, and the suite every night ([CI](#ci)). An image to try out, of any branch, tag or commit, is built by hand, without the tests, and is never a release ([below](#an-image-without-the-tests)). Pushing a branch and opening or updating a pull request start no workflow.
-- **The whole suites run on the runners only, never on a laptop** (DEV-01): the whole unit suite with `-race`, the authorization matrix and lint of everything after each push to `main`, and the whole end-to-end suite every night and at a release. Nobody runs `make test`, `make authz`, `make lint`, `make e2e` or `go test ./...` locally, agents included. Before you push, run `make check`, which checks only what your branch changes, the end-to-end areas that your change touches on the live lab (`make lab-test AREAS=…`), and `make smoke` for a change that it covers ([Running the checks](#running-the-checks), [`dev/README.md`](dev/README.md#working-in-the-live-lab)). Then watch `main`'s run, and fix what it finds with a follow-up commit.
-- **A ticket for a feature lists its end-to-end tests among its requirements**, and the PR brings them ([below](#end-to-end-tests)).
+- **Talk about a big change first.** Report a bug or ask for a feature in the [issues](https://github.com/analitika-tech/mylab/issues), and agree on the approach there before you write much code. A small fix can go straight to a pull request.
+- **One change per pull request,** from a branch of your fork to `main`. Its title says what's true once it's merged, such as `labctl: stack apply --deploy saves nothing when the deploy is refused`, and its description why, with a link to the issue that it comes from, if there is one. Fill in the template's checklist.
+- **Sign off every commit** (`git commit -s`): your contribution comes in under the AGPL-3.0, as the [DCO](#sign-off-your-commits-dco) says.
+- **Design changes update [`docs/DESIGN.md`](docs/DESIGN.md) in the same pull request.** That includes what the pull request decides: the packages it adds go in §3, tables in §8.1, internal seams in §11.
+- **A pull request runs the checks** (lint, test, authz, generate, compose, vuln, public, and dco for the sign-offs) on the project's runners, an outside contributor's once a maintainer has approved the run, and a push to `main` runs them again. The image, its isolation test and the end-to-end suite run on release tags, and the suite every night ([CI](#ci)). An image to try out, of any branch, tag or commit, is built by hand by a maintainer, without the tests, and is never a release ([below](#an-image-without-the-tests)).
+- **The whole suites run on the runners only, never on a laptop** (DEV-01): the whole unit suite with `-race`, the authorization matrix and lint of everything for each pull request and each push to `main`, and the whole end-to-end suite every night and at a release. Nobody runs `make test`, `make authz`, `make lint`, `make e2e` or `go test ./...` locally, agents included. Before you push, run `make check`, which checks only what your branch changes, the end-to-end areas that your change touches on the live lab (`make lab-test AREAS=…`), and `make smoke` for a change that it covers ([Running the checks](#running-the-checks), [`dev/README.md`](dev/README.md#working-in-the-live-lab)). Then watch the pull request's run, and fix what it finds with another commit.
+- **A feature brings its end-to-end tests** ([below](#end-to-end-tests)).
+
+## Sign off your commits (DCO)
+
+myLab is under the [GNU AGPL v3](LICENSE), and so is every contribution: by sending one, you license it under the AGPL-3.0, and you keep your copyright. There's no contributor licence agreement. Instead, every commit of a pull request carries a `Signed-off-by:` line with your name and the commit's author's email address, which `git commit -s` adds:
+
+```text
+Signed-off-by: Ada Lovelace <ada@example.com>
+```
+
+With it, you certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/): that you wrote the change, or otherwise have the right to submit it under the project's licence, and that you understand that it and your sign-off are public and kept for good.
+
+CI's `dco` job checks every commit of a pull request but merges, with [`.github/scripts/check-dco.sh`](.github/scripts/check-dco.sh). To check your branch before you push, give it the branch that your pull request goes to, such as `upstream/main`. To sign off the commits that lack it, rebase onto that branch with `--signoff`, then push with `--force-with-lease`:
+
+```sh
+.github/scripts/check-dco.sh upstream/main
+git rebase --signoff upstream/main
+```
 
 ## Definition of done
 
-From DESIGN §12. A ticket is done when:
+From DESIGN §12. A change is done when:
 
-- `make check` passes locally: the build; vet, lint and the unit tests of the packages that the branch changes; generated code current; compose files and workflows valid; the end-to-end list complete. After the push, `main`'s CI run passes: the whole unit suite with `-race`, the authorization matrix, lint of everything, generate, compose and vuln.
+- `make check` passes locally: the build; vet, lint and the unit tests of the packages that the branch changes; generated code current; compose files and workflows valid; the end-to-end list complete. The pull request's CI run passes: the whole unit suite with `-race`, the authorization matrix, lint of everything, generate, compose, vuln, public and dco.
 - Every new endpoint declares `x-permission` and appears in `api/openapi.json`.
 - Every new endpoint has a fixture in the authorization matrix: see [below](#the-authorization-matrix).
 - Security-relevant actions write audit events.
@@ -174,12 +194,13 @@ The workflows in [`.github/workflows/`](.github/workflows) run on GitHub Actions
 
 | When | Workflow | Jobs |
 | --- | --- | --- |
-| a push to `main` | [`ci.yml`](.github/workflows/ci.yml) | `lint`, `test`, `authz`, `generate`, `compose`, `vuln`: one run for each pushed head, none cancelled by a later push |
+| a push to `main` | [`ci.yml`](.github/workflows/ci.yml) | `lint`, `test`, `authz`, `generate`, `compose`, `vuln`, `public`: one run for each pushed head, none cancelled by a later push |
+| a pull request to `main` | [`ci.yml`](.github/workflows/ci.yml) | the same jobs, and `dco`: a new push to the pull request cancels the run of the one before. An outside contributor's run waits for a maintainer's approval ([For maintainers](#for-maintainers)) |
 | a release tag, `v*` | [`release.yml`](.github/workflows/release.yml) | `checks`, which waits for `ci.yml`'s results on the tagged commit; `build` ([`build.yml`](.github/workflows/build.yml)); `isolation` and `e2e` ([`e2e.yml`](.github/workflows/e2e.yml)) on `build`'s image; then `publish`, `release` and `cleanup` ([Releasing](#releasing)) |
 | every night, at 04:00 UTC | [`nightly.yml`](.github/workflows/nightly.yml) | `e2e` on `main`'s head: the job builds the linux/amd64 images into the runner's Docker, and pushes and publishes nothing. When a job of the suite fails, `report` opens an issue in the repository, labelled `bug`, `area:e2e` and `type:test`, or comments on the one that's still open ([`.github/scripts/nightly-report.sh`](.github/scripts/nightly-report.sh)), with the job's own token, which its permissions grant `issues: write`. Beside it, `retention` deletes the `dev-*` images of `image.yml` older than 14 days, but the newest 5 of each repository ([`.github/scripts/delete-dev-images.sh`](.github/scripts/delete-dev-images.sh)). It can be started by hand on the Actions page, or with `gh workflow run nightly.yml`, with a regexp of the suite's areas to run only some |
 | by hand, on the Actions page | [`image.yml`](.github/workflows/image.yml) | `prepare`, which checks the inputs and finds the commit; `build` ([`build.yml`](.github/workflows/build.yml)), as a release's, into the candidate repositories, under a `dev-*` name; and `summary`, the images by their digests, and how to pull and run them ([below](#an-image-without-the-tests)) |
 
-Pushing a branch and opening or updating a pull request start no workflow. Before you push and merge, run `make check`, and `make smoke` where it applies. Nothing requires a check to merge: the checks are yours to run, and `main`'s run says afterwards. No bot opens pull requests either: dependencies are bumped by hand ([Tools](#tools)). Each job has a make target that runs the same check; those of `lint`, `test` and `authz` run the whole suites, which are the runners' alone, and `make check` runs their forms for the changed packages (DEV-01):
+**A pull request's run** has the workflow's read-only token, and none of the repository's secrets: GitHub gives a run of a fork's pull request none. Nothing that builds, pushes or publishes an image runs on a pull request: `release.yml`, `image.yml` and `nightly.yml` never do. Pushing a branch of this repository starts no workflow by itself. Before you push, run `make check`, and `make smoke` where it applies. No bot opens pull requests: dependencies are bumped by hand ([Tools](#tools)). Each job has a make target that runs the same check; those of `lint`, `test` and `authz` run the whole suites, which are the runners' alone, and `make check` runs their forms for the changed packages (DEV-01):
 
 | Job | What it checks | Locally |
 | --- | --- | --- |
@@ -189,6 +210,8 @@ Pushing a branch and opening or updating a pull request start no workflow. Befor
 | `generate` | the generated files are current | `make generate-check` |
 | `compose` | the compose files are valid | `make compose-check` |
 | `vuln` | govulncheck: no known vulnerability that the code reaches, in the standard library or a dependency | `make vuln` |
+| `public` | [`build/check-public.sh`](build/check-public.sh): no tracked file names the maintainers' own hosts, internal addresses, VPN or company, outside the repository's own paths, nor a person's email address, nor holds a placeholder that a release mustn't carry. The script's header lists what's allowed, such as Forgejo, which GitOps supports and the dev lab runs, and the addresses reserved for examples | `make public-check` |
+| `dco` | on a pull request only: every commit is signed off ([DCO](#sign-off-your-commits-dco)) | `.github/scripts/check-dco.sh upstream/main` |
 | `build` | the worker builds for linux/amd64 and linux/arm64, the platform image builds, and both print the version they're stamped with; the worker's systemd unit, `packaging/systemd/mylab-worker.service`, passes `systemd-analyze verify` in Debian, with no warning; the image carries the worker binaries and `labctl` of its version, for each platform, which match their `SHA256SUMS`, root's and read-only, and the docs of the earlier releases that `make docs-versions` wrote, each with its `VERSION`, root's and read-only, runs as uid 10001, and has what the playbook runner needs: the binary's file capabilities, the runs dir, the directory of the installed collections, the run users, the pinned ansible-core and pip, the OpenSSH client, and no setuid or setgid program | `make worker-binaries`, `make unit-check`, `make docs-versions`, `make image` |
 | `isolation` | the playbook runner's isolation test (DESIGN §6.7): runs execute in the platform image as the master executes them, as uid 10001 with the four capabilities that production gives it and no others, and can't reach the master's data, environment, process or binary, nor another run's workspace, and can read the installed collections and Python packages, but not change them | `make test-isolation` |
 
@@ -230,7 +253,7 @@ Its inputs: `ref`, `main` by default; `name`; `platforms`, `linux/amd64,linux/ar
 
 A release is a SemVer tag, `vX.Y.Z`, on a commit of `main`, whose version the binaries carry, without the `v`. A pre-release, such as `v0.2.0-rc.1`, is a release too, which never moves `X.Y`. Name pre-releases `-rc.N`, with the number: SemVer then orders them after the builds before them, `-dev.N` and `-rc.1.dev.N`. It would order `-alpha.N` and `-beta.N` before `-dev.N`.
 
-Releases are cut by hand: someone of the team runs `make smoke` on the commit, which no workflow runs, and is the only check of Caddy, the master's capabilities and the Ansible installs (RUN-05), then pushes the tag, which runs [`release.yml`](.github/workflows/release.yml):
+Releases are cut by hand: a maintainer runs `make smoke` on the commit, which no workflow runs, and is the only check of Caddy, the master's capabilities and the Ansible installs (RUN-05), then pushes the tag, which runs [`release.yml`](.github/workflows/release.yml):
 
 ```sh
 git tag -a v0.1.0-rc.1 -m 'myLab 0.1.0-rc.1' origin/main
@@ -251,6 +274,14 @@ There are no build attestations: BuildKit attaches an SBOM and provenance to the
 **When a run fails** in the gate, nothing is published: fix the cause on `main`, and tag the fix with the next version, such as `v0.1.0-rc.2`. When only the release job failed, after the image was pushed, re-run the failed jobs: the image's tags already name the release's image. A draft release that the job created before it failed must be deleted first. A re-run runs the tagged commit's `release.yml`, though: when the fix is in the workflow itself, as for `v0.1.1-rc.2`, whose release job couldn't copy the binaries out of the image, fix it on `main` and tag the next version.
 
 [Operating myLab](docs/site/operations/install.md), in the served docs, installs and upgrades a release.
+
+## For maintainers
+
+- **Approve a pull request's run only after reading it.** The repository's setting "Require approval for all external contributors" (Settings, Actions, General) holds every run of an outside contributor's pull request until a maintainer approves it, on the pull request's page. The run executes the pull request's code on the runners, which keep their state between jobs, with Docker and sudo: read the diff first, and above all what it changes in `.github/`, the `Makefile`, `build/`, `dev/`, the scripts and the tests. A new push to the pull request needs a new approval.
+- **Merge with "Rebase and merge",** so that `main` stays linear and each commit keeps its author and its sign-off. Your own commits, pushed to `main` or in a pull request, are signed off too.
+- **The code of conduct's contact address** is a placeholder until the project has a shared address for it. While it's in the tree, `make public-check`, and so CI's `public` job, fails on purpose, and so does a release's gate, which waits for that job: fill it in before the first release.
+- **Private vulnerability reporting,** which [`SECURITY.md`](SECURITY.md) names as the way to report, can only be turned on once the repository is public (Settings, Code security).
+- **A report from the nightly run** is an issue labelled `bug`, `area:e2e` and `type:test` ([CI](#ci)): fix the cause on `main`, or file the flake, and close it.
 
 ## Tools
 

@@ -1,10 +1,21 @@
-# The checks of every commit pushed to main: lint, test, authz, generate
-# (and NOTICE), compose and vuln. Each job has a make target that runs the same check locally (see
-# CONTRIBUTING.md): run "make check" before you push. A release tag doesn't
-# run them again: release.yml waits for this workflow's results on the
-# tagged commit, and publishes nothing unless they passed. The image, its
-# isolation test and the end-to-end suite run on release tags
-# (release.yml), and the suite every night too (nightly.yml).
+# The checks of every commit pushed to main, and of every pull request to
+# main: lint, test, authz, generate (and NOTICE), compose, vuln and public,
+# and on a pull request dco too. Each job has a make target or a script that
+# runs the same check locally (see CONTRIBUTING.md): run "make check" before
+# you push. A release tag doesn't run them again: release.yml waits for this
+# workflow's results on the tagged commit, pushed to main, and publishes
+# nothing unless they passed. The image, its isolation test and the
+# end-to-end suite run on release tags (release.yml), and the suite every
+# night too (nightly.yml).
+#
+# A pull request runs only these checks, with the read-only token of the
+# workflow's permissions, and none of the repository's secrets: GitHub gives
+# a pull_request run from a fork none. Nothing here builds or pushes an
+# image, or publishes anything, and release.yml, image.yml and nightly.yml
+# never run on a pull request. The runners execute the pull request's code,
+# so a run of an outside contributor's waits until a maintainer approves it
+# (the repository's setting "Require approval for all external
+# contributors", CONTRIBUTING.md).
 #
 # Every job runs on the organization's self-hosted runners on c1 (labels
 # self-hosted and c1), one job at a time on each: on the runner VM itself,
@@ -20,14 +31,17 @@ name: CI
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
-# One run for each commit, none cancelled by a later push: a release tag
-# needs its commit's results (release.yml). release.yml finds the jobs by
-# their names in this workflow's run of the tagged commit: rename a job in
-# both.
+# One run for each commit pushed to main, none cancelled by a later push: a
+# release tag needs its commit's results (release.yml). release.yml finds
+# the jobs by their names in this workflow's run of the tagged commit: rename
+# a job in both. A pull request's new push cancels the run of its previous
+# one, which nothing needs, to spare the runners.
 concurrency:
-  group: ci-${{ github.sha }}
-  cancel-in-progress: false
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -148,3 +162,36 @@ jobs:
           cache: false
       - name: Check for known vulnerabilities
         run: make vuln
+
+  # No tracked file names the maintainers' own hosts, addresses, VPN or
+  # accounts, nor holds a placeholder that a release mustn't carry
+  # (build/check-public.sh says what's allowed).
+  public:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the tracked files for internal names
+        run: make public-check
+
+  # Every commit of a pull request is signed off, for the DCO
+  # (CONTRIBUTING.md). The commits pushed to main went through a pull
+  # request, or are the maintainers' own.
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history: the pull request's commits, from its base to
+          # its head.
+          fetch-depth: 0
+      - name: Check that every commit is signed off
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/check-dco.sh "$BASE" "$HEAD"

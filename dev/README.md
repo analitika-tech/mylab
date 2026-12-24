@@ -198,7 +198,7 @@ Everything else is as in production. The master's image installs Ansible as the 
 
 ## Walkthrough
 
-A tour of the API in the lab. Each ticket that adds to the API adds its steps here.
+A tour of the API in the lab. Each change that adds to the API adds its steps here.
 
 ```sh
 curl -sS localhost:8080/healthz   # {"status":"ok"}: the process is up
@@ -500,7 +500,7 @@ curl -sS localhost:8080/api/v1/projects/$PROJECT/registries/test -H "Authorizati
   -d '{"url": "http://127.0.0.1:5000", "username": "lab", "password": "x"}'   # "code": "address_not_allowed"
 ```
 
-A test is a 200 whether it worked or not: `ok`, or a `code` that says what failed, `auth_failed`, `unreachable`, `tls_error`, `timeout`, `address_not_allowed` or `unexpected_response`, and a `message` for people. `insecure` is `true` for an `http://` URL, over which the credentials go in the clear: fit only for a registry on a network that the master trusts, as the lab's is. A URL without a scheme is `https://`, and its path, such as `/analitika-tech` in `ghcr.io/example-org`, is for people: tests sign in at `/v2/` at the root of the host, as Docker does, and get a token from the token service that the registry names, if it names one. Tests never connect to a loopback, link-local, multicast or unspecified address, to one of 0.0.0.0/8 or to a cloud's metadata service, which a registry never has, but the master's own host and network do: from the master's container, `127.0.0.1` is the master itself. A registry's host, with its port, is unique in a project (409 `registry_host_taken`), where docker.io, index.docker.io and registry-1.docker.io are all Docker Hub, `docker.io`; so are names (409 `registry_name_taken`). No answer ever holds a password, which the master stores encrypted, and a `PATCH` with a `password` replaces it. A change of the URL's host, its port included, or of its scheme to `http://`, needs the password again (422 `validation_failed`), so that the saved one only goes where it was given for. Reading, and testing a saved registry, take `registries.read`, which every project role holds. Creating, and testing credentials without saving them, take `registries.create`, and changing and deleting take `registries.update` and `registries.delete`, which `owner` and `maintainer` hold. Each user may test 10 times a minute, both kinds of test together (429 `rate_limited`, with a `Retry-After`).
+A test is a 200 whether it worked or not: `ok`, or a `code` that says what failed, `auth_failed`, `unreachable`, `tls_error`, `timeout`, `address_not_allowed` or `unexpected_response`, and a `message` for people. `insecure` is `true` for an `http://` URL, over which the credentials go in the clear: fit only for a registry on a network that the master trusts, as the lab's is. A URL without a scheme is `https://`, and its path, such as `/example-org` in `ghcr.io/example-org`, is for people: tests sign in at `/v2/` at the root of the host, as Docker does, and get a token from the token service that the registry names, if it names one. Tests never connect to a loopback, link-local, multicast or unspecified address, to one of 0.0.0.0/8 or to a cloud's metadata service, which a registry never has, but the master's own host and network do: from the master's container, `127.0.0.1` is the master itself. A registry's host, with its port, is unique in a project (409 `registry_host_taken`), where docker.io, index.docker.io and registry-1.docker.io are all Docker Hub, `docker.io`; so are names (409 `registry_name_taken`). No answer ever holds a password, which the master stores encrypted, and a `PATCH` with a `password` replaces it. A change of the URL's host, its port included, or of its scheme to `http://`, needs the password again (422 `validation_failed`), so that the saved one only goes where it was given for. Reading, and testing a saved registry, take `registries.read`, which every project role holds. Creating, and testing credentials without saving them, take `registries.create`, and changing and deleting take `registries.update` and `registries.delete`, which `owner` and `maintainer` hold. Each user may test 10 times a minute, both kinds of test together (429 `rate_limited`, with a `Retry-After`).
 
 Give the project its environment variables, which its stacks and playbooks will reference by name. The master stores every value encrypted, and a secret one is write-only: no answer holds it, not even with `include_values=true`. `openssl` makes the secret up, and `jq` builds its body, so that the value stays out of the command line:
 
@@ -1391,20 +1391,20 @@ docker compose -f dev/compose.yaml exec forgejo forgejo admin user create --admi
 FJ=$(docker compose -f dev/compose.yaml exec forgejo forgejo admin user generate-access-token \
   --username lab --token-name lab-$(date +%s) --scopes all --raw)
 curl -fsS -H "Authorization: token $FJ" -H 'Content-Type: application/json' \
-  -d '{"name":"skillset","private":true,"default_branch":"main"}' http://localhost:3300/api/v1/user/repos >/dev/null
-git -C <your repository> push http://lab:lab-forgejo-1@localhost:3300/lab/skillset.git HEAD:main
+  -d '{"name":"infra","private":true,"default_branch":"main"}' http://localhost:3300/api/v1/user/repos >/dev/null
+git -C <your repository> push http://lab:lab-forgejo-1@localhost:3300/lab/infra.git HEAD:main
 ```
 
 Connect it from the master, over SSH, add its deploy key on Forgejo, and bind a project's folder. The first sync pins Forgejo's host key:
 
 ```sh
-labctl git repo create --url ssh://git@forgejo:2222/lab/skillset.git -o json > /tmp/repo.json
+labctl git repo create --url ssh://git@forgejo:2222/lab/infra.git -o json > /tmp/repo.json
 jq '{title: "mylab", key: .deploy_key, read_only: true}' /tmp/repo.json | curl -fsS -H "Authorization: token $FJ" \
-  -H 'Content-Type: application/json' -d @- http://localhost:3300/api/v1/repos/lab/skillset/keys >/dev/null
-labctl git binding create --repo skillset --project web           # projects/web/
+  -H 'Content-Type: application/json' -d @- http://localhost:3300/api/v1/repos/lab/infra/keys >/dev/null
+labctl git binding create --repo infra --project web              # projects/web/
 labctl git binding get -o json | jq '{status, last_commit, file_count, errors}'
 labctl git binding files
-labctl git repo get skillset                                       # the host key that the first sync pinned
+labctl git repo get infra                                          # the host key that the first sync pinned
 ```
 
 A webhook syncs each push within seconds: Forgejo reaches the master at `http://master:8080`, not the `localhost:8080` of the repository's `webhook_url`, so give it that path on the master's name, with the secret that the creation showed:
@@ -1413,11 +1413,11 @@ A webhook syncs each push within seconds: Forgejo reaches the master at `http://
 jq --arg u "http://master:8080/api/v1/git/hooks/$(jq -r .id /tmp/repo.json)" \
   '{type: "forgejo", active: true, events: ["push"], config: {url: $u, content_type: "json", secret: .webhook_secret}}' \
   /tmp/repo.json | curl -fsS -H "Authorization: token $FJ" -H 'Content-Type: application/json' -d @- \
-  http://localhost:3300/api/v1/repos/lab/skillset/hooks >/dev/null
-labctl git delivery list skillset                                  # each push: accepted, sync_requested
+  http://localhost:3300/api/v1/repos/lab/infra/hooks >/dev/null
+labctl git delivery list infra                                     # each push: accepted, sync_requested
 ```
 
-Without a webhook, a poll asks for the branch's head every 5 minutes (`--poll-interval-seconds` on create or update, 0 for never), and `labctl git repo sync skillset` syncs at once.
+Without a webhook, a poll asks for the branch's head every 5 minutes (`--poll-interval-seconds` on create or update, 0 for never), and `labctl git repo sync infra` syncs at once.
 
 ### The docs
 

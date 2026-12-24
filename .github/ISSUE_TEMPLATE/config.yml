@@ -1,0 +1,9 @@
+# The choices that "New issue" offers beside the forms in this directory.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/analitika-tech/mylab/security/policy
+    about: Never in a public issue. SECURITY.md says how to report it privately.
+  - name: Read the docs
+    url: https://github.com/analitika-tech/mylab/blob/main/docs/site/index.md
+    about: How to install, run and use myLab. Every master serves them too, at /docs.

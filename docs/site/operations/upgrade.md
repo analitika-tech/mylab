@@ -3,7 +3,7 @@ title: Upgrade the master
 description: Upgrade the master to a new release, and what to do after it.
 ---
 
-Releases are on the repository's [releases page](https://github.com/analitika-tech/mylab/releases). Read the notes of every release since yours: an upgrade note says when the oldest worker that the master accepts has changed.
+Releases will be on the repository's [releases page](https://github.com/analitika-tech/mylab/releases), with their notes. There's none yet: [Before the first release](#before-the-first-release) upgrades a master built from `main`. Read the notes of every release since yours: an upgrade note says when the oldest worker that the master accepts has changed.
 
 1. [Take a backup](backup.md).
 2. Set the new version in `.env`, and update the other files of `deploy/` if the release changed them.
@@ -38,3 +38,17 @@ version switcher and with `labctl docs --version`, as those of its newest
 patch ([Versions of these docs](../index.md#versions-of-these-docs)).
 
 A release is never downgraded: an older master can't read a database that a newer one migrated. To go back, restore the backup taken before the upgrade, with the old version in `.env`.
+
+## Before the first release
+
+A master built from `main` ([Before the first release](install.md#before-the-first-release)) upgrades to a newer `main`. [Take a backup](backup.md), then build the image again from a new clone, and update the files of `/opt/mylab` that its `deploy/` changed, which `git log -- deploy` in the clone lists:
+
+```sh
+rm -rf /tmp/mylab && git clone https://github.com/analitika-tech/mylab.git /tmp/mylab && make -C /tmp/mylab image
+```
+
+Restart the master, which migrates its database when it starts. `git log` in the clone stands in for the notes, and steps 4 to 7 above apply as they do to a release:
+
+```sh
+docker compose up -d
+```

@@ -1,23 +1,26 @@
-<!-- One ticket per PR. Title it after the ticket: "FND-01: Repository skeleton, layout and tooling". -->
+<!--
+Thanks for the pull request. Its title says what's true once it's merged, such as
+"labctl: stack apply --deploy saves nothing when the deploy is refused".
+Every commit needs a Signed-off-by: line (git commit -s): CONTRIBUTING.md says why.
+-->
 
-Closes #
+## What this changes, and why
 
-## What this does
+<!-- The problem, and how this solves it. Link the issue it comes from, if there is one. -->
 
-## How to verify
+## How you checked it
 
-## Definition of done
+<!-- The commands you ran and what they showed, the areas of make lab-test, the pages of the web UI. -->
 
-<!-- From DESIGN §12. Tick an item that doesn't apply and add "(n/a)". -->
+## Checklist
 
-- [ ] `make check` passes locally: the build; vet, lint and the unit tests of the packages that the branch changes; generated code current; compose files and workflows valid; the end-to-end list complete. `main`'s CI run, after the push, runs the whole suites, which never run on a laptop (DEV-01).
-- [ ] Every new endpoint declares `x-permission` and appears in `api/openapi.json`.
-- [ ] Every new endpoint has a fixture in the authorization matrix, `authzFixtures` in `cmd/mylab-master/authz_test.go`, as CONTRIBUTING.md says, and the matrix passes.
-- [ ] Security-relevant actions write audit events.
-- [ ] No secret value appears in responses, logs or output. Decrypted values are held as a secret value.
-- [ ] Queries on project data filter by the project, and every new reference has an explicit delete behavior (DESIGN §8).
-- [ ] What this PR decided (tables, packages, internal seams) is recorded in `docs/DESIGN.md` §3, §8.1 or §11.
-- [ ] `docs/DESIGN.md` is updated if the design changed.
-- [ ] Every feature brings its end-to-end tests, through `labctl`, in `test/e2e/`: its resources' whole life (create, list, get, update and delete), its actions, what each role may and may not do, with `permissions.yaml` and `roles.yaml` updated for a new permission or a changed role, and its lines in `coverage.yaml`. Its areas pass with `make lab-test AREAS=…` on the live lab, or `make e2e-run` for those that need the production deployment (n/a for a PR that changes no behavior).
-- [ ] `make smoke` passes, if this changes `deploy/`, the image, the master's startup or `mylab-master ansible` (no workflow runs it).
-- [ ] If this changes the worker so that an older worker no longer works with this master, `gateway.MinWorkerVersion` is raised to the next release's lowest version, `X.Y.Z-0`, which its pre-releases meet (n/a otherwise).
+<!-- From CONTRIBUTING.md's definition of done. Tick what doesn't apply, and add "(n/a)". -->
+
+- [ ] Every commit is signed off (`git commit -s`), for the DCO, and the change is yours to contribute under the AGPL-3.0.
+- [ ] `make check` passes locally.
+- [ ] A new feature brings its end-to-end tests in `test/e2e/`, through `labctl`, and its areas pass with `make lab-test AREAS=…`.
+- [ ] A new endpoint declares `x-permission`, is in `api/openapi.json`, has a fixture in the authorization matrix, and has a `labctl` command.
+- [ ] Security-relevant actions write audit events, and no secret value appears in responses, logs or output.
+- [ ] What users or operators see is in the served docs, `docs/site/`, with both tabs, Web UI and labctl.
+- [ ] `docs/DESIGN.md` says what this decided: the packages, tables and seams that it adds or changes.
+- [ ] A change to `deploy/`, the image or the master's startup passes `make smoke`.

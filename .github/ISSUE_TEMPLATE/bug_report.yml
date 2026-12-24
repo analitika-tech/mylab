@@ -1,0 +1,79 @@
+name: Bug report
+description: Something in myLab doesn't work as the docs say it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report it. A vulnerability doesn't go here: report it privately, as [SECURITY.md](https://github.com/analitika-tech/mylab/blob/main/SECURITY.md) says.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, and what myLab did, with the error message as it showed it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What should have happened instead, and where the docs say so, if they do.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+      description: The steps, in the web UI or with labctl, from a state that someone else can reach, such as the dev lab after make lab-seed-data.
+      placeholder: |
+        1. labctl stack apply web -f compose.yaml
+        2. labctl stack deploy web
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The master's, from its /version or labctl version, such as 0.8.0-dev.312.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      description: The part of myLab that it's in, as far as you can tell.
+      options:
+        - Web UI
+        - labctl
+        - API
+        - Servers, playbooks and runs
+        - Docker Swarm and stacks
+        - Kubernetes and resources
+        - GitOps
+        - Alerts, notes or docs
+        - Install, upgrade or backup
+        - The dev lab
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Where the master and the workers run, such as the host's OS, Docker's version, the cluster and its version, and your browser for the web UI.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The master's log (docker compose logs master), a worker's (journalctl -u mylab-worker), or labctl's output with --debug. Take out what's secret first.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I searched the open and closed issues, and this one isn't there yet.
+          required: true
+        - label: The logs and the steps hold no password, token, key or other secret.
+          required: true

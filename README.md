@@ -4,6 +4,20 @@ myLab is one place to run your own servers and the applications on them. A team 
 
 It's self-hosted: on your own hardware, at a hosting provider, or both. Your data and your encryption key stay with you. It's free software, under the [GNU AGPL v3](LICENSE).
 
+![The web UI's Cluster page of a Kubernetes project: the cluster's resources, its health and its namespaces](docs/images/web-ui.png)
+
+## Quick start
+
+The dev lab runs myLab on your machine, in containers, with servers for it to manage. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`:
+
+```sh
+git clone https://github.com/analitika-tech/mylab.git && cd mylab
+make lab-up
+make lab-seed-data
+```
+
+Then sign in at <http://localhost:8080> as `admin@lab.test`, with the password `correct horse battery staple`, and open a project.
+
 ## Why we built it
 
 We run our own servers, and the knowledge of how they ran was spread out. Some of it lived in scripts on someone's laptop, some in a wiki that had fallen behind, and the rest in chat history and in the heads of one or two people. Day to day, that worked. During an outage, it didn't:
@@ -45,22 +59,16 @@ The master runs as one container, behind Caddy, which gets its TLS certificate. 
 
 ### Try it on your machine
 
-The dev lab runs everything in containers: the master, three Debian "VMs" with Docker Engine that stand in for your servers, a mail catcher, a registry and a forge. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`. `make lab-up` builds and starts the lab, with the master on <http://localhost:8080>, and `make lab-seed-data` gives it users, projects, servers, workers, a swarm and a stack:
-
-```sh
-git clone https://github.com/analitika-tech/mylab.git && cd mylab
-make lab-up
-make lab-seed-data
-```
-
-Sign in at <http://localhost:8080> as `admin@lab.test`, with the password `correct horse battery staple`. Emails go to Mailpit, on <http://localhost:8025>. `make lab-stop` stops the lab and keeps its state, and `make lab-down` deletes it. [`dev/README.md`](dev/README.md) has the rest.
+The dev lab of the [quick start](#quick-start) runs everything in containers: the master, Debian "VMs" with Docker Engine that stand in for your servers, a mail catcher, a registry and a forge. `make lab-up` builds and starts the lab, with the master on <http://localhost:8080>, and `make lab-seed-data` gives it users, projects, servers, workers and a Swarm, and `make lab-seed-data K8S=1` a Kubernetes cluster too, with k3s. Emails go to Mailpit, on <http://localhost:8025>. `make lab-stop` stops the lab and keeps its state, and `make lab-down` deletes it. [`dev/README.md`](dev/README.md) has the rest.
 
 ### Install it on a server
 
 You need a Linux server with Docker Engine and Compose, a domain whose DNS points at it, ports 80 and 443 open, and an SMTP account for the emails. `deploy/` is the whole deployment, and `/opt/mylab` its directory. Paste each block on its own: a command that may ask you something, such as `sudo` or the password, ends its block, so that it never takes the next lines as your answer.
 
+There's no release yet, so this copies `main`'s `deploy/`. Once there are releases, add `--branch` and the tag of the one that you install, so that `deploy/` matches its image:
+
 ```sh
-git clone --depth 1 --branch <release> https://github.com/analitika-tech/mylab.git /tmp/mylab
+git clone https://github.com/analitika-tech/mylab.git /tmp/mylab
 sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
 ```
 
@@ -97,7 +105,7 @@ Then take the setup token from `docker compose logs master`, open `https://<your
 sudo cat secrets/mylab_kek
 ```
 
-The public images come with the first public release. Until then, build the image on the server, with `make image` in `/tmp/mylab`, and set `MYLAB_IMAGE=mylab-platform` and `MYLAB_VERSION=dev` in `.env`.
+**The images:** every release publishes the platform's image, which runs the master, and the worker's, which runs in a connected Kubernetes cluster, to Docker Hub, as [`dzenoworldwidewest/mylab`](https://hub.docker.com/r/dzenoworldwidewest/mylab) and [`dzenoworldwidewest/mylab-worker`](https://hub.docker.com/r/dzenoworldwidewest/mylab-worker), and to GitHub's registry, as [`ghcr.io/analitika-tech/mylab/platform`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fplatform) and [`ghcr.io/analitika-tech/mylab/worker`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fworker). Until the first release, build the image on the server instead, with `make image` in `/tmp/mylab`, and set `MYLAB_IMAGE=mylab-platform` and `MYLAB_VERSION=dev` in `.env`.
 
 [Install the master](docs/site/operations/install.md), in the served docs, goes through it step by step. The pages after it cover upgrades, backups, keys and troubleshooting.
 
@@ -132,7 +140,7 @@ make check
 
 ## Status
 
-myLab is young and moving fast. Releases so far are release candidates, while we work toward 1.0, which will promise compatibility within 1.x for the API, the worker protocol and `labctl`. We use it for our own infrastructure: Swarm and Kubernetes clusters, a database server, and the runners that build myLab itself.
+myLab is young and moving fast. This repository has no release yet: what `main` builds are development builds, versioned `0.8.0-dev.N`, which no release has vouched for. We're working toward 1.0, which will promise compatibility within 1.x for the API, the worker protocol and `labctl`. We use it for our own infrastructure: Swarm and Kubernetes clusters, a database server, and the runners that build myLab itself.
 
 ## Documentation
 
@@ -142,7 +150,7 @@ myLab is young and moving fast. Releases so far are release candidates, while we
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). Report a bug or ask for a feature in the [issues](https://github.com/analitika-tech/mylab/issues), and send a change as a [pull request](https://github.com/analitika-tech/mylab/pulls).
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Report a bug or ask for a feature in the [issues](https://github.com/analitika-tech/mylab/issues), and send a change as a [pull request](https://github.com/analitika-tech/mylab/pulls), with every commit signed off. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md). Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) says, never in an issue.
 
 ## Licence
 

@@ -5,9 +5,9 @@ description: "GitOps: connect the repository that holds your infrastructure, bin
 
 A team keeps its infrastructure in one repository: the company's docs, the
 platform's playbooks, and each project's docs, playbooks, stacks and
-Kubernetes resources, as a copy of the myLab skillset has them. myLab
-follows it. An admin connects the repository, **bindings** map its folders
-into myLab, and every push, or poll, **syncs** what changed.
+Kubernetes resources, laid out as below. myLab follows it. An admin
+connects the repository, **bindings** map its folders into myLab, and every
+push, or poll, **syncs** what changed.
 
 ```text
 <repository>/

@@ -6,10 +6,10 @@
 # failure that lasts a week is one issue with a comment for each night.
 #
 # The environment: GH_TOKEN (the job's own token, GITHUB_TOKEN, which the
-# job's permissions grant issues: write), GITHUB_REPOSITORY (such as
-# analitika-tech/mylab) and GITHUB_API_URL, which Actions sets, RUN_URL,
-# COMMIT, COMMIT_URL, VERSION, RESULTS (each job's result), AREAS (the areas
-# asked for, if only some) and LOG (the suite's go test output, if it ran).
+# job's permissions grant issues: write), GITHUB_REPOSITORY (owner/name)
+# and GITHUB_API_URL, which Actions sets, RUN_URL, COMMIT, COMMIT_URL,
+# VERSION, RESULTS (each job's result), AREAS (the areas asked for, if only
+# some) and LOG (the suite's go test output, if it ran).
 # It creates the labels that the repository doesn't have yet.
 set -euo pipefail
 

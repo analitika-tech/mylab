@@ -100,7 +100,7 @@ N ?= 1
 
 .DEFAULT_GOAL := help
 
-.PHONY: help build test authz fuzz vet lint fmt generate generate-check compose-check vuln actionlint notice notice-check check check-steps ci worker-image \
+.PHONY: help build test authz fuzz vet lint fmt generate generate-check compose-check vuln actionlint notice notice-check public-check check check-steps ci worker-image \
 	vet-changed lint-changed test-changed \
 	worker-binaries cli-binaries docs-versions unit-check image smoke test-isolation require-commit print-buildinfo clean $(BINARIES) web-vendor web-watch \
 	lab-secrets lab-up lab-stop lab-down lab-reset lab-restore lab-logs lab-ssh lab-seed lab-bare lab-k8s lab-ext-k8s \
@@ -198,6 +198,12 @@ notice: $(GO_LICENSES) ## Write NOTICE: the Go modules that the binaries link, w
 
 notice-check: $(GO_LICENSES) ## Fail if NOTICE is stale, or a module's licence isn't one that AGPL-3.0 code may link
 	GO_LICENSES=$(GO_LICENSES) build/notice.sh --check
+
+# Not in check while the code of conduct's contact address is a placeholder,
+# which fails it on purpose until a maintainer fills it in: CI's public job
+# runs it, and release.yml's gate waits for that job.
+public-check: ## Fail if a tracked file names an internal host, address, VPN or account, or holds a placeholder (build/check-public.sh)
+	build/check-public.sh
 
 # The local checks of the definition of done (DEV-01), under one heavy lock:
 # the whole unit suite, the authorization matrix and lint of everything run
