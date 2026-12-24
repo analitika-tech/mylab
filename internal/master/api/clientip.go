@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 // peerAddr returns the address of the connection's peer, from a request's

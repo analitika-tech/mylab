@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/stacks"
-	"github.com/analitika-tech/myLab/internal/master/stacks/plan"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/stacks"
+	"github.com/analitika-tech/mylab/internal/master/stacks/plan"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // Preview is what a deploy would do to a stack's services, networks,

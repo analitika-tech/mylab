@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/sshkeys"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/sshkeys"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // The tests in this file check the master against OpenSSH's own

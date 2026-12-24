@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/encryption"
-	"github.com/analitika-tech/myLab/internal/master/mail"
-	"github.com/analitika-tech/myLab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/encryption"
+	"github.com/analitika-tech/mylab/internal/master/mail"
+	"github.com/analitika-tech/mylab/internal/master/store"
 )
 
 // Sent is a message that a Sender sent.

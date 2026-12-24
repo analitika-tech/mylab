@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // Docker's tail and follow, and the worker's tail, for each request's

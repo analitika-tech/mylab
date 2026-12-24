@@ -42,16 +42,16 @@ linters:
             - "**/protocol/**"
           allow:
             - $gostd
-            - github.com/analitika-tech/myLab/protocol$
-            - github.com/analitika-tech/myLab/protocol/
+            - github.com/analitika-tech/mylab/protocol$
+            - github.com/analitika-tech/mylab/protocol/
         master:
           files:
             - "**/internal/master/**"
             - "**/cmd/mylab-master/**"
           deny:
-            - pkg: github.com/analitika-tech/myLab/internal/worker$
+            - pkg: github.com/analitika-tech/mylab/internal/worker$
               desc: the master and the worker never import each other (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker/
+            - pkg: github.com/analitika-tech/mylab/internal/worker/
               desc: the master and the worker never import each other (DESIGN §3)
             - pkg: github.com/moby/moby/client$
               desc: only workers talk to Docker (DESIGN §3)
@@ -62,21 +62,21 @@ linters:
             - "**/internal/worker/**"
             - "**/cmd/mylab-worker/**"
           deny:
-            - pkg: github.com/analitika-tech/myLab/internal/master$
+            - pkg: github.com/analitika-tech/mylab/internal/master$
               desc: the master and the worker never import each other (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/master/
+            - pkg: github.com/analitika-tech/mylab/internal/master/
               desc: the master and the worker never import each other (DESIGN §3)
         platform:
           files:
             - "**/internal/platform/**"
           deny:
-            - pkg: github.com/analitika-tech/myLab/internal/master$
+            - pkg: github.com/analitika-tech/mylab/internal/master$
               desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/master/
+            - pkg: github.com/analitika-tech/mylab/internal/master/
               desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker$
+            - pkg: github.com/analitika-tech/mylab/internal/worker$
               desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker/
+            - pkg: github.com/analitika-tech/mylab/internal/worker/
               desc: internal/platform is shared by both binaries, so it imports neither (DESIGN §3)
             - pkg: github.com/moby/moby/client$
               desc: only workers talk to Docker, and the master imports internal/platform (DESIGN §3)
@@ -86,13 +86,13 @@ linters:
           files:
             - "**/internal/web/**"
           deny:
-            - pkg: github.com/analitika-tech/myLab/internal/master$
+            - pkg: github.com/analitika-tech/mylab/internal/master$
               desc: the web UI is a client of the API, like any other, so it imports no part of the master (DESIGN §13)
-            - pkg: github.com/analitika-tech/myLab/internal/master/
+            - pkg: github.com/analitika-tech/mylab/internal/master/
               desc: the web UI is a client of the API, like any other, so it imports no part of the master (DESIGN §13)
-            - pkg: github.com/analitika-tech/myLab/internal/worker$
+            - pkg: github.com/analitika-tech/mylab/internal/worker$
               desc: the master serves the web UI, and the master and the worker never import each other (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker/
+            - pkg: github.com/analitika-tech/mylab/internal/worker/
               desc: the master serves the web UI, and the master and the worker never import each other (DESIGN §3)
             - pkg: github.com/moby/moby/client$
               desc: only workers talk to Docker, and the master imports internal/web (DESIGN §3)
@@ -105,15 +105,15 @@ linters:
             - "**/internal/labctl/**"
             - "**/cmd/labctl/**"
           deny:
-            - pkg: github.com/analitika-tech/myLab/internal/master$
+            - pkg: github.com/analitika-tech/mylab/internal/master$
               desc: labctl is a client of the API, like any other, so it imports no part of the master (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/master/
+            - pkg: github.com/analitika-tech/mylab/internal/master/
               desc: labctl is a client of the API, like any other, so it imports no part of the master (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker$
+            - pkg: github.com/analitika-tech/mylab/internal/worker$
               desc: labctl is a client of the API, like any other, so it imports no part of the worker (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker/
+            - pkg: github.com/analitika-tech/mylab/internal/worker/
               desc: labctl is a client of the API, like any other, so it imports no part of the worker (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/web$
+            - pkg: github.com/analitika-tech/mylab/internal/web$
               desc: labctl is a client of the API of its own (DESIGN §3)
             - pkg: github.com/moby/moby/client$
               desc: only workers talk to Docker (DESIGN §3)
@@ -125,13 +125,13 @@ linters:
           files:
             - "**/internal/kubeconnect/**"
           deny:
-            - pkg: github.com/analitika-tech/myLab/internal/master$
+            - pkg: github.com/analitika-tech/mylab/internal/master$
               desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/master/
+            - pkg: github.com/analitika-tech/mylab/internal/master/
               desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker$
+            - pkg: github.com/analitika-tech/mylab/internal/worker$
               desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
-            - pkg: github.com/analitika-tech/myLab/internal/worker/
+            - pkg: github.com/analitika-tech/mylab/internal/worker/
               desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
         # The end-to-end suite sees myLab as a user does, through labctl and
         # the API: it imports no package of the repository's.
@@ -139,7 +139,7 @@ linters:
           files:
             - "**/test/e2e/**"
           deny:
-            - pkg: github.com/analitika-tech/myLab/
+            - pkg: github.com/analitika-tech/mylab/
               desc: the end-to-end suite sees myLab as a user does, through labctl and the API, and imports none of its packages (E2E-03)
         docker:
           files:
@@ -181,7 +181,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/analitika-tech/myLab
+        - github.com/analitika-tech/mylab
 
 issues:
   # Report every issue, not just the first few of each kind.

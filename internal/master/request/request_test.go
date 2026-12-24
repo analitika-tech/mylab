@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/request"
 )
 
 func TestContext(t *testing.T) {

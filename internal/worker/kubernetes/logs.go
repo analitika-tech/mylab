@@ -12,9 +12,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/analitika-tech/myLab/internal/worker/logbatch"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/worker/logbatch"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // logs serves k8s.logs: a pod's container's log lines, with the limits,

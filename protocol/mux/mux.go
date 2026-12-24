@@ -32,7 +32,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // Transport moves the frames of one connection: each is one message. Its

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/registries"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/registries"
 )
 
 func TestParseURL(t *testing.T) {

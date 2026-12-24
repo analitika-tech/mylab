@@ -33,10 +33,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/ansible"
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/servers"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/ansible"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // selfExe is the executable that the master runs from, which runs the kill

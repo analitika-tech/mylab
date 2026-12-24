@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/stacks"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/stacks"
 )
 
 // TriggerGitOps is a git binding's auto-deploy (GIT-03): the master starts

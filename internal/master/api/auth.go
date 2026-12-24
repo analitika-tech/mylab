@@ -7,9 +7,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // Authenticator checks the bearer tokens of one kind, those with its prefix

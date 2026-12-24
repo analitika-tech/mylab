@@ -45,7 +45,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // Key is the top-level key of the variables in the file.

@@ -1,6 +1,6 @@
 package deployments
 
-import "github.com/analitika-tech/myLab/internal/master/output"
+import "github.com/analitika-tech/mylab/internal/master/output"
 
 // SetAppendHook runs h before each chunk of output is stored: a test
 // fails the store with it.

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 )
 
 // The hosts of Docker Hub.

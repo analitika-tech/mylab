@@ -25,15 +25,15 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/encryption"
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/encryption"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // ClusterType is the type of a project's cluster.

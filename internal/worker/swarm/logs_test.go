@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/swarm"
-	"github.com/analitika-tech/myLab/internal/worker/swarm/swarmtest"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/worker/swarm"
+	"github.com/analitika-tech/mylab/internal/worker/swarm/swarmtest"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // The services whose logs the dev lab recorded (swarmtest/testdata/logs).

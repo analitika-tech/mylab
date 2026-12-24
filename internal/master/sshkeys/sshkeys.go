@@ -22,16 +22,16 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/encryption"
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/projects"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/encryption"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // TargetType is the target type of the audit events about SSH keys.

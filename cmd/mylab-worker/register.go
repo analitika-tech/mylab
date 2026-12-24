@@ -11,11 +11,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
-	"github.com/analitika-tech/myLab/internal/worker/client"
-	"github.com/analitika-tech/myLab/internal/worker/hostinfo"
-	"github.com/analitika-tech/myLab/internal/worker/state"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/worker/client"
+	"github.com/analitika-tech/mylab/internal/worker/hostinfo"
+	"github.com/analitika-tech/mylab/internal/worker/state"
 )
 
 // joinTokenPrefix starts every join token, and maxJoinToken bounds its

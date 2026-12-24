@@ -13,16 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/platformplaybooks"
-	"github.com/analitika-tech/myLab/internal/master/playbooks"
-	"github.com/analitika-tech/myLab/internal/master/projects"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/platformplaybooks"
+	"github.com/analitika-tech/mylab/internal/master/playbooks"
+	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
 )
 
 // The playbooks of the tests.

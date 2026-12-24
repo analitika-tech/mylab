@@ -3,7 +3,7 @@ package password
 import (
 	"crypto/rand"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // GeneratedLength is how many characters a password from Generate has.

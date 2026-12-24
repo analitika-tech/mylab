@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/ansible"
+	"github.com/analitika-tech/mylab/internal/master/ansible"
 )
 
 // process is a run's ansible-playbook, from its start to its end.

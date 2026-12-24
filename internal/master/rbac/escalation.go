@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 )
 
 // CodeEscalationDenied is the code of the error for a change to a user's

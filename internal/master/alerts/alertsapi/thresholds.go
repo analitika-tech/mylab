@@ -7,8 +7,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/alerts"
-	"github.com/analitika-tech/myLab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/alerts"
+	"github.com/analitika-tech/mylab/internal/master/api"
 )
 
 // The paths of the caller's own thresholds (ALR-05).

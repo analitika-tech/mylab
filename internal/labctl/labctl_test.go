@@ -21,9 +21,9 @@ import (
 
 	"github.com/coder/websocket"
 
-	docssite "github.com/analitika-tech/myLab/docs/site"
-	"github.com/analitika-tech/myLab/internal/labctl/config"
-	"github.com/analitika-tech/myLab/internal/platform/cliinstall"
+	docssite "github.com/analitika-tech/mylab/docs/site"
+	"github.com/analitika-tech/mylab/internal/labctl/config"
+	"github.com/analitika-tech/mylab/internal/platform/cliinstall"
 )
 
 // The IDs of the fake master's resources, and its tokens.

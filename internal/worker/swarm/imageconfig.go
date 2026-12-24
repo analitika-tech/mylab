@@ -20,7 +20,7 @@ import (
 	"github.com/moby/moby/api/types/system"
 	"github.com/opencontainers/go-digest"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // The image's config, which a preview reads for its healthcheck (DEP-13):

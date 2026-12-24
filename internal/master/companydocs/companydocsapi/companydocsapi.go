@@ -18,12 +18,12 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/companydocs"
-	"github.com/analitika-tech/myLab/internal/master/docs"
-	"github.com/analitika-tech/myLab/internal/master/ratelimit"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	sitedocs "github.com/analitika-tech/myLab/internal/platform/docs"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/companydocs"
+	"github.com/analitika-tech/mylab/internal/master/docs"
+	"github.com/analitika-tech/mylab/internal/master/ratelimit"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	sitedocs "github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // The paths of the operations.

@@ -8,8 +8,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/redact"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // LogsMaxDuration is how long a log stream lasts when its caller gives it

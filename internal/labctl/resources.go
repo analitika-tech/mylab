@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
 )
 
 // gitInfo are the columns of where git keeps a stack or a resource

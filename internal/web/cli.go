@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/platform/cliinstall"
+	"github.com/analitika-tech/mylab/internal/platform/cliinstall"
 )
 
 // cliPath is the page that installs labctl, the command-line client.

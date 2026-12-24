@@ -10,15 +10,15 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/auth"
-	"github.com/analitika-tech/myLab/internal/master/password"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/master/token"
-	"github.com/analitika-tech/myLab/internal/master/users"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/auth"
+	"github.com/analitika-tech/mylab/internal/master/password"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/token"
+	"github.com/analitika-tech/mylab/internal/master/users"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // logRecords is a slog.Handler that keeps the records that it handles.

@@ -13,9 +13,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
-	"github.com/analitika-tech/myLab/protocol/mux/muxtest"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
+	"github.com/analitika-tech/mylab/protocol/mux/muxtest"
 )
 
 // The tests run in synctest bubbles: time is fake, and a test fails when a

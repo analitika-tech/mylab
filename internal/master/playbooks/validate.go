@@ -13,7 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 )
 
 // The limits of validations.

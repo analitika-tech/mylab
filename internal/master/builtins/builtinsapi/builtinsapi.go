@@ -10,8 +10,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/builtins"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/builtins"
 )
 
 // The paths of the operations.

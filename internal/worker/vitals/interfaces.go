@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // NetInterface is a network interface, as the host lists it.

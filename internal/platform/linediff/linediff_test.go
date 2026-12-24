@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/platform/linediff"
+	"github.com/analitika-tech/mylab/internal/platform/linediff"
 )
 
 // render returns hunks as text: each hunk's span, then its lines, each with

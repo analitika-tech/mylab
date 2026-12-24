@@ -3,7 +3,7 @@ package orchestrator
 import (
 	"context"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // The Kubernetes orchestrator's reads of a project's cluster (K8S-07),

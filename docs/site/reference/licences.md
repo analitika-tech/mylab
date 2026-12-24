@@ -30,7 +30,7 @@ Every page of the web UI ends with **AGPL-3.0 · Source code**. **Source code** 
 curl -s %%public_url%%/version
 ```
 
-For a release, the link is the release's tag in [myLab's repository](https://github.com/analitika-tech/myLab), such as `…/tree/v1.0.0`. For any other build, it's the build's commit. A master that runs a version of your own, with changes, links your source once `MYLAB_SOURCE_URL` names it ([Configuration](../operations/configuration.md#the-master)).
+For a release, the link is the release's tag in [myLab's repository](https://github.com/analitika-tech/mylab), such as `…/tree/v1.0.0`. For any other build, it's the build's commit. A master that runs a version of your own, with changes, links your source once `MYLAB_SOURCE_URL` names it ([Configuration](../operations/configuration.md#the-master)).
 
 ## Where the licences are
 

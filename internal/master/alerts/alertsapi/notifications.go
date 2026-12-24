@@ -8,9 +8,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/alerts"
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/ratelimit"
+	"github.com/analitika-tech/mylab/internal/master/alerts"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/ratelimit"
 )
 
 // The paths of the caller's own notification rules (ALR-03).

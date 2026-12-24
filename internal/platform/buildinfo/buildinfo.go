@@ -5,9 +5,9 @@
 // build:
 //
 //	go build -ldflags "\
-//	  -X github.com/analitika-tech/myLab/internal/platform/buildinfo.version=1.2.3 \
-//	  -X github.com/analitika-tech/myLab/internal/platform/buildinfo.commit=<sha> \
-//	  -X github.com/analitika-tech/myLab/internal/platform/buildinfo.builtAt=<RFC 3339 time>"
+//	  -X github.com/analitika-tech/mylab/internal/platform/buildinfo.version=1.2.3 \
+//	  -X github.com/analitika-tech/mylab/internal/platform/buildinfo.commit=<sha> \
+//	  -X github.com/analitika-tech/mylab/internal/platform/buildinfo.builtAt=<RFC 3339 time>"
 //
 // A binary built without them, for example by go run, reports DevVersion.
 package buildinfo
@@ -27,7 +27,7 @@ const DevVersion = "0.0.0-dev"
 
 // Repository is where myLab's source is published, and developed, on
 // GitHub. Info.Source links into it.
-const Repository = "https://github.com/analitika-tech/myLab"
+const Repository = "https://github.com/analitika-tech/mylab"
 
 // devBuild matches the versions that build/version.sh gives a commit after
 // a release tag, X.Y.Z-dev.N and X.Y.Z-pre.dev.N: no tag names them.

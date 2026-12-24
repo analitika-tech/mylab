@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // PreviewTimeout is how long a preview waits for a manager's answer: it

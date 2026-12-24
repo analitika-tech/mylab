@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/companydocs"
-	"github.com/analitika-tech/myLab/internal/master/gitops"
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch"
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch/gitfetchtest"
-	"github.com/analitika-tech/myLab/internal/master/projects"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/master/users"
-	"github.com/analitika-tech/myLab/internal/platform/redact"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/companydocs"
+	"github.com/analitika-tech/mylab/internal/master/gitops"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch/gitfetchtest"
+	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/users"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // masks are the projects' mask sets, which a test changes.

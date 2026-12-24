@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/internal/master/store/storetest"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/store/storetest"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // listAll returns every event that f selects, newest first, read in pages

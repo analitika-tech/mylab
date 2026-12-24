@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/audit"
 )
 
 // designAction is an action, or several, in DESIGN §6.5's list, such as

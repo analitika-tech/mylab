@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/mail"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/mail"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // smtpServer is a fake mail server on 127.0.0.1, with a certificate that

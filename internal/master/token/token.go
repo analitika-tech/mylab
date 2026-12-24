@@ -21,7 +21,7 @@ import (
 	"encoding/base32"
 	"encoding/hex"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // Prefix is the prefix of a kind of token, such as mls_.

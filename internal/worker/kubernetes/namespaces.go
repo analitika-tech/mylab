@@ -10,9 +10,9 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/analitika-tech/myLab/internal/worker/driver"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/worker/driver"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // The worker's own identity in the cluster, and its roles, which

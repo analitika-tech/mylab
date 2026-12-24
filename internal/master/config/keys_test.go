@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/config"
+	"github.com/analitika-tech/mylab/internal/master/config"
 )
 
 // lookup returns a Lookup of the variables in env.

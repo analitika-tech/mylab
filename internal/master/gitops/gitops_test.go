@@ -17,17 +17,17 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/gitops"
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch"
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch/gitfetchtest"
-	"github.com/analitika-tech/myLab/internal/master/pats"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/servers/sshtest"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/master/users"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/gitops"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch/gitfetchtest"
+	"github.com/analitika-tech/mylab/internal/master/pats"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/servers/sshtest"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/users"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // env is a test's world, with GitOps, whose syncs run, and an admin.

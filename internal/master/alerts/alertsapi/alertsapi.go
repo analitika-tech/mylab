@@ -13,12 +13,12 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/alerts"
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/events"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/streams"
+	"github.com/analitika-tech/mylab/internal/master/alerts"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/events"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/streams"
 )
 
 // The paths of the operations.

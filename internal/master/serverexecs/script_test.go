@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/master/servers"
 )
 
 func serversTarget() servers.Target { return servers.Target{ID: "id", Name: "vm-1"} }

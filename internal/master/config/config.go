@@ -33,9 +33,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/token"
-	"github.com/analitika-tech/myLab/internal/platform/logging"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/token"
+	"github.com/analitika-tech/mylab/internal/platform/logging"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // The values of MYLAB_ENV.

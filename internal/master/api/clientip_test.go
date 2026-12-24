@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 var trustedProxies = []netip.Prefix{

@@ -15,8 +15,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/servers"
 )
 
 // The files and directories of a workspace, which is the run's working

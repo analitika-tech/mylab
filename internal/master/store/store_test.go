@@ -12,9 +12,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/master/store/storetest"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store/storetest"
 )
 
 func TestOpen(t *testing.T) {

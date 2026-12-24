@@ -3,7 +3,7 @@ package playbookruns
 import (
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/output"
+	"github.com/analitika-tech/mylab/internal/master/output"
 )
 
 // Wait waits until the runs that s executes have recorded how they ended.

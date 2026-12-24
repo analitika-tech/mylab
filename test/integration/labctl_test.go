@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/labctl"
-	"github.com/analitika-tech/myLab/internal/labctl/config"
-	"github.com/analitika-tech/myLab/internal/master/deployments/deploymentsapi"
+	"github.com/analitika-tech/mylab/internal/labctl"
+	"github.com/analitika-tech/mylab/internal/labctl/config"
+	"github.com/analitika-tech/mylab/internal/master/deployments/deploymentsapi"
 )
 
 // lossyProxy returns the URL of a proxy to the lab's master, which forwards

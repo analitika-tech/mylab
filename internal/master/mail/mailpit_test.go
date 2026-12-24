@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/mail"
+	"github.com/analitika-tech/mylab/internal/master/mail"
 )
 
 // TestMailpit sends a message through the outbox to a Mailpit, such as the

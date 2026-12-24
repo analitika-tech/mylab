@@ -10,7 +10,7 @@ import (
 
 	"rsc.io/qr"
 
-	"github.com/analitika-tech/myLab/internal/platform/totp"
+	"github.com/analitika-tech/mylab/internal/platform/totp"
 )
 
 // MFA's pages (UI-47, LATER-05): the sign-in's second step, setting up an

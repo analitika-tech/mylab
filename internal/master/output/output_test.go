@@ -12,9 +12,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/analitika-tech/myLab/internal/master/output"
-	"github.com/analitika-tech/myLab/internal/platform/redact"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/output"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // memStore is a Store and a Reader in memory, whose appends fail from the

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/ansible"
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/ansible"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/store"
 )
 
 // A mistake on the command line is a usage error, before anything else: an

@@ -1,4 +1,4 @@
-module github.com/analitika-tech/myLab
+module github.com/analitika-tech/mylab
 
 go 1.27
 

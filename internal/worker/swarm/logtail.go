@@ -6,8 +6,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/logbatch"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/worker/logbatch"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // lineOverhead is what a held line takes besides its text: its struct, its

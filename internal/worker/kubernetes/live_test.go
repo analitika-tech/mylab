@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // TestLive runs the driver's commands against a real cluster, with the

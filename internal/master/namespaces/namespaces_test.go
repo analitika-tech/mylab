@@ -10,14 +10,14 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/namespaces"
-	"github.com/analitika-tech/myLab/internal/master/orchestrator"
-	"github.com/analitika-tech/myLab/internal/master/projects"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/namespaces"
+	"github.com/analitika-tech/mylab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // fakeCluster is a project's cluster: the namespaces that it has, by

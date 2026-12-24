@@ -32,9 +32,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 const (

@@ -11,16 +11,16 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/gateway"
-	"github.com/analitika-tech/myLab/internal/master/health"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/token"
-	"github.com/analitika-tech/myLab/internal/master/workerbin"
-	"github.com/analitika-tech/myLab/internal/master/workerbin/workerbinapi"
-	"github.com/analitika-tech/myLab/internal/master/workerbin/workerbintest"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/gateway"
+	"github.com/analitika-tech/mylab/internal/master/health"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/token"
+	"github.com/analitika-tech/mylab/internal/master/workerbin"
+	"github.com/analitika-tech/mylab/internal/master/workerbin/workerbinapi"
+	"github.com/analitika-tech/mylab/internal/master/workerbin/workerbintest"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // joinToken is the join token that the fake authenticator accepts.

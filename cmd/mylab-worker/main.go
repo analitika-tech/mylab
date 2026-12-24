@@ -43,10 +43,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/logging"
-	"github.com/analitika-tech/myLab/internal/worker/agent"
-	"github.com/analitika-tech/myLab/internal/worker/driver"
-	"github.com/analitika-tech/myLab/internal/worker/hostinfo"
+	"github.com/analitika-tech/mylab/internal/platform/logging"
+	"github.com/analitika-tech/mylab/internal/worker/agent"
+	"github.com/analitika-tech/mylab/internal/worker/driver"
+	"github.com/analitika-tech/mylab/internal/worker/hostinfo"
 )
 
 const name = "mylab-worker"

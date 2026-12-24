@@ -18,8 +18,8 @@ import (
 	"k8s.io/client-go/kubernetes"
 	corev1client "k8s.io/client-go/kubernetes/typed/core/v1"
 
-	"github.com/analitika-tech/myLab/internal/kubeconnect"
-	"github.com/analitika-tech/myLab/internal/worker/state"
+	"github.com/analitika-tech/mylab/internal/kubeconnect"
+	"github.com/analitika-tech/mylab/internal/worker/state"
 )
 
 // The names that labctl cluster connect gives (package kubeconnect).

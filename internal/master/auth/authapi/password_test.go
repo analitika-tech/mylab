@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/auth"
-	"github.com/analitika-tech/myLab/internal/master/auth/authapi"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/master/users"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/auth"
+	"github.com/analitika-tech/mylab/internal/master/auth/authapi"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/users"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // linkSession creates a session of the user, as a sign-in with a link does,

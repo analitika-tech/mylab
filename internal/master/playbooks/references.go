@@ -3,7 +3,7 @@ package playbooks
 import (
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/variables"
+	"github.com/analitika-tech/mylab/internal/master/variables"
 )
 
 // Identifier is the variable through which runs give playbooks the

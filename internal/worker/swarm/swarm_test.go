@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/swarm"
-	"github.com/analitika-tech/myLab/internal/worker/swarm/swarmtest"
-	"github.com/analitika-tech/myLab/internal/worker/vitals"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/worker/swarm"
+	"github.com/analitika-tech/mylab/internal/worker/swarm/swarmtest"
+	"github.com/analitika-tech/mylab/internal/worker/vitals"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // waitBound is how long a test waits for what the driver, the engine or the

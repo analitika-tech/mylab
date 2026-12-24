@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // KEKLen is the length of a key-encryption key in bytes (DESIGN §6.2).

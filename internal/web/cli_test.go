@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/platform/cliinstall"
+	"github.com/analitika-tech/mylab/internal/platform/cliinstall"
 )
 
 const fakePublicURL = "https://lab.example.com"

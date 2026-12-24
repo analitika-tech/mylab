@@ -17,12 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
-	"github.com/analitika-tech/myLab/internal/platform/wsconn"
-	"github.com/analitika-tech/myLab/internal/worker/driver"
-	"github.com/analitika-tech/myLab/internal/worker/state"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/wsconn"
+	"github.com/analitika-tech/mylab/internal/worker/driver"
+	"github.com/analitika-tech/mylab/internal/worker/state"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 const credential = "mlw_credentialcredentialcredentialcredentialcredent12" //nolint:gosec // G101: made up, for a fake master.

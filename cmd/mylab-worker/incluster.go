@@ -13,15 +13,15 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/klog/v2"
 
-	"github.com/analitika-tech/myLab/internal/kubeconnect"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/internal/worker/agent"
-	"github.com/analitika-tech/myLab/internal/worker/client"
-	"github.com/analitika-tech/myLab/internal/worker/driver"
-	"github.com/analitika-tech/myLab/internal/worker/incluster"
-	"github.com/analitika-tech/myLab/internal/worker/kubernetes"
-	"github.com/analitika-tech/myLab/internal/worker/state"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/kubeconnect"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/worker/agent"
+	"github.com/analitika-tech/mylab/internal/worker/client"
+	"github.com/analitika-tech/mylab/internal/worker/driver"
+	"github.com/analitika-tech/mylab/internal/worker/incluster"
+	"github.com/analitika-tech/mylab/internal/worker/kubernetes"
+	"github.com/analitika-tech/mylab/internal/worker/state"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // DefaultJoinTokenFile is where the StatefulSet of labctl cluster connect

@@ -21,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/egress"
+	"github.com/analitika-tech/mylab/internal/master/egress"
 )
 
 // The codes of the results of tests.

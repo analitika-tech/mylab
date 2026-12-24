@@ -13,9 +13,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/notes"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/notes"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
 )
 
 // Every operation of the API declares its permission (DESIGN §5).

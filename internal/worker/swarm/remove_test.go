@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/swarm/swarmtest"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/worker/swarm/swarmtest"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // remove runs a removal of the stack hello, and returns its output and

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/vitals"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/worker/vitals"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // spaces is a fake statfs: each path's space, by the path, and an error

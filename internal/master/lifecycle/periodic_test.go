@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/lifecycle"
+	"github.com/analitika-tech/mylab/internal/master/lifecycle"
 )
 
 func TestPeriodic(t *testing.T) {

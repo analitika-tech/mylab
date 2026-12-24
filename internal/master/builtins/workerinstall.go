@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/internal/master/workers"
-	"github.com/analitika-tech/myLab/internal/platform/redact"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/workers"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // WorkerInstallKey is worker-install's key.

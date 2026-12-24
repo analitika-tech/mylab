@@ -11,7 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
 )
 
 // ClassRef is a class that an object of a resource's latest revision

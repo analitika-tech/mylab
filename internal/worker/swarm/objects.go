@@ -15,10 +15,10 @@ import (
 	"github.com/moby/moby/api/types/swarm"
 	"github.com/moby/moby/client"
 
-	"github.com/analitika-tech/myLab/internal/platform/redact"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // The labels of the objects that deploys create (DEP-04): docker stack rm

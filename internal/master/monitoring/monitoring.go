@@ -14,13 +14,13 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/analitika-tech/myLab/internal/master/gateway"
-	"github.com/analitika-tech/myLab/internal/master/orchestrator"
-	"github.com/analitika-tech/myLab/internal/master/projects"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/servers"
-	"github.com/analitika-tech/myLab/internal/master/stacks"
-	"github.com/analitika-tech/myLab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/master/gateway"
+	"github.com/analitika-tech/mylab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/master/stacks"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
 )
 
 // The labels with which RUN-04's swarm-cluster labels every node.

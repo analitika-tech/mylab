@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/monitoring"
-	"github.com/analitika-tech/myLab/internal/master/monitoring/monitoringapi"
-	"github.com/analitika-tech/myLab/internal/master/orchestrator"
-	"github.com/analitika-tech/myLab/internal/master/projects"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/monitoring"
+	"github.com/analitika-tech/mylab/internal/master/monitoring/monitoringapi"
+	"github.com/analitika-tech/mylab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 func keys(t *testing.T, v any) map[string]any {

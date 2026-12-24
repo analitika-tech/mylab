@@ -15,17 +15,17 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/auth"
-	"github.com/analitika-tech/myLab/internal/master/password"
-	"github.com/analitika-tech/myLab/internal/master/servers"
-	"github.com/analitika-tech/myLab/internal/master/servers/sshtest"
-	"github.com/analitika-tech/myLab/internal/master/sshkeys"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/master/token"
-	"github.com/analitika-tech/myLab/internal/master/workers"
-	"github.com/analitika-tech/myLab/internal/master/workers/workersapi"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/auth"
+	"github.com/analitika-tech/mylab/internal/master/password"
+	"github.com/analitika-tech/mylab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/master/servers/sshtest"
+	"github.com/analitika-tech/mylab/internal/master/sshkeys"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/token"
+	"github.com/analitika-tech/mylab/internal/master/workers"
+	"github.com/analitika-tech/mylab/internal/master/workers/workersapi"
 )
 
 // The API's flow: a join token, shown once, registers a worker, whose

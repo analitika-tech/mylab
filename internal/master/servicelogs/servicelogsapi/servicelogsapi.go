@@ -16,14 +16,14 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/httpserver"
-	"github.com/analitika-tech/myLab/internal/master/orchestrator"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/servicelogs"
-	"github.com/analitika-tech/myLab/internal/master/streams"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/httpserver"
+	"github.com/analitika-tech/mylab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/servicelogs"
+	"github.com/analitika-tech/mylab/internal/master/streams"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // The paths of a service's logs.

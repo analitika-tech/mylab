@@ -7,10 +7,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/auditlog/auditlogapi"
-	"github.com/analitika-tech/myLab/internal/master/notes"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/auditlog/auditlogapi"
+	"github.com/analitika-tech/mylab/internal/master/notes"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
 // What NOTE-03 adds: a note's timeline, and the notes that each resource's

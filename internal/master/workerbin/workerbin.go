@@ -20,7 +20,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 )
 
 // BinaryName is the worker binary's file name.

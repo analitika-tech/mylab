@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
 )
 
 // ingressURL returns the URL that opens an Ingress's rule in a browser

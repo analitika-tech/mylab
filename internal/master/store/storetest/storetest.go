@@ -4,7 +4,7 @@ package storetest
 import (
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store"
 )
 
 // New returns a new database in a temporary directory, with the migrations

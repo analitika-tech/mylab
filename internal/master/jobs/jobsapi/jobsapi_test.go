@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/jobs"
-	"github.com/analitika-tech/myLab/internal/master/jobs/jobsapi"
+	"github.com/analitika-tech/mylab/internal/master/jobs"
+	"github.com/analitika-tech/mylab/internal/master/jobs/jobsapi"
 )
 
 // A job's extra vars are in its answer only for a holder of jobs.manage,

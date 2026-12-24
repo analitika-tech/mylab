@@ -27,9 +27,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/api/ssetest"
-	"github.com/analitika-tech/myLab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/api/ssetest"
+	"github.com/analitika-tech/mylab/internal/master/request"
 )
 
 // checkFrames fails the test unless the conn sent the frames, each with a

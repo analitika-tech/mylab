@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/clibin"
+	"github.com/analitika-tech/mylab/internal/master/clibin"
 )
 
 // Content returns the fake binary of the platform: a few bytes that name it.

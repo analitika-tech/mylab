@@ -33,8 +33,8 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // The password policy: how long a password is, in Unicode code points.

@@ -15,9 +15,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
-	"github.com/analitika-tech/myLab/internal/labctl/config"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/config"
 )
 
 // docsCommand prints the master's docs (DOC-01): a page's Markdown, the

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/auth"
-	"github.com/analitika-tech/myLab/internal/master/auth/authapi"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/master/token"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/auth"
+	"github.com/analitika-tech/mylab/internal/master/auth/authapi"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/token"
 )
 
 // newDeviceServer returns the API with the operations of device logins and

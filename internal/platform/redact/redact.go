@@ -80,7 +80,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 const (

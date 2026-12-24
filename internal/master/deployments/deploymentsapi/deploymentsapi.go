@@ -13,12 +13,12 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/deployments"
-	"github.com/analitika-tech/myLab/internal/master/events"
-	"github.com/analitika-tech/myLab/internal/master/output"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/streams"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/deployments"
+	"github.com/analitika-tech/mylab/internal/master/events"
+	"github.com/analitika-tech/mylab/internal/master/output"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/streams"
 )
 
 // The paths of the deployments.

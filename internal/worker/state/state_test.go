@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
-	"github.com/analitika-tech/myLab/internal/worker/state"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/worker/state"
 )
 
 const credential = "mlw_credentialcredentialcredentialcredentialcredent12" //nolint:gosec // G101: made up.

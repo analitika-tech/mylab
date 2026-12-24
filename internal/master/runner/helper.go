@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/config"
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/config"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 // The kill helper's rounds of kill(-1, SIGKILL): a process may fork as the

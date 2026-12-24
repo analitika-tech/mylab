@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
 )
 
 // withoutCommand are the operations that labctl has no command for, and why.

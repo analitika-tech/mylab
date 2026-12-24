@@ -3,7 +3,7 @@ package docssite
 import (
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/platform/docs"
+	"github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // The docs pass the checks that the master runs when it loads them, which

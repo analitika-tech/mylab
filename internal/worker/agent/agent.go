@@ -28,14 +28,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/backoff"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/internal/platform/wsconn"
-	"github.com/analitika-tech/myLab/internal/worker/driver"
-	"github.com/analitika-tech/myLab/internal/worker/hostinfo"
-	"github.com/analitika-tech/myLab/internal/worker/state"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/platform/backoff"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/platform/wsconn"
+	"github.com/analitika-tech/mylab/internal/worker/driver"
+	"github.com/analitika-tech/mylab/internal/worker/hostinfo"
+	"github.com/analitika-tech/mylab/internal/worker/state"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // ConnectPath is the path of the master's WebSocket for workers.

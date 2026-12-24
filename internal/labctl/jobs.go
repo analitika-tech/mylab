@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/labctl/client"
-	"github.com/analitika-tech/myLab/internal/platform/linediff"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/platform/linediff"
 )
 
 // The columns of the jobs (RUN-10): of their list, and of one of them.

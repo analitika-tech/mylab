@@ -6,7 +6,7 @@ import (
 	"testing"
 	"testing/cryptotest"
 
-	"github.com/analitika-tech/myLab/internal/master/password"
+	"github.com/analitika-tech/mylab/internal/master/password"
 )
 
 // A generated password has GeneratedLength letters and digits, each of the

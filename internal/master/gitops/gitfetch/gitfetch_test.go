@@ -11,10 +11,10 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch"
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch/gitfetchtest"
-	"github.com/analitika-tech/myLab/internal/master/servers/sshtest"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch/gitfetchtest"
+	"github.com/analitika-tech/mylab/internal/master/servers/sshtest"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 func allowAll(netip.Addr) bool { return true }

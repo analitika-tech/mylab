@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
 )
 
 // spec declares a command that calls one operation, and prints its answer.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/catalog.golden from the catalog")

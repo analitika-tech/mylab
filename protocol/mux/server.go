@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // served is a request that this side serves.

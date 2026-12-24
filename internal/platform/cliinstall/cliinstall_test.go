@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/platform/cliinstall"
+	"github.com/analitika-tech/mylab/internal/platform/cliinstall"
 )
 
 // The served docs' Install labctl, docs/site/cli/install.md, shows the

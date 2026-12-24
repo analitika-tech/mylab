@@ -4,7 +4,7 @@ import (
 	"context"
 	"flag"
 
-	"github.com/analitika-tech/myLab/internal/master/runner"
+	"github.com/analitika-tech/mylab/internal/master/runner"
 )
 
 // internalCommand returns the commands that the master runs itself, which

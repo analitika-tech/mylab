@@ -11,8 +11,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/config"
-	"github.com/analitika-tech/myLab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/config"
+	"github.com/analitika-tech/mylab/internal/master/store"
 )
 
 // The commands that work on the database without serving. Like serve, they

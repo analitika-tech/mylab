@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/servers"
-	"github.com/analitika-tech/myLab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
 )
 
 // SetConnectLimit shortens how long s waits for a server to connect.

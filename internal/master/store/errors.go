@@ -8,7 +8,7 @@ import (
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 )
 
 // ErrorMap translates the errors of one resource's queries into

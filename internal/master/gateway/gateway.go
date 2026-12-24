@@ -22,12 +22,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/workers"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/internal/platform/wsconn"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/workers"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/platform/wsconn"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // The gateway's defaults.

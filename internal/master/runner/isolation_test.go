@@ -20,13 +20,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/ansible"
-	"github.com/analitika-tech/myLab/internal/master/ansible/ansibletest"
-	"github.com/analitika-tech/myLab/internal/master/builtins"
-	"github.com/analitika-tech/myLab/internal/master/extravars"
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/playbooks"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/ansible"
+	"github.com/analitika-tech/mylab/internal/master/ansible/ansibletest"
+	"github.com/analitika-tech/mylab/internal/master/builtins"
+	"github.com/analitika-tech/mylab/internal/master/extravars"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/playbooks"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // The isolation test runs playbooks through the runner as the master runs

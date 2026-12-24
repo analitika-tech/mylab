@@ -14,9 +14,9 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/builtins"
-	"github.com/analitika-tech/myLab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/builtins"
+	"github.com/analitika-tech/mylab/internal/master/servers"
 )
 
 // yamlVars returns YAML as a run's extra vars, decoded from JSON with

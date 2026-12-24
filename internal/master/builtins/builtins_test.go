@@ -13,10 +13,10 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/builtins"
-	"github.com/analitika-tech/myLab/internal/master/playbooks"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/builtins"
+	"github.com/analitika-tech/mylab/internal/master/playbooks"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
 // The master's built-ins load, each passes the validation of playbooks

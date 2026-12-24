@@ -42,7 +42,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 // Where the image has Ansible (build/master.Dockerfile), and the volume.

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // errNoDeadline refuses a call whose context has no deadline, which the

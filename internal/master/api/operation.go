@@ -14,8 +14,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/request"
 )
 
 // The x-permission values that aren't permissions of the catalog (DESIGN
@@ -143,7 +143,7 @@ type opConfig struct {
 }
 
 // metadataKey is the key of an operation's opConfig in its huma Metadata.
-const metadataKey = "github.com/analitika-tech/myLab/internal/master/api"
+const metadataKey = "github.com/analitika-tech/mylab/internal/master/api"
 
 // opConfigOf returns the opConfig of op, or nil when Register didn't
 // register op.

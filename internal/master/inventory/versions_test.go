@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/gateway"
-	"github.com/analitika-tech/myLab/internal/master/inventory"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/gateway"
+	"github.com/analitika-tech/mylab/internal/master/inventory"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
 )
 
 // setVersion sets the version that the worker last connected with.

@@ -11,9 +11,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/playbooks"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/playbooks"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
 // The paths of the operations.

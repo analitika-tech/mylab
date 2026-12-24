@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	docssite "github.com/analitika-tech/myLab/docs/site"
-	sitedocs "github.com/analitika-tech/myLab/internal/platform/docs"
+	docssite "github.com/analitika-tech/mylab/docs/site"
+	sitedocs "github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // docsBrowser returns a browser that isn't signed in.

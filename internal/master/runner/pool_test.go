@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 )
 
 // ErrUnavailable is the API's 503 runner_unavailable (DESIGN §6.7).

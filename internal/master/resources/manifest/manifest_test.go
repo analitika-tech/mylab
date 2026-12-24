@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/resources/manifest"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/resources/manifest"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // opts are the options of a project with the namespaces shop and blog, the

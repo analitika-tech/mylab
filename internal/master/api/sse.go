@@ -19,7 +19,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
-	"github.com/analitika-tech/myLab/internal/master/httpserver"
+	"github.com/analitika-tech/mylab/internal/master/httpserver"
 )
 
 // The media type of server-sent events. This file is the only one that

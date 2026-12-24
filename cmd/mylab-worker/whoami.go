@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/client"
-	"github.com/analitika-tech/myLab/internal/worker/state"
+	"github.com/analitika-tech/mylab/internal/worker/client"
+	"github.com/analitika-tech/mylab/internal/worker/state"
 )
 
 // whoamiTimeout bounds each whoami request.

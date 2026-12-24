@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/audit"
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
 // What the handlers that write myLab's objects from a binding's files share:

@@ -15,7 +15,7 @@ import (
 
 	"github.com/distribution/reference"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // manifestTypes are the manifests that a tag may name: an index or a list,

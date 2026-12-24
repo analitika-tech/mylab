@@ -21,7 +21,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // ContentType is the content type of a resource's revisions.

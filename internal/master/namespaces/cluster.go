@@ -3,8 +3,8 @@ package namespaces
 import (
 	"context"
 
-	"github.com/analitika-tech/myLab/internal/master/orchestrator"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // KubernetesCluster is the Cluster of the Kubernetes orchestrator: every

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")

@@ -56,16 +56,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/deployments"
-	"github.com/analitika-tech/myLab/internal/master/gitops"
-	"github.com/analitika-tech/myLab/internal/master/pats"
-	"github.com/analitika-tech/myLab/internal/master/projects"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/resources"
-	"github.com/analitika-tech/myLab/internal/master/stacks"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/deployments"
+	"github.com/analitika-tech/mylab/internal/master/gitops"
+	"github.com/analitika-tech/mylab/internal/master/pats"
+	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/resources"
+	"github.com/analitika-tech/mylab/internal/master/stacks"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
 )
 
 // StackFile is the name of a stack's file in its folder.

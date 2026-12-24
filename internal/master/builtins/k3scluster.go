@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 )
 
 // K3sClusterKey is k3s-cluster's key.

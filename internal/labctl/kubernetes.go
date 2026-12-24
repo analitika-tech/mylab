@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
 )
 
 // The columns of resources (K8S-05).

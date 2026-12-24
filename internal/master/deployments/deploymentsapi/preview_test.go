@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/deployments"
-	"github.com/analitika-tech/myLab/internal/master/deployments/deploymentsapi"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/deployments"
+	"github.com/analitika-tech/mylab/internal/master/deployments/deploymentsapi"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // A preview's JSON has [] for no item, never null; null for a removed

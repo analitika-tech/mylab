@@ -49,8 +49,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/analitika-tech/myLab/internal/master/config"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/master/config"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
 )
 
 const name = "mylab-master"

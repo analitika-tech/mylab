@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/ansible"
-	"github.com/analitika-tech/myLab/internal/master/ansible/ansibletest"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/ansible"
+	"github.com/analitika-tech/mylab/internal/master/ansible/ansibletest"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // The grace periods of the tests' runners.

@@ -5,7 +5,7 @@ import (
 	"crypto/x509"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/lifecycle"
+	"github.com/analitika-tech/mylab/internal/master/lifecycle"
 )
 
 // SetClock makes o take the time from now.

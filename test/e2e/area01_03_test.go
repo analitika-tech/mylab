@@ -82,7 +82,7 @@ func areaInstall(t *testing.T, s *suite) {
 	s.st.Values["commit"] = version.str("commit")
 	// The master offers its users its source, as AGPL-3.0 asks (REL-09): the
 	// tree of its release tag in myLab's repository, or of its commit.
-	repo := "https://github.com/analitika-tech/myLab/tree/"
+	repo := "https://github.com/analitika-tech/mylab/tree/"
 	if src := version.str("source"); src != repo+"v"+s.cfg.version && src != repo+version.str("commit") {
 		t.Errorf("/version's source is %q, want the tree of v%s or of %s", src, s.cfg.version, version.str("commit"))
 	}

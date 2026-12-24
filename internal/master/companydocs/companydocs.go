@@ -28,14 +28,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/gitops"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/request"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	sitedocs "github.com/analitika-tech/myLab/internal/platform/docs"
-	"github.com/analitika-tech/myLab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/gitops"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	sitedocs "github.com/analitika-tech/mylab/internal/platform/docs"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
 )
 
 // The errors of the company docs.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/docs"
+	"github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // Notes (UI-41, DESIGN §13): the board of every note that the viewer may

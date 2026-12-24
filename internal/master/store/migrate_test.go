@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store"
 )
 
 // 00021_service_webhooks.sql rebuilds stack_deployments to change its

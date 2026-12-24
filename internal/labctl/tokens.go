@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/tokenpresets"
+	"github.com/analitika-tech/mylab/internal/platform/tokenpresets"
 )
 
 // The columns of the personal access tokens (LATER-01).

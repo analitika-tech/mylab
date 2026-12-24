@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/platform/imageref"
+	"github.com/analitika-tech/mylab/internal/platform/imageref"
 )
 
 // A reference is split at its @, and only a sha256: digest of 64

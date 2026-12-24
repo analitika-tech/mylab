@@ -504,7 +504,7 @@ func TestStyleBeforeTailwind(t *testing.T) {
 // Every page's footer links the licence and the master's source, which
 // AGPL-3.0 asks it to offer its users (REL-09); none without a source.
 func TestSourceFooter(t *testing.T) {
-	const source = "https://github.com/analitika-tech/myLab/tree/v1.4.0"
+	const source = "https://github.com/analitika-tech/mylab/tree/v1.4.0"
 	footer := `<footer class="px-8 py-4 text-label-01 text-muted"><a href="/docs/current/reference/licences" class="link">AGPL-3.0</a> · ` +
 		`<a href="` + source + `" class="link">Source code</a></footer>`
 	for _, target := range []string{"/styleguide", "/no-such-page"} {

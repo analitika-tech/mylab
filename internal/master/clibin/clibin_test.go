@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/clibin"
-	"github.com/analitika-tech/myLab/internal/master/clibin/clibintest"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/clibin"
+	"github.com/analitika-tech/mylab/internal/master/clibin/clibintest"
 )
 
 const version = "1.4.0"

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 // Install makes a generation current in dir, a directory as ansible.Dir is,

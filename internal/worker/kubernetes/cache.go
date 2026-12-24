@@ -19,7 +19,7 @@ import (
 	networkinglisters "k8s.io/client-go/listers/networking/v1"
 	toolscache "k8s.io/client-go/tools/cache"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // The caches' indexes.

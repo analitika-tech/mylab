@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/analitika-tech/myLab/internal/master/output"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/output"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
 )
 
 func noRows(err error) bool {

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/vitals"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/worker/vitals"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // proc is a fake procfs, whose counters a test advances.

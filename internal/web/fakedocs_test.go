@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	sitedocs "github.com/analitika-tech/myLab/internal/platform/docs"
+	sitedocs "github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // fakeDocs are the docs that the fake master serves: the fixtures of

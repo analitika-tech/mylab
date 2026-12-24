@@ -2,7 +2,7 @@
 #
 # Keep this file working with GNU Make 3.81, the version macOS ships.
 
-MODULE := github.com/analitika-tech/myLab
+MODULE := github.com/analitika-tech/mylab
 
 # The build information stamped into the binaries. It's computed once per make
 # run, so every binary of a build gets the same values. Override it on the

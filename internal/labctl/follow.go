@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
 )
 
 // kind is a long-running operation, whose output is streamed: a playbook run

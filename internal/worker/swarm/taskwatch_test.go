@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/swarm"
-	"github.com/analitika-tech/myLab/internal/worker/swarm/swarmtest"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/internal/worker/swarm"
+	"github.com/analitika-tech/mylab/internal/worker/swarm/swarmtest"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // deployWatching starts a deploy of hello whose CLI waits until it's

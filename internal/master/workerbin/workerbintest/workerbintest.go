@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/workerbin"
+	"github.com/analitika-tech/mylab/internal/master/workerbin"
 )
 
 // Dir returns a new directory of worker binaries of the version, each a

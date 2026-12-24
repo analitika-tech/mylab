@@ -3,7 +3,7 @@ title: Install the master
 description: Install the myLab master on a server of its own, behind Caddy, and create its first admin.
 ---
 
-These pages are for whoever runs the master's host. This one installs the master on a server of its own; the next ones keep it running: upgrades, backups, keys, Ansible collections and troubleshooting. The production deployment is [`deploy/`](https://github.com/analitika-tech/myLab/tree/main/deploy): the platform image, which runs the master, behind [Caddy](https://caddyserver.com), which gets a certificate for the master's domain and terminates TLS. The master never talks to Docker, and publishes no port: Caddy does.
+These pages are for whoever runs the master's host. This one installs the master on a server of its own; the next ones keep it running: upgrades, backups, keys, Ansible collections and troubleshooting. The production deployment is [`deploy/`](https://github.com/analitika-tech/mylab/tree/main/deploy): the platform image, which runs the master, behind [Caddy](https://caddyserver.com), which gets a certificate for the master's domain and terminates TLS. The master never talks to Docker, and publishes no port: Caddy does.
 
 Every command below runs in the deployment's directory, `/opt/mylab` in the examples, as a user who may run `docker`. The master's settings are the `MYLAB_*` variables of [Configuration](configuration.md).
 
@@ -22,7 +22,7 @@ Paste each block below on its own: a command that may ask you something, such as
 Copy `deploy/` of the release that you install to the host, here `v0.1.0`:
 
 ```sh
-git clone --depth 1 --branch v0.1.0 https://github.com/analitika-tech/myLab.git /tmp/mylab
+git clone --depth 1 --branch v0.1.0 https://github.com/analitika-tech/mylab.git /tmp/mylab
 sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
 ```
 

@@ -10,8 +10,8 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
 )
 
 // logLine is a line of a service's or a pod's logs, or a piece of a long

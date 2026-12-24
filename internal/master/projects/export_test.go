@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
 )
 
 // AfterKey makes s call fn in the transaction of each Create, once the

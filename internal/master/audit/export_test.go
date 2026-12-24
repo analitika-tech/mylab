@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store"
 )
 
 // NewTestRecorder returns a Recorder that reads the time from now, and

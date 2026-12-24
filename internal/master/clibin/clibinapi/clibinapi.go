@@ -14,9 +14,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/clibin"
-	"github.com/analitika-tech/myLab/internal/master/ratelimit"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/clibin"
+	"github.com/analitika-tech/mylab/internal/master/ratelimit"
 )
 
 // The paths of the downloads.

@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/egress"
+	"github.com/analitika-tech/mylab/internal/master/egress"
 )
 
 // SetNow makes s take the time from now.

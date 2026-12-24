@@ -12,12 +12,12 @@ import (
 	"testing/fstest"
 	"time"
 
-	docssite "github.com/analitika-tech/myLab/docs/site"
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/docs"
-	"github.com/analitika-tech/myLab/internal/master/health"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	sitedocs "github.com/analitika-tech/myLab/internal/platform/docs"
+	docssite "github.com/analitika-tech/mylab/docs/site"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/docs"
+	"github.com/analitika-tech/mylab/internal/master/health"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	sitedocs "github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 const publicURL = "https://lab.example.com"

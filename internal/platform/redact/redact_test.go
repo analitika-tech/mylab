@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/platform/redact"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // set returns the set of the values, each labeled by its key.

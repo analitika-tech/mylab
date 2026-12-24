@@ -20,7 +20,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // FileName is the state file's name, in the state directory, and

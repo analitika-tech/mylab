@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/logbatch"
+	"github.com/analitika-tech/mylab/internal/worker/logbatch"
 )
 
 // The defaults of a deploy's output items.

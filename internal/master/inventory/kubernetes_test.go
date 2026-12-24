@@ -9,16 +9,16 @@ import (
 
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/gateway"
-	"github.com/analitika-tech/myLab/internal/master/ids"
-	"github.com/analitika-tech/myLab/internal/master/inventory"
-	"github.com/analitika-tech/myLab/internal/master/monitoring"
-	"github.com/analitika-tech/myLab/internal/master/namespaces"
-	"github.com/analitika-tech/myLab/internal/master/orchestrator"
-	"github.com/analitika-tech/myLab/internal/master/resources"
-	"github.com/analitika-tech/myLab/internal/master/sshkeys"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/gateway"
+	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/inventory"
+	"github.com/analitika-tech/mylab/internal/master/monitoring"
+	"github.com/analitika-tech/mylab/internal/master/namespaces"
+	"github.com/analitika-tech/mylab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/internal/master/resources"
+	"github.com/analitika-tech/mylab/internal/master/sshkeys"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // fakeKube is a Kubernetes cluster of the project's workers' caches: its

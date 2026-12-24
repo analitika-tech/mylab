@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // protocolVersions are the versions of the worker protocol (DESIGN §9) that

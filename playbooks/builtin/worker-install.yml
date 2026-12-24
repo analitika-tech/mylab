@@ -106,7 +106,7 @@
                 # a restart gives the worker, and the worker picks the runtime up itself.
                 [Unit]
                 Description=myLab worker
-                Documentation=https://github.com/analitika-tech/myLab/blob/main/docs/DESIGN.md#68-worker-host
+                Documentation=https://github.com/analitika-tech/mylab/blob/main/docs/DESIGN.md#68-worker-host
                 After=network-online.target
                 Wants=network-online.target
 

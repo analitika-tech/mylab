@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/tokenpresets"
+	"github.com/analitika-tech/mylab/internal/platform/tokenpresets"
 )
 
 // The personal access tokens' pages (UI-46): the Tokens section of the

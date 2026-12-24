@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	sitedocs "github.com/analitika-tech/myLab/internal/platform/docs"
+	sitedocs "github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // fakeGit is GitOps' part of fakeAPI (GIT-01, DOC-03): the repositories,

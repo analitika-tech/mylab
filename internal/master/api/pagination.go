@@ -3,8 +3,8 @@ package api
 import (
 	"encoding/base64"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 // ListParams are the query parameters of a list operation, to embed in its

@@ -8,7 +8,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // The codes of a resource's failed deployment's last line (K8S-06),

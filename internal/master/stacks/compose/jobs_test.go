@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/stacks/compose"
+	"github.com/analitika-tech/mylab/internal/master/stacks/compose"
 )
 
 // Jobs finds the services whose mode is a job's, as written, through

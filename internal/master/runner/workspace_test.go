@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/servers"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/servers"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 var update = flag.Bool("update", false, "rewrite the files of testdata/workspace from the runner's")

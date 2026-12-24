@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/egress"
+	"github.com/analitika-tech/mylab/internal/master/egress"
 )
 
 // The codes of a fetch that fails, which the syncs record and the API

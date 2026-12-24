@@ -12,7 +12,7 @@ import (
 	fakediscovery "k8s.io/client-go/discovery/fake"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/analitika-tech/myLab/internal/kubeconnect"
+	"github.com/analitika-tech/mylab/internal/kubeconnect"
 )
 
 const (

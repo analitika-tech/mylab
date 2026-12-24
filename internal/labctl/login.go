@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
-	"github.com/analitika-tech/myLab/internal/labctl/config"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/config"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
 )
 
 // endsSoon is how long before the end of a session, however active it is,

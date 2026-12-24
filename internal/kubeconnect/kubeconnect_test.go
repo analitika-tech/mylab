@@ -18,7 +18,7 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/kubernetes/scheme"
 
-	"github.com/analitika-tech/myLab/internal/kubeconnect"
+	"github.com/analitika-tech/mylab/internal/kubeconnect"
 )
 
 // options are a connect's, with a private CA.

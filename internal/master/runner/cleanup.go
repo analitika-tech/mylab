@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 // helperOutputMax is how much of the kill helper's output the runner keeps

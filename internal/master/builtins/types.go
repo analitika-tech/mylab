@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 )
 
 // The formats of strings that a pattern can't say well, which Parameter's

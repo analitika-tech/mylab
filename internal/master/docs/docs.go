@@ -17,10 +17,10 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/ratelimit"
-	sitedocs "github.com/analitika-tech/myLab/internal/platform/docs"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/ratelimit"
+	sitedocs "github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // The paths of the docs' operations.

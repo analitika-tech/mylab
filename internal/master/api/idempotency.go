@@ -16,9 +16,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/idempotency"
-	"github.com/analitika-tech/myLab/internal/master/request"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/idempotency"
+	"github.com/analitika-tech/mylab/internal/master/request"
 )
 
 // idempotencyKeyHeader is the header of an idempotent request's key.

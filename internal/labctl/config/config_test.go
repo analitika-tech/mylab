@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/labctl/config"
+	"github.com/analitika-tech/mylab/internal/labctl/config"
 )
 
 // The file is the user's alone, keeps what was saved, and is refused once

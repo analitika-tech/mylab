@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/config"
+	"github.com/analitika-tech/mylab/internal/master/config"
 )
 
 // healthcheckTimeout bounds the healthcheck's request.

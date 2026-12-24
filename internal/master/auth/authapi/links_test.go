@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/auth"
-	"github.com/analitika-tech/myLab/internal/master/auth/authapi"
-	"github.com/analitika-tech/myLab/internal/master/mail"
-	"github.com/analitika-tech/myLab/internal/master/mail/mailtest"
-	"github.com/analitika-tech/myLab/internal/master/testworld"
-	"github.com/analitika-tech/myLab/internal/master/token"
-	"github.com/analitika-tech/myLab/internal/master/users"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/auth"
+	"github.com/analitika-tech/mylab/internal/master/auth/authapi"
+	"github.com/analitika-tech/mylab/internal/master/mail"
+	"github.com/analitika-tech/mylab/internal/master/mail/mailtest"
+	"github.com/analitika-tech/mylab/internal/master/testworld"
+	"github.com/analitika-tech/mylab/internal/master/token"
+	"github.com/analitika-tech/mylab/internal/master/users"
 )
 
 // linkToken matches the link of a sign-in link's email, and its token.

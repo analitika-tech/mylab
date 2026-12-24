@@ -11,14 +11,14 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/builtins/builtinsapi"
-	"github.com/analitika-tech/myLab/internal/master/inventory"
-	"github.com/analitika-tech/myLab/internal/master/monitoring/monitoringapi"
-	"github.com/analitika-tech/myLab/internal/master/rbac"
-	"github.com/analitika-tech/myLab/internal/master/registries"
-	"github.com/analitika-tech/myLab/internal/master/webhooks"
-	"github.com/analitika-tech/myLab/internal/master/webhooks/webhooksapi"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/builtins/builtinsapi"
+	"github.com/analitika-tech/mylab/internal/master/inventory"
+	"github.com/analitika-tech/mylab/internal/master/monitoring/monitoringapi"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/registries"
+	"github.com/analitika-tech/mylab/internal/master/webhooks"
+	"github.com/analitika-tech/mylab/internal/master/webhooks/webhooksapi"
 )
 
 // Path is the path of a project's inventory.

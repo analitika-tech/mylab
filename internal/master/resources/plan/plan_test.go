@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/registries"
-	"github.com/analitika-tech/myLab/internal/master/resources/manifest"
-	"github.com/analitika-tech/myLab/internal/master/resources/plan"
-	"github.com/analitika-tech/myLab/internal/master/variables"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/registries"
+	"github.com/analitika-tech/mylab/internal/master/resources/manifest"
+	"github.com/analitika-tech/mylab/internal/master/resources/plan"
+	"github.com/analitika-tech/mylab/internal/master/variables"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // variable is a fake project variable.

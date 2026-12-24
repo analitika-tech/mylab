@@ -1,7 +1,7 @@
 package inventory
 
 import (
-	"github.com/analitika-tech/myLab/internal/master/rbac"
+	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
 // Lookup is where to look for what the inventory doesn't have.

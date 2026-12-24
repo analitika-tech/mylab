@@ -14,7 +14,7 @@ const (
 	fakeVersion = "1.4.0"
 	fakeCommit  = "dad3eb8c0ffee1234567890abcdef0123456789a"
 	fakeBuiltAt = "2026-12-10T09:30:00Z"
-	fakeSource  = "https://github.com/analitika-tech/myLab/tree/v1.4.0"
+	fakeSource  = "https://github.com/analitika-tech/mylab/tree/v1.4.0"
 )
 
 // fakePlatforms are the platforms of the fake master's labctl.

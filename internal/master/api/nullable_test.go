@@ -10,7 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/api"
 )
 
 // Gadget is the object of the Nullable fields of the tests.

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/gitops/gitfetch"
+	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
 )
 
 // The forges' styles of the web pages of a file at a commit.

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 )
 
 // A project's custom checks (ALR-04) run their commands as a command runs,

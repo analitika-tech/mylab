@@ -13,8 +13,8 @@ package driver
 import (
 	"context"
 
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // Driver serves an orchestrator's commands on the worker's host.

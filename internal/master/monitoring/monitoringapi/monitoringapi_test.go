@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/monitoring"
-	"github.com/analitika-tech/myLab/internal/master/monitoring/monitoringapi"
-	"github.com/analitika-tech/myLab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/internal/master/monitoring"
+	"github.com/analitika-tech/mylab/internal/master/monitoring/monitoringapi"
+	"github.com/analitika-tech/mylab/internal/master/orchestrator"
 )
 
 // In the lists' JSON, ports and networks are empty lists for none, and

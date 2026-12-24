@@ -35,10 +35,10 @@ import (
 	k8stesting "k8s.io/client-go/testing"
 	metricsfake "k8s.io/metrics/pkg/client/clientset/versioned/fake"
 
-	"github.com/analitika-tech/myLab/internal/worker/driver"
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
-	"github.com/analitika-tech/myLab/protocol/mux/muxtest"
+	"github.com/analitika-tech/mylab/internal/worker/driver"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
+	"github.com/analitika-tech/mylab/protocol/mux/muxtest"
 )
 
 // The supported versions are client-go's minor and the two before it.

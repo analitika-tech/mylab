@@ -18,7 +18,7 @@ package auth
 import (
 	"context"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // Hasher hashes and verifies passwords, as password.Hasher does: auth

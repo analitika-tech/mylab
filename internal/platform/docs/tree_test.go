@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/docs"
+	"github.com/analitika-tech/mylab/internal/platform/docs"
 )
 
 // companyFiles are a binding's folder, projects/web/, whose docs are

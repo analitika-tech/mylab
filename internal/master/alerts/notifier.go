@@ -18,11 +18,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/analitika-tech/myLab/internal/master/egress"
-	"github.com/analitika-tech/myLab/internal/master/lifecycle"
-	"github.com/analitika-tech/myLab/internal/master/mail"
-	"github.com/analitika-tech/myLab/internal/master/store"
-	"github.com/analitika-tech/myLab/internal/master/store/queries"
+	"github.com/analitika-tech/mylab/internal/master/egress"
+	"github.com/analitika-tech/mylab/internal/master/lifecycle"
+	"github.com/analitika-tech/mylab/internal/master/mail"
+	"github.com/analitika-tech/mylab/internal/master/store"
+	"github.com/analitika-tech/mylab/internal/master/store/queries"
 )
 
 // The notifier sends what the rules queued (ALR-03): a webhook's changes at

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/worker/hostinfo"
+	"github.com/analitika-tech/mylab/internal/worker/hostinfo"
 )
 
 func TestHostKeys(t *testing.T) {

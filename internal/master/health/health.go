@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
 )
 
 // checkTimeout bounds the readiness checks. The image's healthcheck gives

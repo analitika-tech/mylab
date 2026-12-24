@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/analitika-tech/myLab/internal/master/monitoring/monitoringapi"
+	"github.com/analitika-tech/mylab/internal/master/monitoring/monitoringapi"
 )
 
 // maxDescription is how many characters of a description the document has.

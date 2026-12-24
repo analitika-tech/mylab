@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
 )
 
 // SetNow makes s take the time from now.

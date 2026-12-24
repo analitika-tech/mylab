@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/gateway"
-	"github.com/analitika-tech/myLab/internal/master/workerbin"
-	"github.com/analitika-tech/myLab/internal/master/workerbin/workerbintest"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/gateway"
+	"github.com/analitika-tech/mylab/internal/master/workerbin"
+	"github.com/analitika-tech/mylab/internal/master/workerbin/workerbintest"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
 )
 
 const version = "1.4.0"

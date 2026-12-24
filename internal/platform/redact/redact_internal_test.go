@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // tokenRE matches a token at the start of a string.

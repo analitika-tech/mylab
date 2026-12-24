@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/config"
+	"github.com/analitika-tech/mylab/internal/master/config"
 )
 
 // validEnv returns the variables of a valid production configuration, with

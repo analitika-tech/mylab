@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/labctl/api"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/api"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
 )
 
 // ref is a kind of resource that people name, and that the API's paths and

@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/servers/sshtest"
+	"github.com/analitika-tech/mylab/internal/master/servers/sshtest"
 )
 
 // GitBinary returns git's path, or skips the test: the tests serve their

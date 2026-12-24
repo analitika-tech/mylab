@@ -11,7 +11,7 @@ import (
 	"github.com/docker/cli/cli/compose/loader"
 	"github.com/docker/cli/cli/compose/template"
 
-	"github.com/analitika-tech/myLab/internal/master/stacks/compose"
+	"github.com/analitika-tech/mylab/internal/master/stacks/compose"
 )
 
 // project is a fake project's variables: their names, and whether each is

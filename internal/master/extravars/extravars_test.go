@@ -10,8 +10,8 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/analitika-tech/myLab/internal/master/extravars"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/extravars"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // Values, as the round trip through ansible-playbook in the isolation test

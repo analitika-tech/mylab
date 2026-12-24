@@ -10,9 +10,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
-	"github.com/analitika-tech/myLab/internal/worker/incluster"
-	"github.com/analitika-tech/myLab/internal/worker/state"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/worker/incluster"
+	"github.com/analitika-tech/mylab/internal/worker/state"
 )
 
 // The ordinal of a StatefulSet's pod is the end of its name.

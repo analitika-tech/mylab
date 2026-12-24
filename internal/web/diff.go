@@ -3,7 +3,7 @@ package web
 import (
 	"strconv"
 
-	"github.com/analitika-tech/myLab/internal/platform/linediff"
+	"github.com/analitika-tech/mylab/internal/platform/linediff"
 )
 
 // The kinds of a diff's lines.

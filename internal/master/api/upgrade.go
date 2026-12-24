@@ -11,7 +11,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
-	"github.com/analitika-tech/myLab/internal/master/httpserver"
+	"github.com/analitika-tech/mylab/internal/master/httpserver"
 )
 
 // The codes of the problems that refuse an upgrade.

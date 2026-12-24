@@ -14,8 +14,8 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/api/types/swarm"
 
-	"github.com/analitika-tech/myLab/internal/platform/imageref"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/platform/imageref"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // The comparison of a service's spec that a deploy would send with the one

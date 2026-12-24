@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/egress"
+	"github.com/analitika-tech/mylab/internal/master/egress"
 )
 
 func TestAllowed(t *testing.T) {

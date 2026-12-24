@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/httpserver"
+	"github.com/analitika-tech/mylab/internal/master/httpserver"
 )
 
 func TestSecurityHeaders(t *testing.T) {

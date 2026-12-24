@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/idempotency"
-	"github.com/analitika-tech/myLab/internal/master/store/storetest"
+	"github.com/analitika-tech/mylab/internal/master/idempotency"
+	"github.com/analitika-tech/mylab/internal/master/store/storetest"
 )
 
 var t0 = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)

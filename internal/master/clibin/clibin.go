@@ -21,8 +21,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/analitika-tech/myLab/internal/master/apperr"
-	"github.com/analitika-tech/myLab/internal/master/workerbin"
+	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/workerbin"
 )
 
 // Platform is an OS and an architecture, as Go names them.

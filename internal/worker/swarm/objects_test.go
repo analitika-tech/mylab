@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/worker/swarm/swarmtest"
-	"github.com/analitika-tech/myLab/protocol"
+	"github.com/analitika-tech/mylab/internal/worker/swarm/swarmtest"
+	"github.com/analitika-tech/mylab/protocol"
 )
 
 // The stack's objects in the fake engine before a deploy.

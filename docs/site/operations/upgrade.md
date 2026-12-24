@@ -3,7 +3,7 @@ title: Upgrade the master
 description: Upgrade the master to a new release, and what to do after it.
 ---
 
-Releases are on the repository's [releases page](https://github.com/analitika-tech/myLab/releases). Read the notes of every release since yours: an upgrade note says when the oldest worker that the master accepts has changed.
+Releases are on the repository's [releases page](https://github.com/analitika-tech/mylab/releases). Read the notes of every release since yours: an upgrade note says when the oldest worker that the master accepts has changed.
 
 1. [Take a backup](backup.md).
 2. Set the new version in `.env`, and update the other files of `deploy/` if the release changed them.

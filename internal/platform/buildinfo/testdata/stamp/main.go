@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
 )
 
 func main() {

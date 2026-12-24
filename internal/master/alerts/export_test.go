@@ -6,10 +6,10 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/egress"
-	"github.com/analitika-tech/myLab/internal/master/gateway"
-	"github.com/analitika-tech/myLab/internal/master/inventory"
-	"github.com/analitika-tech/myLab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/egress"
+	"github.com/analitika-tech/mylab/internal/master/gateway"
+	"github.com/analitika-tech/mylab/internal/master/inventory"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 )
 
 // SetClock sets the service's clock.

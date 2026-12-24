@@ -13,7 +13,7 @@ package authapi
 import (
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/users"
+	"github.com/analitika-tech/mylab/internal/master/users"
 )
 
 // User is a user as the API shows them: never their password hash, only

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // templateFiles are the templates: one for each kind, named <kind>.txt. A

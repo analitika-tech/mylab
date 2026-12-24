@@ -12,7 +12,7 @@ import (
 
 	sqlparser "github.com/rqlite/sql"
 
-	"github.com/analitika-tech/myLab/internal/master/store/storetest"
+	"github.com/analitika-tech/mylab/internal/master/store/storetest"
 )
 
 // The rule of DESIGN §3: a query that touches a project table, one with a

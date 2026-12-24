@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/ids"
 )
 
 // prune deletes the Python packages that nothing needs any more.

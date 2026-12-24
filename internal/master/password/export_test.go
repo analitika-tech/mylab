@@ -1,6 +1,6 @@
 package password
 
-import "github.com/analitika-tech/myLab/internal/platform/secret"
+import "github.com/analitika-tech/mylab/internal/platform/secret"
 
 // DummyHash returns the hash that VerifyDummy verifies against.
 func DummyHash() secret.Value {

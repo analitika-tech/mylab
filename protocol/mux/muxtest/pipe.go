@@ -9,7 +9,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // ErrDropped is what a read or a write returns once the connection

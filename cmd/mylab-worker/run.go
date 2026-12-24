@@ -7,13 +7,13 @@ import (
 
 	"k8s.io/klog/v2"
 
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/internal/worker/agent"
-	"github.com/analitika-tech/myLab/internal/worker/driver"
-	"github.com/analitika-tech/myLab/internal/worker/kubernetes"
-	"github.com/analitika-tech/myLab/internal/worker/state"
-	"github.com/analitika-tech/myLab/internal/worker/swarm"
-	"github.com/analitika-tech/myLab/internal/worker/vitals"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/worker/agent"
+	"github.com/analitika-tech/mylab/internal/worker/driver"
+	"github.com/analitika-tech/mylab/internal/worker/kubernetes"
+	"github.com/analitika-tech/mylab/internal/worker/state"
+	"github.com/analitika-tech/mylab/internal/worker/swarm"
+	"github.com/analitika-tech/mylab/internal/worker/vitals"
 )
 
 // runWorker runs the worker until ctx ends, which SIGTERM and SIGINT do: it

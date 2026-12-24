@@ -3,8 +3,8 @@ package gitopsapi
 import (
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/gitops"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/gitops"
 )
 
 // The views of where git keeps a stack or a resource (GIT-03), which the

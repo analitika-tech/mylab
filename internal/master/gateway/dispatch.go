@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/analitika-tech/myLab/protocol"
-	"github.com/analitika-tech/myLab/protocol/mux"
+	"github.com/analitika-tech/mylab/protocol"
+	"github.com/analitika-tech/mylab/protocol/mux"
 )
 
 // Dispatcher reaches a given worker for the services (DESIGN §3): Call and

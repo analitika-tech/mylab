@@ -10,8 +10,8 @@ import (
 
 	rbacv1 "k8s.io/api/rbac/v1"
 
-	"github.com/analitika-tech/myLab/internal/kubeconnect"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/kubeconnect"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
 )
 
 // kubeconfigFlags are the flags of the admin's kubeconfig.

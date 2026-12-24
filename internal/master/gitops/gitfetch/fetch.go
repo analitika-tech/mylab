@@ -44,8 +44,8 @@ import (
 	"github.com/go-git/go-git/v5/storage/memory"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/analitika-tech/myLab/internal/master/egress"
-	"github.com/analitika-tech/myLab/internal/platform/secret"
+	"github.com/analitika-tech/mylab/internal/master/egress"
+	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
 
 // Limits bound what a fetch holds.

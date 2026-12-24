@@ -12,12 +12,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/analitika-tech/myLab/internal/master/api"
-	"github.com/analitika-tech/myLab/internal/master/clibin"
-	"github.com/analitika-tech/myLab/internal/master/clibin/clibinapi"
-	"github.com/analitika-tech/myLab/internal/master/clibin/clibintest"
-	"github.com/analitika-tech/myLab/internal/master/health"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/clibin"
+	"github.com/analitika-tech/mylab/internal/master/clibin/clibinapi"
+	"github.com/analitika-tech/mylab/internal/master/clibin/clibintest"
+	"github.com/analitika-tech/mylab/internal/master/health"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
 )
 
 // master returns the URL of a master, with /readyz and /version, and the

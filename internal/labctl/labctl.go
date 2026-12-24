@@ -25,12 +25,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/analitika-tech/myLab/internal/kubeconnect"
-	"github.com/analitika-tech/myLab/internal/labctl/client"
-	"github.com/analitika-tech/myLab/internal/labctl/config"
-	"github.com/analitika-tech/myLab/internal/platform/buildinfo"
-	"github.com/analitika-tech/myLab/internal/platform/cliinstall"
-	"github.com/analitika-tech/myLab/internal/platform/redact"
+	"github.com/analitika-tech/mylab/internal/kubeconnect"
+	"github.com/analitika-tech/mylab/internal/labctl/client"
+	"github.com/analitika-tech/mylab/internal/labctl/config"
+	"github.com/analitika-tech/mylab/internal/platform/buildinfo"
+	"github.com/analitika-tech/mylab/internal/platform/cliinstall"
+	"github.com/analitika-tech/mylab/internal/platform/redact"
 )
 
 const name = "labctl"

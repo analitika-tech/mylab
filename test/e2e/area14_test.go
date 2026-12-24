@@ -308,7 +308,7 @@ func (s *suite) outdatedWorker(t *testing.T, maintainer *user) {
 	arch := strings.TrimSpace(s.vm(t, 3, "dpkg", "--print-architecture"))
 	bin := filepath.Join(t.TempDir(), "mylab-worker")
 	build := exec.Command("go", "build", "-trimpath", "-ldflags", //nolint:gosec,noctx // G204: go build of the worker, with the suite's own arguments.
-		"-X github.com/analitika-tech/myLab/internal/platform/buildinfo.version="+old, "-o", bin, "./cmd/mylab-worker")
+		"-X github.com/analitika-tech/mylab/internal/platform/buildinfo.version="+old, "-o", bin, "./cmd/mylab-worker")
 	build.Dir = filepath.Join("..", "..")
 	build.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+arch, "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
