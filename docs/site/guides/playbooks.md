@@ -92,6 +92,17 @@ its runs are listed among the project's **Runs**, tagged **Platform** or
   take all of their variables from the platform alone, never the project's:
   for a project's own playbook and a built-in, it doesn't exist
   ([A credential for platform playbooks only](../admin/playbooks.md#a-credential-for-platform-playbooks-only)).
+- **Parameters are plain text:** a run's extra vars, and a built-in's
+  parameters, reach the playbook as data, of their types, never as
+  templates: Ansible never evaluates one, not even in a conditional such as
+  `when: "{{ x }}"`, and one that holds `{{`, `{%` or `{#` is refused before
+  the run starts (`extra_vars_templated`). Write a playbook to compute what
+  it needs from them itself, in `vars:` or with `set_fact`, and to reference
+  variables as `{{ mylab_vars.NAME }}` in its own content. Extra vars win
+  over the playbook's own variables of the same name, its `vars:`, a
+  `set_fact` and a registered result alike, so keep a limit literal in its
+  task, and write `when: count | int < 3`, never `when: "{{ count }} < 3"`
+  ([Runs](../provisioning/runs.md)).
 - **Isolation:** each run executes as a user of its own on the master, in a
   workspace that only it can read, without the master's environment, and
   the workspace is deleted when it ends.

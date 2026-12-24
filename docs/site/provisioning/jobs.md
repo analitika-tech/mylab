@@ -75,8 +75,15 @@ The master keeps a job's extra vars sealed, with the project's key, since a
 job needs them to run again, while a run keeps only their keys. Only holders
 of `jobs.manage` read their values; everyone else who reads the job sees
 their keys alone. A secret doesn't belong in an extra var: keep it in a
-secret variable, and reference it as `{{ mylab_vars.NAME }}`, which the run
-masks in its output.
+secret variable, which the playbook references as `{{ mylab_vars.NAME }}`,
+and which the run masks in its output.
+
+A job's extra vars are plain text, as every run's are (RUN-12,
+[Runs](runs.md)): one that holds `{{`, `{%` or `{#` is refused when the job
+is saved, with `extra_vars_templated`. A job saved before that, whose extra
+vars hold a template, is refused when it fires, with the same code, which
+`job_not_started` reports, and its extra vars stay as they were: change
+them, with **Edit job** or `labctl job update -e`, to start its runs again.
 
 ## Schedules
 
@@ -182,8 +189,8 @@ labctl job schedule-preview "30 1 * * *" --time-zone Australia/Lord_Howe \
 
 The checks of a run's start run at once on the job, with their errors, so a
 broken job fails now rather than at night: the playbook, the servers, the
-extra vars, the timeout and the variables that the playbook and the extra
-vars reference (`422 variables_missing`). What's about the moment of a run
+extra vars, which are plain text (`422 extra_vars_templated`), the timeout
+and the variables that the playbook references (`422 variables_missing`). What's about the moment of a run
 isn't checked then: whether the master can run playbooks, a run in
 progress, and a server's new host key.
 
@@ -310,7 +317,7 @@ job keeps as its **last fire**:
 |---|---|---|
 | `started` | it started a run, which the last fire names | the schedule's next time after now |
 | `waiting` | a run of the same playbook was queued or running in the project, which the last fire names: a project runs one run of each playbook at a time | stays as it was: the master tries again 15 seconds later |
-| `refused` | its playbook changed since its owner approved it (`playbook_changed`), or the run's start refused it, with its error's code and message, such as `variables_missing`, `unknown_servers` for a server that was deleted, `host_key_pending`, `playbook_invalid` or `runner_unavailable` | the schedule's next time after now; `job_not_started` fires |
+| `refused` | its playbook changed since its owner approved it (`playbook_changed`), or the run's start refused it, with its error's code and message, such as `variables_missing`, `unknown_servers` for a server that was deleted, `host_key_pending`, `playbook_invalid`, `runner_unavailable`, or `extra_vars_templated` for extra vars, saved before RUN-12, that hold a template | the schedule's next time after now; `job_not_started` fires |
 
 **Late is fine, double never.** A job that waits for a run in flight starts
 once that run ends, and its next time is counted from then: the times that

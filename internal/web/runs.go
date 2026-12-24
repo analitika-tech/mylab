@@ -816,6 +816,12 @@ type pendingServer struct {
 	name, path string
 }
 
+// extraVarsHint is the hint of a run's extra vars, which are plain text
+// (RUN-12).
+const extraVarsHint = `Optional. A JSON object, such as {"app_version": "1.2"}, up to 256 KiB. Only its keys are stored. ` +
+	"Its values are plain text, never templates: no {{, {% or {#, nor a key of Ansible's own, ansible_*. A secret " +
+	"belongs in a variable, which the playbook references."
+
 // newStartRunForm returns the form that posts to action, which starts a
 // run, with the project's servers srvs, or nil if the viewer may not read
 // them, and the parameters of a built-in, or nil for a saved playbook,
@@ -844,8 +850,7 @@ func newStartRunForm(action string, srvs []apiServer, params []apiBuiltinParamet
 		f.extraVars = &formField{
 			id: "extra_vars", name: "extra_vars", label: "Extra vars", value: form.Get("extra_vars"), code: true,
 			autocomplete: "off",
-			hint: `Optional. A JSON object, such as {"app_version": "1.2"}, up to 256 KiB. Only its keys are stored. ` +
-				"Reference variables, the project's or the platform's, as mylab_vars.NAME in its strings, never their values.",
+			hint:         extraVarsHint,
 		}
 	} else {
 		f.params = newParamFields(params, form, posted, secrets)

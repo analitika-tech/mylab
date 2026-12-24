@@ -607,20 +607,21 @@ func secretsInBase64(t *testing.T, s *suite) {
 func areaSecrets(t *testing.T, s *suite) {
 	secretsInBase64(t, s)
 
-	// A run whose extra var fails to template (#230): Ansible's error shows
-	// the lines of the run's extra-vars file that the value came from, cut
-	// short, and no part of DB_PASSWORD's value, which the extra var
-	// references, and which masking, of whole values, would miss there. The
-	// recording, which the checks below read, has its output too.
+	// A run whose extra var holds a template (#230), which once failed to
+	// template, and showed the lines of the run's extra-vars file, is
+	// refused up front now, since a run's parameters are plain text
+	// (RUN-12): the refusal shows no part of DB_PASSWORD's value, which the
+	// extra var references. The recording, which the checks below read,
+	// has its output too.
 	maintainer := s.user(t, "maintainer")
 	password := s.st.Values["DB_PASSWORD"]
 	if len(password) < 8 {
 		t.Fatal("DB_PASSWORD's value isn't known: the check would mean nothing")
 	}
 	s.labObj(t, maintainer, "playbook", "create", "e2e-extra", "-f", "/e2e/playbooks/extra.yaml", "--project", "e2e")
-	res := s.lab2(t, maintainer, 1, "run", "e2e-extra", "--server", "vm-1", "--project", "e2e",
-		"-e", "key={{ undefined_on_purpose }} {{ mylab_vars.DB_PASSWORD }}", "--follow")
-	mustContain(t, "a run whose extra var fails to template", res.stdout, "'undefined_on_purpose' is undefined", "/extra-vars.yml:1:")
+	res := s.labRefused(t, maintainer, "extra_vars_templated", "run", "e2e-extra", "--server", "vm-1", "--project", "e2e",
+		"-e", "key={{ undefined_on_purpose }} {{ mylab_vars.DB_PASSWORD }}")
+	mustContain(t, "a run whose extra var holds a template", res.stderr, "extra_vars.key")
 	for i := 0; i+8 <= len(password); i++ {
 		if strings.Contains(res.stdout+res.stderr, password[i:i+8]) {
 			t.Fatalf("a run whose extra var fails to template shows characters %d to %d of DB_PASSWORD's value", i+1, i+8)

@@ -1,0 +1,11 @@
+- name: Print a parameter, and use one in a conditional
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Print x and its type
+      ansible.builtin.debug:
+        msg: "x is {{ x }}, a {{ x | type_debug }}"
+    - name: A conditional with a parameter in a template, which is data alone
+      ansible.builtin.debug:
+        msg: "the conditional ran"
+      when: "{{ cond | default(false) }}"

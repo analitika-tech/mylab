@@ -914,7 +914,8 @@ func (s *server) newJobForm(v *viewer, proj apiProject, action string, choices p
 		f.run.runOnMaster()
 	}
 	f.run.extraVars.hint = `Optional. A JSON object, such as {"retain_days": 14}, up to 256 KiB, for each run. The master keeps it sealed, ` +
-		"and shows its values only to holders of jobs.manage. A secret belongs in a secret variable: reference it as mylab_vars.NAME in its strings, never its value."
+		"and shows its values only to holders of jobs.manage. Its values are plain text, never templates: no {{, {% or {#, " +
+		"nor a key of Ansible's own, ansible_*. A secret belongs in a secret variable, which the playbook references."
 	if f.builtinParams != "" {
 		f.run.extraVars.hint = "Optional. The built-in's parameters, as a JSON object: " + f.builtinParams +
 			". Those left out keep their defaults. A secret belongs in a secret variable, never here."

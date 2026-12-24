@@ -411,13 +411,13 @@ func TestRun(t *testing.T) {
 	}
 
 	// The job: every server, no limit, their key, and the extra vars, with
-	// their numbers as they were sent, and mylab_vars, empty, as the
-	// playbook references no variable.
+	// their numbers as they were sent, as data alone (RUN-12), and
+	// mylab_vars, empty, as the playbook references no variable.
 	job := fr.job
 	if job.RunID != r.ID || job.ProjectID != e.p || job.Mode != runner.ModeRun || job.Playbook != ping ||
 		job.Timeout != 2*time.Hour || len(job.Targets) != 2 || job.Targets[0].ID != e.db.ID || job.Limit != nil ||
 		len(job.Keys) != 1 || len(job.Keys[e.key.ID].Reveal()) == 0 ||
-		string(job.ExtraVars.Reveal()) != extraVarsFile(t, `{"app": {"x": 1}, "version": 12345678901234567890}`) {
+		string(job.ExtraVars.Reveal()) != literalExtraVarsFile(t, `{"app": {"x": 1}, "version": 12345678901234567890}`) {
 		t.Errorf("the job is %+v, with the extra vars %q", job, job.ExtraVars.Reveal())
 	}
 	if got := e.get(r.ID).Status; got != playbookruns.Queued {
@@ -1177,7 +1177,7 @@ func TestPlatformVariables(t *testing.T) {
 	run := func(what, greeting, password string, scope variables.Scope) {
 		t.Helper()
 		r, fr := e.start(playbookruns.NewRun{PlaybookID: pb.ID})
-		want := extraVarsFile(t, `{}`, "APP_GREETING", greeting, "DB_PASSWORD", password)
+		want := literalExtraVarsFile(t, `{}`, "APP_GREETING", greeting, "DB_PASSWORD", password)
 		if got := string(fr.job.ExtraVars.Reveal()); got != want {
 			t.Errorf("%s: the extra-vars file is %s, want %s", what, got, want)
 		}
@@ -1234,19 +1234,24 @@ func TestVariables(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Extra vars can't reference variables: they're plain text (RUN-12).
+	_, err = e.s.Create(e.ctx, e.p, playbookruns.NewRun{PlaybookID: pb.ID,
+		ExtraVars: []byte(`{"msg": "{{ mylab_vars.FROM_EXTRA }}", "deep": [{"x": "{{ mylab_vars[\"APP_GREETING\"] }}"}]}`)})
+	checkCode(t, "extra vars that reference variables", err, apperr.Validation, playbookruns.CodeExtraVarsTemplated,
+		"body.extra_vars.deep[0].x: holds {{, {% or {#, or starts with #jinja2:",
+		"body.extra_vars.msg: holds {{, {% or {#, or starts with #jinja2:")
 	r, fr := e.start(playbookruns.NewRun{
 		PlaybookID: pb.ID,
-		ExtraVars:  []byte(`{"msg": "{{ mylab_vars.FROM_EXTRA }}", "deep": [{"x": "{{ mylab_vars[\"APP_GREETING\"] }}"}]}`),
+		ExtraVars:  []byte(`{"msg": "mylab_vars.FROM_EXTRA", "deep": [{"x": "lookup('pipe', 'id')"}]}`),
 	})
-	want := extraVarsFile(t, `{"deep": [{"x": "{{ mylab_vars[\"APP_GREETING\"] }}"}], "msg": "{{ mylab_vars.FROM_EXTRA }}"}`,
-		"APP_GREETING", "{{ lookup('pipe', 'id') }}", "DB_PASSWORD", "staple-horse-battery", "FROM_EXTRA", "a \"quoted\" value: #1\n")
+	want := literalExtraVarsFile(t, `{"deep": [{"x": "lookup('pipe', 'id')"}], "msg": "mylab_vars.FROM_EXTRA"}`,
+		"APP_GREETING", "{{ lookup('pipe', 'id') }}", "DB_PASSWORD", "staple-horse-battery")
 	if got := string(fr.job.ExtraVars.Reveal()); got != want {
 		t.Errorf("the extra-vars file is\n%s\nwant\n%s", got, want)
 	}
 	used := []playbookruns.VariableUsed{
 		{Name: "APP_GREETING", Version: 1, Scope: variables.ScopeProject},
 		{Name: "DB_PASSWORD", Version: 2, Secret: true, Scope: variables.ScopeProject},
-		{Name: "FROM_EXTRA", Version: 1, Scope: variables.ScopeProject},
 	}
 	if !slices.Equal(r.VariablesUsed, used) || !slices.Equal(r.ExtraVarKeys, []string{"deep", "msg"}) {
 		t.Errorf("the run used %+v, with the extra vars %v; want %+v", r.VariablesUsed, r.ExtraVarKeys, used)
@@ -1273,7 +1278,7 @@ func TestVariables(t *testing.T) {
 		t.Errorf("the second run used %+v", got)
 	}
 	lines := e.auditLines(e.p)
-	if !strings.Contains(lines[len(lines)-1], `"variables":["APP_GREETING","DB_PASSWORD","FROM_EXTRA"]`) {
+	if !strings.Contains(lines[len(lines)-1], `"variables":["APP_GREETING","DB_PASSWORD"]`) {
 		t.Errorf("playbook_run.started is %s; want the variables' names", lines[len(lines)-1])
 	}
 	for _, line := range lines {
@@ -1283,35 +1288,52 @@ func TestVariables(t *testing.T) {
 	}
 }
 
-// Reserved top-level keys of the extra vars, and uses of mylab_vars that
-// aren't references, are refused, each with its location.
+// Reserved top-level keys of the extra vars, the master's and every one of
+// Ansible's own (RUN-12), and templates, at any depth, in strings and keys,
+// are refused, each with its location, in a project's playbook's run, in
+// check mode, in a platform playbook's that declares nothing, and in a
+// job's validation.
 func TestExtraVarsRefused(t *testing.T) {
 	e := newEnv(t)
+	const reserved = "is reserved: mylab_vars and mylab_* are the master's, and ansible_* are Ansible's own, which " +
+		"choose how and what a run executes, and whose connection's come from the project's servers"
 	for _, key := range []string{
 		"mylab_vars", "mylab_anything", "ansible_host", "ansible_port", "ansible_user", "ansible_connection",
-		"ansible_private_key_file", "ansible_ssh_common_args", "ansible_ssh_pass",
+		"ansible_private_key_file", "ansible_ssh_common_args", "ansible_ssh_pass", "ansible_become",
+		"ansible_python_interpreter", "ansible_shell_executable", "ansible_sshx",
 	} {
 		_, err := e.s.Create(e.ctx, e.p, playbookruns.NewRun{
 			PlaybookID: e.pb.ID, ExtraVars: []byte(`{"fine": 1, "` + key + `": "x"}`),
 		})
-		checkCode(t, "the extra var "+key, err, apperr.Validation, "extra_var_reserved",
-			"body.extra_vars."+key+": is reserved: mylab_vars and mylab_* are the master's, and the connection's "+
-				"variables come from the project's servers")
+		checkCode(t, "the extra var "+key, err, apperr.Validation, "extra_var_reserved", "body.extra_vars."+key+": "+reserved)
 	}
-	for _, key := range []string{"ansible_become", "ANSIBLE_HOST", "my_lab", "ansible_sshx"} {
+	for _, key := range []string{"ANSIBLE_HOST", "my_lab", "ansiblex"} {
 		if playbookruns.ReservedExtraVar(key) {
 			t.Errorf("%s is reserved, want not", key)
 		}
 	}
-	_, err := e.s.Create(e.ctx, e.p, playbookruns.NewRun{
-		PlaybookID: e.pb.ID,
-		ExtraVars:  []byte(`{"a": "{{ mylab_vars | to_json }}", "b": {"odd key": ["ok", "{{ mylab_vars[name] }}"]}}`),
-	})
-	checkCode(t, "uses of mylab_vars that aren't references", err, apperr.Validation, "unsupported_variable_reference",
-		"body.extra_vars.a: uses mylab_vars other than to reference a variable: reference one as mylab_vars.NAME, "+
-			"mylab_vars['NAME'] or mylab_vars[\"NAME\"]",
-		"body.extra_vars.b[\"odd key\"][1]: uses mylab_vars with a key that isn't a variable's name in quotes: "+
-			"reference a variable as mylab_vars['NAME'] or mylab_vars[\"NAME\"]")
+	platform, _ := e.newPlatformPlaybook("Undeclared", onMaster)
+	templated := []byte(`{"a": "{{ mylab_vars | to_json }}", "b": {"odd key": ["ok", "{% if 1 %}x{% endif %}"]},
+		"{{ k }}": 1, "c": "#jinja2:variable_start_string:'<<'", "d": "plain {text}"}`)
+	want := []string{
+		"body.extra_vars.a: holds {{, {% or {#, or starts with #jinja2:",
+		"body.extra_vars.b[\"odd key\"][1]: holds {{, {% or {#, or starts with #jinja2:",
+		"body.extra_vars.c: holds {{, {% or {#, or starts with #jinja2:",
+		`body.extra_vars["{{ k }}"]: is a name that holds {{, {% or {#, or starts with #jinja2:`,
+	}
+	for what, nr := range map[string]playbookruns.NewRun{
+		"a project's playbook": {PlaybookID: e.pb.ID, ExtraVars: templated},
+		"a dry run":            {PlaybookID: e.pb.ID, ExtraVars: templated, Mode: runner.ModeCheck},
+		"a platform playbook that declares nothing": {PlatformPlaybookID: platform.ID, ExtraVars: templated},
+		// A job saved before RUN-12, whose extra vars hold a template, fires
+		// a run that's refused, and the job keeps them as they are.
+		"a job's fire": {PlaybookID: e.pb.ID, ExtraVars: templated, JobID: ids.New(), Scheduled: true},
+	} {
+		_, err := e.s.Create(e.ctx, e.p, nr)
+		checkCode(t, "templates in "+what+"'s extra vars", err, apperr.Validation, playbookruns.CodeExtraVarsTemplated, want...)
+		_, err = e.s.Validate(e.ctx, e.p, nr)
+		checkCode(t, "templates in a job of "+what, err, apperr.Validation, playbookruns.CodeExtraVarsTemplated, want...)
+	}
 	if runs, _ := e.s.List(e.ctx, e.p, playbookruns.Filter{}, "", 10); len(runs) != 0 {
 		t.Errorf("a refused run was created: %d runs", len(runs))
 	}
@@ -2136,7 +2158,8 @@ func TestPlatformOnlyVariables(t *testing.T) {
 	_, err := e.s.Create(e.ctx, e.p, playbookruns.NewRun{PlaybookID: own.ID})
 	missing("a run of the project's playbook", err)
 	_, err = e.s.Create(e.ctx, e.p, playbookruns.NewRun{PlaybookID: e.pb.ID, ExtraVars: []byte(`{"x": "{{ mylab_vars.PP_TOKEN }}"}`)})
-	missing("extra vars that reference it", err)
+	checkCode(t, "extra vars that reference it", err, apperr.Validation, playbookruns.CodeExtraVarsTemplated,
+		"body.extra_vars.x: holds {{, {% or {#, or starts with #jinja2:")
 	_, err = e.s.Validate(e.ctx, e.p, playbookruns.NewRun{PlaybookID: own.ID})
 	missing("a job's validation", err)
 	_, err = e.s.Create(e.ctx, e.p, playbookruns.NewRun{Builtin: "typed",
@@ -2179,7 +2202,7 @@ func TestPlatformOnlyVariables(t *testing.T) {
 	e.newVariable("PP_TOKEN", "the project's own token", true)
 	run("with the project's own of the same name", `{}`)
 	r, fr := e.start(playbookruns.NewRun{PlaybookID: own.ID})
-	if got, want := string(fr.job.ExtraVars.Reveal()), extraVarsFile(t, `{}`, "PP_TOKEN", "the project's own token"); got != want {
+	if got, want := string(fr.job.ExtraVars.Reveal()), literalExtraVarsFile(t, `{}`, "PP_TOKEN", "the project's own token"); got != want {
 		t.Errorf("the project's playbook's extra-vars file is %s, want %s", got, want)
 	}
 	// Its mask set doesn't have the platform's, which its output can't
@@ -2197,7 +2220,7 @@ func TestPlatformOnlyVariables(t *testing.T) {
 	// The undeclared one gets the project's own now: it isn't the
 	// platform's to give.
 	r, fr = e.start(playbookruns.NewRun{PlatformPlaybookID: undeclared.ID})
-	if got, want := string(fr.job.ExtraVars.Reveal()), extraVarsFile(t, `{}`, "PP_TOKEN", "the project's own token"); got != want {
+	if got, want := string(fr.job.ExtraVars.Reveal()), literalExtraVarsFile(t, `{}`, "PP_TOKEN", "the project's own token"); got != want {
 		t.Errorf("the undeclared platform playbook's extra-vars file is %s, want %s", got, want)
 	}
 	fr.end(runner.Result{ExitCode: 0})
@@ -2230,13 +2253,10 @@ func TestPlatformOnlyVariables(t *testing.T) {
 		_, err = e.s.Create(e.ctx, e.p, playbookruns.NewRun{PlatformPlaybookID: declared.ID, ExtraVars: []byte(extra)})
 		checkCode(t, "Ansible's own variables in "+extra, err, apperr.Validation, playbookruns.CodeExtraVarReserved)
 	}
-	// The undeclared one takes templates, as a project's playbook does.
-	r, fr = e.start(playbookruns.NewRun{PlatformPlaybookID: undeclared.ID, ExtraVars: []byte(`{"x": "{{ 1 + 1 }}"}`)})
-	fr.end(runner.Result{ExitCode: 0})
-	playbookruns.Wait(e.s)
-	if got := e.get(r.ID).Status; got != playbookruns.Succeeded {
-		t.Errorf("the undeclared one's run with a template: %s", got)
-	}
+	// The undeclared one refuses templates too, as every run does (RUN-12).
+	_, err = e.s.Create(e.ctx, e.p, playbookruns.NewRun{PlatformPlaybookID: undeclared.ID, ExtraVars: []byte(`{"x": "{{ 1 + 1 }}"}`)})
+	checkCode(t, "the undeclared one's templated extra vars", err, apperr.Validation, playbookruns.CodeExtraVarsTemplated,
+		"body.extra_vars.x: holds {{, {% or {#, or starts with #jinja2:")
 
 	// Once the platform's is gone, the declared one is refused, though the
 	// project has its own.

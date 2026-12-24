@@ -256,7 +256,7 @@ func (f *fakeAPI) startRun(w http.ResponseWriter, r *http.Request, email string,
 		}
 		pb, builtinKey = &fakePlaybook{name: b.name, content: b.content}, b.key
 	} else if in.PlatformPlaybookID != "" {
-		if pb = f.platformRun(w, p, in.PlatformPlaybookID, in.ServerIDs); pb == nil || literalExtraVars(w, pb, in.ExtraVars) {
+		if pb = f.platformRun(w, p, in.PlatformPlaybookID, in.ServerIDs); pb == nil {
 			return
 		}
 	} else {
@@ -289,11 +289,14 @@ func (f *fakeAPI) startRun(w http.ResponseWriter, r *http.Request, email string,
 		return
 	}
 	for k := range in.ExtraVars {
-		if builtinKey == "" && strings.HasPrefix(k, "mylab_") {
+		if builtinKey == "" && (strings.HasPrefix(k, "mylab_") || strings.HasPrefix(k, "ansible_")) {
 			writeProblem(w, http.StatusUnprocessableEntity, "extra_var_reserved", "the extra vars have reserved keys",
-				fieldProblem{Location: "body.extra_vars." + k, Message: "is reserved: mylab_vars and mylab_* are the master's"})
+				fieldProblem{Location: "body.extra_vars." + k, Message: "is reserved: mylab_vars and mylab_* are the master's, and ansible_* are Ansible's own"})
 			return
 		}
+	}
+	if builtinKey == "" && literalExtraVars(w, in.ExtraVars) {
+		return
 	}
 	var missing []fieldProblem
 	for _, name := range validateFake(pb.content).variables() {

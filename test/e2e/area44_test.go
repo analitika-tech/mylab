@@ -73,6 +73,11 @@ func areaJobs(t *testing.T, s *suite) {
 	s.labObj(t, m, "playbook", "create", "e2e-job-vars", "-f", dir+"job-vars.yaml")
 	s.labObj(t, m, "playbook", "create", "e2e-job-pin", "-f", dir+"job.yaml")
 
+	// A job's extra vars are plain text, never templates (RUN-12): one that
+	// holds a template is refused when it's saved.
+	s.labRefused(t, m, "extra_vars_templated", "job", "create", "templated", "e2e-job", "--schedule", "0 2 * * *",
+		"-e", "retain_days={{ 3 + 4 }}")
+
 	// 1. A job, created as the maintainer, fires at 02:00 in Sarajevo.
 	nightly := s.labObj(t, m, "job", "create", "nightly", "e2e-job", "--schedule", "0 2 * * *",
 		"--time-zone", "Europe/Sarajevo", "-e", "retain_days=7", "--description", "The *nightly* backup")

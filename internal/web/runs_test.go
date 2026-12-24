@@ -198,7 +198,9 @@ func TestStartRun(t *testing.T) {
 		{"a timeout that isn't minutes", url.Values{"timeout": {"soon"}}, http.StatusUnprocessableEntity,
 			`<p id="timeout-error" class="error">Timeout must be a whole number of minutes, 1 at least.</p>`},
 		{"a reserved extra var", url.Values{"extra_vars": {`{"mylab_x": 1}`}}, http.StatusUnprocessableEntity,
-			`<p id="extra_vars-error" class="error">Extra vars: mylab_x is reserved: mylab_vars and mylab_* are the master&#39;s.</p>`},
+			`<p id="extra_vars-error" class="error">Extra vars: mylab_x is reserved: mylab_vars and mylab_* are the master&#39;s, and ansible_* are Ansible&#39;s own.</p>`},
+		{"a templated extra var", url.Values{"extra_vars": {`{"x": "{{ 1 + 1 }}"}`}}, http.StatusUnprocessableEntity,
+			`<p id="extra_vars-error" class="error">Extra vars: x holds {{, {% or {#, or starts with #jinja2:.</p>`},
 		{"a server that's gone", url.Values{"server_id": {"srv-gone"}}, http.StatusUnprocessableEntity,
 			`<p class="error">A server that the form listed is no longer the project&#39;s: choose the servers again.</p>`},
 	} {

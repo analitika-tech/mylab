@@ -305,9 +305,8 @@ const (
 	// cluster which targets a database server, or in a project whose
 	// servers are all database servers (RES-09).
 	CodeDatabaseServer = "database_server"
-	// CodeExtraVarsTemplated is the code of extra vars that hold a template
-	// in a run of a platform playbook that takes variables from the platform
-	// alone (RES-10), which takes them as they are.
+	// CodeExtraVarsTemplated is the code of extra vars that hold a template,
+	// which no run takes (RES-10, RUN-12): a parameter is data, never code.
 	CodeExtraVarsTemplated = "extra_vars_templated"
 )
 
@@ -547,14 +546,15 @@ func (s *Service) Get(ctx context.Context, projectID, id string) (Run, error) {
 //     servers: nr.ServerIDs must be empty. No platform playbook runs in a
 //     project with a server called localhost (CodeServerNamedLocalhost).
 //  3. The inputs, all at once: the mode, the extra vars and the timeout.
-//     A platform playbook that takes variables from the platform alone
-//     takes its extra vars as they are, without a template
-//     (CodeExtraVarsTemplated) or one of Ansible's own variables
-//     (CodeExtraVarReserved), and gets them as data alone.
-//  4. The variables that the playbook and the extra vars reference, which
-//     must resolve (variables_missing): in the run of a platform playbook
-//     that declares any platform-only variable, every name to the
-//     platform's variable alone, never the project's (RES-10).
+//     The extra vars are plain text, never templates (RUN-12): a string or
+//     a key that holds a template is CodeExtraVarsTemplated, and a key of
+//     the master's or of Ansible's own, mylab_* or ansible_*,
+//     CodeExtraVarReserved. A built-in's are its parameters, which are
+//     literal, but for its secret references.
+//  4. The variables that the playbook references, and a built-in's secret
+//     references, which must resolve (variables_missing): in the run of a
+//     platform playbook that declares any platform-only variable, every name
+//     to the platform's variable alone, never the project's (RES-10).
 //  5. The runner, which must be able to execute runs
 //     (runner.ErrUnavailable).
 //
@@ -654,12 +654,12 @@ func (s *Service) Create(ctx context.Context, projectID string, nr NewRun) (Run,
 		used[i] = storedVariable{Name: v.Name, Version: v.Version, Secret: v.Secret, Scope: v.Scope}
 		names[i] = v.Name
 	}
-	encode := extravars.Encode
-	if src.platformOnly {
-		// Its caller's extra vars are data, never templates or
-		// expressions on the master, where the run holds the platform's
-		// credentials (RES-10).
-		encode = extravars.EncodeLiteral
+	// Its caller's extra vars are data, never templates or expressions on
+	// the master (RUN-12). A built-in's secret references are templates of
+	// mylab_vars that the master wrote, which the run resolves.
+	encode := extravars.EncodeLiteral
+	if src.builtin != nil {
+		encode = extravars.Encode
 	}
 	if job.ExtraVars, err = encode(extra, vars); err != nil {
 		abandon()
@@ -842,22 +842,16 @@ func (s *Service) check(ctx context.Context, projectID string, nr NewRun, forJob
 	}
 
 	mode, modeErr := checkMode(nr.Mode)
-	extra, keys, refs, varsErr := checkExtraVars(nr.ExtraVars)
+	// A parameter is data, never code, in every run (RUN-12): Create writes
+	// the extra vars as data alone (extravars.EncodeLiteral), which Ansible
+	// never templates nor evaluates, even in a playbook's conditional, and a
+	// template in them is refused up front. A built-in's are its typed
+	// parameters, whose text is literal already, and whose secret
+	// references the run resolves.
+	extra, keys, refs, varsErr := checkExtraVars(nr.ExtraVars, src.builtin == nil)
 	timeout, timeoutErr := s.timeout(nr.Timeout)
 	if err := apperr.JoinValidation(modeErr, varsErr, timeoutErr); err != nil {
 		return checked{}, err
-	}
-	if src.platformOnly {
-		// The run gets credentials that no project may read: nothing that
-		// its caller writes may run on the master, where it could read
-		// them, as one of Ansible's own variables, or as a template, which
-		// this refuses up front; Create writes the extra vars as data
-		// alone too (extravars.EncodeLiteral), which Ansible never
-		// templates nor evaluates, even in a playbook's conditional
-		// (RES-10).
-		if err := checkPlatformOnlyExtraVars(extra); err != nil {
-			return checked{}, err
-		}
 	}
 	var secretRefs []builtins.SecretRef
 	if src.builtin != nil {
@@ -878,8 +872,8 @@ func (s *Service) check(ctx context.Context, projectID string, nr NewRun, forJob
 			refs = append(refs, r.Name)
 		}
 	}
-	// Every variable that the playbook or the extra vars reference is
-	// required. The run of a platform playbook that declares any
+	// Every variable that the playbook, or a built-in's secret references,
+	// reference is required. The run of a platform playbook that declares any
 	// platform-only variable resolves every name to the platform's variable
 	// alone (RES-10); every other run as a project's own.
 	resolved, err := s.Variables.ResolveFor(ctx, projectID, src.reach, append(validated.Variables(), refs...), nil)
@@ -1217,12 +1211,15 @@ func checkMode(m runner.Mode) (runner.Mode, error) {
 
 // checkExtraVars checks the extra vars, which must be a JSON object of at
 // most MaxExtraVarsBytes, or none, without a reserved top-level key
-// (CodeExtraVarReserved), and whose strings, at any depth, use mylab_vars
-// only to reference variables (playbooks.CodeUnsupportedReference). It
-// returns them, as extravars.Decode does, their top-level keys, sorted, and
-// the names of the variables that their strings reference, in order, with
-// repeats.
-func checkExtraVars(extraVars []byte) (object map[string]any, keys, refs []string, err error) {
+// (CodeExtraVarReserved). With literal, every run's but a built-in's
+// (RUN-12), they're plain text: no string or key, at any depth, holds a
+// template (CodeExtraVarsTemplated). Otherwise their strings, at any depth,
+// use mylab_vars only to reference variables
+// (playbooks.CodeUnsupportedReference), as a built-in's secret references
+// do. It returns them, as extravars.Decode does, their top-level keys,
+// sorted, and the names of the variables that their strings reference, in
+// order, with repeats: none with literal.
+func checkExtraVars(extraVars []byte, literal bool) (object map[string]any, keys, refs []string, err error) {
 	if len(extraVars) == 0 {
 		return map[string]any{}, []string{}, nil, nil
 	}
@@ -1248,14 +1245,20 @@ func checkExtraVars(extraVars []byte) (object map[string]any, keys, refs []strin
 		if ReservedExtraVar(k) {
 			reserved = append(reserved, apperr.Detail{
 				Location: "body.extra_vars" + pathKey(k),
-				Message: "is reserved: mylab_vars and mylab_* are the master's, and the connection's variables " +
-					"come from the project's servers",
+				Message: "is reserved: mylab_vars and mylab_* are the master's, and ansible_* are Ansible's own, " +
+					"which choose how and what a run executes, and whose connection's come from the project's servers",
 			})
 		}
 	}
 	if reserved != nil {
 		return nil, nil, nil, apperr.New(apperr.Validation, CodeExtraVarReserved,
 			"the extra vars have reserved keys").WithDetails(reserved...)
+	}
+	if literal {
+		if err := checkLiteralExtraVars(object); err != nil {
+			return nil, nil, nil, err
+		}
+		return object, keys, nil, nil
 	}
 
 	var unsupported []apperr.Detail
@@ -1295,38 +1298,10 @@ func checkExtraVars(extraVars []byte) (object map[string]any, keys, refs []strin
 	return object, keys, refs, nil
 }
 
-// checkPlatformOnlyExtraVars checks the extra vars of a run of a platform
-// playbook that takes variables from the platform alone (RES-10), whose
-// caller mustn't run anything on the master, where the run holds them:
-//
-//   - a top-level key that starts with ansible_ is CodeExtraVarReserved, at
-//     its location: Ansible's own variables, such as
-//     ansible_python_interpreter, ansible_shell_executable or
-//     ansible_become_exe, choose what runs on the master for the plays on
-//     localhost;
-//   - then a string or a key, at any depth, that holds {{, {% or {#, or
-//     starts with #jinja2:, which Ansible would template on the master, is
-//     CodeExtraVarsTemplated, at its location: the extra vars are taken as
-//     they are.
-func checkPlatformOnlyExtraVars(object map[string]any) error {
-	var reserved []apperr.Detail
-	for _, k := range slices.Sorted(maps.Keys(object)) {
-		if strings.HasPrefix(k, "ansible_") {
-			reserved = append(reserved, apperr.Detail{Location: "body.extra_vars" + pathKey(k),
-				Message: "is reserved: the playbook takes variables from the platform alone, and Ansible's own " +
-					"variables, ansible_*, would choose what runs on the master"})
-		}
-	}
-	if reserved != nil {
-		return apperr.New(apperr.Validation, CodeExtraVarReserved, "the extra vars have reserved keys").WithDetails(reserved...)
-	}
-	return checkLiteralExtraVars(object)
-}
-
 // checkLiteralExtraVars returns a CodeExtraVarsTemplated error about each
 // string, and each key, at any depth of the extra vars, that holds {{, {% or
 // {#, or starts with #jinja2:, which Ansible would template on the master,
-// at its location.
+// at its location (RES-10, RUN-12): a run's parameters are plain text.
 func checkLiteralExtraVars(object map[string]any) error {
 	var bad []apperr.Detail
 	var walk func(v any, location string)
@@ -1354,8 +1329,8 @@ func checkLiteralExtraVars(object map[string]any) error {
 	walk(object, "body.extra_vars")
 	if bad != nil {
 		return apperr.New(apperr.Validation, CodeExtraVarsTemplated,
-			"the playbook takes variables from the platform alone, so its extra vars are taken as they are, never as "+
-				"templates: they can't reference variables, nor hold {{, {% or {#").WithDetails(bad...)
+			"a run's extra vars are plain text, never templates: they can't reference variables, nor hold {{, {% or {#. "+
+				"A playbook computes what it needs itself, in vars: or set_fact").WithDetails(bad...)
 	}
 	return nil
 }
@@ -1368,29 +1343,20 @@ func literal(s string) bool {
 		!strings.HasPrefix(s, "#jinja2:")
 }
 
-// reservedExtraVars are the top-level keys of extra vars that are
-// reserved, besides those that start with a prefix of
-// reservedExtraVarPrefixes.
-var reservedExtraVars = []string{
-	"ansible_host", "ansible_port", "ansible_user", "ansible_connection", "ansible_private_key_file",
-}
-
 // reservedExtraVarPrefixes start the reserved top-level keys of extra
 // vars. mylab_ includes mylab_vars.
-var reservedExtraVarPrefixes = []string{"mylab_", "ansible_ssh_"}
+var reservedExtraVarPrefixes = []string{"mylab_", "ansible_"}
 
 // ReservedExtraVar reports whether key is reserved as a top-level key of a
-// run's extra vars (RUN-03): mylab_vars, and anything else that starts
-// with mylab_, which are the master's; and the variables of the
-// connection, which come from the project's servers, so that no run
-// connects elsewhere than to them, or otherwise than with their pinned
-// host keys: ansible_host, ansible_port, ansible_user,
-// ansible_connection, ansible_private_key_file, and anything that starts
-// with ansible_ssh_.
+// run's extra vars: mylab_vars, and anything else that starts with mylab_,
+// which are the master's (RUN-03); and Ansible's own variables, anything
+// that starts with ansible_ (RUN-12): those of the connection, which come
+// from the project's servers, so that no run connects elsewhere than to
+// them, or otherwise than with their pinned host keys, such as
+// ansible_host and ansible_ssh_*; and those that choose what runs, such as
+// ansible_python_interpreter, ansible_shell_executable and
+// ansible_become_exe, which would run the caller's command.
 func ReservedExtraVar(key string) bool {
-	if slices.Contains(reservedExtraVars, key) {
-		return true
-	}
 	for _, p := range reservedExtraVarPrefixes {
 		if strings.HasPrefix(key, p) {
 			return true

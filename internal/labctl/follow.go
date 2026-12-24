@@ -375,8 +375,11 @@ func runCommand() *command {
 	return &command{
 		name: "run", args: "<playbook>", nargs: 1, summary: "Run a playbook on the project's servers", ops: []string{"start-playbook-run"},
 		doc: `The playbook is the project's, or the platform's with --platform, or a
-built-in one, by its key, with --builtin. A secret doesn't belong in an extra
-var: keep it in a variable, and reference it as {{ mylab_vars.NAME }}. A
+built-in one, by its key, with --builtin. Extra vars are plain text, never
+templates: one with {{, {% or {# is refused. -e sends text, and
+--extra-vars-file numbers, booleans, lists and mappings too. A secret doesn't
+belong in an extra var: keep it in a variable, which the playbook references
+as {{ mylab_vars.NAME }}. A
 built-in's extra vars are its parameters, of their types, which
 labctl builtin-playbook get lists: keep them in a file, for
 --extra-vars-file, where a secret parameter names a secret variable.`,

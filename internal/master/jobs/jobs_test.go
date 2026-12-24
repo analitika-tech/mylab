@@ -699,6 +699,35 @@ func TestFireRefused(t *testing.T) {
 	}
 }
 
+// A job saved before RUN-12, whose extra vars hold a template, which a run
+// refuses now, is refused when it fires, with extra_vars_templated, which
+// job_not_started tells, and keeps its extra vars as they were: nothing
+// changes them silently.
+func TestFireTemplatedExtraVars(t *testing.T) {
+	e := newEnv(t)
+	const saved = `{"retain_days": "{{ 3 + 4 }}"}`
+	j := e.create(jobs.NewJob{Name: "nightly", Schedule: "0 2 * * *", ExtraVars: []byte(saved)})
+	e.runs.then(apperr.New(apperr.Validation, playbookruns.CodeExtraVarsTemplated,
+		"a run's extra vars are plain text, never templates").
+		WithDetails(apperr.Detail{Location: "body.extra_vars.retain_days", Message: "holds {{, {% or {#, or starts with #jinja2:"}))
+	e.fireAt(time.Date(2026, 12, 22, 2, 0, 1, 0, time.UTC))
+	got, err := e.s.Get(e.as(e.creator), e.p, j.ID)
+	if err != nil || got.LastFire == nil || got.LastFire.Outcome != jobs.Refused ||
+		got.LastFire.ErrorCode != playbookruns.CodeExtraVarsTemplated || got.Paused() {
+		t.Fatalf("the job is %+v, %v", got.LastFire, err)
+	}
+	if calls := e.runs.count(); calls != 1 || e.runs.calls[0].extraVars != saved {
+		t.Errorf("the fire sent %d runs, with %q; want its saved extra vars as they are", calls, e.runs.calls[0].extraVars)
+	}
+	if string(got.ExtraVars) != saved {
+		t.Errorf("the job's extra vars are now %q, want %q", got.ExtraVars, saved)
+	}
+	if told := e.alerts.take(); len(told) != 1 ||
+		!strings.HasPrefix(told[0], "fire "+j.ID+" Job nightly didn't start a run (extra_vars_templated)") {
+		t.Errorf("the alerts were told %v", told)
+	}
+}
+
 // A job whose owner lost a permission pauses with permission_lost at its
 // next fire, starts no run, and fires job_not_started; a resume by someone
 // who holds them takes it over, and resolves it.

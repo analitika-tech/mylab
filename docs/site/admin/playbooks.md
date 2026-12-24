@@ -171,14 +171,12 @@ name or an SSH public key. A platform playbook that names none takes its
 variables as a project's playbook does: the project's own, or else the
 platform's.
 
-A run of a playbook that names any platform-only variable takes its extra
-vars as data, never as code: Ansible never templates them, nor evaluates
-one as an expression, even where the playbook puts one in a conditional. A
-string or a key that holds `{{`, `{%` or `{#`, or starts with `#jinja2:`,
-is refused up front with `extra_vars_templated`, so the extra vars can't
-reference variables either. Nor can they set Ansible's own variables,
-whose names start with `ansible_`, such as `ansible_python_interpreter`,
-which choose what runs on the master: `extra_var_reserved`.
+Its runs take their extra vars as data, never as code, as every run does
+([Runs](../provisioning/runs.md)): Ansible never templates them, nor
+evaluates one, even where the playbook puts one in a conditional; one that
+holds a template is refused with `extra_vars_templated`, and one of
+Ansible's own, `ansible_*`, such as `ansible_python_interpreter`, with
+`extra_var_reserved`.
 
 Only the output of the runs of the platform playbooks that name a variable
 for platform playbooks only masks its value. No other stream masks it, not
@@ -201,7 +199,8 @@ to that stream how much of a guess is right.
 >   `register: mylab_created`, which extra vars can't set.
 > - **Never put a variable inside `{{ }}` in `when`, `that`, `failed_when`,
 >   `changed_when` or `until`.** Write `when: count | int < 3`, not
->   `when: "{{ count }} < 3"`.
+>   `when: "{{ count }} < 3"`: an extra var there fails as untrusted, and
+>   breaks the run.
 > - **Never put the credential on a command line,** such as
 >   `command: hcloud --token …` or `shell: curl -H "Authorization: …"`:
 >   another run on the master could read it there. Pass it as a module's

@@ -1058,7 +1058,7 @@ func platformOnlyDetails(names []string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "</dd><dd class=\"helper\">The platform variables for platform playbooks only that the playbook may use, which reach only the playbooks that name them. A playbook that names any takes all of its variables from the platform alone, never a project's, and its runs take their extra vars as data.</dd></dl>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 76, "</dd><dd class=\"helper\">The platform variables for platform playbooks only that the playbook may use, which reach only the playbooks that name them. A playbook that names any takes all of its variables from the platform alone, never a project's.</dd></dl>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

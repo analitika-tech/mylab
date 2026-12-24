@@ -175,6 +175,28 @@ func areaPlaybooks(t *testing.T, s *suite) {
 	s.labObj(t, maintainerB, "playbook-run", "cancel", again.str("id"))
 	s.waitRunStatus(t, maintainerB, again.str("id"), "cancelled")
 
+	// A run's parameters are plain text, never templates (RUN-12): a
+	// template is refused up front, a value keeps its type, and one that a
+	// playbook puts in a conditional's template is data alone, which
+	// Ansible refuses as untrusted, its lookup never run.
+	s.labObj(t, maintainerB, "playbook", "create", "e2e-literal", "-f", dir+"literal.yaml")
+	res = s.labRefused(t, maintainerB, "extra_vars_templated", "run", "e2e-literal", "--server", "vm-4", "-e", "x={{ 1+1 }}")
+	mustContain(t, "a templated parameter", res.stderr, "extra_vars.x", "plain text")
+	s.labRefused(t, maintainerB, "extra_var_reserved", "run", "e2e-literal", "--server", "vm-4", "-e", "x=2",
+		"-e", "ansible_python_interpreter=/bin/sh")
+	res = s.lab2(t, maintainerB, 0, "run", "e2e-literal", "--server", "vm-4", "-e", "x=2", "--follow")
+	mustContain(t, "a text parameter", res.stdout, "x is 2, a str")
+	res = s.run(t, call{user: maintainerB, args: []string{"run", "e2e-literal", "--server", "vm-4", "--extra-vars-file", "-", "--follow"},
+		stdin: []byte(`{"x": 2}`)})
+	mustContain(t, "a number parameter", res.stdout, "x is 2, a int")
+	res = s.run(t, call{user: maintainerB, args: []string{"run", "e2e-literal", "--server", "vm-4", "--extra-vars-file", "-", "--follow"},
+		stdin: []byte(`{"x": 1, "cond": "lookup('pipe', 'echo yes') == 'yes'"}`), want: 1})
+	mustContain(t, "a parameter in a conditional's template", res.stdout, "untrusted template or expression")
+	if strings.Contains(res.stdout, "the conditional ran") {
+		t.Fatalf("a parameter in a conditional's template was evaluated:\n%s", res.stdout)
+	}
+	mustEqual(t, "playbook delete e2e-literal", s.lab(t, maintainerB, "playbook", "delete", "e2e-literal"), "Playbook deleted.\n")
+
 	// A secret variable's value is masked in the output.
 	res = s.lab2(t, maintainerB, 0, "run", "masked", "--server", "vm-4", "--follow")
 	mustContain(t, "the masked output", res.stdout, "the password is [masked:DB_PASSWORD]")
@@ -184,7 +206,7 @@ func areaPlaybooks(t *testing.T, s *suite) {
 	s.labRefused(t, maintainerB, "variables_missing", "run", "missing", "--server", "vm-4")
 
 	runs = s.labObj(t, maintainerB, "playbook-run", "list").items()
-	mustEqual(t, "playbook-run list", len(runs), 7)
+	mustEqual(t, "playbook-run list", len(runs), 10)
 	masked := find(runs, "playbook.name", "masked")
 	got := s.labObj(t, maintainerB, "playbook-run", "get", masked.str("id"))
 	mustEqual(t, "playbook-run get", got.str("status"), "succeeded")

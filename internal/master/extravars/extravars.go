@@ -16,8 +16,10 @@
 // escaped. A number, a boolean or a null of the extra vars is a
 // double-quoted scalar too, with its type's tag, !!int, !!float, !!bool or
 // !!null, so that no rule of YAML 1.1, which Ansible reads, reinterprets
-// it. The caller's own extra vars aren't tagged !unsafe: they come from
-// whoever starts the run, and their references to mylab_vars resolve.
+// it. Encode leaves the caller's own extra vars untagged, so that a
+// built-in's secret references to mylab_vars, which the master writes,
+// resolve; EncodeLiteral, every other run's (RUN-12), tags the whole mapping
+// !unsafe: a run's parameters are data, never code.
 //
 // Ansible shows, in an error about a value, such as a template of the
 // extra vars that fails, the line that the value came from and the two

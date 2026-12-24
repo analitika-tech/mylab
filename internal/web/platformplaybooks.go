@@ -25,15 +25,8 @@ const platformPlaybookNote = "Every project can run the playbook, with its own s
 // variables (RES-10).
 const platformOnlyHint = "Optional. The names of the platform variables for platform playbooks only that the " +
 	"playbook may use, separated by commas, such as HCLOUD_TOKEN: such a variable reaches only the playbooks that " +
-	"name it. A playbook that names any takes all of its variables from the platform alone, never a project's, and " +
-	"its runs take their extra vars as data, never as templates. Use them in plays on the master only: a task on a " +
-	"project's server hands the value to whoever has that server."
-
-// literalExtraVarsHint is the hint of the extra vars of a run of a platform
-// playbook that takes variables from the platform alone (RES-10).
-const literalExtraVarsHint = `Optional. A JSON object, such as {"app_version": "1.2"}, up to 256 KiB. Only its keys ` +
-	"are stored. The playbook takes variables from the platform alone, so the extra vars are taken as they are: they " +
-	"can't reference variables, nor hold {{, {% or {#, nor set Ansible's own variables, ansible_*."
+	"name it. A playbook that names any takes all of its variables from the platform alone, never a project's. Use " +
+	"them in plays on the master only: a task on a project's server hands the value to whoever has that server."
 
 // platformOnlyFailed sets the error of f's platform-only variables, and the
 // notice above f, titled title, when err is the API's refusal of them alone,
@@ -681,9 +674,6 @@ func (s *server) loadPlatformRun(w http.ResponseWriter, r *http.Request, v *view
 		form:      newStartRunForm(proj.runPlatformPlaybookPath(p.ID), srvs, nil, nil, form, posted),
 	}
 	sv.form.platform = true
-	if len(p.PlatformOnlyVariables) > 0 && sv.form.extraVars != nil {
-		sv.form.extraVars.hint = literalExtraVarsHint
-	}
 	if !p.NeedsServers {
 		sv.form.runOnMaster()
 	}

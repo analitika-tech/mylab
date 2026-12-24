@@ -108,7 +108,7 @@ func TestPlatformOnlyVariablesPages(t *testing.T) {
 	api.addPlatformVariable("GREETING", "Hello from the platform", false)
 	api.addPlatformPlaybooksVariable("TOKEN", "the platform's t0ken", true)
 	form := platformURL(empty, pb.id) + "/run"
-	checkPage(t, "the run's form", starter.get(form), http.StatusOK, "so the extra vars are taken as they are")
+	checkPage(t, "the run's form", starter.get(form), http.StatusOK, "Its values are plain text, never templates")
 	rec = starter.postValues(form, url.Values{"idempotency_key": {newIdempotencyKey()}, "mode": {"run"},
 		"extra_vars": {`{"size": "{{ mylab_vars.TOKEN }}"}`}})
 	checkPage(t, "a templated extra var", rec, http.StatusUnprocessableEntity, "Run not started.",

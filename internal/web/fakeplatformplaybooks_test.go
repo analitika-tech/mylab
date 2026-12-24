@@ -134,17 +134,14 @@ func (f *fakeAPI) platformRun(w http.ResponseWriter, p *fakeProject, id string, 
 	return pb
 }
 
-// literalExtraVars answers, as the API does, a run of pb, a platform playbook
-// that declares platform_only_variables, with extra vars that hold a
-// template, and reports whether it answered (RES-10).
-func literalExtraVars(w http.ResponseWriter, pb *fakePlaybook, extraVars map[string]any) bool {
-	if pb.platformOnly == "" {
-		return false
-	}
+// literalExtraVars answers, as the API does, a run with extra vars that hold
+// a template, which no run takes (RES-10, RUN-12), and reports whether it
+// answered.
+func literalExtraVars(w http.ResponseWriter, extraVars map[string]any) bool {
 	for _, k := range slices.Sorted(maps.Keys(extraVars)) {
 		if v, ok := extraVars[k].(string); ok && (strings.Contains(v, "{{") || strings.Contains(v, "{%") || strings.Contains(v, "{#")) {
 			writeProblem(w, http.StatusUnprocessableEntity, "extra_vars_templated",
-				"the playbook takes variables from the platform alone, so its extra vars are taken as they are, never as templates",
+				"a run's extra vars are plain text, never templates",
 				fieldProblem{Location: "body.extra_vars." + k, Message: "holds {{, {% or {#, or starts with #jinja2:"})
 			return true
 		}

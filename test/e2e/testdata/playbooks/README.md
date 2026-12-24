@@ -9,7 +9,8 @@ client as `/e2e`, where labctl reads them.
 | `check.yaml` | `e2e-check`, e2e's playbook, which the matrix runs as a dry run |
 | `sleep.yaml` | `e2e-sleep` and the run that's cancelled: `sleep 300` |
 | `site.yaml`, `site-v2.yaml` | a playbook, and its second version |
-| `extra.yaml` | prints the extra var `key`: area 22 runs it as `e2e-extra`, with a `key` that fails to template |
+| `extra.yaml` | prints the extra var `key`: area 22 runs it as `e2e-extra`, with a `key` that holds a template, which the master refuses (RUN-12) |
+| `literal.yaml` | `e2e-literal`: prints the extra var `x` and its type, and puts the extra var `cond` in a conditional's template, which Ansible refuses as untrusted, since a run's parameters are data alone (RUN-12) |
 | `fail.yaml` | fails on purpose |
 | `masked.yaml` | prints `mylab_vars.DB_PASSWORD`, which the output masks |
 | `base64.yaml` | `e2e-base64`: prints `mylab_vars.B64_SECRET` in base64, after 0, 1 and 2 bytes, and URL-safe, which the output masks: area 22 runs it (#249) |
