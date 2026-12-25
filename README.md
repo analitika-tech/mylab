@@ -103,7 +103,7 @@ Then take the setup token from `docker compose logs master`, open `https://<your
 sudo cat secrets/mylab_kek
 ```
 
-**The images:** every release publishes the platform's image, which runs the master, and the worker's, which runs in a connected Kubernetes cluster, to Docker Hub, as [`dzenoworldwidewest/mylab`](https://hub.docker.com/r/dzenoworldwidewest/mylab) and [`dzenoworldwidewest/mylab-worker`](https://hub.docker.com/r/dzenoworldwidewest/mylab-worker), and to GitHub's registry, as [`ghcr.io/analitika-tech/mylab/platform`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fplatform) and [`ghcr.io/analitika-tech/mylab/worker`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fworker). Until the first release, build the image on the server instead, with `make image` in `/tmp/mylab`, and set `MYLAB_IMAGE=mylab-platform` and `MYLAB_VERSION=dev` in `.env`.
+**The images:** every release publishes the platform's image, which runs the master, and the worker's, which runs in a connected Kubernetes cluster, to GitHub's container registry, as [`ghcr.io/analitika-tech/mylab/platform`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fplatform) and [`ghcr.io/analitika-tech/mylab/worker`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fworker), which anyone can pull without a login. They're `deploy/`'s defaults. Until the first release, build the image on the server instead, with `make image` in `/tmp/mylab`, and set `MYLAB_IMAGE=mylab-platform` and `MYLAB_VERSION=dev` in `.env`.
 
 [Install the master](docs/site/operations/install.md), in the served docs, goes through it step by step. The pages after it cover upgrades, backups, keys and troubleshooting.
 
