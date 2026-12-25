@@ -151,7 +151,7 @@ templ connectionSection(proj apiProject, c connectionView) {
 			<p class="text-muted">{ c.unknown }</p>
 		} else if !c.connected() {
 			<p class="text-muted">
-				The cluster exists already: mylab's workers run inside it, once its admin connects it, with their own kubeconfig, which never reaches the master. Until then, nothing can be deployed.
+				The cluster exists already: myLab's workers run inside it, once its admin connects it, with their own kubeconfig, which never reaches the master. Until then, nothing can be deployed.
 			</p>
 			if c.canConnect {
 				@cliCommand("connect-command", c.command, "the command that connects the cluster")
@@ -160,7 +160,7 @@ templ connectionSection(proj apiProject, c connectionView) {
 			}
 		} else {
 			<p class="text-muted">
-				{ "Kubernetes " + orDash(c.version()) + ", connected: mylab's workers run inside it, and no server is needed." }
+				{ "Kubernetes " + orDash(c.version()) + ", connected: myLab's workers run inside it, and no server is needed." }
 			</p>
 			<div class="panel overflow-x-auto">
 				<table class="table">
@@ -234,7 +234,7 @@ templ projectSettingsPage(p page, v settingsView) {
 			<section class="max-w-md space-y-4">
 				<h2 class="text-heading-03">Delete project</h2>
 				<p class="text-muted">
-					Deleting the project deletes everything that it owns in mylab. It can't be undone.
+					Deleting the project deletes everything that it owns in myLab. It can't be undone.
 				</p>
 				<a href={ templ.SafeURL(v.project.deletePath()) } class="btn btn-danger-ghost">Delete project</a>
 			</section>
@@ -249,7 +249,7 @@ templ deleteProjectPage(p page, v deleteView) {
 		<div class="space-y-4">
 			<h1 class="text-heading-04">Delete project</h1>
 			<p class="max-w-2xl text-muted">
-				Deleting the project deletes everything that it owns in mylab, such as its servers, SSH keys, registries and variables, and its members' roles. Its audit events stay. It can't be undone.
+				Deleting the project deletes everything that it owns in myLab, such as its servers, SSH keys, registries and variables, and its members' roles. Its audit events stay. It can't be undone.
 			</p>
 		</div>
 		<div class="max-w-md space-y-4">

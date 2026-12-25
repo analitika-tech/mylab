@@ -4,7 +4,7 @@
 # a pod's logs and terminals name theirs. The script exits on SIGTERM, which
 # a shell as PID 1 ignores otherwise: kill 1 restarts the container, whose
 # previous log then shows. A doubled dollar sign is the shell's, which
-# mylab doesn't fill in.
+# myLab doesn't fill in.
 apiVersion: v1
 kind: Secret
 metadata:

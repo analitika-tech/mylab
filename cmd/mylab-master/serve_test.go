@@ -497,10 +497,10 @@ func TestServeSetupTokenMalformed(t *testing.T) {
 // logged and left out, and the master is ready all the same.
 func TestServeDocsVersions(t *testing.T) {
 	dir := t.TempDir()
-	nav := "format: 1\ntitle: mylab\nsections:\n  - title: Start\n    pages:\n      - index.md\n"
+	nav := "format: 1\ntitle: myLab\nsections:\n  - title: Start\n    pages:\n      - index.md\n"
 	for name, content := range map[string]string{
-		"0.2/VERSION": "0.2.3\n", "0.2/nav.yaml": nav, "0.2/index.md": "# mylab\n\nThe docs of 0.2.3.\n",
-		"0.1/VERSION": "0.1.0\n", "0.1/nav.yaml": nav, "0.1/index.md": "# mylab\n\n[Gone](gone.md)\n",
+		"0.2/VERSION": "0.2.3\n", "0.2/nav.yaml": nav, "0.2/index.md": "# myLab\n\nThe docs of 0.2.3.\n",
+		"0.1/VERSION": "0.1.0\n", "0.1/nav.yaml": nav, "0.1/index.md": "# myLab\n\n[Gone](gone.md)\n",
 	} {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {

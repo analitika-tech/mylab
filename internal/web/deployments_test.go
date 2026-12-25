@@ -154,7 +154,7 @@ func TestDeploymentPage(t *testing.T) {
 	rec := admin.get(page)
 	checkPage(t, "GET a failed deployment", rec, http.StatusOK, "Deploy of revision 1.", "Why it failed",
 		"The worker disconnected: the outcome is unknown.", "[mylab] deploying <hello>\n")
-	checkHTML(t, "GET a failed deployment", rec, `<title>Deployment of hello · Lab · mylab</title>`,
+	checkHTML(t, "GET a failed deployment", rec, `<title>Deployment of hello · Lab · myLab</title>`,
 		`<a href="`+stacksURL(lab)+`" class="sidenav-link" aria-current="page">`,
 		`<a href="`+stackURL(lab, hello)+`" class="link font-mono">hello</a>`,
 		`<section id="deployment-status" sse-swap="deployment,finished" aria-live="polite" class="panel max-w-2xl p-4">`,
@@ -567,7 +567,7 @@ func TestRemoveStack(t *testing.T) {
 	// and creates nothing.
 	rec = admin.get(page + "/remove")
 	checkPage(t, "GET Remove", rec, http.StatusOK, "Its volumes stay", "Forget the stack: its cluster is gone")
-	checkHTML(t, "GET Remove", rec, `<title>Remove from the cluster · Lab · mylab</title>`, `name="confirm"`)
+	checkHTML(t, "GET Remove", rec, `<title>Remove from the cluster · Lab · myLab</title>`, `name="confirm"`)
 	key := html.UnescapeString(between(rec.Body.String(), `name="idempotency_key" value="`, `"`))
 	rec = admin.postValues(page+"/remove", url.Values{"idempotency_key": {key}, "confirm": {"helo"}})
 	checkPage(t, "POST Remove with a wrong name", rec, http.StatusUnprocessableEntity, "Not removed.", "That isn")
@@ -594,7 +594,7 @@ func TestRemoveStack(t *testing.T) {
 	}
 	rec = admin.get(deploymentURL(lab, forgotten.id))
 	checkPage(t, "GET the removal", rec, http.StatusOK, "Stack forgotten.", "Removal from the cluster", "Succeeded", "nothing was removed from the cluster")
-	checkHTML(t, "GET the removal", rec, `<title>Removal of hello · Lab · mylab</title>`)
+	checkHTML(t, "GET the removal", rec, `<title>Removal of hello · Lab · myLab</title>`)
 	if strings.Contains(rec.Body.String(), "Variables used") {
 		t.Error("GET the removal: Variables used, want none")
 	}

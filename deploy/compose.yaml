@@ -1,4 +1,4 @@
-# The production deployment of the mylab master (REL-01, P19): the master
+# The production deployment of the myLab master (REL-01, P19): the master
 # behind Caddy, which terminates TLS with an automatic certificate for
 # MYLAB_DOMAIN. docs/site/operations/ installs, upgrades and backs it up.
 #

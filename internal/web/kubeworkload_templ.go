@@ -285,7 +285,7 @@ func workloadPanel(d workloadDrawer) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if w.Resource == nil {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<span class=\"font-sans text-muted\">None: mylab doesn't manage it.</span>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "<span class=\"font-sans text-muted\">None: myLab doesn't manage it.</span>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

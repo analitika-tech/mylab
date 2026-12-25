@@ -49,7 +49,7 @@ type SMTPConfig struct {
 	Password secret.Value
 	// TLS is how the sender secures its connection.
 	TLS TLSMode
-	// From is the sender's address, such as "mylab <noreply@example.com>".
+	// From is the sender's address, such as "myLab <noreply@example.com>".
 	From string
 }
 

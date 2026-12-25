@@ -128,7 +128,7 @@ func conditionStatus(v any, typ string) string {
 // namespacesCommand lists every namespace of a Kubernetes cluster.
 func namespacesCommand() *command {
 	return spec{name: "namespaces", op: "list-cluster-namespaces", cols: namespaceViewCols,
-		summary: "List every namespace of the Kubernetes cluster, managed by mylab or not"}.command()
+		summary: "List every namespace of the Kubernetes cluster, managed by myLab or not"}.command()
 }
 
 // treeCommand prints a namespace's tree, or every namespace's.
@@ -219,9 +219,9 @@ func printTree(w io.Writer, t any) error {
 		fmt.Fprintf(&b, "%spod %s  %s  %s/%s ready  %s  %s\n", indent, str(p, "name"), str(p, "phase"), str(p, "ready"),
 			str(p, "containers"), str(p, "node"), str(p, "ip"))
 	}
-	managed := "not managed by mylab"
+	managed := "not managed by myLab"
 	if lookup(t, "managed") == true {
-		managed = "managed by mylab"
+		managed = "managed by myLab"
 	}
 	fmt.Fprintf(&b, "%s (%s)\n", str(t, "namespace"), managed)
 	var workload func(indent string, wl any)
@@ -465,7 +465,7 @@ func objectGetCommand() *command {
 		ops: []string{"get-cluster-object"},
 		doc: `The kind is Kind.group, such as Deployment.apps or Ingress.networking.k8s.io,
 or Kind alone for the core group, such as Service. The YAML is the API
-server's, without managedFields, as it comes. A Secret is not_found: mylab
+server's, without managedFields, as it comes. A Secret is not_found: myLab
 never reads one.`,
 		flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&namespace, "namespace", "", "the object's `namespace` (required)")

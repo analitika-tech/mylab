@@ -138,7 +138,7 @@ func TestUserList(t *testing.T) {
 	checkPage(t, "GET /admin/users", rec, http.StatusOK,
 		"Everyone who has an account, removed users included, with their platform roles. Choose a user to see their roles in projects, or to change or remove them.")
 	checkHTML(t, "GET /admin/users", rec,
-		`<title>Users · mylab</title>`, `<h1 class="text-heading-04">Users</h1>`, inviteUserLink, adminNavTitle, usersNavCurrent,
+		`<title>Users · myLab</title>`, `<h1 class="text-heading-04">Users</h1>`, inviteUserLink, adminNavTitle, usersNavCurrent,
 		userSwitch("All"), `<th scope="col" class="min-w-48">Name</th>`, `<th scope="col">Platform roles</th>`)
 	if q := queriesOf(api, "/users", n); len(q) != 3 || slices.ContainsFunc(q, func(q string) bool { return strings.Contains(q, "status") }) {
 		t.Errorf("GET /admin/users: the queries %q, want 3, for its 6 users, 2 a page, without a status", q)
@@ -237,7 +237,7 @@ func TestUserPage(t *testing.T) {
 		"Disabling the user signs them out everywhere, and keeps them from signing in until they're enabled again. Their roles stay.",
 		removeUserIntro)
 	checkHTML(t, "GET a user", rec,
-		`<title>Mo Member · mylab</title>`,
+		`<title>Mo Member · myLab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">Mo Member</h1>`,
 		`<p class="max-w-2xl text-muted wrap-anywhere">member@lab.test</p>`,
 		`<dt class="label">Email</dt><dd class="text-body-compact-01 wrap-anywhere">member@lab.test</dd>`,
@@ -267,7 +267,7 @@ func TestUserPage(t *testing.T) {
 		"Signing out everywhere ends every session of yours, this browser's included: you sign in again after it.",
 		"The user holds no role in a project.")
 	checkHTML(t, "GET the admin's own page", rec,
-		`<title>Ada Admin · mylab</title>`, `<dt class="label">Signs in with</dt><dd class="text-body-compact-01">Password or sign-in link</dd>`,
+		`<title>Ada Admin · myLab</title>`, `<dt class="label">Signs in with</dt><dd class="text-body-compact-01">Password or sign-in link</dd>`,
 		`<dt class="label">Last sign-in (UTC)</dt><dd class="font-mono text-code-02"><time datetime="`)
 	checkRoleBoxes(t, api, "GET the admin's own page", rec, usersPlatformRoles, []string{"admin"})
 	for _, html := range []string{`name="status"`, `href="` + userURL(adminEmail) + `/remove"`} {
@@ -283,7 +283,7 @@ func TestUserPage(t *testing.T) {
 	checkPage(t, "GET a disabled user", rec, http.StatusOK,
 		"Enabling the user lets them sign in again. Their roles are as they were, but the sign-in links that they had don't work any more.")
 	checkHTML(t, "GET a disabled user", rec,
-		`<title>dee@lab.test · mylab</title>`, `<h1 class="text-heading-04 wrap-anywhere">dee@lab.test</h1></div>`,
+		`<title>dee@lab.test · myLab</title>`, `<h1 class="text-heading-04 wrap-anywhere">dee@lab.test</h1></div>`,
 		`<form method="post" action="`+userURL(disabledEmail)+`"><input type="hidden" name="status" value="active"> <button type="submit" class="btn btn-primary">Enable user</button></form>`,
 		displayNamePrefix+`"`)
 	if strings.Contains(rec.Body.String(), "Sign out everywhere") {
@@ -407,7 +407,7 @@ func TestUpdateUser(t *testing.T) {
 	rec = admin.postValues(self, url.Values{"status": {userDisabled}})
 	checkPage(t, "POST disable the last admin, themselves", rec, http.StatusConflict,
 		"User not disabled.", "The change would leave no active admin: make another user an admin first.")
-	checkHTML(t, "POST disable the last admin, themselves", rec, `<title>Ada Renamed · mylab</title>`, `<div role="alert" class="notice notice-error">`)
+	checkHTML(t, "POST disable the last admin, themselves", rec, `<title>Ada Renamed · myLab</title>`, `<div role="alert" class="notice notice-error">`)
 	setPlatformRolesOf(api, memberEmail, "admin")
 	checkPage(t, "POST disable themselves", admin.postValues(self, url.Values{"status": {userDisabled}}), http.StatusConflict,
 		"User not disabled.", "Users can't disable or remove themselves: another user who may change them can.")
@@ -675,7 +675,7 @@ func TestRemoveUser(t *testing.T) {
 	rec := admin.get(target)
 	checkPage(t, "GET remove", rec, http.StatusOK, removeUserIntro)
 	checkHTML(t, "GET remove", rec,
-		`<title>Remove user · mylab</title>`,
+		`<title>Remove user · myLab</title>`,
 		`<h1 class="text-heading-04">Remove user</h1>`,
 		`<form method="post" action="`+target+`" class="panel space-y-8 p-4">`,
 		`<dl><dt class="label">User</dt><dd class="text-body-compact-01 wrap-anywhere">Mia Manager</dd><dd class="helper">mia@lab.test</dd></dl>`,

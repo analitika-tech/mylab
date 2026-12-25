@@ -657,7 +657,7 @@ jobs:
           }
           latest=false
           if [[ "$NEWEST_STABLE" == true ]]; then latest=true; fi
-          jq -n --arg tag "$TAG" --arg name "mylab $VERSION" --rawfile body notes.md \
+          jq -n --arg tag "$TAG" --arg name "myLab $VERSION" --rawfile body notes.md \
             --argjson prerelease "$PRERELEASE" --arg latest "$latest" \
             '{tag_name: $tag, name: $name, body: $body, prerelease: $prerelease, draft: true, make_latest: $latest}' >release.json
           id="$(github -X POST --data @release.json "$API/releases" | jq -r .id)"

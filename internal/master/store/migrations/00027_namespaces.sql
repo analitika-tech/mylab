@@ -1,5 +1,5 @@
 -- Namespaces (DESIGN §8.1, K8S-04): the namespaces of a Kubernetes project,
--- which mylab creates and deletes in its cluster, and the only ones that it
+-- which myLab creates and deletes in its cluster, and the only ones that it
 -- manages: the worker writes only in them.
 --
 -- namespaces: the namespaces of the projects, each name at most once in a

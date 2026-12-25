@@ -196,11 +196,11 @@ type Target struct {
 	Namespace, Pod, Container string
 }
 
-// ErrNamespaceNotManaged is a terminal in a namespace that mylab doesn't
+// ErrNamespaceNotManaged is a terminal in a namespace that myLab doesn't
 // manage, such as kube-system: reading it is fine, but a shell there is
 // cluster-admin's power over the node (K8S-08).
 var ErrNamespaceNotManaged = apperr.New(apperr.Forbidden, "namespace_not_managed",
-	"a terminal opens only in a namespace that mylab manages for the project")
+	"a terminal opens only in a namespace that myLab manages for the project")
 
 // podTarget is a Kubernetes session's pod's container.
 type podTarget struct {
@@ -299,9 +299,9 @@ func (p *Pending) resolve(ctx context.Context, t Target) error {
 	return err
 }
 
-// resolvePod checks a Kubernetes session's target: a namespace that mylab
+// resolvePod checks a Kubernetes session's target: a namespace that myLab
 // manages for the project, a record of the project's whose namespace in the
-// cluster has mylab's labels for it, as K8S-07's list shows it, or
+// cluster has myLab's labels for it, as K8S-07's list shows it, or
 // ErrNamespaceNotManaged; then the pod, not_found, its container, the one
 // named, an init container too, or its only app container
 // (orchestrator.PodContainer), and that it runs, or ErrContainerNotRunning,

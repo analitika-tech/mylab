@@ -24,7 +24,7 @@ func TestContainerSessionList(t *testing.T) {
 	// with who opened each, and the user filter; a page at a time.
 	rec := admin.get(list)
 	checkPage(t, "GET the sessions", rec, http.StatusOK, "Container sessions", "Everyone's sessions in the project's containers")
-	checkHTML(t, "GET the sessions", rec, `<title>Container sessions · Lab · mylab</title>`,
+	checkHTML(t, "GET the sessions", rec, `<title>Container sessions · Lab · myLab</title>`,
 		`<a href="`+list+`" class="sidenav-link" aria-current="page">`,
 		`<th scope="col" class="min-w-48">User</th>`, `<option value="" selected>Anyone</option>`,
 		`<option value="`+fakeUserID(adminEmail)+`">You</option>`, `<option value="`+fakeUserID(operatorEmail)+`">Otto Operator</option>`,

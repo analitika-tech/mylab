@@ -143,7 +143,7 @@ type Bundle struct {
 
 // Nav is a bundle's navigation, as nav.yaml orders it.
 type Nav struct {
-	// Title is the docs' title, such as "mylab".
+	// Title is the docs' title, such as "myLab".
 	Title    string
 	Sections []NavSection
 }

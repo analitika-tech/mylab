@@ -159,7 +159,7 @@ type Config struct {
 	WorkerImage string
 	// SourceURL is where the master's users get the source of the master
 	// that they use, which AGPL-3.0 asks it to offer them
-	// (MYLAB_SOURCE_URL, REL-09), or "" for the build's own in mylab's
+	// (MYLAB_SOURCE_URL, REL-09), or "" for the build's own in myLab's
 	// repository (buildinfo.Info.Source). Whoever runs a modified master
 	// sets it to their source.
 	SourceURL string
@@ -643,7 +643,7 @@ func readSMTP(r *Reader, dev bool) SMTP {
 // display name.
 func readMailFrom(r *Reader) string {
 	const name = "MYLAB_MAIL_FROM"
-	const example = `such as noreply@example.com or "mylab <noreply@example.com>"`
+	const example = `such as noreply@example.com or "myLab <noreply@example.com>"`
 	from := r.String(name, "")
 	switch {
 	case !r.IsSet(name):

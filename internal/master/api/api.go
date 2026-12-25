@@ -116,7 +116,7 @@ func New(cfg Config, log *slog.Logger) *API {
 		OpenAPI: &huma.OpenAPI{
 			OpenAPI: "3.1.0",
 			Info: &huma.Info{
-				Title:       "mylab API",
+				Title:       "myLab API",
 				Version:     cfg.Version,
 				Description: apiDescription,
 			},
@@ -149,7 +149,7 @@ func New(cfg Config, log *slog.Logger) *API {
 	return a
 }
 
-const apiDescription = `The HTTP API of the mylab master.
+const apiDescription = `The HTTP API of the myLab master.
 
 Requests authenticate with a bearer token. Every operation declares, in
 x-permission, the permission that it requires: one of the catalog, or

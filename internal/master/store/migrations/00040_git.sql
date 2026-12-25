@@ -1,4 +1,4 @@
--- GitOps (DESIGN §8.1, GIT-01): the git repositories that mylab follows,
+-- GitOps (DESIGN §8.1, GIT-01): the git repositories that myLab follows,
 -- the bindings that map one folder of a repository to the platform or to a
 -- project, the files that each binding's last sync saw, and the webhooks'
 -- deliveries.
@@ -11,7 +11,7 @@
 --                         or http://, with neither a password nor a token
 --   branch                the branch that it follows
 --   auth                  none; ssh_key, the repository's own Ed25519
---                         key, which mylab generated, to add on the forge
+--                         key, which myLab generated, to add on the forge
 --                         as a read-only deploy key; or https, a user and
 --                         a token
 --   ssh_private_key       the SSH key's private key in OpenSSH's format,
@@ -40,7 +40,7 @@
 --   last_error
 --   created_at, created_by, updated_at, updated_by
 --
--- git_bindings: what maps a folder of a repository into mylab. The mapping
+-- git_bindings: what maps a folder of a repository into myLab. The mapping
 -- lives here, never in the repository, so that a push can't send files
 -- into another project.
 --   id                  the binding's ID

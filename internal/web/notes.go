@@ -117,7 +117,7 @@ type apiNoteRef struct {
 	Hidden    bool    `json:"hidden"`
 }
 
-// apiNoteLink is a link outside mylab: a URL, a title, or both.
+// apiNoteLink is a link outside myLab: a URL, a title, or both.
 type apiNoteLink struct {
 	URL   string `json:"url,omitempty"`
 	Title string `json:"title,omitempty"`

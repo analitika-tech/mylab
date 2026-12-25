@@ -118,7 +118,7 @@ type Version struct {
 	CLIVersion string `json:"cli_version"`
 	// Source is the URL of the master's source, which AGPL-3.0 asks it to
 	// offer its users (REL-09): MYLAB_SOURCE_URL, or the build's own in
-	// mylab's repository.
+	// myLab's repository.
 	Source string `json:"source"`
 }
 

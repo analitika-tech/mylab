@@ -582,7 +582,7 @@ func styleguidePage(p page, now time.Time) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</article><p class=\"max-w-2xl text-muted\">The company docs' left column (UI-42): the switch between mylab's docs and the company's, for a signed-in user; the docs' title, folder and commit; and their folders, each with a page a link, and each without one, such as site, a disclosure that only expands.</p><div class=\"panel max-w-72\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "</article><p class=\"max-w-2xl text-muted\">The company docs' left column (UI-42): the switch between myLab's docs and the company's, for a signed-in user; the docs' title, folder and commit; and their folders, each with a page a link, and each without one, such as site, a disclosure that only expands.</p><div class=\"panel max-w-72\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -801,7 +801,7 @@ func styleguidePage(p page, now time.Time) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<span class=\"font-mono wrap-anywhere\">shop</span> <span class=\"tag\">Managed by mylab</span>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 73, "<span class=\"font-mono wrap-anywhere\">shop</span> <span class=\"tag\">Managed by myLab</span>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

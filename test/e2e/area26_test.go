@@ -430,7 +430,7 @@ func monitorKubernetes(t *testing.T, s *suite, whoamiID string) {
 		}
 	}
 	mustContain(t, "cluster tree shop, as text", s.lab(t, admin, append([]string{"cluster", "tree", "--namespace", "shop"}, k8s...)...),
-		"shop (managed by mylab)", "Deployment whoami  1/1  [resource whoami]", "pod "+pods[0])
+		"shop (managed by myLab)", "Deployment whoami  1/1  [resource whoami]", "pod "+pods[0])
 
 	// Every namespace's tree at once, as the Cluster page asks for them,
 	// round after round past othersFor's 30 s: no kind is unlisted, and

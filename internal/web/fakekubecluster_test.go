@@ -20,7 +20,7 @@ const (
 type fakeKube struct {
 	fail string
 	// version and supported are the API server's version, and whether
-	// mylab supports it.
+	// myLab supports it.
 	version   string
 	supported bool
 	// nodes are its nodes, as the API shows them, without vitals, which
@@ -40,7 +40,7 @@ type fakeKube struct {
 	logs []fakeKubeLog
 }
 
-// fakeKubeNamespace is a namespace of a fakeKube: whether mylab manages
+// fakeKubeNamespace is a namespace of a fakeKube: whether myLab manages
 // it, and its tree, as the API shows it.
 type fakeKubeNamespace struct {
 	name    string
@@ -97,7 +97,7 @@ func kubePodJSON(name, phase string, ready, containers, restarts int, node, ip s
 // withKube gives p, a Kubernetes project, a cluster of two nodes: vm-5, a
 // control-plane node, mapped to srv, whose worker is wk, with
 // metrics-server's figures; and vm-6, an agent that isn't ready, of no
-// server. Its namespaces are shop, which mylab manages, with whoami, a
+// server. Its namespaces are shop, which myLab manages, with whoami, a
 // Deployment of 2 pods that the resource res deployed, its Service, a
 // headless one, and its Ingress, a ConfigMap and a standalone pod, which
 // has no IP yet, in a tree with the cluster's DNS domain, lab.internal;
@@ -507,7 +507,7 @@ func (f *fakeAPI) kubeSnapshot(email string, p *fakeProject) map[string]any {
 }
 
 // podSessionTarget returns the session of the user with email in the pod's
-// container, of a namespace that mylab manages, or answers why there's
+// container, of a namespace that myLab manages, or answers why there's
 // none.
 func (k *fakeKube) podSessionTarget(w http.ResponseWriter, email, namespace, pod, container string) (*fakeContainerSession, bool) {
 	ns := k.namespace(namespace)
@@ -517,7 +517,7 @@ func (k *fakeKube) podSessionTarget(w http.ResponseWriter, email, namespace, pod
 		writeProblem(w, http.StatusNotFound, "not_found", "the cluster has no such pod")
 		return nil, false
 	case !ns.managed:
-		writeProblem(w, http.StatusForbidden, "namespace_not_managed", "the namespace isn't one that mylab manages for the project")
+		writeProblem(w, http.StatusForbidden, "namespace_not_managed", "the namespace isn't one that myLab manages for the project")
 		return nil, false
 	}
 	containers := detail["containers"].([]map[string]any)

@@ -25,7 +25,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/store/queries"
 )
 
-// A project's custom checks (ALR-04): what mylab doesn't run itself, such
+// A project's custom checks (ALR-04): what myLab doesn't run itself, such
 // as a storage layer on the hosts, checked by the master every interval. A
 // URL check sends a request from the master, through the egress guard,
 // following no redirect, and expects a status; a command check runs a
@@ -792,7 +792,7 @@ func (s *Service) runURLCheck(ctx context.Context, c Check) checkOutcome {
 	if err != nil {
 		return checkOutcome{summary: "the URL isn't one that a request can go to"}
 	}
-	req.Header.Set("User-Agent", "mylab")
+	req.Header.Set("User-Agent", "myLab")
 	resp, err := s.checks.client.Do(req)
 	if err != nil {
 		return checkOutcome{summary: describeRequest(err, c.Timeout)}

@@ -18,7 +18,7 @@
 #   examples and tests (RFC 2606, RFC 6761), such as forgejo.example.com or
 #   forgejo.test. Any other forgejo host is a real one.
 # - The company's name as a word on its own, such as the README's story of
-#   how mylab came about, in the repository's own paths, on GitHub and on
+#   how myLab came about, in the repository's own paths, on GitHub and on
 #   GHCR, and in the project's public contact address, support@analitika.tech.
 #   Any other host, domain, path or address of the company's is a real one.
 # - Addresses: examples use the documentation ranges (RFC 5737), or the dev

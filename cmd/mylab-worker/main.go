@@ -1,4 +1,4 @@
-// Command mylab-worker is the mylab worker: the agent on every managed
+// Command mylab-worker is the myLab worker: the agent on every managed
 // server. It connects out to the master, reports host telemetry and runs
 // commands against its local Docker Engine (DESIGN §1, §6.8).
 //

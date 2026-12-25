@@ -162,7 +162,7 @@ templ acceptInvitePage(p page, v acceptView) {
 			<h1 class="text-heading-04">Accept invite</h1>
 			if v.invite != nil {
 				<p class="max-w-2xl text-muted wrap-anywhere">
-					{ v.invite.InviterDisplayName } invited you to mylab. Accepting creates your user, with the roles below, and signs you in.
+					{ v.invite.InviterDisplayName } invited you to myLab. Accepting creates your user, with the roles below, and signs you in.
 				</p>
 			} else if v.linkEmail == nil {
 				<p class="max-w-2xl text-muted">To accept an invite, open the link in its email.</p>

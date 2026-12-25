@@ -215,12 +215,12 @@ func TestNotificationThreshold(t *testing.T) {
 	e.report(95)
 	e.advance(15 * time.Minute)
 	e.report(95)
-	check(t, "the firing's emails", subjects(n.mails(t)), e.b.Email+" [mylab] Firing: "+cpu)
+	check(t, "the firing's emails", subjects(n.mails(t)), e.b.Email+" [myLab] Firing: "+cpu)
 	e.report(100)
-	check(t, "the emails once the alert shows to A", subjects(n.mails(t)), e.a.Email+" [mylab] Firing: "+cpu)
+	check(t, "the emails once the alert shows to A", subjects(n.mails(t)), e.a.Email+" [myLab] Firing: "+cpu)
 	e.report(50)
-	check(t, "the resolution's emails", subjects(n.mails(t)), e.a.Email+" [mylab] Resolved: "+cpu,
-		e.b.Email+" [mylab] Resolved: "+cpu)
+	check(t, "the resolution's emails", subjects(n.mails(t)), e.a.Email+" [myLab] Resolved: "+cpu,
+		e.b.Email+" [myLab] Resolved: "+cpu)
 }
 
 // codeOf returns the code of an application error, or "".

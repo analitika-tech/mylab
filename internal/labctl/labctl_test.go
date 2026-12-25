@@ -957,14 +957,14 @@ func TestInventory(t *testing.T) {
 // the master of --url, of MYLAB_URL or of the context.
 func TestDocs(t *testing.T) {
 	m := newFakeMaster(t)
-	m.json("GET /docs/current/nav", `{"title":"mylab","sections":[{"title":"Guides","pages":[`+
+	m.json("GET /docs/current/nav", `{"title":"myLab","sections":[{"title":"Guides","pages":[`+
 		`{"path":"guides/playbooks","title":"Which kind of playbook","pages":[{"path":"guides/swarm-cluster","title":"Form a Swarm cluster","pages":[]}]}]},`+
 		`{"title":"Command line","pages":[{"path":"cli/install","title":"Install labctl","pages":[]}]}]}`)
 	m.json("GET /docs/versions", `{"items":[{"slug":"current","version":"1.2.0","current":true,"dev":false},`+
 		`{"slug":"1.1","version":"1.1.4","current":false,"dev":false}],"next_cursor":null}`)
 	m.json("GET /docs/current/search", `{"items":[{"path":"guides/swarm-cluster","title":"Form a Swarm cluster",`+
 		`"heading":"Run it","heading_id":"run-it","snippet":"<mark>swarm</mark>"},`+
-		`{"path":"index","title":"mylab","heading":"","heading_id":"","snippet":"x"}],"next_cursor":null}`)
+		`{"path":"index","title":"myLab","heading":"","heading_id":"","snippet":"x"}],"next_cursor":null}`)
 	for _, v := range []string{"current", "1.1"} {
 		m.handle("GET /docs/"+v+"/pages/guides/swarm-cluster", func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Query().Get("format") == "markdown" {
@@ -994,7 +994,7 @@ func TestDocs(t *testing.T) {
 	if u.out.String() != want {
 		t.Errorf("labctl docs prints\n%s\nwant\n%s", u.out.String(), want)
 	}
-	u.check(0, []string{"docs", "list", "-o", "json"}, `"title":"mylab"`)
+	u.check(0, []string{"docs", "list", "-o", "json"}, `"title":"myLab"`)
 
 	// A page, by its path, its file or its link, as the terminal may get it.
 	u.check(0, []string{"docs", "guides/swarm-cluster.md"})

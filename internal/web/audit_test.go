@@ -228,7 +228,7 @@ func TestAuditLog(t *testing.T) {
 	checkPage(t, "GET /admin/audit-log", rec, http.StatusOK,
 		"What happened on the platform, newest first: in every project, deleted ones included, and outside them. Open an event to see its details.")
 	checkHTML(t, "GET /admin/audit-log", rec,
-		`<title>Audit log · mylab</title>`, `<h1 class="text-heading-04">Audit log</h1>`, adminNavTitle, auditNavCurrent, filtersClosed,
+		`<title>Audit log · myLab</title>`, `<h1 class="text-heading-04">Audit log</h1>`, adminNavTitle, auditNavCurrent, filtersClosed,
 		`<form method="get" action="/admin/audit-log" class="space-y-8 border-t border-line p-4">`,
 		`<a href="/admin/audit-log" class="btn btn-secondary">Clear</a>`, `<button type="submit" class="btn btn-primary">Apply filters</button>`,
 		`<input id="project_id" name="project_id" type="text" value="" class="field">`,
@@ -587,7 +587,7 @@ func TestProjectAuditLog(t *testing.T) {
 	rec := olive.get(log)
 	checkPage(t, "GET "+log, rec, http.StatusOK, "What happened in the project, newest first. Open an event to see its details.")
 	checkHTML(t, "GET "+log, rec,
-		`<title>Audit log · Lab · mylab</title>`, `<a href="`+log+`" class="sidenav-link" aria-current="page">`, filtersClosed,
+		`<title>Audit log · Lab · myLab</title>`, `<a href="`+log+`" class="sidenav-link" aria-current="page">`, filtersClosed,
 		`<form method="get" action="`+log+`" class="space-y-8 border-t border-line p-4">`, `<a href="`+log+`" class="btn btn-secondary">Clear</a>`,
 		`<a href="`+log+`?actor_id=`+url.QueryEscape(mo)+`&amp;actor_type=user" class="link">Events by this actor</a>`,
 		`<a href="`+log+`?actor_id=wrk-7&amp;actor_type=worker" class="link">Events by this actor</a>`)

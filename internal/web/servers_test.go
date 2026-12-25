@@ -178,7 +178,7 @@ func TestServerList(t *testing.T) {
 	checkHTML(t, "GET the servers, without any", rec,
 		"The hosts that the master manages over SSH. Each has its host key pinned: the master refuses a server that presents another one, "+
 			"until someone checks the new key and accepts it.",
-		`<title>Servers · Lab · mylab</title>`, `<h1 class="text-heading-04">Servers</h1>`, addLink, serversNavCurrent(lab))
+		`<title>Servers · Lab · myLab</title>`, `<h1 class="text-heading-04">Servers</h1>`, addLink, serversNavCurrent(lab))
 	if strings.Contains(rec.Body.String(), "<table") {
 		t.Error("GET the servers, without any: a table, want none")
 	}
@@ -291,7 +291,7 @@ func TestAddServer(t *testing.T) {
 	checkHTML(t, "GET Add server", rec,
 		"Step 1 of 2. The master connects to the server, signs in as the user with the SSH key, and runs hostname && uname -m. "+
 			"It saves nothing yet: next, you check the host key that the server presented.",
-		`<title>Add server · Lab · mylab</title>`,
+		`<title>Add server · Lab · myLab</title>`,
 		`<h1 class="text-heading-04">Add server</h1>`,
 		busyFormStart()+`<form method="post" action="`+probe+`" class="panel space-y-8 p-4">`,
 		serverInput("address", "address", "", `required aria-describedby="address-hint">`),
@@ -364,7 +364,7 @@ func TestAddServer(t *testing.T) {
 		"Step 2 of 2. The master reached the server. Check that the host key is the server's: run the command below on the server, "+
 			"from its console or a session that you trust, and compare the fingerprint that it prints. "+
 			"Adding the server pins the key, and the master then refuses the server should it present another one.",
-		`<title>Add server · Lab · mylab</title>`,
+		`<title>Add server · Lab · myLab</title>`,
 		`<dt class="label">Host key fingerprint (SHA-256)</dt><dd id="host-key" class="font-mono text-code-02 wrap-anywhere">`+fp+`</dd>`,
 		`<copy-button for="host-key"`,
 		`<dt class="label">Command that prints it on the server</dt>`+
@@ -643,7 +643,7 @@ func TestCreateServer(t *testing.T) {
 		rec := admin.post(create, values)
 		checkPage(t, name, rec, tc.status, tc.texts...)
 		checkHTML(t, name, rec,
-			`<title>Add server · Lab · mylab</title>`,
+			`<title>Add server · Lab · myLab</title>`,
 			`<div role="alert" class="notice `+tc.notice+`">`,
 			`<form method="post" action="`+probe+`" class="panel space-y-8 p-4">`,
 			serverInput("address", "address", values["address"], "required"),
@@ -687,7 +687,7 @@ func TestCreateServer(t *testing.T) {
 		back := stepOneURL(lab, vm2Address, "22", "root", key.id)
 		checkPage(t, name, rec, tc.status, tc.texts...)
 		checkHTML(t, name, rec,
-			`<title>Add server · Lab · mylab</title>`,
+			`<title>Add server · Lab · myLab</title>`,
 			`<div role="alert" class="notice notice-error">`,
 			`<dd id="host-key" class="font-mono text-code-02 wrap-anywhere">`+h2.fingerprint+`</dd>`,
 			busyFormStart()+`<form method="post" action="`+create+`" class="panel space-y-8 p-4">`,
@@ -767,7 +767,7 @@ func TestServerPage(t *testing.T) {
 	checkHTML(t, "GET a server", rec,
 		"The master manages the server over SSH, and refuses it should it present another host key than the pinned one. "+
 			"Ping server checks that the master can still sign in.",
-		`<title>vm-1 · Lab · mylab</title>`,
+		`<title>vm-1 · Lab · myLab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">vm-1</h1>`,
 		busyFormStart()+`<form method="post" action="`+page+`/ping">`+
 			`<button type="submit" class="btn btn-primary" data-busy="Pinging…">Ping server</button></form></busy-form>`,
@@ -1035,7 +1035,7 @@ func TestSaveServer(t *testing.T) {
 		rec := admin.post(page, values)
 		checkPage(t, name, rec, tc.status, tc.texts...)
 		checkHTML(t, name, rec,
-			`<title>web-1 · Lab · mylab</title>`,
+			`<title>web-1 · Lab · myLab</title>`,
 			`<div role="alert" class="notice notice-error">`,
 			`<form method="post" action="`+page+`" class="panel space-y-8 p-4">`,
 			serverInput("name", "name", values["name"], "required"),
@@ -1146,7 +1146,7 @@ func TestPingServer(t *testing.T) {
 	limited.cookies[sessionCookie] = api.signIn(adminEmail)
 	rec = limited.post(ping, nil)
 	checkPage(t, "POST ping, too often", rec, http.StatusTooManyRequests, "Too many attempts.", "Try again in 42 seconds.")
-	checkHTML(t, "POST ping, too often", rec, `<title>vm-1 · Lab · mylab</title>`, `<form method="post" action="`+ping+`">`, themeBackTo(page))
+	checkHTML(t, "POST ping, too often", rec, `<title>vm-1 · Lab · myLab</title>`, `<form method="post" action="`+ping+`">`, themeBackTo(page))
 	if got := rec.Header().Get("Retry-After"); got != "42" {
 		t.Errorf("POST ping, too often: Retry-After %q, want 42", got)
 	}
@@ -1185,7 +1185,7 @@ func TestAcceptHostKey(t *testing.T) {
 	checkPage(t, "POST accept without a new host key", rec, http.StatusConflict, "Host key not accepted.",
 		"The server has no new host key to accept anymore: someone accepted it, or changed the server's address or port.")
 	checkHTML(t, "POST accept without a new host key", rec,
-		`<title>vm-1 · Lab · mylab</title>`, `<div role="alert" class="notice notice-error">`, themeBackTo(page))
+		`<title>vm-1 · Lab · myLab</title>`, `<div role="alert" class="notice notice-error">`, themeBackTo(page))
 
 	// A key that changed again since the page showed it isn't accepted:
 	// the page shows the newest one, to check.
@@ -1230,7 +1230,7 @@ func TestAcceptHostKey(t *testing.T) {
 	checkPage(t, "POST accept of another server's key", rec, http.StatusConflict, "Host key not accepted.",
 		"The host is already registered: another server has its host key pinned, and a host can be one server, in one project, at most.")
 	checkHTML(t, "POST accept of another server's key", rec,
-		`<title>vm-2 · Lab · mylab</title>`, `<dd id="new-host-key" class="mt-1 font-mono text-code-02 wrap-anywhere">`+h.fingerprint+`</dd>`)
+		`<title>vm-2 · Lab · myLab</title>`, `<dd id="new-host-key" class="mt-1 font-mono text-code-02 wrap-anywhere">`+h.fingerprint+`</dd>`)
 
 	// Accepting a key requires servers.update, which a reader lacks.
 	otherCall := apiServerCall(lab, other) + "/host-key/accept"
@@ -1265,7 +1265,7 @@ func TestDeleteServer(t *testing.T) {
 	rec := admin.get(target)
 	checkPage(t, "GET delete", rec, http.StatusOK, deleteServerWarning)
 	checkHTML(t, "GET delete", rec,
-		`<title>Delete server · Lab · mylab</title>`,
+		`<title>Delete server · Lab · myLab</title>`,
 		`<h1 class="text-heading-04">Delete server</h1>`,
 		busyFormStart()+`<form method="post" action="`+target+`" class="panel space-y-8 p-4">`,
 		`<dt class="label">Server</dt><dd class="text-body-compact-01 wrap-anywhere">vm-1</dd><dd class="helper">root@10.213.0.11:22</dd>`,

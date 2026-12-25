@@ -128,7 +128,7 @@ type Plan struct {
 	// (K8S-14), which the worker checks too.
 	ClusterKinds []protocol.KubeGroupKind
 	// Adopt takes over the cluster-scoped objects that the cluster has
-	// without mylab's labels (K8S-14): the caller sets it.
+	// without myLab's labels (K8S-14): the caller sets it.
 	Adopt bool
 	// Objects are the file's objects, in its order, then the pull secrets.
 	Objects []Object
@@ -484,7 +484,7 @@ func nestedMap(m map[string]any, path []string) map[string]any {
 	return m
 }
 
-// addLabels adds mylab's labels to the metadata.
+// addLabels adds myLab's labels to the metadata.
 func addLabels(meta map[string]any, t Target) {
 	labels := mapAt(meta, "labels")
 	labels[protocol.LabelManagedBy] = protocol.ManagedByMyLab

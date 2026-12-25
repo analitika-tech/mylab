@@ -20,7 +20,7 @@ import (
 // binding's docs folder is its top, the folders are the navigation, and the
 // files named README.md are the pages, each its folder's. Other Markdown
 // files aren't pages: they're neither rendered, searched nor served. Unlike
-// a bundle of mylab's own docs, which mylab wrote, a tree renders whatever
+// a bundle of myLab's own docs, which myLab wrote, a tree renders whatever
 // it holds: a page with a problem, such as a broken link, is rendered and
 // served with its problems, and the other pages aren't affected.
 

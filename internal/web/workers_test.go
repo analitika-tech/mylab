@@ -47,7 +47,7 @@ func TestWorkerList(t *testing.T) {
 	// swarm; with Install workers and Join tokens for an admin.
 	rec := admin.get(list)
 	checkPage(t, "GET the workers", rec, http.StatusOK, "Connected", "0.1.0", "Manager", "Worker node")
-	checkHTML(t, "GET the workers", rec, `<title>Workers · Lab · mylab</title>`,
+	checkHTML(t, "GET the workers", rec, `<title>Workers · Lab · myLab</title>`,
 		`<a href="`+list+`/`+vm1.id+`" class="link">vm-1</a>`, `<a href="`+list+`/`+vm2.id+`" class="link">vm-2</a>`,
 		`<a href="`+list+`/install" class="btn btn-primary">Install workers</a>`,
 		`<a href="/projects/`+lab.id+`/join-tokens" class="btn btn-secondary">Join tokens</a>`,
@@ -202,7 +202,7 @@ func TestInstallWorkers(t *testing.T) {
 	checkPage(t, "GET Install workers", rec, http.StatusOK, "Install workers", "The manual way", amd, arm,
 		"read -rs JOIN && printf '%s\\n' \"$JOIN\" | runuser -u mylab-worker -- mylab-worker register",
 		"--master-url http://master:8080 --server-id "+lab.servers[0].id+" --allow-insecure")
-	checkHTML(t, "GET Install workers", rec, `<title>Install workers · Lab · mylab</title>`,
+	checkHTML(t, "GET Install workers", rec, `<title>Install workers · Lab · myLab</title>`,
 		`<form method="post" action="`+install+`" class="panel space-y-8 p-4">`,
 		`<input id="param-reregister" name="param-reregister" value="true" type="checkbox" class="peer checkbox"`,
 		`<li class="tag font-mono wrap-anywhere">playbook_runs.execute</li><li class="tag font-mono wrap-anywhere">join_tokens.manage</li>`,
@@ -227,7 +227,7 @@ func TestInstallWorkers(t *testing.T) {
 	// A post that fails shows Install workers again.
 	rec = admin.postValues(install, url.Values{"idempotency_key": {newIdempotencyKey()}, "mode": {"run"}, "timeout": {"lots"}})
 	checkPage(t, "POST Install workers with a bad timeout", rec, http.StatusUnprocessableEntity, "Run not started.", "The manual way")
-	checkHTML(t, "POST Install workers with a bad timeout", rec, `<title>Install workers · Lab · mylab</title>`)
+	checkHTML(t, "POST Install workers with a bad timeout", rec, `<title>Install workers · Lab · myLab</title>`)
 
 	// Without the binaries, the manual way says why.
 	api.noBinaries = true

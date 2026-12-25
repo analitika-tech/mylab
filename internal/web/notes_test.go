@@ -58,7 +58,7 @@ func TestNotesBoard(t *testing.T) {
 	checkPage(t, "the admin's board", rec, http.StatusOK, "Rotate the backup key", "Rotate the platform's token",
 		"secret-rotation", "BACKUP_S3_KEY", "Platform", "Lab")
 	checkHTML(t, "the admin's board", rec,
-		`<title>Notes · mylab</title>`,
+		`<title>Notes · myLab</title>`,
 		`<a href="/notes" class="sidenav-link" aria-current="page">`,
 		`<a href="/admin/notes" class="sidenav-link">`,
 		`<li id="note-`+backup.id+`" class="note-cols grid`,
@@ -132,7 +132,7 @@ func TestNoteLists(t *testing.T) {
 	rec := signedInAs(t, api, noteWriterEmail).get(list)
 	checkPage(t, "the writer's notes", rec, http.StatusOK, backup.title, "Renew the certificate")
 	checkHTML(t, "the writer's notes", rec,
-		`<title>Notes · Lab · mylab</title>`,
+		`<title>Notes · Lab · myLab</title>`,
 		`<a href="`+list+`" class="sidenav-link" aria-current="page">`,
 		`<a href="`+list+`/new" class="btn btn-primary">New note</a>`,
 		`class="note-cols note-cols-scoped grid`)
@@ -185,7 +185,7 @@ func TestNotePage(t *testing.T) {
 	checkPage(t, "the note", rec, http.StatusOK, "Rotate the backup key", "Open", "secret-rotation",
 		"The storage's access keys", "/etc/backup/s3-key, which sync.sh reads", "vm-1")
 	checkHTML(t, "the note", rec,
-		`<title>Rotate the backup key · Lab · mylab</title>`,
+		`<title>Rotate the backup key · Lab · myLab</title>`,
 		`<a href="`+notesURL(lab)+`" class="sidenav-link" aria-current="page">`,
 		`<article aria-label="Description" class="doc max-w-3xl">`,
 		`<h2 id="md-steps">Steps<a href="#md-steps" class="doc-anchor"`,
@@ -356,8 +356,8 @@ func TestNoteActions(t *testing.T) {
 	rec := b.post(page+"/done", map[string]string{"comment": strings.Repeat("x", 10001)})
 	checkPage(t, "a long comment", rec, http.StatusUnprocessableEntity, "Note not marked done.",
 		"The comment is longer than 10000 characters.")
-	checkRedirect(t, "done", b.post(page+"/done", map[string]string{"comment": "Rotated in the storage\r\nand in mylab"}), page)
-	if backup.state != noteDone || backup.comment != "Rotated in the storage\nand in mylab" {
+	checkRedirect(t, "done", b.post(page+"/done", map[string]string{"comment": "Rotated in the storage\r\nand in myLab"}), page)
+	if backup.state != noteDone || backup.comment != "Rotated in the storage\nand in myLab" {
 		t.Errorf("the done note: %s, %q", backup.state, backup.comment)
 	}
 	checkPage(t, "after done", b.get(page), http.StatusOK, "Note marked done.", "Rotated in the storage")

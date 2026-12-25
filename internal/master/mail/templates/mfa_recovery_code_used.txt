@@ -1,9 +1,9 @@
-Subject: A recovery code of yours was used in mylab
+Subject: A recovery code of yours was used in myLab
 
-A recovery code of your mylab account was used to {{.UsedFor}}, at {{.UsedAt}}. Each code works once: {{.Remaining}} of yours are left.
+A recovery code of your myLab account was used to {{.UsedFor}}, at {{.UsedAt}}. Each code works once: {{.Remaining}} of yours are left.
 
 If it was you, consider making new recovery codes on your account page, and keep them somewhere safe:
 
 {{.FrontendURL}}/account
 
-If it wasn't you, someone has your password or your mailbox, and one of your recovery codes. Tell your mylab admin at once.
+If it wasn't you, someone has your password or your mailbox, and one of your recovery codes. Tell your myLab admin at once.

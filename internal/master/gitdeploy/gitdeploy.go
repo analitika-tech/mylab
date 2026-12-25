@@ -15,7 +15,7 @@
 //     stack's is a problem of the binding.
 //   - Kubernetes: each <namespace>/<name>.yaml or .yml is the resource
 //     named after the file, whose default namespace is its folder, which
-//     must be one of the project's namespaces (K8S-04): mylab never
+//     must be one of the project's namespaces (K8S-04): myLab never
 //     creates one from git. No Kustomize. Two files that give one name,
 //     such as apps/web.yaml and tools/web.yaml, are both refused.
 //
@@ -32,7 +32,7 @@
 // revision, which a user may still do in an emergency, so stays until the
 // file changes, and pauses the object's auto-deploy until then. An object
 // whose file is gone is marked missing from git: nothing is deleted or
-// undeployed. mylab deploys revisions: it never puts back what changed in
+// undeployed. myLab deploys revisions: it never puts back what changed in
 // the cluster.
 //
 // The auto-deploy deploys each revision that a sync writes, unless the
@@ -446,7 +446,7 @@ func (sy *pass) resourceFile(ctx context.Context, f gitops.NamedFile) error {
 	namespace, _, _ := folderOf(sy.b.Path, f.Path)
 	if !sy.namespaces[namespace] {
 		sy.problem(f.Path, "namespace_unknown: the folder "+namespace+" isn't one of the project's namespaces: "+
-			"mylab never creates a namespace from git, so create it first")
+			"myLab never creates a namespace from git, so create it first")
 		return nil
 	}
 	hash, ok := sy.check(f, resources.MaxContentBytes)

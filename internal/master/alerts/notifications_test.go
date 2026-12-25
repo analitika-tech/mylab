@@ -149,7 +149,7 @@ func TestNotificationEmail(t *testing.T) {
 	e.advance(time.Second)
 	e.send(t)
 	msgs := e.mail.take()
-	check(t, "the firing's emails", subjects(msgs), e.a.Email+" [mylab] Firing: Service shop_web: 0 of 1 tasks run")
+	check(t, "the firing's emails", subjects(msgs), e.a.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 	if m := msgs[0]; m.Kind != mail.KindAlert || !strings.Contains(m.Text, "Firing, critical, in the project ") ||
 		!strings.Contains(m.Text, "Rule:     service_down") || !strings.Contains(m.Text, "Target:   service shop_web") ||
 		!strings.Contains(m.Text, "Fired:    ") ||
@@ -161,7 +161,7 @@ func TestNotificationEmail(t *testing.T) {
 	}
 	e.up()
 	msgs = e.mails(t)
-	check(t, "the resolution's emails", subjects(msgs), e.a.Email+" [mylab] Resolved: Service shop_web: 0 of 1 tasks run")
+	check(t, "the resolution's emails", subjects(msgs), e.a.Email+" [myLab] Resolved: Service shop_web: 0 of 1 tasks run")
 	if !strings.Contains(msgs[0].Text, "\nResolved: ") || !strings.Contains(msgs[0].Text, "\nAlert:    ") {
 		t.Errorf("the resolution's email is %+v", msgs[0])
 	}
@@ -177,7 +177,7 @@ func TestNotificationMatches(t *testing.T) {
 	e.down()
 	check(t, "the firing's emails", subjects(e.mails(t)))
 	e.up()
-	check(t, "the resolution's emails", subjects(e.mails(t)), e.b.Email+" [mylab] Resolved: Service shop_web: 0 of 1 tasks run")
+	check(t, "the resolution's emails", subjects(e.mails(t)), e.b.Email+" [myLab] Resolved: Service shop_web: 0 of 1 tasks run")
 
 	n := alerts.Notification{Matchers: alerts.Matchers{ProjectID: "p", TargetType: "server"}, MinSeverity: alerts.Critical}
 	for _, c := range []struct {
@@ -202,7 +202,7 @@ func TestNotificationEmailOnce(t *testing.T) {
 	e.rule(t, e.a, alerts.NewNotification{Channel: alerts.ChannelEmail, Matchers: alerts.Matchers{ProjectID: e.p.ID},
 		OnFired: true})
 	e.down()
-	check(t, "the emails", subjects(e.mails(t)), e.a.Email+" [mylab] Firing: Service shop_web: 0 of 1 tasks run")
+	check(t, "the emails", subjects(e.mails(t)), e.a.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 }
 
 // A user's silence holds back their rules' messages: an alert that fires
@@ -219,17 +219,17 @@ func TestNotificationSilenceExpires(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.down()
-	check(t, "the firing's emails", subjects(e.mails(t)), e.b.Email+" [mylab] Firing: Service shop_web: 0 of 1 tasks run")
+	check(t, "the firing's emails", subjects(e.mails(t)), e.b.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 	e.advance(10 * time.Minute)
 	if err := e.s.ExpireSilences(e.ctx); err != nil {
 		t.Fatal(err)
 	}
 	check(t, "the emails once the silence expired", subjects(e.mails(t)),
-		e.a.Email+" [mylab] Firing: Service shop_web: 0 of 1 tasks run")
+		e.a.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 	e.up()
 	check(t, "the resolution's emails", subjects(e.mails(t)),
-		e.a.Email+" [mylab] Resolved: Service shop_web: 0 of 1 tasks run",
-		e.b.Email+" [mylab] Resolved: Service shop_web: 0 of 1 tasks run")
+		e.a.Email+" [myLab] Resolved: Service shop_web: 0 of 1 tasks run",
+		e.b.Email+" [myLab] Resolved: Service shop_web: 0 of 1 tasks run")
 }
 
 // A silence that a user deletes while its alert fires sends the firing that
@@ -256,7 +256,7 @@ func TestNotificationSilenceDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(t, "the emails once no silence matches", subjects(e.mails(t)),
-		e.a.Email+" [mylab] Firing: Service shop_web: 0 of 1 tasks run")
+		e.a.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 }
 
 // An alert whose firing a silence held back sends nothing when it
@@ -280,7 +280,7 @@ func TestNotificationSilencedResolution(t *testing.T) {
 
 	e.down()
 	alert := e.only(t, e.a)
-	check(t, "the second firing's emails", subjects(e.mails(t)), e.a.Email+" [mylab] Firing: Service shop_web: 0 of 1 tasks run")
+	check(t, "the second firing's emails", subjects(e.mails(t)), e.a.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 	if _, err := e.s.CreateSilence(asA, alerts.NewSilence{AlertID: alert.ID, UntilResolved: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestNotificationGrouped(t *testing.T) {
 		want     []string
 	}{
 		{10, nil},
-		{20, []string{"[mylab] 20 alerts changed: 20 firing"}},
+		{20, []string{"[myLab] 20 alerts changed: 20 firing"}},
 	} {
 		t.Run(fmt.Sprint(c.services), func(t *testing.T) {
 			e := newNotifyEnv(t)
@@ -362,7 +362,7 @@ func TestNotificationWindowScaled(t *testing.T) {
 	e.s.ApplyWatch(e.ctx, e.p, swarmInventory(0, 1))
 	e.advance(6 * time.Second)
 	e.send(t)
-	check(t, "the emails after 6 s", subjects(e.mail.take()), e.a.Email+" [mylab] Firing: Service shop_web: 0 of 1 tasks run")
+	check(t, "the emails after 6 s", subjects(e.mail.take()), e.a.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 }
 
 // A user who can't read a project's alerts gets none of them: a rule
@@ -378,7 +378,7 @@ func TestNotificationAccess(t *testing.T) {
 	check(t, "the emails", subjects(e.mails(t)))
 	e.w.Bind(t, e.p.ID, e.a, rbac.ViewerRole)
 	e.up()
-	check(t, "the emails once back", subjects(e.mails(t)), e.a.Email+" [mylab] Resolved: Service shop_web: 0 of 1 tasks run")
+	check(t, "the emails once back", subjects(e.mails(t)), e.a.Email+" [myLab] Resolved: Service shop_web: 0 of 1 tasks run")
 }
 
 // receiver is a test's webhook, which answers each POST with the next of

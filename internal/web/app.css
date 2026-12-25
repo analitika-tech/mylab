@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * mylab design tokens: Carbon's rules with Tokyo Night colors. docs/GUIDE.md
+ * myLab design tokens: Carbon's rules with Tokyo Night colors. docs/GUIDE.md
  * describes them. Colors: Tokyo Night and Tokyo Night Light (MIT, © 2018-present
  * Enkia), some adjusted for contrast. light-dark(light, dark) follows the
  * color-scheme that data-theme sets in the base layer.

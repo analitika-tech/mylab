@@ -9,7 +9,7 @@ package web
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// docsSwitch is the switch between mylab's docs and the company's (UI-42),
+// docsSwitch is the switch between myLab's docs and the company's (UI-42),
 // at the top of the docs' left column, for a signed-in user: company is
 // the company's, which is current. /docs opens the docs that the user read
 // last.
@@ -31,7 +31,7 @@ func docsSwitch(company bool) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		templ_7745c5c3_Err = linkSwitch("Docs", []switchLink{
-			{label: "mylab", href: docsVersionPath(currentDocs), current: !company},
+			{label: "myLab", href: docsVersionPath(currentDocs), current: !company},
 			{label: "Company", href: companyDocsPath, current: company},
 		}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {

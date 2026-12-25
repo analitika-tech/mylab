@@ -308,7 +308,7 @@ func (c *apiClient) deployResource(projectID, id, key string, expected int64, ad
 		in["expected_revision"] = expected
 	}
 	if adopt {
-		// The file's cluster-scoped objects without mylab's labels
+		// The file's cluster-scoped objects without myLab's labels
 		// (K8S-14).
 		in["adopt"] = true
 	}

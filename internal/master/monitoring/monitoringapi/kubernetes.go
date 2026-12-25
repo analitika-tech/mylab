@@ -72,7 +72,7 @@ type KubeControlPlaneNode struct {
 type KubeCluster struct {
 	ClusterType      string                 `json:"cluster_type" enum:"kubernetes" doc:"kubernetes."`
 	ServerVersion    string                 `json:"server_version" doc:"The API server's version, such as v1.37.3+k3s1."`
-	VersionSupported bool                   `json:"version_supported" doc:"Whether it's of the versions that mylab supports, 1.35 to 1.37."`
+	VersionSupported bool                   `json:"version_supported" doc:"Whether it's of the versions that myLab supports, 1.35 to 1.37."`
 	Ready            KubeCheck              `json:"ready" doc:"The API server's /readyz."`
 	Nodes            KubeNodeCounts         `json:"nodes"`
 	ControlPlane     []KubeControlPlaneNode `json:"control_plane"`
@@ -293,8 +293,8 @@ func (NodesView) Schema(r huma.Registry) *huma.Schema {
 type KubeNamespace struct {
 	Name         string            `json:"name"`
 	Phase        string            `json:"phase" enum:"Active,Terminating"`
-	Managed      bool              `json:"managed" doc:"Whether mylab manages it: a namespace of the project's (K8S-04), with mylab's labels."`
-	NamespaceID  *string           `json:"namespace_id" doc:"The project's namespace's ID, when mylab manages it; else null."`
+	Managed      bool              `json:"managed" doc:"Whether myLab manages it: a namespace of the project's (K8S-04), with myLab's labels."`
+	NamespaceID  *string           `json:"namespace_id" doc:"The project's namespace's ID, when myLab manages it; else null."`
 	Workloads    *int              `json:"workloads" doc:"Its workloads, a Deployment's ReplicaSets and a CronJob's Jobs folded in; null from a worker older than K8S-07."`
 	Pods         *int              `json:"pods" doc:"Its pods; null from a worker older than K8S-07."`
 	PodsNotReady *int              `json:"pods_not_ready" doc:"Its pods that aren't ready, but those that succeeded; null from a worker older than K8S-07."`
@@ -344,7 +344,7 @@ type KubePod struct {
 	Node       string           `json:"node"`
 	IP         string           `json:"ip"`
 	CreatedAt  time.Time        `json:"created_at"`
-	Resource   *KubeResourceRef `json:"resource" doc:"Its resource, by its label mylab.resource_id, which a pod inherits from its template; null when it's not managed by mylab."`
+	Resource   *KubeResourceRef `json:"resource" doc:"Its resource, by its label mylab.resource_id, which a pod inherits from its template; null when it's not managed by myLab."`
 	Reason     *string          `json:"reason" doc:"Why it isn't ready, such as ImagePullBackOff or CrashLoopBackOff: its first container's that isn't, or the pod's own; \"\" for a ready pod; null from a worker older than K8S-10."`
 }
 
@@ -360,7 +360,7 @@ type KubeWorkload struct {
 	Pods       []KubePod        `json:"pods" doc:"Every pod of it, a Deployment's ReplicaSets' folded in."`
 	Jobs       []KubeWorkload   `json:"jobs" doc:"A CronJob's Jobs; [] for the others."`
 	CreatedAt  time.Time        `json:"created_at"`
-	Resource   *KubeResourceRef `json:"resource" doc:"Its resource, by its label mylab.resource_id; null when it's not managed by mylab."`
+	Resource   *KubeResourceRef `json:"resource" doc:"Its resource, by its label mylab.resource_id; null when it's not managed by myLab."`
 }
 
 // KubeServicePort is a Service's port.
@@ -417,11 +417,11 @@ type KubeObjectRef struct {
 type KubeTree struct {
 	Namespace     string          `json:"namespace"`
 	ClusterDomain *string         `json:"cluster_domain" doc:"The cluster's DNS domain, such as cluster.local, as CoreDNS's configuration names it: a Service's name in the cluster is <service>.<namespace>.svc.<domain>. Null when the worker can't read it, or is older than 0.6.0-rc.2.dev.21 (#223): the domain is then most likely cluster.local, Kubernetes' default."`
-	Managed       bool            `json:"managed" doc:"Whether mylab manages the namespace."`
+	Managed       bool            `json:"managed" doc:"Whether myLab manages the namespace."`
 	Workloads     []KubeWorkload  `json:"workloads"`
 	Services      []KubeService   `json:"services"`
 	Ingresses     []KubeIngress   `json:"ingresses"`
-	Objects       []KubeObjectRef `json:"objects" doc:"Every other object of the namespace that the worker can list, by kind, but Secrets, which mylab never shows."`
+	Objects       []KubeObjectRef `json:"objects" doc:"Every other object of the namespace that the worker can list, by kind, but Secrets, which myLab never shows."`
 	Standalone    []KubePod       `json:"standalone" doc:"The pods that no workload of the tree owns."`
 	Truncated     bool            `json:"truncated" doc:"Whether pods or objects were left out: past 2,000 pods, 5,000 objects, or a message's size."`
 	Unlisted      []string        `json:"unlisted" doc:"The kinds that the worker couldn't list, with why, such as widgets.example.com: forbidden."`
@@ -653,8 +653,8 @@ func registerKube[I, O any](a *api.API, id, path, summary, doc string, h func(co
 // each x-cluster-type: kubernetes.
 func registerKubernetes(a *api.API, s *monitoring.Service) {
 	registerKube(a, "list-cluster-namespaces", NamespacesPath, "List the cluster's namespaces",
-		"Lists every namespace of the cluster, by name, those that mylab doesn't manage included, such as kube-system: "+
-			"each with whether mylab manages it, and then its namespace's ID, its phase, and its counts of workloads, "+
+		"Lists every namespace of the cluster, by name, those that myLab doesn't manage included, such as kube-system: "+
+			"each with whether myLab manages it, and then its namespace's ID, its phase, and its counts of workloads, "+
 			"pods and pods that aren't ready.",
 		func(ctx context.Context, in *projectInput) (*namespacesOutput, error) {
 			l, err := s.KubeNamespaces(ctx, in.ProjectID)
@@ -668,9 +668,9 @@ func registerKubernetes(a *api.API, s *monitoring.Service) {
 		"Returns the namespace as a tree: its workloads, Deployments, ReplicaSets without one, StatefulSets, "+
 			"DaemonSets, Jobs and CronJobs, each with its conditions and every one of its pods, a Deployment's "+
 			"ReplicaSets folded in, and a CronJob's Jobs under it; its Services, each with the pods that it selects; its "+
-			"Ingresses, with their hosts, paths and Services; every other object, by kind, but Secrets, which mylab "+
+			"Ingresses, with their hosts, paths and Services; every other object, by kind, but Secrets, which myLab "+
 			"never shows; and the pods that no workload owns. Each object that its label mylab.resource_id names a "+
-			"resource of has it, with its name; the others are not managed by mylab. A namespace that the cluster "+
+			"resource of has it, with its name; the others are not managed by myLab. A namespace that the cluster "+
 			"hasn't is a 404 not_found.",
 		func(ctx context.Context, in *namespaceInput) (*treeOutput, error) {
 			t, err := s.KubeNamespaceTree(ctx, in.ProjectID, in.Namespace)

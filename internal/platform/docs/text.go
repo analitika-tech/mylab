@@ -10,7 +10,7 @@ import (
 
 // RenderText renders Markdown that isn't a page of the docs, such as a
 // note's description (UI-41), in the docs' dialect, and as safely as a
-// company's pages, which mylab didn't write either:
+// company's pages, which myLab didn't write either:
 //
 //   - raw HTML isn't rendered, as on every page;
 //   - a link goes to an http, https or mailto address, or to a heading of

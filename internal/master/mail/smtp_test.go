@@ -222,7 +222,7 @@ func newSender(t *testing.T, srv *smtpServer, mode mail.TLSMode, username, passw
 	s, err := mail.NewSMTPSender(mail.SMTPConfig{
 		Host: "127.0.0.1", Port: srv.port, TLS: mode,
 		Username: username, Password: secret.FromString(password),
-		From: "mylab <noreply@lab.example.com>",
+		From: "myLab <noreply@lab.example.com>",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -249,7 +249,7 @@ func checkReceived(t *testing.T, srv *smtpServer, id, plain string) {
 	for _, h := range []string{
 		"Message-ID: <" + id + "@lab.example.com>",
 		"Auto-Submitted: auto-generated",
-		"Subject: Sign in to mylab",
+		"Subject: Sign in to myLab",
 		"Content-Type: text/plain; charset=UTF-8",
 	} {
 		if !strings.Contains(header+"\n", h+"\n") {

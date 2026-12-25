@@ -38,7 +38,7 @@ func page(t *testing.T, b *Bundle, p string) *Page {
 func TestFixtures(t *testing.T) {
 	b := load(t)
 	nav := b.Nav()
-	if nav.Title != "mylab" || len(nav.Sections) != 3 || nav.Sections[1].Title != "Guides" {
+	if nav.Title != "myLab" || len(nav.Sections) != 3 || nav.Sections[1].Title != "Guides" {
 		t.Fatalf("nav = %+v", nav)
 	}
 	playbooks := nav.Sections[1].Pages[1]
@@ -50,7 +50,7 @@ func TestFixtures(t *testing.T) {
 		t.Errorf("Pages() = %v", got)
 	}
 	index := page(t, b, "index")
-	if index.Title != "Introduction" || index.Description != "What mylab is, and where to start." || index.Previous != nil ||
+	if index.Title != "Introduction" || index.Description != "What myLab is, and where to start." || index.Previous != nil ||
 		index.Next == nil || index.Next.Path != "getting-started/install" {
 		t.Errorf("index = %+v", index)
 	}

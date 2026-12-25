@@ -184,7 +184,7 @@ func TestVariableList(t *testing.T) {
 			"The master keeps their values encrypted, and no page shows a secret one.",
 		"The project has no variables yet. Create one for each value that its stacks and playbooks need, such as a database's password.")
 	checkHTML(t, "GET the variables, without any", rec,
-		`<title>Variables · Lab · mylab</title>`, `<h1 class="text-heading-04">Variables</h1>`, createLink, variablesNavCurrent(lab))
+		`<title>Variables · Lab · myLab</title>`, `<h1 class="text-heading-04">Variables</h1>`, createLink, variablesNavCurrent(lab))
 	if strings.Contains(rec.Body.String(), "<table") {
 		t.Error("GET the variables, without any: a table, want none")
 	}
@@ -291,7 +291,7 @@ func TestCreateVariable(t *testing.T) {
 	admin := signedInAs(t, api, adminEmail)
 	list, form := variablesURL(lab), variablesURL(lab)+"/new"
 	createCall := apiVariablesPath(lab.id)
-	title := `<title>Create variable · Lab · mylab</title>`
+	title := `<title>Create variable · Lab · myLab</title>`
 	formStart := `<form method="post" action="` + list + `" class="panel space-y-8 p-4">`
 
 	// The form asks for the variable's name, its description, its value,
@@ -555,7 +555,7 @@ func TestVariablePage(t *testing.T) {
 			"earlier output keeps it. It must be at least 8 characters, without the white space around it. A secret variable stays secret.",
 		deleteVariableWarning)
 	checkHTML(t, "GET a variable", rec,
-		`<title>DB_HOST · Lab · mylab</title>`,
+		`<title>DB_HOST · Lab · myLab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">DB_HOST</h1>`,
 		`<dt class="label">Version</dt><dd class="font-mono text-code-02">1</dd><dd class="helper">1 at first, and 1 more on each change of the value.</dd>`,
 		`<dt class="label">Created (UTC)</dt><dd class="font-mono text-code-02"><time datetime="2026-03-14T09:26:00Z">2026-03-14 09:26</time></dd>`,
@@ -784,7 +784,7 @@ func TestSaveVariable(t *testing.T) {
 	checkPage(t, "POST a variable, secret, with a short value", rec, http.StatusUnprocessableEntity,
 		"Variable not saved.", "Fix the error below and try again.", secretTooShortError)
 	checkHTML(t, "POST a variable, secret, with a short value", rec,
-		`<title>PIN · Lab · mylab</title>`, errorNotice,
+		`<title>PIN · Lab · myLab</title>`, errorNotice,
 		valueArea(`aria-invalid="true" aria-describedby="value-error">`, "4821"),
 		`<p id="value-error" class="error">`+secretTooShortError+`</p>`,
 		secretBox(true), themeBackTo(pinPage))
@@ -886,7 +886,7 @@ func TestSaveVariable(t *testing.T) {
 	limited.cookies[sessionCookie] = api.signIn(adminEmail)
 	rec = limited.post(secretPage, map[string]string{"description": "", "value": labDBPassword})
 	checkPage(t, "POST a variable, too often", rec, http.StatusTooManyRequests, "Too many attempts.", "Try again in 42 seconds.", typeNewValueAgainHint)
-	checkHTML(t, "POST a variable, too often", rec, `<title>DB_PASSWORD · Lab · mylab</title>`, emptyValueArea, themeBackTo(secretPage))
+	checkHTML(t, "POST a variable, too often", rec, `<title>DB_PASSWORD · Lab · myLab</title>`, emptyValueArea, themeBackTo(secretPage))
 	checkNoSecret(t, "POST a variable, too often", rec, labDBPassword)
 	if got := rec.Header().Get("Retry-After"); got != "42" {
 		t.Errorf("POST a variable, too often: Retry-After %q, want 42", got)
@@ -941,7 +941,7 @@ func TestDeleteVariable(t *testing.T) {
 	rec := admin.get(target)
 	checkPage(t, "GET delete", rec, http.StatusOK, deleteVariableWarning)
 	checkHTML(t, "GET delete", rec,
-		`<title>Delete variable · Lab · mylab</title>`,
+		`<title>Delete variable · Lab · myLab</title>`,
 		`<h1 class="text-heading-04">Delete variable</h1>`,
 		formStart,
 		`<dt class="label">Variable</dt><dd class="text-body-compact-01 wrap-anywhere">DB_PASSWORD</dd><dd class="helper">Secret value, version 1</dd>`,
@@ -971,7 +971,7 @@ func TestDeleteVariable(t *testing.T) {
 	fails.cookies[sessionCookie] = api.signIn(adminEmail)
 	rec = fails.post(target, nil)
 	checkPage(t, "POST delete when the API fails", rec, http.StatusInternalServerError, "Something went wrong.", "req-internal")
-	checkHTML(t, "POST delete when the API fails", rec, `<title>Delete variable · Lab · mylab</title>`, errorNotice, formStart, themeBackTo(target))
+	checkHTML(t, "POST delete when the API fails", rec, `<title>Delete variable · Lab · myLab</title>`, errorNotice, formStart, themeBackTo(target))
 	lost := newBrowser(t, Config{}, refusing(api, http.MethodDelete, call, http.StatusForbidden, "permission_denied",
 		"the operation requires the permission variables.delete"), nil)
 	lost.cookies[sessionCookie] = api.signIn(adminEmail)

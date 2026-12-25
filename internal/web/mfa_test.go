@@ -127,7 +127,7 @@ func TestAccountMFA(t *testing.T) {
 	}
 }
 
-// When mylab requires MFA, a user without it lands on the MFA page from
+// When myLab requires MFA, a user without it lands on the MFA page from
 // every page, and may sign out (UI-47).
 func TestMFARequired(t *testing.T) {
 	api := newFakeAPI().withAdmin()
@@ -137,7 +137,7 @@ func TestMFARequired(t *testing.T) {
 	for _, path := range []string{"/", "/account", "/admin/users", "/device"} {
 		checkRedirect(t, "GET "+path+" before enrolling", b.get(path), "/account/mfa")
 	}
-	checkPage(t, "the MFA page", b.get("/account/mfa"), http.StatusOK, "mylab requires two-factor authentication.", "Set up an authenticator")
+	checkPage(t, "the MFA page", b.get("/account/mfa"), http.StatusOK, "myLab requires two-factor authentication.", "Set up an authenticator")
 	checkHTML(t, "the set-up", b.post("/account/mfa/setup", nil), "<svg")
 	checkRedirect(t, "confirming", b.post("/account/mfa/confirm", map[string]string{"code": fakeMFACode}), "/account/mfa/recovery-codes")
 	if rec := b.get("/account"); rec.Code != http.StatusOK {

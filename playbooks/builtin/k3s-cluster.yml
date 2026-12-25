@@ -15,7 +15,7 @@
 #
 # It runs after worker-install (WRK-08): it gives the workers on control-plane
 # nodes a kubeconfig of their own, for a ServiceAccount that reads everything
-# but Secrets, and writes only in the namespaces that mylab manages (P36),
+# but Secrets, and writes only in the namespaces that myLab manages (P36),
 # and restarts them. A server without a worker is formed all the same.
 #
 # The inventory gives each host mylab_server_id and mylab_cluster_role, and
@@ -480,7 +480,7 @@
             group: root
             mode: "0600"
             content: |
-              # Written by mylab's k3s-cluster: running it again restores it.
+              # Written by myLab's k3s-cluster: running it again restores it.
               {{ ({'node-ip': node_addr, 'node-label': ['mylab.project_id=' ~ mylab_project_id,
                    'mylab.server_id=' ~ mylab_server_id]}
                   | combine({'write-kubeconfig-mode': '0600', 'tls-san': [node_addr]}
@@ -497,7 +497,7 @@
             group: root
             mode: "0644"
             content: |
-              # Written by mylab's k3s-cluster: running it again restores it.
+              # Written by myLab's k3s-cluster: running it again restores it.
               [Unit]
               Description=k3s {{ 'server' if mylab_cluster_role == 'manager' else 'agent' }}
               Documentation=https://k3s.io
@@ -748,7 +748,7 @@
                 - nonResourceURLs: [/readyz, /readyz/*]
                   verbs: [get]
               ---
-              # Everything in a namespace that mylab manages, where a
+              # Everything in a namespace that myLab manages, where a
               # RoleBinding of K8S-04 binds it, and nowhere else.
               apiVersion: rbac.authorization.k8s.io/v1
               kind: ClusterRole
@@ -759,7 +759,7 @@
                   resources: ["*"]
                   verbs: ["*"]
               ---
-              # Creates and deletes the namespaces that mylab manages, and
+              # Creates and deletes the namespaces that myLab manages, and
               # binds mylab-worker-manage in them, and no other role.
               apiVersion: rbac.authorization.k8s.io/v1
               kind: ClusterRole
@@ -848,7 +848,7 @@
             - not worker_unit.stat.exists
           ansible.builtin.debug:
             msg: >-
-              {{ inventory_hostname }} has no mylab worker, which would get a kubeconfig: run the worker-install
+              {{ inventory_hostname }} has no myLab worker, which would get a kubeconfig: run the worker-install
               built-in, then k3s-cluster again.
 
         - name: Write the worker's kubeconfig
@@ -954,7 +954,7 @@
                    else "the cluster's admin credentials, since " ~ leader ~ " has no worker") ~ ":"]
                   + (ansible_play_hosts | map('regex_replace', '$', ': a Ready node') | list)
                   + (["the worker may list pods: " ~ verify_can.results[0].stdout ~ ", list Secrets: "
-                      ~ verify_can.results[1].stdout ~ ", create Deployments outside mylab's namespaces: "
+                      ~ verify_can.results[1].stdout ~ ", create Deployments outside myLab's namespaces: "
                       ~ verify_can.results[2].stdout] if verify_kubeconfig.stat.exists else [])) }}
 
         - name: Refuse credentials that read Secrets, or write
@@ -963,4 +963,4 @@
             - verify_can.results[0].stdout != 'yes' or verify_can.results[1].stdout != 'no'
               or verify_can.results[2].stdout != 'no'
           ansible.builtin.fail:
-            msg: "The worker's credentials don't allow what they should: they read every resource but Secrets, and write nowhere outside mylab's namespaces."
+            msg: "The worker's credentials don't allow what they should: they read every resource but Secrets, and write nowhere outside myLab's namespaces."

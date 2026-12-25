@@ -55,7 +55,7 @@ func TestRunList(t *testing.T) {
 
 	rec := signedInAs(t, api, adminEmail).get(list)
 	checkPage(t, "GET the runs, without any", rec, http.StatusOK, "The project has no playbook runs yet. Start one from a playbook's page.")
-	checkHTML(t, "GET the runs, without any", rec, `<title>Runs · Lab · mylab</title>`,
+	checkHTML(t, "GET the runs, without any", rec, `<title>Runs · Lab · myLab</title>`,
 		`<a href="`+list+`" class="sidenav-link" aria-current="page">`)
 
 	// The list follows next_cursor a page at a time, newest first, with
@@ -133,7 +133,7 @@ func TestStartRun(t *testing.T) {
 	// and has a fresh idempotency key. It's a busy form.
 	rec := admin.get(form)
 	checkPage(t, "GET Run Ping", rec, http.StatusOK, "None checked targets every server of the project.")
-	checkHTML(t, "GET Run Ping", rec, `<title>Run Ping · Lab · mylab</title>`, busyFormStart(),
+	checkHTML(t, "GET Run Ping", rec, `<title>Run Ping · Lab · myLab</title>`, busyFormStart(),
 		`<option value="check" selected>Dry run: check, and show what would change</option>`,
 		`<input id="server-`+srv1.id+`" name="server_id" value="`+srv1.id+`" type="checkbox" class="peer checkbox" aria-describedby="server-`+srv1.id+`-hint">`,
 		`root@10.0.0.11:22`, `<button type="submit" class="btn btn-primary" data-busy="Starting…">Start run</button>`)

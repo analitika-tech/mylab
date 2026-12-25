@@ -396,7 +396,7 @@ func sampleVitals(now time.Time) []sampleVitalsPanel {
 // sampleMarkdown is a document as the API makes them: with headings, a list, a
 // table, code, and a link.
 const sampleMarkdown = "# Project inventory\n\nWhat the project has, and its state at 2026-12-10T11:07:08Z.\n\n" +
-	"## Project\n\n- Name: `genomics`\n- Cluster type: swarm\n- See [mylab's API](https://lab.example.com/api/v1/openapi.json)\n\n" +
+	"## Project\n\n- Name: `genomics`\n- Cluster type: swarm\n- See [myLab's API](https://lab.example.com/api/v1/openapi.json)\n\n" +
 	"## Servers\n\n| Name | Address | Cluster role | What | ID |\n| --- | --- | --- | --- | --- |\n" +
 	"| `vm-1` | `192.0.2.10` | manager | The server's worker isn't connected: it's stopped, or it can't reach the master. | `01a24bdc-dadd-7792-a69a-f638e5026a7d` |\n" +
 	"| `vm-2` | `192.0.2.11` | worker | — | `01a24bdd-1c6d-771c-87f1-f4921b93d80e` |\n\n### Nodes of the servers\n\nNone\n"

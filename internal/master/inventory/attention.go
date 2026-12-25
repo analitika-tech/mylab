@@ -509,22 +509,22 @@ func (g *gathering) restoreItem(it Item, st stacks.Stack, last int64, jobs []str
 }
 
 // notDeployed returns the code and the message of a saved stack that
-// mylab didn't deploy, or removed (INV-02), by what the cluster says of a
-// stack of its name: one that runs there wasn't deployed from mylab, and
+// myLab didn't deploy, or removed (INV-02), by what the cluster says of a
+// stack of its name: one that runs there wasn't deployed from myLab, and
 // one that the caller may not read, or the cluster didn't answer, may run
 // there.
 func notDeployed(p presence, state deployments.State) (Code, string) {
 	switch p {
 	case running:
 		if state.Removed {
-			return StackRunningUnmanaged, "It runs in the cluster, but mylab removed it: something else deployed it since."
+			return StackRunningUnmanaged, "It runs in the cluster, but myLab removed it: something else deployed it since."
 		}
-		return StackRunningUnmanaged, "It runs in the cluster, but was never deployed from mylab."
+		return StackRunningUnmanaged, "It runs in the cluster, but was never deployed from myLab."
 	case unknown:
 		if state.Removed {
-			return StackNotDeployed, "mylab removed it, and the cluster couldn't be read to tell whether it runs."
+			return StackNotDeployed, "myLab removed it, and the cluster couldn't be read to tell whether it runs."
 		}
-		return StackNotDeployed, "It was never deployed from mylab, and the cluster couldn't be read to tell whether it runs."
+		return StackNotDeployed, "It was never deployed from myLab, and the cluster couldn't be read to tell whether it runs."
 	}
 	return StackNotDeployed, "The stack isn't deployed: it never was, or it was removed."
 }

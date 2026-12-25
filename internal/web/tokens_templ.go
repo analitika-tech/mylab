@@ -172,7 +172,7 @@ func createdToken(t newPAT, publicURL string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</dd><dd class=\"helper\">Keep it in your CI's secrets, or a password manager: mylab keeps only its hash.</dd></dl><div class=\"panel space-y-4 p-4\"><h3 class=\"text-heading-compact-01\">Use it</h3><dl class=\"space-y-4\"><div><dt class=\"text-body-compact-01\">labctl in CI, without a config file</dt><dd class=\"mt-1 font-mono text-code-02 break-all\">export MYLAB_URL=")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "</dd><dd class=\"helper\">Keep it in your CI's secrets, or a password manager: myLab keeps only its hash.</dd></dl><div class=\"panel space-y-4 p-4\"><h3 class=\"text-heading-compact-01\">Use it</h3><dl class=\"space-y-4\"><div><dt class=\"text-body-compact-01\">labctl in CI, without a config file</dt><dd class=\"mt-1 font-mono text-code-02 break-all\">export MYLAB_URL=")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -489,7 +489,7 @@ func newTokenPage(p page, v tokenFormView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div class=\"max-w-2xl space-y-4\"><h1 class=\"text-heading-04\">Create token</h1><p class=\"text-muted\">A personal access token calls the API as you, in the projects that you choose, with the project permissions that you choose, of yours. The next page shows it once: mylab keeps only its hash.</p></div><section class=\"max-w-2xl space-y-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 36, "<div class=\"max-w-2xl space-y-4\"><h1 class=\"text-heading-04\">Create token</h1><p class=\"text-muted\">A personal access token calls the API as you, in the projects that you choose, with the project permissions that you choose, of yours. The next page shows it once: myLab keeps only its hash.</p></div><section class=\"max-w-2xl space-y-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

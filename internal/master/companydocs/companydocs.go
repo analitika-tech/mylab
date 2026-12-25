@@ -3,7 +3,7 @@
 // (platform_docs, docs/ by default), which every signed-in user reads, and
 // each project's, from the docs/ folder of its binding (project,
 // projects/<p>/docs/), which its members read. They're never public, and
-// never part of mylab's own docs (package docs).
+// never part of myLab's own docs (package docs).
 //
 // A binding's docs folder is the top of its tree: the folders are the
 // navigation, and only the files named README.md are pages, each its
@@ -469,7 +469,7 @@ type Result struct {
 
 // Search returns at most limit sections of the caller's company docs that
 // match q, the best first: of the platform's, and of every project's that
-// they read. Each tree is searched as mylab's docs are, and their results
+// they read. Each tree is searched as myLab's docs are, and their results
 // merged by rank.
 func (s *Service) Search(ctx context.Context, q string, limit int) ([]Result, error) {
 	e, err := s.RBAC.Caller(ctx)

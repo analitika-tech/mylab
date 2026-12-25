@@ -14,7 +14,7 @@
 #                             as Caddy's access log shows, in any area.
 #   {excluded: <reason>}      what can't run in this environment. The PR that
 #                             excludes it says why.
-#   {blocked: <title>}        a bug of mylab's, written up in the PR, whose
+#   {blocked: <title>}        a bug of myLab's, written up in the PR, whose
 #                             check is skipped until it's fixed.
 #
 # make e2e-coverage, which make check runs, checks that this file lists

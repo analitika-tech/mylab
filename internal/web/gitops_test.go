@@ -31,7 +31,7 @@ func TestGitRepositoryList(t *testing.T) {
 	rec := admin.get(adminGitPath)
 	checkPage(t, "the empty list", rec, http.StatusOK, "No repository is connected yet.")
 	checkHTML(t, "the empty list", rec,
-		`<title>Git · mylab</title>`,
+		`<title>Git · myLab</title>`,
 		`<a href="/admin/git" class="sidenav-link" aria-current="page">`,
 		`<a href="/admin/git/new" class="btn btn-primary">Connect repository</a>`,
 		`<a href="/docs/current/guides/gitops" class="link">How GitOps works</a>`)

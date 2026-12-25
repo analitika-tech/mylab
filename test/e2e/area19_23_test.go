@@ -273,7 +273,7 @@ func (s *suite) failedDeploy(t *testing.T, maintainer *user) {
 	s.waitRemovedNetworks(t)
 }
 
-// unmanagedStacks: stacks that run in the cluster, but that mylab didn't
+// unmanagedStacks: stacks that run in the cluster, but that myLab didn't
 // deploy (INV-02). As when a running stack is taken over, they're deployed
 // by hand with docker stack deploy on vm-1, as an operator would, since
 // it's the situation under test; then saved with labctl stack apply, without --deploy. The inventory
@@ -324,9 +324,9 @@ func (s *suite) unmanagedStacks(t *testing.T, maintainer *user) {
 	project := s.id(t, "project", "e2e")
 	for stack, want := range map[string]struct{ message, command, permission string }{
 		// The preview of a deploy that would take it over (DEP-09).
-		"takeover": {"It runs in the cluster, but was never deployed from mylab.",
+		"takeover": {"It runs in the cluster, but was never deployed from myLab.",
 			"labctl stack diff takeover --project " + project, "deployments.create"},
-		"importer": {"It runs in the cluster, but was never deployed from mylab. Its latest revision has job services, " +
+		"importer": {"It runs in the cluster, but was never deployed from myLab. Its latest revision has job services, " +
 			"which a deploy runs again, so no command is suggested.", "", ""},
 	} {
 		it := item(stack)
@@ -345,7 +345,7 @@ func (s *suite) unmanagedStacks(t *testing.T, maintainer *user) {
 		}
 	}
 	mustContain(t, "the inventory's Markdown", s.lab(t, maintainer, "inventory"),
-		"| stack_running_unmanaged | stack `takeover` | It runs in the cluster, but was never deployed from mylab. | "+
+		"| stack_running_unmanaged | stack `takeover` | It runs in the cluster, but was never deployed from myLab. | "+
 			"`labctl stack diff takeover --project "+project+"` | `deployments.create` |")
 	// Its command previews the deploy that would take it over: the file
 	// that was saved is the one that runs, so it would change nothing.

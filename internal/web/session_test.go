@@ -97,7 +97,7 @@ func TestSignedOutPages(t *testing.T) {
 	}
 
 	b = newBrowser(t, Config{}, newFakeAPI(), nil)
-	checkPage(t, "GET /setup", b.get("/setup"), http.StatusOK, "Set up mylab", "Setup token")
+	checkPage(t, "GET /setup", b.get("/setup"), http.StatusOK, "Set up myLab", "Setup token")
 }
 
 func TestSetup(t *testing.T) {
@@ -403,7 +403,7 @@ func TestSignedInPage(t *testing.T) {
 	checkPage(t, "GET /", rec, http.StatusOK, adminName)
 	body := rec.Body.String()
 	for _, html := range []string{
-		`<title>Projects · mylab</title>`,
+		`<title>Projects · myLab</title>`,
 		`<nav aria-label="Main" class="sidenav">`,
 		`<a href="/" class="sidenav-link" aria-current="page">`,
 		`<a href="/styleguide" class="sidenav-link">`,

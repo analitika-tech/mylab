@@ -59,7 +59,7 @@ const (
 	ServiceAccount = "mylab-worker"
 	// ReadRole reads everything but Secrets, ManageRole writes everything
 	// where a RoleBinding of K8S-04 binds it, and NamespacesRole creates and
-	// deletes the namespaces that mylab manages, and binds ManageRole in
+	// deletes the namespaces that myLab manages, and binds ManageRole in
 	// them, as k3s-cluster's are (P36). ClusterRole writes the cluster-scoped
 	// objects, of the kinds that a project allows (K8S-14, P41).
 	ReadRole       = "mylab-worker-read"

@@ -701,7 +701,7 @@ func (d *document) kubernetesSections(k *InventoryKubernetes) {
 		if h.Error != nil {
 			message = code(*h.Error)
 		}
-		source := "formed by mylab, with k3s-cluster"
+		source := "formed by myLab, with k3s-cluster"
 		if k.Connected {
 			source = "connected: it existed already, and labctl cluster connect runs the workers inside it"
 		}
@@ -780,7 +780,7 @@ func (d *document) kubernetesSections(k *InventoryKubernetes) {
 		for i, v := range n.Items {
 			rows[i] = []string{code(v.Name), yes(v.Managed), word(v.Phase), count(v.Workloads), count(v.Pods), count(v.PodsNotReady)}
 		}
-		d.table([]string{"Name", "Managed by mylab", "Phase", "Workloads", "Pods", "Pods not ready"}, rows)
+		d.table([]string{"Name", "Managed by myLab", "Phase", "Workloads", "Pods", "Pods not ready"}, rows)
 		d.more(len(n.Items), n.Total, n.Truncated, "/cluster/namespaces", "cluster namespaces")
 		d.observed(n.ObservedAt)
 	}
@@ -788,7 +788,7 @@ func (d *document) kubernetesSections(k *InventoryKubernetes) {
 	d.line("## Workloads")
 	if t := k.Trees; d.has(t.InventoryPart) {
 		if len(t.Items) == 0 {
-			d.line("None: mylab manages no namespace yet.")
+			d.line("None: myLab manages no namespace yet.")
 		}
 		for _, tree := range t.Items {
 			d.namespaceTree(tree)

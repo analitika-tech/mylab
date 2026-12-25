@@ -84,8 +84,8 @@ func (r *scriptRepo) git(args ...string) {
 // tags the commit with tag, annotated or not.
 func (r *scriptRepo) release(tag string, annotated bool) {
 	r.t.Helper()
-	r.write("docs/site/nav.yaml", "format: 1\ntitle: mylab\nsections:\n  - title: Start\n    pages:\n      - index.md\n")
-	r.write("docs/site/index.md", "# mylab\n\nThe docs of "+tag+".\n")
+	r.write("docs/site/nav.yaml", "format: 1\ntitle: myLab\nsections:\n  - title: Start\n    pages:\n      - index.md\n")
+	r.write("docs/site/index.md", "# myLab\n\nThe docs of "+tag+".\n")
 	r.write("docs/site/embed.go", "package docssite\n")
 	r.git("add", ".")
 	r.git("commit", "--quiet", "--message="+tag)

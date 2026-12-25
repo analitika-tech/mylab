@@ -1,7 +1,7 @@
 # The fixtures of the docs' tests (DOC-01): a bundle that uses every
 # feature of the format. MYLAB_DOCS_FIXTURES=1 serves it in the dev lab.
 format: 1
-title: mylab
+title: myLab
 sections:
   - title: Getting started
     pages:

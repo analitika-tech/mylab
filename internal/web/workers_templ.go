@@ -766,7 +766,7 @@ func workerPage(p page, v workerView) templ.Component {
 						}
 						ctx = templ.InitializeContext(ctx)
 						var templ_7745c5c3_Var33 string
-						templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs("The cluster's Kubernetes " + f.Kubernetes.ServerVersion + " is outside the versions that the worker supports. The worker still serves it, but some of what it reads may be missing: upgrade mylab, or the cluster, to a supported version.")
+						templ_7745c5c3_Var33, templ_7745c5c3_Err = templ.JoinStringErrs("The cluster's Kubernetes " + f.Kubernetes.ServerVersion + " is outside the versions that the worker supports. The worker still serves it, but some of what it reads may be missing: upgrade myLab, or the cluster, to a supported version.")
 						if templ_7745c5c3_Err != nil {
 							return templ.Error{Err: templ_7745c5c3_Err, FileName: `workers.templ`, Line: 214, Col: 245}
 						}
@@ -1364,7 +1364,7 @@ func installWorkersPage(p page, v installView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 125, "</div><div class=\"space-y-2\"><h3 class=\"text-heading-compact-01\">4. Run it as a service</h3><p class=\"text-muted\">Install mylab's systemd unit, <span class=\"font-mono\">packaging/systemd/mylab-worker.service</span> of its release, in <span class=\"font-mono\">/etc/systemd/system/</span>, then <span class=\"font-mono\">systemctl daemon-reload &amp;&amp; systemctl enable --now mylab-worker</span>. The worker then shows in the list, connected.</p></div></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 125, "</div><div class=\"space-y-2\"><h3 class=\"text-heading-compact-01\">4. Run it as a service</h3><p class=\"text-muted\">Install myLab's systemd unit, <span class=\"font-mono\">packaging/systemd/mylab-worker.service</span> of its release, in <span class=\"font-mono\">/etc/systemd/system/</span>, then <span class=\"font-mono\">systemctl daemon-reload &amp;&amp; systemctl enable --now mylab-worker</span>. The worker then shows in the list, connected.</p></div></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

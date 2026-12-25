@@ -75,7 +75,7 @@ func checksPage(p page, v checksView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<p class=\"max-w-2xl text-muted\">The project's custom checks: what mylab doesn't run itself, such as a storage layer on the hosts. Each runs every interval; one that fails for its duration fires custom_check, which resolves once it passes again.</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, "<p class=\"max-w-2xl text-muted\">The project's custom checks: what myLab doesn't run itself, such as a storage layer on the hosts. Each runs every interval; one that fails for its duration fires custom_check, which resolves once it passes again.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

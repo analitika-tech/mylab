@@ -28,7 +28,7 @@ func validEnv(t *testing.T) map[string]string {
 		"MYLAB_RUNS_DIR":         runsDir(t),
 		"MYLAB_KEK":              base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, config.KEKLen)),
 		"MYLAB_SMTP_HOST":        "smtp.example.com",
-		"MYLAB_MAIL_FROM":        "mylab <noreply@example.com>",
+		"MYLAB_MAIL_FROM":        "myLab <noreply@example.com>",
 	}
 }
 
@@ -44,19 +44,19 @@ func TestLoadSMTP(t *testing.T) {
 		// problems start the problems that Load reports, if any.
 		problems []string
 	}{
-		{want: "smtp.example.com:587 starttls from mylab <noreply@example.com>"},
-		{env: map[string]string{"MYLAB_SMTP_TLS": "tls"}, want: "smtp.example.com:465 tls from mylab <noreply@example.com>"},
+		{want: "smtp.example.com:587 starttls from myLab <noreply@example.com>"},
+		{env: map[string]string{"MYLAB_SMTP_TLS": "tls"}, want: "smtp.example.com:465 tls from myLab <noreply@example.com>"},
 		{
 			env:  map[string]string{"MYLAB_SMTP_HOST": "10.0.0.25", "MYLAB_SMTP_PORT": "2525", "MYLAB_MAIL_FROM": "noreply@example.com"},
 			want: "10.0.0.25:2525 starttls from noreply@example.com",
 		},
 		{
 			env:  map[string]string{"MYLAB_SMTP_USERNAME": "mylab", "MYLAB_SMTP_PASSWORD": password},
-			want: "smtp.example.com:587 starttls from mylab <noreply@example.com> as mylab:" + password,
+			want: "smtp.example.com:587 starttls from myLab <noreply@example.com> as mylab:" + password,
 		},
 		{
 			env:  map[string]string{"MYLAB_ENV": "development", "MYLAB_SMTP_HOST": "mailpit", "MYLAB_SMTP_TLS": "none"},
-			want: "mailpit:25 none from mylab <noreply@example.com>",
+			want: "mailpit:25 none from myLab <noreply@example.com>",
 		},
 		{
 			env:      map[string]string{"MYLAB_SMTP_TLS": "none"},

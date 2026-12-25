@@ -155,7 +155,7 @@ func TestApplyCRDs(t *testing.T) {
 
 // A cluster-scoped kind that the project doesn't allow, and a Namespace,
 // fail before anything is applied; so does a CRD that the cluster has as
-// another project's, or without mylab's labels, unless the deploy adopts
+// another project's, or without myLab's labels, unless the deploy adopts
 // it; one whose names the API server refuses fails as it's applied.
 func TestApplyCRDsRefuses(t *testing.T) {
 	f, m := crdDriver(t)
@@ -202,7 +202,7 @@ func TestApplyCRDsRefuses(t *testing.T) {
 	store(nil)
 	if _, _, err := runApply(t, m, crdRequest(t, crdKinds, "cm", "crd")); code(err) != protocol.CodeConflict ||
 		!strings.Contains(err.Error(), "object_not_managed") {
-		t.Errorf("a CRD without mylab's labels = %v", err)
+		t.Errorf("a CRD without myLab's labels = %v", err)
 	}
 	f.mu.Lock()
 	_, cm := f.objects[clusterKey("configmaps", "shop", "cfg")]
@@ -231,7 +231,7 @@ func TestApplyCRDsRefuses(t *testing.T) {
 
 // The preview: a CRD's custom resource, whose kind the cluster doesn't
 // serve yet, isn't dry-run; another project's CRD fails; one without
-// mylab's labels warns that only adopt takes it over (K8S-14).
+// myLab's labels warns that only adopt takes it over (K8S-14).
 func TestDryRunCRDs(t *testing.T) {
 	f, m := crdDriver(t)
 	pre, err := mux.Call(ctx(t), m, protocol.K8sDryRun, crdRequest(t, crdKinds, "crd", "widget"))

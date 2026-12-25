@@ -113,7 +113,7 @@ type apiKubeNodes struct {
 }
 
 // apiKubeNamespace is a namespace of the cluster, every one, managed by
-// mylab or not, with its counts.
+// myLab or not, with its counts.
 type apiKubeNamespace struct {
 	Name    string `json:"name"`
 	Phase   string `json:"phase"`

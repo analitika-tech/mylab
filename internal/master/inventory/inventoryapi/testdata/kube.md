@@ -72,7 +72,7 @@ The latest run of each playbook that has run:
 ## Cluster
 
 - Kubernetes: `v1.37.3+k3s1`, supported: yes
-- Source: formed by mylab, with k3s-cluster
+- Source: formed by myLab, with k3s-cluster
 - Ready: yes
 - Nodes: 1, of which 1 ready and 0 not ready
 - Ingress classes: unknown
@@ -93,7 +93,7 @@ Observed at 2026-12-10T10:07:08Z.
 
 ## Namespaces
 
-| Name | Managed by mylab | Phase | Workloads | Pods | Pods not ready |
+| Name | Managed by myLab | Phase | Workloads | Pods | Pods not ready |
 | --- | --- | --- | --- | --- | --- |
 | `shop` | yes | `Active` | 1 | 1 | 1 |
 

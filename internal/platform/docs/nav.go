@@ -65,7 +65,7 @@ func parseNav(src []byte, ps *problems) *navSource {
 	}
 	nav := &navSource{}
 	if t, ok := fields["title"]; !ok || t.Kind != yaml.ScalarNode || strings.TrimSpace(t.Value) == "" {
-		ps.add(navFile, root.Line, "has no title, such as title: mylab")
+		ps.add(navFile, root.Line, "has no title, such as title: myLab")
 	} else {
 		nav.title = strings.TrimSpace(t.Value)
 	}

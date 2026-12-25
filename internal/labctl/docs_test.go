@@ -87,7 +87,7 @@ func TestCompanyDocs(t *testing.T) {
 
 	// Mistakes.
 	u.check(3, []string{"docs", "--company", "versions"}, "no versions")
-	u.check(3, []string{"docs", "--company", "--version", "1.1"}, "--version is for mylab's own docs")
+	u.check(3, []string{"docs", "--company", "--version", "1.1"}, "--version is for myLab's own docs")
 	u.check(3, []string{"docs", "search", "--company", "x", "--project", "genomics"}, "--project isn't for search")
 	u.check(3, []string{"docs", "--project", "genomics"}, "--project is for --company")
 	u.check(3, []string{"docs", "--company", "nope"}, "not_found")

@@ -305,7 +305,7 @@ func kubeHealth(d kubeData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</dd><dd class=\"helper\">mylab supports the client's Kubernetes version and the two before it.</dd>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "</dd><dd class=\"helper\">myLab supports the client's Kubernetes version and the two before it.</dd>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -445,7 +445,7 @@ func kubeHealth(d kubeData) templ.Component {
 }
 
 // kubeNamespaces is every namespace of the cluster, the managed ones
-// first, each a disclosure, open at first for those that mylab manages.
+// first, each a disclosure, open at first for those that myLab manages.
 func kubeNamespaces(d kubeData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -501,7 +501,7 @@ func kubeNamespaces(d kubeData) templ.Component {
 }
 
 // kubeNamespace is a namespace's disclosure, built like a stack's (UI-55):
-// its name, whether mylab manages it, and its one status, Terminating in
+// its name, whether myLab manages it, and its one status, Terminating in
 // place of the others; inside, a line of facts and its tables, or why its
 // tree couldn't be read.
 func kubeNamespace(d kubeData, n kubeNamespaceView) templ.Component {
@@ -583,7 +583,7 @@ func kubeNamespace(d kubeData, n kubeNamespaceView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if n.ns.Managed {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<span class=\"tag\">Managed by mylab</span> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 47, "<span class=\"tag\">Managed by myLab</span> ")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -716,7 +716,7 @@ func kubeNamespaceFacts(d kubeData, n kubeNamespaceView, t apiKubeTree) templ.Co
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "None: mylab doesn't manage it")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "None: myLab doesn't manage it")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

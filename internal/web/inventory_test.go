@@ -137,7 +137,7 @@ func TestInventory(t *testing.T) {
 	rec := b.get(path)
 	checkPage(t, "the preview", rec, http.StatusOK, "Inventory", "Servers", "vm-1")
 	checkHTML(t, "the preview", rec,
-		`<title>Inventory · Lab · mylab</title>`,
+		`<title>Inventory · Lab · myLab</title>`,
 		`<a href="`+path+`" class="sidenav-link" aria-current="page">`,
 		`Generated <time datetime="2026-12-10T10:07:08Z">2026-12-10 10:07:08 UTC</time>`,
 		`<a href="`+path+`" class="link">Refresh</a>`,

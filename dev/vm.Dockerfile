@@ -1,6 +1,6 @@
 # A dev lab "VM" (dev/compose.yaml): Debian with systemd as PID 1, sshd, and
 # Docker Engine from Docker's apt repository. It stands in for a server that
-# mylab manages: Ansible reaches it over SSH, and it joins a Swarm.
+# myLab manages: Ansible reaches it over SSH, and it joins a Swarm.
 #
 # Two targets:
 # - bare: the VM without a container runtime, no Docker Engine and no

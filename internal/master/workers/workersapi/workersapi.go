@@ -612,7 +612,7 @@ func RegisterClusterConnection(a *api.API, s *workers.Service, cfg ConnectConfig
 				"with the admin's own kubeconfig, which never reaches the master: a new join token, shown this " +
 				"once, the master's URL for the workers, and the worker's image of the master's version. The " +
 				"token that the cluster held so far, replaces_join_token_id, is revoked. A project whose cluster " +
-				"mylab forms is a 422 cluster_not_connected.",
+				"myLab forms is a 422 cluster_not_connected.",
 			Tags:          []string{"Workers"},
 			Errors:        []int{http.StatusNotFound},
 			DefaultStatus: http.StatusCreated,
@@ -647,7 +647,7 @@ func RegisterClusterConnection(a *api.API, s *workers.Service, cfg ConnectConfig
 			Description: "Revokes the workers inside the project's connected Kubernetes cluster, as disconnected, " +
 				"and answers their IDs: labctl cluster disconnect then deletes them from the cluster, with the " +
 				"admin's kubeconfig. Their credentials then get a 401 worker_revoked. A project whose cluster " +
-				"mylab forms is a 422 cluster_not_connected.",
+				"myLab forms is a 422 cluster_not_connected.",
 			Tags:   []string{"Workers"},
 			Errors: []int{http.StatusNotFound},
 		},

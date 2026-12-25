@@ -43,7 +43,7 @@ const NoServerReason = "no server of the project names this node with its label 
 	"the project's, so no vitals; metrics-server's figures still show"
 
 // ErrNotFound is a namespace's object, or pod, that the cluster hasn't, or
-// a Secret, which mylab never reads, so that its existence isn't
+// a Secret, which myLab never reads, so that its existence isn't
 // confirmed.
 var ErrNotFound = apperr.New(apperr.NotFound, "not_found", "the cluster has no such object")
 
@@ -189,7 +189,7 @@ func (s *Service) kubeNodes(ctx context.Context, projectID string) (KubeNodes, e
 	return out, nil
 }
 
-// KubeNamespace is a namespace of the cluster: managed when mylab manages
+// KubeNamespace is a namespace of the cluster: managed when myLab manages
 // it, by its labels and a namespace of the project's of its name (K8S-04),
 // whose ID it then has.
 type KubeNamespace struct {
@@ -242,7 +242,7 @@ func (s *Service) kubeNamespaces(ctx context.Context, projectID string) (KubeNam
 type KubeTree struct {
 	orchestrator.Observed
 	protocol.KubeNamespaceTree
-	// Managed says that mylab manages the namespace.
+	// Managed says that myLab manages the namespace.
 	Managed bool
 	// Resources are the names of the project's resources, by their IDs.
 	Resources map[string]string

@@ -87,7 +87,7 @@ type docsVersionList struct {
 
 // docsNav is a version's navigation.
 type docsNav struct {
-	Title    string           `json:"title" doc:"The docs' title." example:"mylab"`
+	Title    string           `json:"title" doc:"The docs' title." example:"myLab"`
 	Sections []docsNavSection `json:"sections" doc:"The sections, in order."`
 }
 
@@ -302,7 +302,7 @@ func RegisterDocs(a *api.API, lib *sitedocs.Library) {
 			Description: "Returns a page of the version's docs: its title, its description, its content as HTML for the web " +
 				"UI, its headings, its breadcrumbs, and the pages before and after it. With ?format=markdown, or Accept: " +
 				"text/markdown, it's the page's Markdown instead, as text/markdown, with this instance's values filled " +
-				"in, such as its URL: what an agent reads to learn how mylab works. {path} is the page's path without " +
+				"in, such as its URL: what an agent reads to learn how myLab works. {path} is the page's path without " +
 				".md, such as guides/deploy-a-stack; a page that the version doesn't have is a 404 docs_page_not_found. " +
 				cachedDescription,
 			Tags:      []string{"Docs"},

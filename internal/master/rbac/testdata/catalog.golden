@@ -72,7 +72,7 @@
   {
     "name": "git_repositories.manage",
     "scope": "platform",
-    "description": "Connect, change, sync and delete the git repositories that mylab follows, read their webhooks' deliveries, bind their folders to the platform's docs, and see every binding.",
+    "description": "Connect, change, sync and delete the git repositories that myLab follows, read their webhooks' deliveries, bind their folders to the platform's docs, and see every binding.",
     "sensitive": false,
     "restricted": true
   },

@@ -292,7 +292,7 @@ const (
 	CodeBuiltinClusterTypeMismatch = "builtin_cluster_type_mismatch"
 	// CodeBuiltinClusterSourceMismatch is the code of a run of a built-in
 	// that forms the cluster's nodes in a project whose cluster is
-	// connected, which mylab never forms (K8S-11).
+	// connected, which myLab never forms (K8S-11).
 	CodeBuiltinClusterSourceMismatch = "builtin_cluster_source_mismatch"
 	// CodeExtraVarReserved is the code of extra vars with a top-level key
 	// that's reserved (ReservedExtraVar).
@@ -1017,7 +1017,7 @@ func (s *Service) source(ctx context.Context, projectID string, nr NewRun) (sour
 		}
 		if b.FormsCluster && src == projects.Connected {
 			return source{}, apperr.New(apperr.Validation, CodeBuiltinClusterSourceMismatch,
-				fmt.Sprintf("%s forms a cluster's nodes, and the project's cluster is connected: mylab never forms, "+
+				fmt.Sprintf("%s forms a cluster's nodes, and the project's cluster is connected: myLab never forms, "+
 					"joins or upgrades its nodes. labctl cluster connect runs the worker inside it", b.Key)).
 				WithDetails(apperr.Detail{Location: "body.builtin", Message: "forms a cluster, and the project's is connected"})
 		}

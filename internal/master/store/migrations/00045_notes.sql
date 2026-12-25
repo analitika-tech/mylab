@@ -9,7 +9,7 @@
 --   description   Markdown, up to 65,536 bytes: the audit log keeps each
 --                 edit, so there are no versions
 --   labels        a JSON array of labels, such as ["secret-rotation"]
---   links         a JSON array of links outside mylab: {url, title}, either
+--   links         a JSON array of links outside myLab: {url, title}, either
 --                 of which may be empty, as for a file that a script reads
 --   state         open, done or archived: an archived note is read-only
 --   done_at       when it was last marked done, by whom, and the comment of

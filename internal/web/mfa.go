@@ -228,7 +228,7 @@ func newMFASetupView(secret, uri string) mfaSetupView {
 		code: formField{
 			id: "setup-code", name: "code", label: "Code", kind: "text", autocomplete: "one-time-code",
 			inputMode: "numeric", verbatim: true, required: true,
-			hint: "The 6-digit code that the app shows for mylab, within 10 minutes.",
+			hint: "The 6-digit code that the app shows for myLab, within 10 minutes.",
 		},
 	}
 }
@@ -290,7 +290,7 @@ func (s *server) confirmMFA(w http.ResponseWriter, r *http.Request, v *viewer) {
 		http.Redirect(w, r, mfaPath+"/recovery-codes", http.StatusSeeOther)
 	case hasCode(err, "invalid_mfa_code"):
 		sv := newMFASetupView(form.Get("secret"), form.Get("otpauth_uri"))
-		sv.code.err = "The code is wrong. Type the one that the app shows now for mylab."
+		sv.code.err = "The code is wrong. Type the one that the app shows now for myLab."
 		sv.failed = &alert{kind: noticeError, title: "MFA isn't on yet.", message: fixBelow(1)}
 		s.renderMFASetup(w, r, v, http.StatusUnprocessableEntity, sv)
 	case isUnauthenticated(err):
@@ -379,7 +379,7 @@ func (s *server) disableMFA(w http.ResponseWriter, r *http.Request, v *viewer) {
 	}
 	msg := "Sign-ins need no code now."
 	if v.user.MFA.Required {
-		msg = "mylab requires MFA: set it up again before you go on."
+		msg = "myLab requires MFA: set it up again before you go on."
 	}
 	s.setFlash(w, alert{kind: noticeSuccess, title: "MFA is off.", message: msg})
 	http.Redirect(w, r, "/account#mfa", http.StatusSeeOther)

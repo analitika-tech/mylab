@@ -3534,7 +3534,7 @@
             ]
           },
           "links": {
-            "description": "Up to 20 links outside mylab.",
+            "description": "Up to 20 links outside myLab.",
             "items": {
               "$ref": "#/components/schemas/NoteLink"
             },
@@ -3686,7 +3686,7 @@
         "additionalProperties": false,
         "properties": {
           "cluster_source": {
-            "description": "Where the project's cluster comes from, which never changes: formed, the default, by mylab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs mylab's worker inside it. A swarm project's is formed: connected is a 422 validation_failed.",
+            "description": "Where the project's cluster comes from, which never changes: formed, the default, by myLab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs myLab's worker inside it. A swarm project's is formed: connected is a 422 validation_failed.",
             "enum": [
               "formed",
               "connected"
@@ -3762,7 +3762,7 @@
         "additionalProperties": false,
         "properties": {
           "adopt": {
-            "description": "With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does.",
+            "description": "With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does.",
             "type": "boolean"
           },
           "content": {
@@ -3821,7 +3821,7 @@
         "additionalProperties": false,
         "properties": {
           "adopt": {
-            "description": "With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does.",
+            "description": "With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does.",
             "type": "boolean"
           },
           "base_revision": {
@@ -5285,7 +5285,7 @@
           "title": {
             "description": "The docs' title.",
             "examples": [
-              "mylab"
+              "myLab"
             ],
             "type": "string"
           }
@@ -7768,7 +7768,7 @@
           },
           "namespaces": {
             "$ref": "#/components/schemas/InventoryLiveListKubeNamespace",
-            "description": "Every namespace, managed by mylab or not."
+            "description": "Every namespace, managed by myLab or not."
           },
           "nodes": {
             "$ref": "#/components/schemas/InventoryKubeNodes",
@@ -7779,7 +7779,7 @@
           },
           "trees": {
             "$ref": "#/components/schemas/InventoryLiveListKubeTree",
-            "description": "Each namespace that mylab manages, as GET …/cluster/namespaces/{namespace} answers it: its workloads, each with ready of desired and its pods, Services, Ingresses with their hosts, and its other objects, PVCs among them, each with its resource."
+            "description": "Each namespace that myLab manages, as GET …/cluster/namespaces/{namespace} answers it: its workloads, each with ready of desired and its pods, Services, Ingresses with their hosts, and its other objects, PVCs among them, each with its resource."
           },
           "unknown_fields": {
             "description": "The namespaces', trees', workloads' and pods' fields that the worker that answered left out, since it's older than the version that added them: they're null, unknown, not none.",
@@ -7790,7 +7790,7 @@
           },
           "workers": {
             "$ref": "#/components/schemas/InventoryListInventoryClusterWorker",
-            "description": "The workers inside a connected cluster, which have no server; none for a cluster that mylab forms."
+            "description": "The workers inside a connected cluster, which have no server; none for a cluster that myLab forms."
           }
         },
         "required": [
@@ -10690,7 +10690,7 @@
             ]
           },
           "version_supported": {
-            "description": "Whether it's of the versions that mylab supports, 1.35 to 1.37.",
+            "description": "Whether it's of the versions that myLab supports, 1.35 to 1.37.",
             "type": "boolean"
           }
         },
@@ -11025,14 +11025,14 @@
             "type": "object"
           },
           "managed": {
-            "description": "Whether mylab manages it: a namespace of the project's (K8S-04), with mylab's labels.",
+            "description": "Whether myLab manages it: a namespace of the project's (K8S-04), with myLab's labels.",
             "type": "boolean"
           },
           "name": {
             "type": "string"
           },
           "namespace_id": {
-            "description": "The project's namespace's ID, when mylab manages it; else null.",
+            "description": "The project's namespace's ID, when myLab manages it; else null.",
             "type": [
               "string",
               "null"
@@ -11491,7 +11491,7 @@
           },
           "resource": {
             "$ref": "#/components/schemas/KubeResourceRef",
-            "description": "Its resource, by its label mylab.resource_id, which a pod inherits from its template; null when it's not managed by mylab."
+            "description": "Its resource, by its label mylab.resource_id, which a pod inherits from its template; null when it's not managed by myLab."
           },
           "restarts": {
             "format": "int32",
@@ -11839,14 +11839,14 @@
             ]
           },
           "managed": {
-            "description": "Whether mylab manages the namespace.",
+            "description": "Whether myLab manages the namespace.",
             "type": "boolean"
           },
           "namespace": {
             "type": "string"
           },
           "objects": {
-            "description": "Every other object of the namespace that the worker can list, by kind, but Secrets, which mylab never shows.",
+            "description": "Every other object of the namespace that the worker can list, by kind, but Secrets, which myLab never shows.",
             "items": {
               "$ref": "#/components/schemas/KubeObjectRef"
             },
@@ -11992,7 +11992,7 @@
           },
           "resource": {
             "$ref": "#/components/schemas/KubeResourceRef",
-            "description": "Its resource, by its label mylab.resource_id; null when it's not managed by mylab."
+            "description": "Its resource, by its label mylab.resource_id; null when it's not managed by myLab."
           },
           "schedule": {
             "description": "A CronJob's schedule; else null.",
@@ -13076,7 +13076,7 @@
             "type": "array"
           },
           "links": {
-            "description": "Links outside mylab, such as a page of another service's settings, or text, such as a file that a script reads.",
+            "description": "Links outside myLab, such as a page of another service's settings, or text, such as a file that a script reads.",
             "items": {
               "$ref": "#/components/schemas/NoteLink"
             },
@@ -13297,7 +13297,7 @@
             "type": "array"
           },
           "links": {
-            "description": "Links outside mylab, such as a page of another service's settings, or text, such as a file that a script reads.",
+            "description": "Links outside myLab, such as a page of another service's settings, or text, such as a file that a script reads.",
             "items": {
               "$ref": "#/components/schemas/NoteLink"
             },
@@ -13401,7 +13401,7 @@
           "comment": {
             "description": "What was done, up to 10,000 characters, such as where the token was changed, which stays on the note as knowledge for the next time.",
             "examples": [
-              "Rotated in the storage and in mylab"
+              "Rotated in the storage and in myLab"
             ],
             "type": "string"
           }
@@ -16642,7 +16642,7 @@
             ]
           },
           "cluster_source": {
-            "description": "Where the project's cluster comes from, set when the project is created: formed, by mylab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already.",
+            "description": "Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already.",
             "enum": [
               "formed",
               "connected"
@@ -16841,7 +16841,7 @@
             ]
           },
           "cluster_source": {
-            "description": "Where the project's cluster comes from, set when the project is created: formed, by mylab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already.",
+            "description": "Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already.",
             "enum": [
               "formed",
               "connected"
@@ -17558,7 +17558,7 @@
         "additionalProperties": false,
         "properties": {
           "adopt": {
-            "description": "Take over the file's cluster-scoped objects that the cluster has without mylab's labels, such as the CRDs of a connected cluster (K8S-14): without it, they're a 409 object_not_managed. Another project's objects are never taken over.",
+            "description": "Take over the file's cluster-scoped objects that the cluster has without myLab's labels, such as the CRDs of a connected cluster (K8S-14): without it, they're a 409 object_not_managed. Another project's objects are never taken over.",
             "type": "boolean"
           },
           "expected_revision": {
@@ -18379,7 +18379,7 @@
         "additionalProperties": false,
         "properties": {
           "adopt": {
-            "description": "With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does.",
+            "description": "With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does.",
             "type": "boolean"
           },
           "deploy": {
@@ -22229,8 +22229,8 @@
     }
   },
   "info": {
-    "description": "The HTTP API of the mylab master.\n\nRequests authenticate with a bearer token. Every operation declares, in\nx-permission, the permission that it requires: one of the catalog, or\npublic, authenticated (any signed-in user), worker, join_token or\njoin_token_or_authenticated. A personal access token (mlp_) may do only\nwhat its user may do now, what its permissions name, and, with a list of\nprojects, only in those. The operations that manage the caller's account,\nsuch as its sessions, tokens and personal settings, are marked\nx-session-only: a token gets 403 session_required from them. A project's\nendpoint that belongs to one\ncluster type declares it in x-cluster-type, swarm or kubernetes: in a\nproject of the other type, it answers 422 cluster_type_mismatch.\n\nErrors are RFC 9457 problem details (application/problem+json), with a\nstable snake_case code, and in errors the fields at fault. Every response\nhas an X-Request-ID header, which errors give as their instance.",
-    "title": "mylab API",
+    "description": "The HTTP API of the myLab master.\n\nRequests authenticate with a bearer token. Every operation declares, in\nx-permission, the permission that it requires: one of the catalog, or\npublic, authenticated (any signed-in user), worker, join_token or\njoin_token_or_authenticated. A personal access token (mlp_) may do only\nwhat its user may do now, what its permissions name, and, with a list of\nprojects, only in those. The operations that manage the caller's account,\nsuch as its sessions, tokens and personal settings, are marked\nx-session-only: a token gets 403 session_required from them. A project's\nendpoint that belongs to one\ncluster type declares it in x-cluster-type, swarm or kubernetes: in a\nproject of the other type, it answers 422 cluster_type_mismatch.\n\nErrors are RFC 9457 problem details (application/problem+json), with a\nstable snake_case code, and in errors the fields at fault. Every response\nhas an X-Request-ID header, which errors give as their instance.",
+    "title": "myLab API",
     "version": "0.0.0-dev"
   },
   "openapi": "3.1.0",
@@ -24929,7 +24929,7 @@
     },
     "/api/v1/docs/{version}/pages/{path}": {
       "get": {
-        "description": "Returns a page of the version's docs: its title, its description, its content as HTML for the web UI, its headings, its breadcrumbs, and the pages before and after it. With ?format=markdown, or Accept: text/markdown, it's the page's Markdown instead, as text/markdown, with this instance's values filled in, such as its URL: what an agent reads to learn how mylab works. {path} is the page's path without .md, such as guides/deploy-a-stack; a page that the version doesn't have is a 404 docs_page_not_found. The answer has an ETag, since the docs don't change while the master runs, and If-None-Match gets a 304 when the copy is current.",
+        "description": "Returns a page of the version's docs: its title, its description, its content as HTML for the web UI, its headings, its breadcrumbs, and the pages before and after it. With ?format=markdown, or Accept: text/markdown, it's the page's Markdown instead, as text/markdown, with this instance's values filled in, such as its URL: what an agent reads to learn how myLab works. {path} is the page's path without .md, such as guides/deploy-a-stack; a page that the version doesn't have is a 404 docs_page_not_found. The answer has an ETag, since the docs don't change while the master runs, and If-None-Match gets a 304 when the copy is current.",
         "operationId": "get-docs-page",
         "parameters": [
           {
@@ -25347,7 +25347,7 @@
     },
     "/api/v1/git/bindings": {
       "get": {
-        "description": "Lists the bindings that the caller sees, in the order of their IDs: every one for an admin, the platform's playbooks' for platform_playbooks.manage, and those of the projects that they see. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Lists the bindings that the caller sees, in the order of their IDs: every one for an admin, the platform's playbooks' for platform_playbooks.manage, and those of the projects that they see. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "list-git-bindings",
         "parameters": [
           {
@@ -25670,7 +25670,7 @@
     },
     "/api/v1/git/platform-bindings/docs": {
       "delete": {
-        "description": "Deletes the binding, with the files that it recorded, and the company's docs for the docs' binding (DOC-03). What else its syncs brought in stays. It needs git_repositories.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Deletes the binding, with the files that it recorded, and the company's docs for the docs' binding (DOC-03). What else its syncs brought in stays. It needs git_repositories.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "delete-git-docs-binding",
         "responses": {
           "204": {
@@ -25729,7 +25729,7 @@
         "x-permission": "git_repositories.manage"
       },
       "get": {
-        "description": "Returns the platform's binding of the company's docs: its folder, status, last commit and errors. It needs git_repositories.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Returns the platform's binding of the company's docs: its folder, status, last commit and errors. It needs git_repositories.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "get-git-docs-binding",
         "responses": {
           "200": {
@@ -25795,7 +25795,7 @@
         "x-permission": "git_repositories.manage"
       },
       "post": {
-        "description": "Binds a folder of a repository to the company's docs, docs/ by default (DOC-03), and asks for a sync. One that exists already is a 409 git_binding_exists. It needs git_repositories.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Binds a folder of a repository to the company's docs, docs/ by default (DOC-03), and asks for a sync. One that exists already is a 409 git_binding_exists. It needs git_repositories.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "create-git-docs-binding",
         "requestBody": {
           "content": {
@@ -25893,7 +25893,7 @@
     },
     "/api/v1/git/platform-bindings/docs/files": {
       "get": {
-        "description": "Lists the files of the binding's folder at its last good sync, in the order of their paths. It needs git_repositories.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Lists the files of the binding's folder at its last good sync, in the order of their paths. It needs git_repositories.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "list-git-docs-binding-files",
         "parameters": [
           {
@@ -25997,7 +25997,7 @@
     },
     "/api/v1/git/platform-bindings/docs/pause": {
       "post": {
-        "description": "Pauses the binding: its syncs skip it until it's resumed. It needs git_repositories.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Pauses the binding: its syncs skip it until it's resumed. It needs git_repositories.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "pause-git-docs-binding",
         "responses": {
           "200": {
@@ -26065,7 +26065,7 @@
     },
     "/api/v1/git/platform-bindings/docs/resume": {
       "post": {
-        "description": "Resumes the paused binding, which acts on behalf of the caller from now on, and asks for a sync. One that isn't paused is a 409 git_binding_not_paused. It needs git_repositories.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Resumes the paused binding, which acts on behalf of the caller from now on, and asks for a sync. One that isn't paused is a 409 git_binding_not_paused. It needs git_repositories.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "resume-git-docs-binding",
         "responses": {
           "200": {
@@ -26143,7 +26143,7 @@
     },
     "/api/v1/git/platform-bindings/docs/sync": {
       "post": {
-        "description": "Syncs the binding's repository now, and answers once the sync ends: within 2 minutes. A sync that fails is still a 200, whose error_code says why. A sync connects to the forge through no proxy, to none of the addresses that the master's own connections refuse (loopback, link-local, multicast, unspecified, 0.0.0.0/8, and the clouds' metadata services), and over SSH accepts only the pinned host key, or pins the first one that it sees. It needs git_repositories.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Syncs the binding's repository now, and answers once the sync ends: within 2 minutes. A sync that fails is still a 200, whose error_code says why. A sync connects to the forge through no proxy, to none of the addresses that the master's own connections refuse (loopback, link-local, multicast, unspecified, 0.0.0.0/8, and the clouds' metadata services), and over SSH accepts only the pinned host key, or pins the first one that it sees. It needs git_repositories.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "sync-git-docs-binding",
         "responses": {
           "200": {
@@ -26221,7 +26221,7 @@
     },
     "/api/v1/git/platform-bindings/playbooks": {
       "delete": {
-        "description": "Deletes the binding, with the files that it recorded, and the company's docs for the docs' binding (DOC-03). What else its syncs brought in stays. It needs platform_playbooks.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Deletes the binding, with the files that it recorded, and the company's docs for the docs' binding (DOC-03). What else its syncs brought in stays. It needs platform_playbooks.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "delete-git-playbooks-binding",
         "responses": {
           "204": {
@@ -26280,7 +26280,7 @@
         "x-permission": "platform_playbooks.manage"
       },
       "get": {
-        "description": "Returns the platform's binding of the platform's playbooks: its folder, status, last commit and errors. It needs platform_playbooks.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Returns the platform's binding of the platform's playbooks: its folder, status, last commit and errors. It needs platform_playbooks.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "get-git-playbooks-binding",
         "responses": {
           "200": {
@@ -26346,7 +26346,7 @@
         "x-permission": "platform_playbooks.manage"
       },
       "post": {
-        "description": "Binds a folder of a repository to the platform's playbooks, playbooks/ by default (GIT-02), and asks for a sync. One that exists already is a 409 git_binding_exists. It needs platform_playbooks.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Binds a folder of a repository to the platform's playbooks, playbooks/ by default (GIT-02), and asks for a sync. One that exists already is a 409 git_binding_exists. It needs platform_playbooks.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "create-git-playbooks-binding",
         "requestBody": {
           "content": {
@@ -26444,7 +26444,7 @@
     },
     "/api/v1/git/platform-bindings/playbooks/files": {
       "get": {
-        "description": "Lists the files of the binding's folder at its last good sync, in the order of their paths. It needs platform_playbooks.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Lists the files of the binding's folder at its last good sync, in the order of their paths. It needs platform_playbooks.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "list-git-playbooks-binding-files",
         "parameters": [
           {
@@ -26548,7 +26548,7 @@
     },
     "/api/v1/git/platform-bindings/playbooks/pause": {
       "post": {
-        "description": "Pauses the binding: its syncs skip it until it's resumed. It needs platform_playbooks.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Pauses the binding: its syncs skip it until it's resumed. It needs platform_playbooks.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "pause-git-playbooks-binding",
         "responses": {
           "200": {
@@ -26616,7 +26616,7 @@
     },
     "/api/v1/git/platform-bindings/playbooks/resume": {
       "post": {
-        "description": "Resumes the paused binding, which acts on behalf of the caller from now on, and asks for a sync. One that isn't paused is a 409 git_binding_not_paused. It needs platform_playbooks.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Resumes the paused binding, which acts on behalf of the caller from now on, and asks for a sync. One that isn't paused is a 409 git_binding_not_paused. It needs platform_playbooks.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "resume-git-playbooks-binding",
         "responses": {
           "200": {
@@ -26694,7 +26694,7 @@
     },
     "/api/v1/git/platform-bindings/playbooks/sync": {
       "post": {
-        "description": "Syncs the binding's repository now, and answers once the sync ends: within 2 minutes. A sync that fails is still a 200, whose error_code says why. A sync connects to the forge through no proxy, to none of the addresses that the master's own connections refuse (loopback, link-local, multicast, unspecified, 0.0.0.0/8, and the clouds' metadata services), and over SSH accepts only the pinned host key, or pins the first one that it sees. It needs platform_playbooks.manage. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Syncs the binding's repository now, and answers once the sync ends: within 2 minutes. A sync that fails is still a 200, whose error_code says why. A sync connects to the forge through no proxy, to none of the addresses that the master's own connections refuse (loopback, link-local, multicast, unspecified, 0.0.0.0/8, and the clouds' metadata services), and over SSH accepts only the pinned host key, or pins the first one that it sees. It needs platform_playbooks.manage. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "sync-git-playbooks-binding",
         "responses": {
           "200": {
@@ -26772,7 +26772,7 @@
     },
     "/api/v1/git/repositories": {
       "get": {
-        "description": "Lists the git repositories that mylab follows, in the order of their IDs, for every signed-in user: a project's maintainer picks one to bind. A repository's secrets, its HTTPS token, its SSH key's private key and its webhook's secret, are stored encrypted, and no operation returns them: the webhook's secret is shown once, when the repository is created or its secret rotated.",
+        "description": "Lists the git repositories that myLab follows, in the order of their IDs, for every signed-in user: a project's maintainer picks one to bind. A repository's secrets, its HTTPS token, its SSH key's private key and its webhook's secret, are stored encrypted, and no operation returns them: the webhook's secret is shown once, when the repository is created or its secret rotated.",
         "operationId": "list-git-repositories",
         "parameters": [
           {
@@ -26864,7 +26864,7 @@
         "x-permission": "authenticated"
       },
       "post": {
-        "description": "Connects a git repository, which bindings then map into mylab. An ssh:// repository gets an SSH key of its own, whose public key, deploy_key, must be added on the forge as a read-only deploy key; its host key is pinned by the first sync. Give the forge's webhook the webhook_url and the webhook_secret, which is shown only here, for push events: a push then syncs within seconds; the poll interval syncs without a webhook too. Nothing connects to the forge yet. A name that another repository has is a 409 git_repository_name_taken. A repository's secrets, its HTTPS token, its SSH key's private key and its webhook's secret, are stored encrypted, and no operation returns them: the webhook's secret is shown once, when the repository is created or its secret rotated.",
+        "description": "Connects a git repository, which bindings then map into myLab. An ssh:// repository gets an SSH key of its own, whose public key, deploy_key, must be added on the forge as a read-only deploy key; its host key is pinned by the first sync. Give the forge's webhook the webhook_url and the webhook_secret, which is shown only here, for push events: a push then syncs within seconds; the poll interval syncs without a webhook too. Nothing connects to the forge yet. A name that another repository has is a 409 git_repository_name_taken. A repository's secrets, its HTTPS token, its SSH key's private key and its webhook's secret, are stored encrypted, and no operation returns them: the webhook's secret is shown once, when the repository is created or its secret rotated.",
         "operationId": "create-git-repository",
         "requestBody": {
           "content": {
@@ -34611,7 +34611,7 @@
     },
     "/api/v1/projects/{project_id}/cluster": {
       "get": {
-        "description": "Returns the cluster's health, by the project's cluster type, which cluster_type says. A Swarm cluster's: its nodes, by state, its managers, by reachability, its leader, and whether it has a quorum. A Kubernetes cluster's (K8S-07): the API server's version, whether mylab supports it, and whether it's ready, its nodes by Ready's status and pressure, its control-plane nodes with their etcd members' health where k3s gives it, and etcd's; error is the API server's message when it isn't ready. A Kubernetes cluster's answer comes from a worker's watch-based caches. The answer comes from a manager of the cluster, live: a worker of a server whose cluster role is manager, connected, with control available, which the master asks within 10 seconds, and asks the next one once after not_manager, a dropped connection, busy or an unavailable engine. observed_at says when it answered, and source which worker it was. Identical requests of the project within 2 seconds share one answer. Nothing is stored, and nothing stored is ever served instead: without a manager, the answer is a 503 cluster_unavailable, with the cluster's message in detail when it gave one, such as without a leader; a manager that doesn't answer in time is a 504 worker_timeout.",
+        "description": "Returns the cluster's health, by the project's cluster type, which cluster_type says. A Swarm cluster's: its nodes, by state, its managers, by reachability, its leader, and whether it has a quorum. A Kubernetes cluster's (K8S-07): the API server's version, whether myLab supports it, and whether it's ready, its nodes by Ready's status and pressure, its control-plane nodes with their etcd members' health where k3s gives it, and etcd's; error is the API server's message when it isn't ready. A Kubernetes cluster's answer comes from a worker's watch-based caches. The answer comes from a manager of the cluster, live: a worker of a server whose cluster role is manager, connected, with control available, which the master asks within 10 seconds, and asks the next one once after not_manager, a dropped connection, busy or an unavailable engine. observed_at says when it answered, and source which worker it was. Identical requests of the project within 2 seconds share one answer. Nothing is stored, and nothing stored is ever served instead: without a manager, the answer is a 503 cluster_unavailable, with the cluster's message in detail when it gave one, such as without a leader; a manager that doesn't answer in time is a 504 worker_timeout.",
         "operationId": "get-cluster",
         "parameters": [
           {
@@ -34728,7 +34728,7 @@
     },
     "/api/v1/projects/{project_id}/cluster/connect": {
       "post": {
-        "description": "Answers what labctl cluster connect applies in the project's connected Kubernetes cluster, with the admin's own kubeconfig, which never reaches the master: a new join token, shown this once, the master's URL for the workers, and the worker's image of the master's version. The token that the cluster held so far, replaces_join_token_id, is revoked. A project whose cluster mylab forms is a 422 cluster_not_connected.",
+        "description": "Answers what labctl cluster connect applies in the project's connected Kubernetes cluster, with the admin's own kubeconfig, which never reaches the master: a new join token, shown this once, the master's URL for the workers, and the worker's image of the master's version. The token that the cluster held so far, replaces_join_token_id, is revoked. A project whose cluster myLab forms is a 422 cluster_not_connected.",
         "operationId": "connect-cluster",
         "parameters": [
           {
@@ -34828,7 +34828,7 @@
     },
     "/api/v1/projects/{project_id}/cluster/disconnect": {
       "post": {
-        "description": "Revokes the workers inside the project's connected Kubernetes cluster, as disconnected, and answers their IDs: labctl cluster disconnect then deletes them from the cluster, with the admin's kubeconfig. Their credentials then get a 401 worker_revoked. A project whose cluster mylab forms is a 422 cluster_not_connected.",
+        "description": "Revokes the workers inside the project's connected Kubernetes cluster, as disconnected, and answers their IDs: labctl cluster disconnect then deletes them from the cluster, with the admin's kubeconfig. Their credentials then get a 401 worker_revoked. A project whose cluster myLab forms is a 422 cluster_not_connected.",
         "operationId": "disconnect-cluster",
         "parameters": [
           {
@@ -34919,7 +34919,7 @@
     },
     "/api/v1/projects/{project_id}/cluster/namespaces": {
       "get": {
-        "description": "Lists every namespace of the cluster, by name, those that mylab doesn't manage included, such as kube-system: each with whether mylab manages it, and then its namespace's ID, its phase, and its counts of workloads, pods and pods that aren't ready. The answer comes from a worker of the project with Kubernetes credentials, from its watch-based caches, which the master asks within 10 seconds, and the next one once after a dropped connection, a busy worker or an API server that it can't reach: observed_at says when it answered, and source which worker it was. Nothing is stored, and nothing stored is ever served instead: with no such worker, the answer is a 503 cluster_unavailable, and a worker that doesn't answer in time is a 504 worker_timeout.",
+        "description": "Lists every namespace of the cluster, by name, those that myLab doesn't manage included, such as kube-system: each with whether myLab manages it, and then its namespace's ID, its phase, and its counts of workloads, pods and pods that aren't ready. The answer comes from a worker of the project with Kubernetes credentials, from its watch-based caches, which the master asks within 10 seconds, and the next one once after a dropped connection, a busy worker or an API server that it can't reach: observed_at says when it answered, and source which worker it was. Nothing is stored, and nothing stored is ever served instead: with no such worker, the answer is a 503 cluster_unavailable, and a worker that doesn't answer in time is a 504 worker_timeout.",
         "operationId": "list-cluster-namespaces",
         "parameters": [
           {
@@ -35030,7 +35030,7 @@
     },
     "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}": {
       "get": {
-        "description": "Returns the namespace as a tree: its workloads, Deployments, ReplicaSets without one, StatefulSets, DaemonSets, Jobs and CronJobs, each with its conditions and every one of its pods, a Deployment's ReplicaSets folded in, and a CronJob's Jobs under it; its Services, each with the pods that it selects; its Ingresses, with their hosts, paths and Services; every other object, by kind, but Secrets, which mylab never shows; and the pods that no workload owns. Each object that its label mylab.resource_id names a resource of has it, with its name; the others are not managed by mylab. A namespace that the cluster hasn't is a 404 not_found. The answer comes from a worker of the project with Kubernetes credentials, from its watch-based caches, which the master asks within 10 seconds, and the next one once after a dropped connection, a busy worker or an API server that it can't reach: observed_at says when it answered, and source which worker it was. Nothing is stored, and nothing stored is ever served instead: with no such worker, the answer is a 503 cluster_unavailable, and a worker that doesn't answer in time is a 504 worker_timeout.",
+        "description": "Returns the namespace as a tree: its workloads, Deployments, ReplicaSets without one, StatefulSets, DaemonSets, Jobs and CronJobs, each with its conditions and every one of its pods, a Deployment's ReplicaSets folded in, and a CronJob's Jobs under it; its Services, each with the pods that it selects; its Ingresses, with their hosts, paths and Services; every other object, by kind, but Secrets, which myLab never shows; and the pods that no workload owns. Each object that its label mylab.resource_id names a resource of has it, with its name; the others are not managed by myLab. A namespace that the cluster hasn't is a 404 not_found. The answer comes from a worker of the project with Kubernetes credentials, from its watch-based caches, which the master asks within 10 seconds, and the next one once after a dropped connection, a busy worker or an API server that it can't reach: observed_at says when it answered, and source which worker it was. Nothing is stored, and nothing stored is ever served instead: with no such worker, the answer is a 503 cluster_unavailable, and a worker that doesn't answer in time is a 504 worker_timeout.",
         "operationId": "get-cluster-namespace",
         "parameters": [
           {
@@ -35889,7 +35889,7 @@
     },
     "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/pods/{pod}/session": {
       "get": {
-        "description": "In a Kubernetes project's pod's container, which must run (409 container_not_running, as an init container that ended), the one named, an app container or an init container, native sidecars included, as kubectl exec -c finds them, or the pod's only app container: a pod of several app containers without container is a 422 container_required, which names them, and a container that it hasn't a 404 container_not_found. Only in a namespace that mylab manages for the project (K8S-04): anywhere else, such as kube-system, it's a 403 namespace_not_managed, since a shell there is cluster-admin's power over the node, while reading what runs there is fine. The command runs through the API server's exec, from any worker of the project with Kubernetes credentials, as the container's user, in its working directory: an open with user or workdir closes with 1008 invalid_open. As with Docker, closing a session hangs up a TTY, and a process that ignores it runs on. Otherwise, the WebSocket, its checks, messages, limits, timeouts and record are a Swarm container's session's, as open-task-session describes them: a pod that the cluster hasn't is a 404 not_found, no worker with credentials a 503 cluster_unavailable.",
+        "description": "In a Kubernetes project's pod's container, which must run (409 container_not_running, as an init container that ended), the one named, an app container or an init container, native sidecars included, as kubectl exec -c finds them, or the pod's only app container: a pod of several app containers without container is a 422 container_required, which names them, and a container that it hasn't a 404 container_not_found. Only in a namespace that myLab manages for the project (K8S-04): anywhere else, such as kube-system, it's a 403 namespace_not_managed, since a shell there is cluster-admin's power over the node, while reading what runs there is fine. The command runs through the API server's exec, from any worker of the project with Kubernetes credentials, as the container's user, in its working directory: an open with user or workdir closes with 1008 invalid_open. As with Docker, closing a session hangs up a TTY, and a process that ignores it runs on. Otherwise, the WebSocket, its checks, messages, limits, timeouts and record are a Swarm container's session's, as open-task-session describes them: a pod that the cluster hasn't is a 404 not_found, no worker with credentials a 503 cluster_unavailable.",
         "operationId": "open-pod-session",
         "parameters": [
           {
@@ -35903,12 +35903,12 @@
             }
           },
           {
-            "description": "The pod's namespace, which mylab must manage for the project, or a 403 namespace_not_managed.",
+            "description": "The pod's namespace, which myLab must manage for the project, or a 403 namespace_not_managed.",
             "in": "path",
             "name": "namespace",
             "required": true,
             "schema": {
-              "description": "The pod's namespace, which mylab must manage for the project, or a 403 namespace_not_managed.",
+              "description": "The pod's namespace, which myLab must manage for the project, or a 403 namespace_not_managed.",
               "type": "string"
             }
           },
@@ -38347,7 +38347,7 @@
     },
     "/api/v1/projects/{project_id}/git/binding": {
       "delete": {
-        "description": "Deletes the project's binding, with the files that it recorded, and the project's docs (DOC-03). What else its syncs brought into the project stays. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Deletes the project's binding, with the files that it recorded, and the project's docs (DOC-03). What else its syncs brought into the project stays. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "delete-git-binding",
         "parameters": [
           {
@@ -38428,7 +38428,7 @@
         "x-permission": "git_bindings.manage"
       },
       "get": {
-        "description": "Returns the project's binding: its folder, status, last commit and errors, for the project's members. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Returns the project's binding: its folder, status, last commit and errors, for the project's members. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "get-git-binding",
         "parameters": [
           {
@@ -38516,7 +38516,7 @@
         "x-permission": "project.read"
       },
       "patch": {
-        "description": "Changes what the request holds: the binding's auto-deploy (GIT-03), which deploys each revision of a stack or a resource that its syncs write, with the trigger gitops, on behalf of its user, who needs deployments.create at each deploy: without it, the revisions are saved, and the binding's errors name the permission. Turning it on needs the caller's deployments.create in the project too, else a 403. The binding still acts on behalf of its user. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Changes what the request holds: the binding's auto-deploy (GIT-03), which deploys each revision of a stack or a resource that its syncs write, with the trigger gitops, on behalf of its user, who needs deployments.create at each deploy: without it, the revisions are saved, and the binding's errors name the permission. Turning it on needs the caller's deployments.create in the project too, else a 403. The binding still acts on behalf of its user. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "update-git-binding",
         "parameters": [
           {
@@ -38614,7 +38614,7 @@
         "x-permission": "git_bindings.manage"
       },
       "post": {
-        "description": "Binds a folder of a repository to the project, projects/<project's name>/ by default, and asks for a sync, which reads the folder: its docs/ are the project's docs (DOC-03), its playbooks/ its playbooks (GIT-02), and its other folders its stacks or resources (GIT-03). It needs git_bindings.manage, and another folder git_repositories.manage too. A project that has a binding already is a 409 git_binding_exists. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Binds a folder of a repository to the project, projects/<project's name>/ by default, and asks for a sync, which reads the folder: its docs/ are the project's docs (DOC-03), its playbooks/ its playbooks (GIT-02), and its other folders its stacks or resources (GIT-03). It needs git_bindings.manage, and another folder git_repositories.manage too. A project that has a binding already is a 409 git_binding_exists. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "create-git-binding",
         "parameters": [
           {
@@ -38724,7 +38724,7 @@
     },
     "/api/v1/projects/{project_id}/git/binding/files": {
       "get": {
-        "description": "Lists the files of the binding's folder at its last good sync, in the order of their paths, with git's ID of each one's content. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Lists the files of the binding's folder at its last good sync, in the order of their paths, with git's ID of each one's content. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "list-git-binding-files",
         "parameters": [
           {
@@ -38838,7 +38838,7 @@
     },
     "/api/v1/projects/{project_id}/git/binding/pause": {
       "post": {
-        "description": "Pauses the project's binding: its syncs skip it until it's resumed. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Pauses the project's binding: its syncs skip it until it's resumed. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "pause-git-binding",
         "parameters": [
           {
@@ -38928,7 +38928,7 @@
     },
     "/api/v1/projects/{project_id}/git/binding/resume": {
       "post": {
-        "description": "Resumes the project's paused binding, which acts on behalf of the caller from now on, and asks for a sync, which reads its whole folder again. One that isn't paused is a 409 git_binding_not_paused. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Resumes the project's paused binding, which acts on behalf of the caller from now on, and asks for a sync, which reads its whole folder again. One that isn't paused is a 409 git_binding_not_paused. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "resume-git-binding",
         "parameters": [
           {
@@ -39028,7 +39028,7 @@
     },
     "/api/v1/projects/{project_id}/git/binding/sync": {
       "post": {
-        "description": "Syncs the repository of the project's binding now, as a sync of the repository does, and answers once it ends: within 2 minutes. A sync that fails is still a 200, whose error_code says why. Each user may ask 10 times a minute. A sync connects to the forge through no proxy, to none of the addresses that the master's own connections refuse (loopback, link-local, multicast, unspecified, 0.0.0.0/8, and the clouds' metadata services), and over SSH accepts only the pinned host key, or pins the first one that it sees. A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
+        "description": "Syncs the repository of the project's binding now, as a sync of the repository does, and answers once it ends: within 2 minutes. A sync that fails is still a 200, whose error_code says why. Each user may ask 10 times a minute. A sync connects to the forge through no proxy, to none of the addresses that the master's own connections refuse (loopback, link-local, multicast, unspecified, 0.0.0.0/8, and the clouds' metadata services), and over SSH accepts only the pinned host key, or pins the first one that it sees. A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the repository, so a push can't send files into another project. The platform has one binding of each kind, and each project one.",
         "operationId": "sync-git-binding",
         "parameters": [
           {
@@ -41054,7 +41054,7 @@
     },
     "/api/v1/projects/{project_id}/namespaces": {
       "get": {
-        "description": "Lists the Kubernetes project's namespaces, the ones that mylab manages in its cluster, in the order of their IDs.",
+        "description": "Lists the Kubernetes project's namespaces, the ones that myLab manages in its cluster, in the order of their IDs.",
         "operationId": "list-namespaces",
         "parameters": [
           {
@@ -41167,7 +41167,7 @@
         "x-permission": "namespaces.read"
       },
       "post": {
-        "description": "Creates the namespace in the project's cluster, through a worker, with the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.namespace_id, and the RoleBinding mylab-worker, which lets the worker manage what's in it; then saves it. A name that isn't a DNS label is a 422 validation_failed, default, mylab-system and those that start with kube- a 422 namespace_name_reserved, and one that the project has a 409 namespace_name_taken. A namespace that the cluster has without mylab's labels, or as another of mylab's, is a 409 namespace_exists: mylab doesn't take one over. A cluster that no worker can reach is a 503 cluster_unavailable, and one whose workers may not create it a 503 cluster_forbidden; nothing is saved then.",
+        "description": "Creates the namespace in the project's cluster, through a worker, with the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.namespace_id, and the RoleBinding mylab-worker, which lets the worker manage what's in it; then saves it. A name that isn't a DNS label is a 422 validation_failed, default, mylab-system and those that start with kube- a 422 namespace_name_reserved, and one that the project has a 409 namespace_name_taken. A namespace that the cluster has without myLab's labels, or as another of myLab's, is a 409 namespace_exists: myLab doesn't take one over. A cluster that no worker can reach is a 503 cluster_unavailable, and one whose workers may not create it a 503 cluster_forbidden; nothing is saved then.",
         "operationId": "create-namespace",
         "parameters": [
           {
@@ -41288,7 +41288,7 @@
     },
     "/api/v1/projects/{project_id}/namespaces/{namespace_id}": {
       "delete": {
-        "description": "Deletes the namespace from the project's cluster, through a worker, with everything in it, persistent volume claims and their data included, waits until it's gone, at most 5 minutes, then deletes it from mylab. confirm must be the namespace's name, or the deletion is a 422 confirmation_mismatch. A namespace that the cluster doesn't have, as this one, is deleted at once, and one of the name without mylab's labels stays in the cluster. A cluster that no worker can reach is a 503 cluster_unavailable, and a namespace that isn't gone in 5 minutes a 504 worker_timeout, which says what it waits for: it stays in mylab then, and deleting it again waits for it again. A namespace that a resource's latest revision has objects in is a 409 namespace_in_use, whose errors list the resources.",
+        "description": "Deletes the namespace from the project's cluster, through a worker, with everything in it, persistent volume claims and their data included, waits until it's gone, at most 5 minutes, then deletes it from myLab. confirm must be the namespace's name, or the deletion is a 422 confirmation_mismatch. A namespace that the cluster doesn't have, as this one, is deleted at once, and one of the name without myLab's labels stays in the cluster. A cluster that no worker can reach is a 503 cluster_unavailable, and a namespace that isn't gone in 5 minutes a 504 worker_timeout, which says what it waits for: it stays in myLab then, and deleting it again waits for it again. A namespace that a resource's latest revision has objects in is a 409 namespace_in_use, whose errors list the resources.",
         "operationId": "delete-namespace",
         "parameters": [
           {
@@ -45232,7 +45232,7 @@
         "x-permission": "resources.read"
       },
       "post": {
-        "description": "Creates a resource, a YAML file of one or more Kubernetes objects, with its revision 1, and answers 201 with it, and deployment: null. A name that the project has is a 409 resource_name_taken, and a default namespace that isn't the project's a 422 namespace_unknown. A file that the validation refuses is a 422 resource_invalid, whose errors are at their lines and columns, each message starting with its code: cluster_scoped_kind, namespace_unknown, object_duplicate, object_owned, label_reserved, secret_variable_not_allowed, variable_reserved, object_invalid, no_objects or yaml_invalid. POST …/resources/validate reports the same.\n\nWith deploy: true, which needs deployments.create besides resources.create, it deploys revision 1 too, and answers 202 with the resource and the deployment, queued: the resource, its revision and the deployment are saved in one transaction, or none of them is. Every check of a resource's deploy (POST …/resources/{resource_id}/deployments) runs first, against the file, but expected_revision's, and the deploy's own refusals save nothing: a deployment of the resource queued or running is a 409 deployment_in_progress, and no worker with Kubernetes credentials a 503 cluster_unavailable. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without mylab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
+        "description": "Creates a resource, a YAML file of one or more Kubernetes objects, with its revision 1, and answers 201 with it, and deployment: null. A name that the project has is a 409 resource_name_taken, and a default namespace that isn't the project's a 422 namespace_unknown. A file that the validation refuses is a 422 resource_invalid, whose errors are at their lines and columns, each message starting with its code: cluster_scoped_kind, namespace_unknown, object_duplicate, object_owned, label_reserved, secret_variable_not_allowed, variable_reserved, object_invalid, no_objects or yaml_invalid. POST …/resources/validate reports the same.\n\nWith deploy: true, which needs deployments.create besides resources.create, it deploys revision 1 too, and answers 202 with the resource and the deployment, queued: the resource, its revision and the deployment are saved in one transaction, or none of them is. Every check of a resource's deploy (POST …/resources/{resource_id}/deployments) runs first, against the file, but expected_revision's, and the deploy's own refusals save nothing: a deployment of the resource queued or running is a 409 deployment_in_progress, and no worker with Kubernetes credentials a 503 cluster_unavailable. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without myLab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
         "operationId": "create-resource",
         "parameters": [
           {
@@ -45464,7 +45464,7 @@
     },
     "/api/v1/projects/{project_id}/resources/{resource_id}": {
       "delete": {
-        "description": "Deletes the resource, with its revisions and objects, from mylab: never anything in the cluster. A resource that git manages, even one whose file is gone from git, is a 409 managed_by_git: detach it first.",
+        "description": "Deletes the resource, with its revisions and objects, from myLab: never anything in the cluster. A resource that git manages, even one whose file is gone from git, is a 409 managed_by_git: detach it first.",
         "operationId": "delete-resource",
         "parameters": [
           {
@@ -46051,7 +46051,7 @@
         "x-permission": "deployments.read"
       },
       "post": {
-        "description": "Starts a deploy of the resource's latest revision to the project's cluster, which runs in the background on a worker with Kubernetes credentials, and answers 202 with the deployment, queued: follow it with GET …/deployments/{deployment_id}/output, or the deployment.updated events. A deployment always applies the latest revision. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without mylab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
+        "description": "Starts a deploy of the resource's latest revision to the project's cluster, which runs in the background on a worker with Kubernetes credentials, and answers 202 with the deployment, queued: follow it with GET …/deployments/{deployment_id}/output, or the deployment.updated events. A deployment always applies the latest revision. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without myLab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
         "operationId": "deploy-resource",
         "parameters": [
           {
@@ -46555,7 +46555,7 @@
         "x-permission": "resources.read"
       },
       "post": {
-        "description": "Saves a new revision of the resource, based on base_revision, which must be the latest: otherwise a 409 revision_conflict, and answers 201 with it, and deployment: null. Content that the latest revision has already is a 409 revision_unchanged. An object that another resource has is object_owned. A resource that git manages is a 409 managed_by_git: change its file in the repository, or detach it first. A file that the validation refuses is a 422 resource_invalid, whose errors are at their lines and columns, each message starting with its code: cluster_scoped_kind, namespace_unknown, object_duplicate, object_owned, label_reserved, secret_variable_not_allowed, variable_reserved, object_invalid, no_objects or yaml_invalid. POST …/resources/validate reports the same.\n\nWith deploy: true, which needs deployments.create besides resources.update, it deploys the new revision too, and answers 202 with the revision and the deployment, queued: the revision and the deployment are saved in one transaction, or neither is. Every check of a resource's deploy (POST …/resources/{resource_id}/deployments) runs first, against the file, but expected_revision's, and the deploy's own refusals save nothing: a deployment of the resource queued or running is a 409 deployment_in_progress, and no worker with Kubernetes credentials a 503 cluster_unavailable. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without mylab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
+        "description": "Saves a new revision of the resource, based on base_revision, which must be the latest: otherwise a 409 revision_conflict, and answers 201 with it, and deployment: null. Content that the latest revision has already is a 409 revision_unchanged. An object that another resource has is object_owned. A resource that git manages is a 409 managed_by_git: change its file in the repository, or detach it first. A file that the validation refuses is a 422 resource_invalid, whose errors are at their lines and columns, each message starting with its code: cluster_scoped_kind, namespace_unknown, object_duplicate, object_owned, label_reserved, secret_variable_not_allowed, variable_reserved, object_invalid, no_objects or yaml_invalid. POST …/resources/validate reports the same.\n\nWith deploy: true, which needs deployments.create besides resources.update, it deploys the new revision too, and answers 202 with the revision and the deployment, queued: the revision and the deployment are saved in one transaction, or neither is. Every check of a resource's deploy (POST …/resources/{resource_id}/deployments) runs first, against the file, but expected_revision's, and the deploy's own refusals save nothing: a deployment of the resource queued or running is a 409 deployment_in_progress, and no worker with Kubernetes credentials a 503 cluster_unavailable. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without myLab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
         "operationId": "create-resource-revision",
         "parameters": [
           {
@@ -46809,7 +46809,7 @@
     },
     "/api/v1/projects/{project_id}/resources/{resource_id}/revisions/{number}/restore": {
       "post": {
-        "description": "Saves a new revision of the resource with the content of the revision with the number, which it names as restored_from, and answers 201 with it, and deployment: null: history never changes. The content is validated again, as the project's namespaces and other resources may have changed. Content that the latest revision has already is a 409 revision_unchanged. A resource that git manages may be restored, as in an emergency: the restore pauses the binding's auto-deploy for it, which the resource's git.auto_deploy_paused and the binding's auto_deploy_paused show, until the next push that changes its file, which writes the file as a revision, resumes the auto-deploy and deploys it (GIT-03). A file that the validation refuses is a 422 resource_invalid, whose errors are at their lines and columns, each message starting with its code: cluster_scoped_kind, namespace_unknown, object_duplicate, object_owned, label_reserved, secret_variable_not_allowed, variable_reserved, object_invalid, no_objects or yaml_invalid. POST …/resources/validate reports the same.\n\nWith deploy: true, which needs deployments.create besides resources.update, it deploys the new revision too, and answers 202 with the revision and the deployment, queued: the revision and the deployment are saved in one transaction, or neither is (#253). Every check of a resource's deploy (POST …/resources/{resource_id}/deployments) runs first, against the file, but expected_revision's, and the deploy's own refusals save nothing: a deployment of the resource queued or running is a 409 deployment_in_progress, and no worker with Kubernetes credentials a 503 cluster_unavailable. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without mylab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
+        "description": "Saves a new revision of the resource with the content of the revision with the number, which it names as restored_from, and answers 201 with it, and deployment: null: history never changes. The content is validated again, as the project's namespaces and other resources may have changed. Content that the latest revision has already is a 409 revision_unchanged. A resource that git manages may be restored, as in an emergency: the restore pauses the binding's auto-deploy for it, which the resource's git.auto_deploy_paused and the binding's auto_deploy_paused show, until the next push that changes its file, which writes the file as a revision, resumes the auto-deploy and deploys it (GIT-03). A file that the validation refuses is a 422 resource_invalid, whose errors are at their lines and columns, each message starting with its code: cluster_scoped_kind, namespace_unknown, object_duplicate, object_owned, label_reserved, secret_variable_not_allowed, variable_reserved, object_invalid, no_objects or yaml_invalid. POST …/resources/validate reports the same.\n\nWith deploy: true, which needs deployments.create besides resources.update, it deploys the new revision too, and answers 202 with the revision and the deployment, queued: the revision and the deployment are saved in one transaction, or neither is (#253). Every check of a resource's deploy (POST …/resources/{resource_id}/deployments) runs first, against the file, but expected_revision's, and the deploy's own refusals save nothing: a deployment of the resource queued or running is a 409 deployment_in_progress, and no worker with Kubernetes credentials a 503 cluster_unavailable. Before the deployment is created, the master checks, in this order: the resource, which must be the project's (404 resource_not_found), and whose latest revision must be expected_revision, when it's given (409 stale_revision); the plan: the file must pass the validation again, since variables may have become secret (422 resource_invalid), the project or the platform must have every variable that it requires (422 variables_missing, whose errors list them all), and the request must fit the protocol's largest message (422 deploy_payload_too_large); the timeout (422 validation_failed); a worker of the project with Kubernetes credentials must be connected (503 cluster_unavailable: nothing is created); and, for a project that allows cluster-scoped kinds (K8S-14), the workers' credentials must be allowed to change the file's cluster-scoped kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and the file's cluster-scoped objects that the cluster has already must be the project's, by their label mylab.project_id (409 owned_by_another_project), or, without myLab's labels, be adopted with adopt: true (409 object_not_managed); the details name them. Another deployment of the resource, queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\nThe worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and CustomResourceDefinitions, each of which it waits for until the API server says it's Established, then ServiceAccounts, Roles and ClusterRoles, RoleBindings and ClusterRoleBindings, ConfigMaps, Secrets and PVCs, then Services, then the workloads, then the rest; an object whose fields another field manager owns fails the deploy (apply_conflict), which never forces. It then prunes the resource's objects, by their label mylab.resource_id, that the revision no longer has, but PVCs, which only an undeploy with delete_volumes removes, and CustomResourceDefinitions, which no deploy deletes, since deleting one deletes every object of its kind: the resource lists them as missing. It waits for each Deployment's, StatefulSet's and DaemonSet's rollout, reporting as it goes; a pod that doesn't come up fails it (rollout_failed). A Job doesn't hold it up. Each object and pod template gets the labels app.kubernetes.io/managed-by: mylab, mylab.project_id and mylab.resource_id; each pod template that uses a ConfigMap or a Secret of the file, the annotation mylab.config_hash, so that a changed value rolls its pods out; and the images' registries that the project has credentials for, a pull secret mylab-pull-<hash> in each namespace concerned, in imagePullSecrets after the template's own. Secret variables' values reach the cluster only in Secrets' stringData.",
         "operationId": "restore-resource-revision",
         "parameters": [
           {

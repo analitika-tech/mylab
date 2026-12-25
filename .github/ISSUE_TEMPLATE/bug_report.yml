@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in mylab doesn't work as the docs say it should.
+description: Something in myLab doesn't work as the docs say it should.
 labels: [bug]
 body:
   - type: markdown
@@ -10,7 +10,7 @@ body:
     id: what-happened
     attributes:
       label: What happened
-      description: What you did, and what mylab did, with the error message as it showed it.
+      description: What you did, and what myLab did, with the error message as it showed it.
     validations:
       required: true
   - type: textarea
@@ -42,7 +42,7 @@ body:
     id: area
     attributes:
       label: Where
-      description: The part of mylab that it's in, as far as you can tell.
+      description: The part of myLab that it's in, as far as you can tell.
       options:
         - Web UI
         - labctl

@@ -190,7 +190,7 @@ func TestMemberList(t *testing.T) {
 	checkPage(t, "GET the members, as an admin", rec, http.StatusOK,
 		"The users who hold a role in the project, and so may see it. Choose one to change their roles or to remove them.")
 	checkHTML(t, "GET the members, as an admin", rec,
-		`<title>Members · Lab · mylab</title>`, `<h1 class="text-heading-04">Members</h1>`,
+		`<title>Members · Lab · myLab</title>`, `<h1 class="text-heading-04">Members</h1>`,
 		`<th scope="col" class="min-w-48">Name</th>`, `<th scope="col" class="min-w-48">Email</th>`, membersNavCurrent(lab))
 	if n := len(api.callsTo(apiMembersPath(lab.id))) - calls; n != 3 {
 		t.Errorf("GET the members: %d calls of the list, want 3, for its 5 members, 2 a page", n)
@@ -269,7 +269,7 @@ func TestMemberPage(t *testing.T) {
 		"Maintains a project: every project permission except deleting the project and managing its members.",
 		"Removing the member revokes every role that they hold in the project, and with them their access to it. Their account stays.")
 	checkHTML(t, "GET a member", rec,
-		`<title>Mo Member · Lab · mylab</title>`,
+		`<title>Mo Member · Lab · myLab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">Mo Member</h1>`,
 		`<p class="max-w-2xl text-muted wrap-anywhere">member@lab.test</p>`,
 		`<form method="post" action="`+page+`" class="panel space-y-8 p-4">`,
@@ -300,7 +300,7 @@ func TestMemberPage(t *testing.T) {
 		rec := admin.get(memberURL(lab, tc.email))
 		checkPage(t, name, rec, http.StatusOK, tc.texts...)
 		checkHTML(t, name, rec,
-			`<title>`+tc.title+` · Lab · mylab</title>`,
+			`<title>`+tc.title+` · Lab · myLab</title>`,
 			`<h1 class="text-heading-04 wrap-anywhere">`+tc.title+`</h1>`,
 			`<div role="status" class="notice notice-info">`,
 			`<div class="panel p-4"><dl><dt class="label">Roles</dt><dd class="text-body-compact-01 wrap-anywhere">viewer</dd></dl></div>`,
@@ -429,7 +429,7 @@ func TestSaveMember(t *testing.T) {
 		name := "POST a member, " + tc.name + " as a member manager"
 		rec := mia.postValues(page, tc.values)
 		checkPage(t, name, rec, http.StatusForbidden, "Roles not saved.", tc.message)
-		checkHTML(t, name, rec, `<title>Mo Member · Lab · mylab</title>`)
+		checkHTML(t, name, rec, `<title>Mo Member · Lab · myLab</title>`)
 	}
 	checkRedirect(t, "POST a member, granting member-manager as a member manager",
 		mia.postValues(page, rolesForm(api, "maintainer", "viewer", managerRole)), membersURL(lab))
@@ -504,7 +504,7 @@ func TestRemoveMember(t *testing.T) {
 	checkPage(t, "GET remove", rec, http.StatusOK,
 		"Removing the member revokes every role that they hold in the project, and with them their access to it. Their account stays.")
 	checkHTML(t, "GET remove", rec,
-		`<title>Remove member · Lab · mylab</title>`,
+		`<title>Remove member · Lab · myLab</title>`,
 		`<h1 class="text-heading-04">Remove member</h1>`,
 		`<form method="post" action="`+target+`" class="panel space-y-8 p-4">`,
 		`<dt class="label">Member</dt><dd class="text-body-compact-01 wrap-anywhere">Mo Member</dd><dd class="helper">member@lab.test</dd>`,
@@ -542,7 +542,7 @@ func TestRemoveMember(t *testing.T) {
 	leave := memberURL(lab, ownerEmail) + "/remove"
 	rec = olive.get(leave)
 	checkPage(t, "GET leave", rec, http.StatusOK, "Leaving revokes every role that you hold in the project, and with them your access to it.")
-	checkHTML(t, "GET leave", rec, `<title>Leave project · Lab · mylab</title>`, `<h1 class="text-heading-04">Leave project</h1>`,
+	checkHTML(t, "GET leave", rec, `<title>Leave project · Lab · myLab</title>`, `<h1 class="text-heading-04">Leave project</h1>`,
 		`<button type="submit" class="btn btn-danger-ghost">Leave project</button>`)
 	checkPage(t, "POST leave, as the last owner", olive.post(leave, nil), http.StatusConflict,
 		"You're still a member.", "The change would leave the project without an owner: make another user an owner first.")

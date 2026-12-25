@@ -41,7 +41,7 @@ type Note struct {
 	Description string     `json:"description" doc:"What it's about, why, and the steps, in Markdown, up to 65,536 bytes: empty for none."`
 	Labels      []string   `json:"labels" nullable:"false" doc:"Its labels, such as secret-rotation, certificate or runbook."`
 	Refs        []NoteRef  `json:"refs" nullable:"false" doc:"The resources that it's about, in its order."`
-	Links       []NoteLink `json:"links" nullable:"false" doc:"Links outside mylab, such as a page of another service's settings, or text, such as a file that a script reads."`
+	Links       []NoteLink `json:"links" nullable:"false" doc:"Links outside myLab, such as a page of another service's settings, or text, such as a file that a script reads."`
 	State       string     `json:"state" enum:"open,done,archived" doc:"open; done, with what was done; or archived: it no longer applies, and it's read-only."`
 	DoneAt      *time.Time `json:"done_at" doc:"When it was last marked done, while it's done, or archived after; else null."`
 	DoneBy      *string    `json:"done_by" doc:"The ID of the user who marked it done; null with done_at."`
@@ -91,7 +91,7 @@ type NoteRef struct {
 	Hidden    bool    `json:"hidden" doc:"Whether you may not read resources of its type: the reference shows its type alone."`
 }
 
-// NoteLink is a link outside mylab.
+// NoteLink is a link outside myLab.
 type NoteLink struct {
 	URL   string `json:"url,omitempty" required:"false" doc:"An http or https URL, up to 2,048 bytes; empty for text alone." example:"https://storage.example.com/settings"`
 	Title string `json:"title,omitempty" required:"false" doc:"What it is, up to 200 characters, such as the file that a script reads: a URL, a title, or both."`
@@ -166,7 +166,7 @@ type CreateNoteRequest struct {
 	Description string         `json:"description,omitempty" required:"false" doc:"What it's about, why, and the steps, in Markdown, up to 65,536 bytes."`
 	Labels      []string       `json:"labels,omitempty" required:"false" doc:"Up to 20 labels, each 1 to 63 lower-case letters, digits and hyphens, such as secret-rotation: one given twice counts once."`
 	Refs        []NoteRefInput `json:"refs,omitempty" required:"false" doc:"Up to 50 resources of the note's scope that it's about, each once, which you may read: else a 422 note_ref_not_found, whose details name each."`
-	Links       []NoteLink     `json:"links,omitempty" required:"false" doc:"Up to 20 links outside mylab."`
+	Links       []NoteLink     `json:"links,omitempty" required:"false" doc:"Up to 20 links outside myLab."`
 	DueAt       *time.Time     `json:"due_at,omitempty" required:"false" doc:"When it's due, an RFC 3339 time, such as 2027-12-09T17:59:00Z." example:"2027-12-09T17:59:00Z"`
 	Alert       bool           `json:"alert,omitempty" required:"false" doc:"Raise the alert reminder_due ahead of the date, which it needs."`
 	Lead        []string       `json:"lead,omitempty" required:"false" doc:"With alert, up to 5 lead times before the date, at which the alert fires, and then changes, in days (d), hours (h) or minutes (m), up to 365d, in any order, each counted once: without any, 30d, 7d and 1d." example:"[\"30d\",\"7d\",\"1d\"]"`
@@ -189,7 +189,7 @@ type UpdateNoteRequest struct {
 
 // NoteDoneRequest is the body of POST …/done.
 type NoteDoneRequest struct {
-	Comment string `json:"comment,omitempty" required:"false" doc:"What was done, up to 10,000 characters, such as where the token was changed, which stays on the note as knowledge for the next time." example:"Rotated in the storage and in mylab"`
+	Comment string `json:"comment,omitempty" required:"false" doc:"What was done, up to 10,000 characters, such as where the token was changed, which stays on the note as knowledge for the next time." example:"Rotated in the storage and in myLab"`
 }
 
 // Filters are the filters of the lists of notes.

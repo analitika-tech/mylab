@@ -165,7 +165,7 @@ func TestProjectsMovedHome(t *testing.T) {
 	}
 	checkRedirect(t, "GET /projects, signed out", newBrowser(t, Config{}, api, nil).get("/projects"),
 		"/sign-in?next="+url.QueryEscape("/projects"))
-	checkHTML(t, "GET /", b.get("/"), `<title>Projects · mylab</title>`, `<h1 class="text-heading-04">Projects</h1>`)
+	checkHTML(t, "GET /", b.get("/"), `<title>Projects · myLab</title>`, `<h1 class="text-heading-04">Projects</h1>`)
 }
 
 // Above the list of projects, the bar of the viewer's alerts counts what
@@ -275,7 +275,7 @@ func TestCreateProject(t *testing.T) {
 	checkPage(t, "GET //new", rec, http.StatusOK,
 		"Docker Swarm", "Kubernetes (k3s)", "The cluster can't change once the project exists.", "Optional. Up to 10,000 characters.")
 	checkHTML(t, "GET //new", rec,
-		`<title>Create project · mylab</title>`,
+		`<title>Create project · myLab</title>`,
 		`<form method="post" action="/projects/new"`,
 		nameFieldPrefix+`" class="field" autocomplete="off" required aria-describedby="name-hint">`,
 		descriptionPrefix+"</textarea>",
@@ -370,7 +370,7 @@ func TestProjectOverview(t *testing.T) {
 	checkPage(t, "GET the overview, as an admin", rec, http.StatusOK, lab.description, "Docker Swarm", lab.id)
 	checkHTML(t, "GET the overview, as an admin", rec,
 		`<dd class="helper">You're an admin, so you act as an owner in every project.</dd>`,
-		`<title>Overview · Lab · mylab</title>`,
+		`<title>Overview · Lab · myLab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">Lab</h1>`,
 		`<time datetime="2026-03-14T09:26:00Z">2026-03-14 09:26</time>`,
 		`<time datetime="2026-04-02T18:05:00Z">2026-04-02 18:05</time>`,
@@ -435,7 +435,7 @@ func TestProjectSettings(t *testing.T) {
 	rec := b.get(settings)
 	checkPage(t, "GET settings", rec, http.StatusOK, "The cluster can't change once the project exists.")
 	checkHTML(t, "GET settings", rec,
-		`<title>Settings · Lab · mylab</title>`,
+		`<title>Settings · Lab · myLab</title>`,
 		`<form method="post" action="`+settings+`"`,
 		nameFieldPrefix+`Lab"`, descriptionPrefix+"Old.</textarea>",
 		`<a href="`+settings+`" class="sidenav-link" aria-current="page">`,
@@ -450,7 +450,7 @@ func TestProjectSettings(t *testing.T) {
 	}
 	rec = b.get(settings)
 	checkPage(t, "GET settings after it", rec, http.StatusOK, "Project saved.")
-	checkHTML(t, "GET settings after it", rec, `<title>Settings · Lab 2 · mylab</title>`, nameFieldPrefix+`Lab 2"`)
+	checkHTML(t, "GET settings after it", rec, `<title>Settings · Lab 2 · myLab</title>`, nameFieldPrefix+`Lab 2"`)
 
 	for _, tc := range []struct {
 		name, project string
@@ -467,7 +467,7 @@ func TestProjectSettings(t *testing.T) {
 		// project's name, and the theme switch comes back to the page.
 		checkHTML(t, name, rec,
 			nameFieldPrefix+html.EscapeString(tc.project)+`"`, "\nKept.</textarea>",
-			`<title>Settings · Lab 2 · mylab</title>`,
+			`<title>Settings · Lab 2 · myLab</title>`,
 			`<input type="hidden" name="next" value="`+settings+`">`)
 	}
 	if lab.name != "Lab 2" {
@@ -488,7 +488,7 @@ func TestProjectSettings(t *testing.T) {
 	lab.roles[memberEmail] = []string{"viewer"}
 	rec = mb.get(settings)
 	checkPage(t, "GET settings, as a viewer", rec, http.StatusForbidden, "Not allowed", settingsNotAllowed)
-	checkHTML(t, "GET settings, as a viewer", rec, switcherHTML, `<title>Not allowed · Lab 2 · mylab</title>`)
+	checkHTML(t, "GET settings, as a viewer", rec, switcherHTML, `<title>Not allowed · Lab 2 · myLab</title>`)
 	rec = mb.post(settings, map[string]string{"name": "Mine", "description": ""})
 	checkPage(t, "POST settings, as a viewer", rec, http.StatusForbidden, "Not allowed", "The operation requires the permission project.update.")
 	if lab.name != "Lab 2" {

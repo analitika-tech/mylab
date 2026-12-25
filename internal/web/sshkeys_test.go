@@ -93,7 +93,7 @@ func TestSSHKeyList(t *testing.T) {
 		"The project has no SSH keys yet. Add one, then add its public key to the servers that the master manages.")
 	checkHTML(t, "GET the SSH keys, without any", rec,
 		"The keys with which the master signs in to the project's servers. The master keeps their private keys encrypted, and no page shows one.",
-		`<title>SSH keys · Lab · mylab</title>`, `<h1 class="text-heading-04">SSH keys</h1>`, addLink, sshKeysNavCurrent(lab))
+		`<title>SSH keys · Lab · myLab</title>`, `<h1 class="text-heading-04">SSH keys</h1>`, addLink, sshKeysNavCurrent(lab))
 	if strings.Contains(rec.Body.String(), "<table") {
 		t.Error("GET the SSH keys, without any: a table, want none")
 	}
@@ -185,7 +185,7 @@ func TestAddSSHKey(t *testing.T) {
 			"Up to 100 characters.", "Optional. Up to 10,000 characters.")
 		checkHTML(t, name, rec,
 			"Once the key exists, its page shows its public key, which a server's ~/.ssh/authorized_keys needs for the master to sign in with the key.",
-			`<title>Add SSH key · Lab · mylab</title>`,
+			`<title>Add SSH key · Lab · myLab</title>`,
 			`<h1 class="text-heading-04">Add SSH key</h1>`,
 			`<form method="post" action="`+html.EscapeString(generate)+`" class="panel space-y-8 p-4">`,
 			`<p id="source-label" class="label">Key</p>`,
@@ -358,7 +358,7 @@ func TestSSHKeyPage(t *testing.T) {
 	checkHTML(t, "GET a key", rec,
 		"The master signs in to a server with the key once the server's ~/.ssh/authorized_keys has its public key. No page shows its private key.",
 		"Only a key that no server uses can be deleted. It can't be undone: the master forgets the private key.",
-		`<title>deploy · Lab · mylab</title>`,
+		`<title>deploy · Lab · myLab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">deploy</h1>`,
 		`<dt class="label">Public key</dt><dd id="public-key" class="font-mono text-code-02 break-all">`+k.publicKey()+`</dd>`,
 		copyScript+`<copy-button for="public-key" class="flex flex-wrap items-center gap-x-2" hidden>`+
@@ -465,7 +465,7 @@ func TestSaveSSHKey(t *testing.T) {
 		rec := admin.post(page, map[string]string{"name": tc.keyName, "description": "Kept."})
 		checkPage(t, name, rec, tc.status, tc.texts...)
 		checkHTML(t, name, rec,
-			`<title>deploy · Lab · mylab</title>`,
+			`<title>deploy · Lab · myLab</title>`,
 			`<div role="alert" class="notice notice-error">`,
 			`<form method="post" action="`+page+`" class="panel space-y-8 p-4">`,
 			nameFieldPrefix+html.EscapeString(tc.keyName)+`"`, "\nKept.</textarea>",
@@ -505,7 +505,7 @@ func TestDeleteSSHKey(t *testing.T) {
 	checkPage(t, "GET delete", rec, http.StatusOK)
 	checkHTML(t, "GET delete", rec,
 		"Only a key that no server uses can be deleted. It can't be undone: the master forgets the private key.",
-		`<title>Delete SSH key · Lab · mylab</title>`,
+		`<title>Delete SSH key · Lab · myLab</title>`,
 		`<h1 class="text-heading-04">Delete SSH key</h1>`,
 		`<form method="post" action="`+target+`" class="panel space-y-8 p-4">`,
 		`<dt class="label">SSH key</dt><dd class="text-body-compact-01 wrap-anywhere">spare</dd><dd class="helper">Ed25519, `+free.fingerprint()+`</dd>`,

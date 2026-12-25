@@ -43,7 +43,7 @@ func mfaStepPage(p page, v mfaStepView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Sign in</h1><p class=\"max-w-2xl text-muted\">Your account has two-factor authentication: type the code that your authenticator app shows for mylab.</p></div><section class=\"max-w-md space-y-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Sign in</h1><p class=\"max-w-2xl text-muted\">Your account has two-factor authentication: type the code that your authenticator app shows for myLab.</p></div><section class=\"max-w-md space-y-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -136,7 +136,7 @@ func mfaStepPage(p page, v mfaStepView) templ.Component {
 }
 
 // mfaSetupIntroPage is the MFA page of a user without it: why to set it up,
-// or that mylab requires it, and the button that starts.
+// or that myLab requires it, and the button that starts.
 func mfaSetupIntroPage(p page, m apiMFA) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -171,13 +171,13 @@ func mfaSetupIntroPage(p page, m apiMFA) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if m.Required {
-				templ_7745c5c3_Err = alertNotice(alert{kind: noticeWarning, title: "mylab requires two-factor authentication.",
+				templ_7745c5c3_Err = alertNotice(alert{kind: noticeWarning, title: "myLab requires two-factor authentication.",
 					message: "Set up an authenticator app before you go on: until then, this is the only page that you can use."}).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"text-muted\">With an authenticator app on your phone, each sign-in with your password or a link also needs a 6-digit code from the app. Whoever gets into your mailbox, or learns your password, still can't sign in as you. Use any app for TOTP codes, such as Google Authenticator, Microsoft Authenticator, 1Password or Aegis.</p><form method=\"post\" action=\"/account/mfa/setup\"><button type=\"submit\" class=\"btn btn-primary\">Set up an authenticator</button></form><p class=\"text-muted\"><a href=\"/docs/latest/account/mfa\" class=\"link\">How MFA works in mylab</a></p></section>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"text-muted\">With an authenticator app on your phone, each sign-in with your password or a link also needs a 6-digit code from the app. Whoever gets into your mailbox, or learns your password, still can't sign in as you. Use any app for TOTP codes, such as Google Authenticator, Microsoft Authenticator, 1Password or Aegis.</p><form method=\"post\" action=\"/account/mfa/setup\"><button type=\"submit\" class=\"btn btn-primary\">Set up an authenticator</button></form><p class=\"text-muted\"><a href=\"/docs/latest/account/mfa\" class=\"link\">How MFA works in myLab</a></p></section>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -233,7 +233,7 @@ func mfaSetupPage(p page, v mfaSetupView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<ol class=\"list-decimal space-y-2 pl-6\"><li>In your authenticator app, add an account, and scan this code.</li><li>Type the 6-digit code that the app shows for mylab, below.</li></ol>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "<ol class=\"list-decimal space-y-2 pl-6\"><li>In your authenticator app, add an account, and scan this code.</li><li>Type the 6-digit code that the app shows for myLab, below.</li></ol>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -428,7 +428,7 @@ func recoveryCodesPage(p page, codes []string) templ.Component {
 
 // recoveryCodesFile returns a data: URL of the codes as a text file.
 func recoveryCodesFile(codes []string) string {
-	text := "mylab recovery codes: each signs in once, in place of a code from your authenticator app.\n\n" +
+	text := "myLab recovery codes: each signs in once, in place of a code from your authenticator app.\n\n" +
 		strings.Join(codes, "\n") + "\n"
 	return "data:text/plain;charset=utf-8," + strings.ReplaceAll(strings.ReplaceAll(text, "\n", "%0A"), " ", "%20")
 }
@@ -495,7 +495,7 @@ func mfaAccountSection(v mfaAccountView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if v.mfa.Required {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "mylab requires MFA: you'd have to set it up again before you go on.")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 35, "myLab requires MFA: you'd have to set it up again before you go on.")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -39,7 +39,7 @@ func TestBuiltinList(t *testing.T) {
 	for _, email := range []string{adminEmail, runReaderEmail} {
 		rec := signedInAs(t, api, email).get(builtinsURL(lab))
 		checkPage(t, "GET the built-ins, as "+email, rec, http.StatusOK, "Forms the project's <Docker Swarm>.", "Tunes the kernel.")
-		checkHTML(t, "GET the built-ins, as "+email, rec, `<title>Built-in playbooks · Lab · mylab</title>`,
+		checkHTML(t, "GET the built-ins, as "+email, rec, `<title>Built-in playbooks · Lab · myLab</title>`,
 			`<a href="`+builtinURL(lab, "swarm-cluster")+`" class="link">Swarm cluster</a>`,
 			`<dd class="text-body-compact-01">Docker Swarm</dd>`, `<dd class="text-body-compact-01">Any</dd>`,
 			hashOf(fakeBuiltins[0].content))

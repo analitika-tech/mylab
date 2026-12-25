@@ -54,7 +54,7 @@ func TestPreviewStack(t *testing.T) {
 		"Restart: yes, its image's tag names another digest now.", "Its image's tag names another digest now than the one that runs.",
 		"Restart: no.", "Restart: maybe, its image's digest is unknown.", "Its image's digest is unknown: The registry can't be reached.",
 		"environment values (the order changes)", "hello_<cache>", "A previous spec uses it.")
-	checkHTML(t, "GET the preview", rec, `<title>Preview of hello · Lab · mylab</title>`,
+	checkHTML(t, "GET the preview", rec, `<title>Preview of hello · Lab · myLab</title>`,
 		`<h2 id="preview-warnings" class="text-heading-03">Warnings</h2>`,
 		`<span class="font-mono text-code-02 wrap-anywhere">hello_web</span>`, "> Updated</span>", "> Removed</span>", "> Created</span>",
 		`<span class="sr-only">Before: </span>nginx:1.27</td>`, `<span class="sr-only">After: </span>nginx:1.28</td>`,

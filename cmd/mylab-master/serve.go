@@ -391,7 +391,7 @@ func serve(ctx context.Context, env environment) error {
 	overviews := clusterViews.NewOverviews(workerGateway)
 	// The container sessions (SES-02), on the workers of the containers'
 	// nodes, which the views verify, or, a Kubernetes pod's, through any
-	// worker with credentials, in the namespaces that mylab manages
+	// worker with credentials, in the namespaces that myLab manages
 	// (K8S-08). They end those that a restart left active before the API
 	// serves, and stop before the gateway.
 	containerSessions := containersessions.New(containersessions.Deps{
@@ -457,7 +457,7 @@ func serve(ctx context.Context, env environment) error {
 	app.Add("alert retention", alertService.RetentionJob())
 	app.Add("alert silence expiry", alertService.SilenceExpiryJob())
 	app.Add("alert notifications", alertService.NotificationJob())
-	// GitOps (GIT-01): the git repositories that mylab follows, and the
+	// GitOps (GIT-01): the git repositories that myLab follows, and the
 	// bindings that map their folders into it. Their syncs start with the
 	// master, and stop before the database closes; a binding pauses as soon
 	// as its user loses a permission that it needs, which rbac's

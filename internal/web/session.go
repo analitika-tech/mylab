@@ -154,7 +154,7 @@ type viewer struct {
 	// project is the project that the page is in, which inProject loads,
 	// or nil on a page that isn't in one.
 	project *apiProject
-	// mustEnroll says that mylab requires MFA, which the viewer hasn't set
+	// mustEnroll says that myLab requires MFA, which the viewer hasn't set
 	// up: they may only use the MFA pages and sign out, and have no
 	// permissions until they do (LATER-05).
 	mustEnroll bool

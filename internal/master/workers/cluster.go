@@ -17,9 +17,9 @@ import (
 const ConnectDescription = "labctl cluster connect"
 
 // ErrClusterNotConnected is an operation of a connected cluster in a
-// project whose cluster mylab forms (K8S-11).
+// project whose cluster myLab forms (K8S-11).
 var ErrClusterNotConnected = apperr.New(apperr.Validation, CodeClusterNotConnected,
-	"the project's cluster isn't connected: mylab forms it, with its built-in, and runs no worker inside it")
+	"the project's cluster isn't connected: myLab forms it, with its built-in, and runs no worker inside it")
 
 // ConnectCluster mints the join token of labctl cluster connect, with which
 // the workers inside the project's connected Kubernetes cluster register

@@ -39,7 +39,7 @@ func TestJoinTokenList(t *testing.T) {
 	rec := admin.get(list)
 	checkPage(t, "GET the join tokens", rec, http.StatusOK, "Create join token", "The <lab> VMs", "Its run")
 	checkInOrder(t, "GET the join tokens", rec, ">None", "Expired", "The &lt;lab&gt; VMs", "Active", "1 of 3")
-	checkHTML(t, "GET the join tokens", rec, `<title>Join tokens · Lab · mylab</title>`,
+	checkHTML(t, "GET the join tokens", rec, `<title>Join tokens · Lab · myLab</title>`,
 		`<a href="`+list+`/`+active.id+`/revoke" class="btn btn-sm btn-danger-ghost">`,
 		`<a href="/projects/`+lab.id+`/runs/run-0042" class="link whitespace-nowrap">Its run</a>`,
 		`<option value="86400" selected>1 day</option>`,

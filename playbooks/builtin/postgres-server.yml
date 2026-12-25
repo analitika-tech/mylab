@@ -21,8 +21,8 @@
 #     files that they go into, and passwords that aren't printable ASCII
 #     without spaces, as the master did before the run;
 #   - turns ufw on, with rules commented "postgres-server: ...": SSH from the
-#     address that mylab signs in from, always, on the port that it signs in
-#     on, so that a run can't lock mylab out, and from `ssh_from`, and only
+#     address that myLab signs in from, always, on the port that it signs in
+#     on, so that a run can't lock myLab out, and from `ssh_from`, and only
 #     once a rule lets SSH in on that port; PgBouncer's port from each of
 #     `clients`, on the listening interface only. Everything else that comes
 #     in is dropped. It deletes its own rules that the parameters no longer
@@ -159,7 +159,7 @@
     sql_end: "{{ 'ROLLBACK' if ansible_check_mode else 'COMMIT' }};"
     # The words that head the files that it writes: a change of them would
     # rewrite each of those files, once, on every server that it set up.
-    written_by: "Written by mylab's built-in playbook postgres-server: run it rather than edit this."
+    written_by: "Written by myLab's built-in playbook postgres-server: run it rather than edit this."
 
   handlers:
     - name: Reload systemd
@@ -394,11 +394,11 @@
         quiet: true
 
     # --- the firewall --------------------------------------------------------------------
-    # SSH from where mylab signs in from is always allowed, so that a run can't
-    # lock mylab out. Each rule's comment names it, and the rules that this
+    # SSH from where myLab signs in from is always allowed, so that a run can't
+    # lock myLab out. Each rule's comment names it, and the rules that this
     # playbook made, which this run doesn't want, are deleted after the others
     # are added.
-    - name: Read where mylab signs in from
+    - name: Read where myLab signs in from
       ansible.builtin.command:
         argv: [printenv, SSH_CONNECTION]
       become: false
@@ -408,7 +408,7 @@
       check_mode: false
 
     # SSH_CONNECTION is the client's address and port, then the server's:
-    # its fourth field is the port that sshd listens on for mylab, which the
+    # its fourth field is the port that sshd listens on for myLab, which the
     # rules open, or the inventory's port when it doesn't say. A port other
     # than 22 is in the rules' comments, so that a change of it changes them.
     - name: Keep it, and SSH's port
@@ -420,11 +420,11 @@
       ansible.builtin.set_fact:
         ssh_port_note: "{{ '' if ssh_port == '22' else ', port ' ~ ssh_port }}"
 
-    - name: Refuse a run that can't tell where mylab signs in from
+    - name: Refuse a run that can't tell where myLab signs in from
       ansible.builtin.assert:
         that: ssh_client | length > 0 or 'any' in ssh_from
         fail_msg: >-
-          SSH_CONNECTION is empty on {{ inventory_hostname }}, so the run can't keep SSH open to mylab: add the
+          SSH_CONNECTION is empty on {{ inventory_hostname }}, so the run can't keep SSH open to myLab: add the
           master's address to ssh_from.
         quiet: true
 
@@ -446,12 +446,12 @@
           {{ ufw_added.stdout_lines | default([]) | select('match', "^ufw .* comment '[^']*'$")
              | map('regex_replace', "^.* comment '([^']*)'$", '\1') | list }}
 
-    - name: Allow SSH from mylab, {{ ssh_client }}, to port {{ ssh_port }}
+    - name: Allow SSH from myLab, {{ ssh_client }}, to port {{ ssh_port }}
       ansible.builtin.command:
         argv: "{{ ['ufw'] + (['--dry-run'] if ansible_check_mode else []) + ['allow', 'from', ssh_client, 'to', 'any',
                   'port', ssh_port, 'proto', 'tcp', 'comment', comment] }}"
       vars:
-        comment: "postgres-server: SSH from mylab, {{ ssh_client }}{{ ssh_port_note }}"
+        comment: "postgres-server: SSH from myLab, {{ ssh_client }}{{ ssh_port_note }}"
       when: ufw_ready | bool and ssh_client | length > 0 and comment not in ufw_present
       changed_when: true
       check_mode: false
@@ -483,7 +483,7 @@
     - name: Keep the comments of the rules that this run wants
       ansible.builtin.set_fact:
         ufw_wanted: >-
-          {{ (['postgres-server: SSH from mylab, ' ~ ssh_client ~ ssh_port_note] if ssh_client | length > 0 else [])
+          {{ (['postgres-server: SSH from myLab, ' ~ ssh_client ~ ssh_port_note] if ssh_client | length > 0 else [])
              + (ssh_from | map('regex_replace', '^any$', 'anywhere') | map('regex_replace', '^', 'postgres-server: SSH from ')
                 | map('regex_replace', '$', ssh_port_note) | list)
              + (clients | map(attribute='name') | zip(client_cidrs)
@@ -508,7 +508,7 @@
       changed_when: true
 
     # ufw drops what comes in once it's on: not without a rule that lets SSH
-    # in, on the port that mylab signs in on, which a dry run doesn't add.
+    # in, on the port that myLab signs in on, which a dry run doesn't add.
     - name: Read ufw's rules now
       ansible.builtin.command:
         argv: [ufw, show, added]
@@ -522,7 +522,7 @@
         that: >-
           ufw_added_now.stdout_lines | select('search', '^ufw allow (.* )?(port ' ~ ssh_port ~ ' proto tcp|' ~ ssh_port ~ '/tcp)( |$)')
           | list | length > 0
-        fail_msg: "ufw has no rule that lets SSH in on port {{ ssh_port }}, so turning it on would lock mylab out."
+        fail_msg: "ufw has no rule that lets SSH in on port {{ ssh_port }}, so turning it on would lock myLab out."
         quiet: true
       when: ufw_ready | bool and not ansible_check_mode
 
@@ -723,7 +723,7 @@
         content: |
           #!/usr/bin/python3
           """Sets a PostgreSQL role's password, read from stdin, as a SCRAM-SHA-256
-          verifier, only when it differs from the role's. Written by mylab's
+          verifier, only when it differs from the role's. Written by myLab's
           built-in playbook postgres-server.
 
           Usage: runuser -u postgres -- pg-role-password [--check] ROLE < password
@@ -787,7 +787,7 @@
         content: |
           #!/bin/sh
           # pgbouncer-tls: PgBouncer's TLS, from a CA of this server's own. Written by
-          # mylab's built-in playbook postgres-server.
+          # myLab's built-in playbook postgres-server.
           #
           # Usage: pgbouncer-tls [--check] NAME...
           #   Each NAME is a DNS name or an IPv4 address, for the certificate's
@@ -1569,7 +1569,7 @@
             {{ inventory_hostname }}: PgBouncer on {{ listen_ip }}:{{ pgbouncer_port }} ({{ listen_interface }}), for
             {{ clients | map(attribute='name') | join(', ') or 'no client yet' }}. TLS:
             {{ tls_check.stderr_lines | default(['not checked']) | select('match', '^(Verification|Protocol version)') | join('; ') }}.
-          - "SSH from mylab ({{ ssh_client or 'an address it did not say' }}){{ (' and ' ~ ssh_from | join(', ')) if ssh_from | length > 0 else ' alone' }}, by this playbook's rules."
+          - "SSH from myLab ({{ ssh_client or 'an address it did not say' }}){{ (' and ' ~ ssh_from | join(', ')) if ssh_from | length > 0 else ' alone' }}, by this playbook's rules."
           - "Databases: {{ db_names | join(', ') or 'none yet' }}. Clients connect with host={{ tls_all_names | first | default('<its address>') }} port={{ pgbouncer_port }} sslmode=verify-full sslrootcert=<the CA below>."
           - "Backups: {{ ('pgBackRest, ' ~ bk.repo ~ ', kept ' ~ bk.retention_days ~ ' days') if backup_on | bool else 'none, as backup.repo says' }}."
           - "{{ state.stdout_lines | default(['A dry run: nothing was read.']) }}"

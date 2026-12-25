@@ -101,7 +101,7 @@ distinguished_name = dn
 x509_extensions = ca
 prompt = no
 [dn]
-CN = mylab end-to-end suite CA
+CN = myLab end-to-end suite CA
 [ca]
 basicConstraints = critical,CA:TRUE
 keyUsage = critical,keyCertSign,cRLSign
@@ -126,7 +126,7 @@ EOF
 	log "laying out the deployment in $dir"
 	"$repo/deploy/layout.sh" create "$dir" "$image" \
 		MYLAB_DOMAIN=mylab.test MYLAB_SMTP_HOST=mailpit MYLAB_SMTP_PORT=1025 MYLAB_SMTP_USERNAME=mylab-e2e \
-		MYLAB_SMTP_TLS=starttls "MYLAB_MAIL_FROM=mylab <noreply@mylab.test>" "MYLAB_SUBNET=$net.0/24" \
+		MYLAB_SMTP_TLS=starttls "MYLAB_MAIL_FROM=myLab <noreply@mylab.test>" "MYLAB_SUBNET=$net.0/24" \
 		"E2E_IMAGE=$image" "E2E_VERSION=${E2E_VERSION:?set E2E_VERSION, the version of the image: make e2e-up does}" \
 		"E2E_NET=$net" "E2E_HTTPS_PORT=$https_port" "E2E_MAIL_PORT=$mail_port" \
 		<"$secrets/smtp-password"

@@ -34,7 +34,7 @@ func areaNoteDates(t *testing.T, s *suite) {
 			s.lab(t, u, append([]string{"note", "delete", n.str("id")}, args[2:]...)...)
 		}
 	}
-	q := url.Values{"query": {fmt.Sprintf("to:%q subject:%q", operator.Email, "[mylab]")}}
+	q := url.Values{"query": {fmt.Sprintf("to:%q subject:%q", operator.Email, "[myLab]")}}
 	s.mailpit(t, http.MethodDelete, "/search?"+q.Encode(), nil)
 	for _, r := range s.labObj(t, operator, "alert", "notify", "list").items() {
 		s.lab(t, operator, "alert", "notify", "delete", r.str("id"))
@@ -100,7 +100,7 @@ func areaNoteDates(t *testing.T, s *suite) {
 		t.Errorf("the alert fired at %s, before its first lead time, %s", warning.str("fired_at"), due.Add(-2*time.Minute))
 	}
 	mustContain(t, "the alert's summary", warning.str("summary"), "E2E reminder", due.Format("2006-01-02 15:04 UTC"))
-	s.waitMails(t, operator.Email, "[mylab] Firing: "+warning.str("summary"), 1)
+	s.waitMails(t, operator.Email, "[myLab] Firing: "+warning.str("summary"), 1)
 
 	// 4. The inventory lists the alerting note in its lead time alone.
 	var listed []string
@@ -152,11 +152,11 @@ func areaNoteDates(t *testing.T, s *suite) {
 	if len(firings) == 2 {
 		t.Logf("the restart outlasted the lead time of 1m: the firings are %v", firings)
 	}
-	resolvedSubject := "[mylab] Resolved: " + firings[len(firings)-1]
+	resolvedSubject := "[myLab] Resolved: " + firings[len(firings)-1]
 	s.waitMails(t, operator.Email, resolvedSubject, 1)
 	quiet()
 	for _, summary := range firings {
-		mustEqual(t, "the emails of the firing "+summary, len(s.mails(t, operator.Email, "[mylab] Firing: "+summary)), 1)
+		mustEqual(t, "the emails of the firing "+summary, len(s.mails(t, operator.Email, "[myLab] Firing: "+summary)), 1)
 	}
 	mustEqual(t, "the emails of the resolution", len(s.mails(t, operator.Email, resolvedSubject)), 1)
 

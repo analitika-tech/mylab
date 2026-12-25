@@ -555,7 +555,7 @@ const (
 
 // recoveryUseText says what a recovery code was used for, in its email.
 var recoveryUseText = map[string]string{
-	usedToSignIn:     "sign in to mylab",
+	usedToSignIn:     "sign in to myLab",
 	usedToTurnOff:    "turn off your MFA",
 	usedToRegenerate: "make new recovery codes",
 }

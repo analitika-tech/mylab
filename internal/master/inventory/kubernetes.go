@@ -51,7 +51,7 @@ type Kube struct {
 	// is "".
 	MetricsError    string
 	NodesObservedAt time.Time
-	// Namespaces are every namespace, managed by mylab or not.
+	// Namespaces are every namespace, managed by myLab or not.
 	Namespaces           List[monitoring.KubeNamespace]
 	NamespacesObservedAt time.Time
 	// Trees are the managed namespaces' trees, by name: their workloads,
@@ -235,7 +235,7 @@ func (g *gathering) classesUnknown() []UnknownField {
 // classItems returns the objects of the resources whose IngressClass or
 // StorageClass the cluster hasn't, once a worker that sends the cluster's
 // classes answered (K8S-11): a distribution such as kubeadm brings none,
-// and mylab installs nothing in a connected cluster but its worker.
+// and myLab installs nothing in a connected cluster but its worker.
 func (g *gathering) classItems() []Item {
 	h := g.k.health
 	if !g.k.healthPart.OK() || !g.k.classRefsPart.OK() || h.IngressClasses == nil || h.StorageClasses == nil {
@@ -434,8 +434,8 @@ func kindRef(kind, group string) string {
 }
 
 // kubeSystem reports whether an object of a managed namespace is
-// Kubernetes' own, or mylab's, which no resource has: its root CA's
-// ConfigMap, its default ServiceAccount, and what mylab created there,
+// Kubernetes' own, or myLab's, which no resource has: its root CA's
+// ConfigMap, its default ServiceAccount, and what myLab created there,
 // such as the worker's RoleBinding (K8S-04).
 func kubeSystem(kind, name, managedBy string) bool {
 	return managedBy == protocol.ManagedByMyLab || (kind == "ConfigMap" && name == "kube-root-ca.crt") ||
@@ -518,7 +518,7 @@ func podReasons(pods []protocol.KubePod) (string, int) {
 
 // unmanagedItems returns an item for each object of the managed namespace
 // that no resource deployed, by its label mylab.resource_id: one that a
-// resource declares runs there, but mylab didn't deploy it, so the command
+// resource declares runs there, but myLab didn't deploy it, so the command
 // is that resource's preview, which says what its deploy would do; another
 // is no resource's at all, so the command shows it.
 func (g *gathering) unmanagedItems(t monitoring.KubeTree) []Item {
@@ -554,13 +554,13 @@ func (g *gathering) unmanagedItems(t monitoring.KubeTree) []Item {
 		it := Item{Code: ResourceRunningUnmanaged,
 			Resource: &Resource{Type: "object", Named: Named{ID: kindRef(o.kind, o.group) + "/" + o.name,
 				Name: t.Namespace + "/" + o.name}},
-			Message:    "The " + o.kind + " runs in a namespace that mylab manages, and no resource deployed it.",
+			Message:    "The " + o.kind + " runs in a namespace that myLab manages, and no resource deployed it.",
 			Command:    g.command("object get " + kindRef(o.kind, o.group) + " " + o.name + " --namespace " + t.Namespace),
 			Permission: rbac.MonitoringRead,
 		}
 		if owner := g.k.owners[o.kind+" "+t.Namespace+"/"+o.name]; owner != "" {
 			it.Message = "The " + o.kind + " is in the latest revision of a resource, which was never deployed from " +
-				"mylab: a deploy would take it over, as the resource's preview shows."
+				"myLab: a deploy would take it over, as the resource's preview shows."
 			it.Command, it.Permission = g.command("resource diff "+owner), rbac.DeploymentsCreate
 		}
 		out = append(out, it)

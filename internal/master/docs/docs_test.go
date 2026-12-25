@@ -109,14 +109,14 @@ func TestEmbeddedIndex(t *testing.T) {
 	url, logs := master(t, sitedocs.Source{Slug: sitedocs.CurrentSlug, Version: "0.3.1", FS: docssite.FS})
 	r := get(t, url+"/api/v1/docs/current/pages/index")
 	p := decode[page](t, r)
-	if r.StatusCode != http.StatusOK || r.Header.Get("Content-Type") != "application/json" || p.Path != "index" || p.Title != "mylab" ||
+	if r.StatusCode != http.StatusOK || r.Header.Get("Content-Type") != "application/json" || p.Path != "index" || p.Title != "myLab" ||
 		!strings.Contains(p.HTML, `This instance is <a href="`+publicURL+`">`) || r.Header.Get("Vary") != "Accept" || p.Previous != nil {
 		t.Errorf("the index = %d %v %+v", r.StatusCode, r.Header, p)
 	}
 	for _, header := range [][]string{{"Accept", "text/markdown"}, {"Accept", "text/markdown, application/json;q=0.5"}} {
 		md := get(t, url+"/api/v1/docs/current/pages/index", header...)
 		if md.StatusCode != http.StatusOK || md.Header.Get("Content-Type") != "text/markdown; charset=utf-8" ||
-			!strings.HasPrefix(md.Body, "---\ntitle: mylab\n") || !strings.Contains(md.Body, "This instance is "+publicURL+", and runs mylab\n0.3.1.") {
+			!strings.HasPrefix(md.Body, "---\ntitle: myLab\n") || !strings.Contains(md.Body, "This instance is "+publicURL+", and runs myLab\n0.3.1.") {
 			t.Errorf("%v: %d %v\n%s", header, md.StatusCode, md.Header, md.Body)
 		}
 	}
@@ -161,7 +161,7 @@ func TestFixtures(t *testing.T) {
 			Pages []navPage
 		}
 	}](t, get(t, url+"/api/v1/docs/current/nav"))
-	if nav.Title != "mylab" || len(nav.Sections) != 3 || nav.Sections[1].Pages[1].Pages[0].Path != "guides/platform-playbooks" {
+	if nav.Title != "myLab" || len(nav.Sections) != 3 || nav.Sections[1].Pages[1].Pages[0].Path != "guides/platform-playbooks" {
 		t.Errorf("nav = %+v", nav)
 	}
 	p := decode[page](t, get(t, url+"/api/v1/docs/current/pages/guides/platform-playbooks"))

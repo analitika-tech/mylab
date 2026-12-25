@@ -2,7 +2,7 @@
 // DESIGN §8.1): a dictionary of what they hold, and of what will need
 // doing. A note has a title, a description in Markdown and labels; the
 // resources of its scope that it's about, by their types and IDs, so that a
-// rename changes nothing and a deletion shows; links outside mylab; and a
+// rename changes nothing and a deletion shows; links outside myLab; and a
 // state, open, done or archived. It may have a date, which, with its alert
 // on, raises the alert reminder_due ahead of time (NOTE-02, dates.go).
 //
@@ -135,7 +135,7 @@ type RefKey struct {
 	Type, ID string
 }
 
-// Link is a link outside mylab: a URL, a title, or both, such as the file
+// Link is a link outside myLab: a URL, a title, or both, such as the file
 // that a script reads.
 type Link struct {
 	URL   string `json:"url"`

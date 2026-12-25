@@ -136,7 +136,7 @@ func (s *server) setupPage(w http.ResponseWriter, r *http.Request) {
 	case !open:
 		http.Redirect(w, r, "/sign-in", http.StatusSeeOther)
 	default:
-		s.render(w, r, http.StatusOK, setupPage(s.newPage(r, nil, "Set up mylab"), newSetupView()))
+		s.render(w, r, http.StatusOK, setupPage(s.newPage(r, nil, "Set up myLab"), newSetupView()))
 	}
 }
 
@@ -178,7 +178,7 @@ func (s *server) setup(w http.ResponseWriter, r *http.Request) {
 			v.failed, status = &a, st
 			passRetryAfter(w, err)
 		}
-		s.render(w, r, status, setupPage(s.newPage(r, nil, "Set up mylab"), v))
+		s.render(w, r, status, setupPage(s.newPage(r, nil, "Set up myLab"), v))
 		return
 	}
 	res, err := api.signInWithPassword(in.Email, in.Password)

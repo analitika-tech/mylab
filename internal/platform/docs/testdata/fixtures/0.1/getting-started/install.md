@@ -1,6 +1,6 @@
 # Install labctl
 
-labctl 0.1 is the command line of mylab.
+labctl 0.1 is the command line of myLab.
 
 ## On Linux
 

@@ -97,7 +97,7 @@ func (c *apiClient) kubeObject(projectID, namespace, kind, name string) (apiKube
 	return o, err
 }
 
-// namespaceManaged reports whether mylab manages the namespace, from the
+// namespaceManaged reports whether myLab manages the namespace, from the
 // cluster's namespaces, or false when they can't be read.
 func (c *apiClient) namespaceManaged(projectID, namespace string) bool {
 	l, err := c.kubeNamespaces(projectID)
@@ -153,14 +153,14 @@ func (c apiKubeContainer) hasPrevious() bool { return c.Restarts > 0 || c.LastTe
 // podDrawer is a pod's drawer, over the Cluster page: the pod, live, or
 // why the cluster couldn't answer; with links to each container's logs
 // and terminal, for those who may, the terminals only in a namespace that
-// mylab manages.
+// myLab manages.
 type podDrawer struct {
 	project   apiProject
 	namespace string
 	name      string
 	pod       apiKubePodDetail
 	down      *alert
-	// managed is whether mylab manages the pod's namespace, where alone a
+	// managed is whether myLab manages the pod's namespace, where alone a
 	// terminal opens.
 	managed               bool
 	canLogs, canSession   bool
@@ -209,7 +209,7 @@ func (d podDrawer) terminalNote() string {
 	if !d.canSession || d.managed {
 		return ""
 	}
-	return "Terminals open only in the namespaces that mylab manages: a shell elsewhere, such as in kube-system, would have the cluster admin's power over the node."
+	return "Terminals open only in the namespaces that myLab manages: a shell elsewhere, such as in kube-system, would have the cluster admin's power over the node."
 }
 
 // podGone is the notice of a pod whose drawer closes, since the cluster no

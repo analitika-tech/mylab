@@ -211,7 +211,7 @@ templ workerPage(p page, v workerView) {
 				if v.worker.kubernetesUnsupported() {
 					<div class="sm:col-span-2">
 						@notice(noticeWarning, "Unsupported Kubernetes version") {
-							{ "The cluster's Kubernetes " + f.Kubernetes.ServerVersion + " is outside the versions that the worker supports. The worker still serves it, but some of what it reads may be missing: upgrade mylab, or the cluster, to a supported version." }
+							{ "The cluster's Kubernetes " + f.Kubernetes.ServerVersion + " is outside the versions that the worker supports. The worker still serves it, but some of what it reads may be missing: upgrade myLab, or the cluster, to a supported version." }
 						}
 					</div>
 				}
@@ -385,7 +385,7 @@ templ installWorkersPage(p page, v installView) {
 			<div class="space-y-2">
 				<h3 class="text-heading-compact-01">4. Run it as a service</h3>
 				<p class="text-muted">
-					Install mylab's systemd unit, <span class="font-mono">packaging/systemd/mylab-worker.service</span> of its release, in <span class="font-mono">/etc/systemd/system/</span>, then <span class="font-mono">systemctl daemon-reload &amp;&amp; systemctl enable --now mylab-worker</span>. The worker then shows in the list, connected.
+					Install myLab's systemd unit, <span class="font-mono">packaging/systemd/mylab-worker.service</span> of its release, in <span class="font-mono">/etc/systemd/system/</span>, then <span class="font-mono">systemctl daemon-reload &amp;&amp; systemctl enable --now mylab-worker</span>. The worker then shows in the list, connected.
 				</p>
 			</div>
 		</section>

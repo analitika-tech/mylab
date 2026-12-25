@@ -62,7 +62,7 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 
 # The licences that both images carry in /usr/share/doc/mylab/ (REL-09):
-# mylab's, NOTICE, with the Go modules' that the binaries link,
+# myLab's, NOTICE, with the Go modules' that the binaries link,
 # THIRD-PARTY.md, of what the images carry beside them, Ansible among it,
 # and the licences of the web UI's files, which the master embeds. They're
 # laid out here, readable by all, since COPY --chmod would give the
@@ -232,7 +232,7 @@ ARG VERSION=0.0.0-dev
 ARG COMMIT=unknown
 ARG BUILT_AT=unknown
 LABEL org.opencontainers.image.title="mylab-platform" \
-      org.opencontainers.image.description="The mylab platform" \
+      org.opencontainers.image.description="The myLab platform" \
       org.opencontainers.image.source="https://github.com/analitika-tech/mylab" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.version="$VERSION" \
@@ -279,7 +279,7 @@ ARG VERSION=0.0.0-dev
 ARG COMMIT=unknown
 ARG BUILT_AT=unknown
 LABEL org.opencontainers.image.title="mylab-worker" \
-      org.opencontainers.image.description="The mylab worker, inside a connected Kubernetes cluster" \
+      org.opencontainers.image.description="The myLab worker, inside a connected Kubernetes cluster" \
       org.opencontainers.image.source="https://github.com/analitika-tech/mylab" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.version="$VERSION" \

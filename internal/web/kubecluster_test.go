@@ -46,7 +46,7 @@ func TestKubeClusterPage(t *testing.T) {
 	rec := admin.get(kubeClusterURL(shop))
 	checkPage(t, "GET the Kubernetes Cluster page", rec, http.StatusOK,
 		"v1.37.3+k3s1", "1 of 2 nodes ready", "Failing", "Etcd: a member is unhealthy.",
-		"Managed by mylab", "Not managed", "2 not ready", "1 of 2", "Degraded", "CrashLoopBackOff", "80/TCP → 8080",
+		"Managed by myLab", "Not managed", "2 not ready", "1 of 2", "Degraded", "CrashLoopBackOff", "80/TCP → 8080",
 		"whoami.kube.test/ → whoami:80", "Services", "Ingresses", "Other objects", "Pods of no workload",
 		"The workers couldn't list 1 kind, so Other objects may lack some: why", "widgets.example.com: forbidden",
 		// Resources adds up the node cards' metrics: vm-5's metrics-server
@@ -82,13 +82,13 @@ func TestKubeClusterPage(t *testing.T) {
 	checkHTML(t, "GET the Kubernetes Cluster page", rec,
 		`<details id="ns-shop" data-key="ns-shop" class="filters panel group" open>`,
 		`<details id="ns-kube-system" data-key="ns-kube-system" class="filters panel group">`,
-		// Each namespace's summary: its name, whether mylab manages it, and
+		// Each namespace's summary: its name, whether myLab manages it, and
 		// one status; then its facts.
-		`<span class="font-mono wrap-anywhere">shop</span> <span class="tag">Managed by mylab</span> <span class="status">`,
+		`<span class="font-mono wrap-anywhere">shop</span> <span class="tag">Managed by myLab</span> <span class="status">`,
 		` Degraded</span></summary>`, ` Healthy</span></summary>`,
 		`<dt class="text-muted">Workloads</dt><dd>1</dd>`, `<dt class="text-muted">Pods</dt><dd>3</dd>`,
 		`<dt class="text-muted">Resources</dt><dd class="font-mono wrap-anywhere"><a href="`+resourceURL(shop, whoami)+`" class="link">whoami</a></dd>`,
-		`<dt class="text-muted">Resources</dt><dd class="text-muted">None: mylab doesn't manage it</dd>`,
+		`<dt class="text-muted">Resources</dt><dd class="text-muted">None: myLab doesn't manage it</dd>`,
 		// The workloads table: name, kind, image, pods, status with the
 		// first not-ready pod's reason, resource, and Logs.
 		`<th scope="col" class="min-w-40">Workload</th><th scope="col">Kind</th><th scope="col" class="min-w-48">Image</th>`+
@@ -351,7 +351,7 @@ func TestKubeClusterStream(t *testing.T) {
 	shop, kube, _, _ := withKubeClusterLab(api)
 
 	snap := clusterSnapshot(t, api, shop, adminEmail)
-	for _, want := range []string{`<article id="kube-node-vm-5"`, "37 % of 4 cores", "1 of 2", "Managed by mylab",
+	for _, want := range []string{`<article id="kube-node-vm-5"`, "37 % of 4 cores", "1 of 2", "Managed by myLab",
 		// Resources adds up vm-5's worker's vitals, its storage too, once
 		// per device, and says that they cover 1 of 2 nodes.
 		`<span id="resources-cpu-label">CPU</span> <span class="flex flex-wrap items-center gap-x-2"><span>37 % of 4 cores</span>`,
@@ -419,7 +419,7 @@ func TestPodDrawer(t *testing.T) {
 		"Error, exit code 2", "sha256:abababababab", "BackOff", "Back-off restarting failed container whoami", "×5",
 		"10.42.1.7", "The nearest owner first.", "1 of 2")
 	checkHTML(t, "GET a pod's drawer", rec,
-		`<title>whoami-7c9d-b2 · Shop · mylab</title>`,
+		`<title>whoami-7c9d-b2 · Shop · myLab</title>`,
 		`<a href="`+kubeNSURL(shop, "shop")+`/workloads/deployment/whoami" class="link">Deployment whoami</a>`,
 		`<a href="`+kubeNSURL(shop, "shop")+`/objects/ReplicaSet.apps/whoami-7c9d" class="link">ReplicaSet whoami-7c9d</a>`,
 		`<a href="`+resourceURL(shop, whoami)+`" class="link">whoami</a>`,
@@ -437,10 +437,10 @@ func TestPodDrawer(t *testing.T) {
 	}
 	checkPage(t, "GET a pod's region", admin.get(pod+"/panel"), http.StatusOK, "CrashLoopBackOff")
 
-	// A pod of a namespace that mylab doesn't manage has no terminal, and
+	// A pod of a namespace that myLab doesn't manage has no terminal, and
 	// says why.
 	rec = admin.get(kubeNSURL(shop, "kube-system") + "/pods/coredns-55d-x")
-	checkPage(t, "GET a kube-system pod's drawer", rec, http.StatusOK, "Terminals open only in the namespaces that mylab manages")
+	checkPage(t, "GET a kube-system pod's drawer", rec, http.StatusOK, "Terminals open only in the namespaces that myLab manages")
 	if strings.Contains(rec.Body.String(), "/terminal?container=") {
 		t.Error("GET a kube-system pod's drawer: a terminal, want none")
 	}
@@ -525,7 +525,7 @@ func TestWorkloadDrawer(t *testing.T) {
 	// A workload that no resource deployed has neither Pull latest image
 	// nor a webhook.
 	rec = admin.get(kubeNSURL(shop, "kube-system") + "/workloads/deployment/coredns")
-	checkHTML(t, "GET CoreDNS's drawer", rec, "None: mylab doesn't manage it.")
+	checkHTML(t, "GET CoreDNS's drawer", rec, "None: myLab doesn't manage it.")
 	if body := rec.Body.String(); strings.Contains(body, "/refresh") || strings.Contains(body, "Create webhook") {
 		t.Error("GET CoreDNS's drawer: Pull latest image or a webhook, want neither")
 	}
@@ -742,7 +742,7 @@ func TestKubeLogs(t *testing.T) {
 
 	rec := admin.get(logs)
 	checkPage(t, "GET a pod's logs", rec, http.StatusOK, "pod whoami-7c9d-b2", "Previous container")
-	checkHTML(t, "GET a pod's logs", rec, `<title>Logs of whoami-7c9d-b2 · Shop · mylab</title>`)
+	checkHTML(t, "GET a pod's logs", rec, `<title>Logs of whoami-7c9d-b2 · Shop · myLab</title>`)
 	checkHTML(t, "GET a pod's logs", rec, `<option value="whoami" selected>whoami</option>`, `<option value="sidecar">sidecar</option>`,
 		`sse-connect="`+logs+`/events?container=whoami&amp;follow=true&amp;tail=200"`,
 		`<a href="`+logs+`/download?container=whoami&amp;tail=200" class="link" download>Download as text</a>`)
@@ -802,7 +802,7 @@ func TestPodTerminal(t *testing.T) {
 	tc.expectEnd("exit 0", "exited", "The process exited with code 0.")
 	for _, tc := range []struct{ path, text string }{
 		{pod + "/terminal/session?container=whoami", "The container isn't running"},
-		{kubeNSURL(shop, "kube-system") + "/pods/coredns-55d-x/terminal/session", "Terminals open only in the namespaces that mylab manages"},
+		{kubeNSURL(shop, "kube-system") + "/pods/coredns-55d-x/terminal/session", "Terminals open only in the namespaces that myLab manages"},
 	} {
 		conn := openTerminal(t, srv, tc.path, token)
 		if end, _, _ := conn.next(); end.Type != "end" || !strings.Contains(end.Text, tc.text) {

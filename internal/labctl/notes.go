@@ -451,7 +451,7 @@ func (c *noteContent) define(fs *flag.FlagSet) {
 	fs.StringVar(&c.file, "f", "", "the same as --file")
 	fs.Var(&c.refs, "ref", "a `resource` that the note is about, as type:name or type:ID (may be given more than once)")
 	fs.Var(&c.labels, "label", "a `label`, such as secret-rotation (may be given more than once)")
-	fs.Var(&c.links, "link", "a `link` outside mylab: a URL, a URL then a title, or text alone, such as a file that a script reads (may be given more than once)")
+	fs.Var(&c.links, "link", "a `link` outside myLab: a URL, a URL then a title, or text alone, such as a file that a script reads (may be given more than once)")
 	fs.StringVar(&c.due, "due", "", "when the note is due, a `time`: RFC 3339, such as 2027-12-09T17:59:00Z, or a day, 2027-12-09, at midnight UTC")
 	fs.BoolVar(&c.alert, "alert", false, "raise the alert reminder_due ahead of the date, at its lead times")
 	fs.StringVar(&c.lead, "lead", "", "the alert's lead `times`, comma-separated, in days, hours or minutes: 30d,7d,1d without it")

@@ -117,7 +117,7 @@ var (
 func rootCommand() *command {
 	root := &command{
 		name: name,
-		doc: `labctl is the command-line client of a mylab master. Start with
+		doc: `labctl is the command-line client of a myLab master. Start with
 "labctl login <url>", which signs in through the web UI.
 
 Resources are named by their names or their IDs. Commands that follow a run
@@ -458,7 +458,7 @@ func webhookCommands() *command {
 // namespaceCommands are a Kubernetes project's namespaces (K8S-04).
 func namespaceCommands() *command {
 	namespace := []arg{{"namespace", "namespace_id", "namespace"}}
-	return group("namespace", "The Kubernetes project's namespaces, which mylab creates and deletes in its cluster",
+	return group("namespace", "The Kubernetes project's namespaces, which myLab creates and deletes in its cluster",
 		spec{name: "list", op: "list-namespaces", cols: namespaceCols}.command(),
 		spec{name: "get", op: "get-namespace", args: namespace, cols: withNotes(namespaceDetail)}.command(),
 		spec{name: "create", op: "create-namespace", args: []arg{{"name", "name", ""}}, cols: namespaceSaved,

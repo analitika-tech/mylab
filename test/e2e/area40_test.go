@@ -49,7 +49,7 @@ spec:
 // allowed by the admin alone, deployed in one go, the CRD first; the CRD
 // taken out of the file, which stays in the cluster, missing; and an
 // admin's undeploy that deletes it. Then a second project, e2e-crd,
-// connected to ext-k8s, as mylab can't put two projects in one cluster at
+// connected to ext-k8s, as myLab can't put two projects in one cluster at
 // once: refused until its admin connects with --cluster-scoped; the same
 // CRD, which ext-k8s has as e2e-k8s's, by its labels, is refused with 409
 // owned_by_another_project; one that ext-k8s's admin applied by hand is
@@ -147,7 +147,7 @@ func areaClusterScopedKinds(t *testing.T, s *suite) {
 // ext-k8s, where the CRD of crd.yaml is e2e-k8s's resource's, by its
 // labels, as e2e-k8s's deploy left it in a cluster that it had used: the
 // same CRD is refused with 409 owned_by_another_project. A CRD that
-// ext-k8s's admin applied by hand, without mylab's labels, is refused with
+// ext-k8s's admin applied by hand, without myLab's labels, is refused with
 // 409 object_not_managed, then adopted with --adopt. content is crd.yaml.
 func connectedProjectCRDs(t *testing.T, s *suite, otherProject, otherResource, content string) {
 	admin := s.user(t, "admin")

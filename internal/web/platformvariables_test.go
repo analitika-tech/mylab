@@ -157,7 +157,7 @@ func TestPlatformVariableLifecycle(t *testing.T) {
 	pages := map[string]*httptest.ResponseRecorder{}
 
 	pages["the empty list"] = admin.get(list)
-	checkHTML(t, "GET the empty list", pages["the empty list"], `<title>Variables · mylab</title>`,
+	checkHTML(t, "GET the empty list", pages["the empty list"], `<title>Variables · myLab</title>`,
 		`<a href="/admin/variables/new" class="btn btn-primary">Create variable</a>`)
 	checkInOrder(t, "GET the empty list", pages["the empty list"], `<a href="/alerts" class="sidenav-link">`, adminVariablesNavCurrent,
 		`<a href="/admin/playbooks" class="sidenav-link">`, `<a href="/admin/roles" class="sidenav-link">`)

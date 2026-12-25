@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Writes NOTICE (REL-09): mylab's copyright, then every Go module that the
+# Writes NOTICE (REL-09): myLab's copyright, then every Go module that the
 # binaries link, mylab-master, mylab-worker and labctl, on each platform
 # that they're built for, with its version, its licences and their texts.
 #
@@ -110,10 +110,10 @@ done <"$tmp/modules" >"$tmp/sums"
 
 {
 	cat <<'EOF'
-mylab
-Copyright (C) 2026 The mylab authors
+myLab
+Copyright (C) 2026 The myLab authors
 
-mylab is free software: you can redistribute it and/or modify it under the
+myLab is free software: you can redistribute it and/or modify it under the
 terms of the GNU Affero General Public License, version 3, as published by
 the Free Software Foundation, in LICENSE. It's distributed in the hope that
 it will be useful, but WITHOUT ANY WARRANTY; without even the implied
