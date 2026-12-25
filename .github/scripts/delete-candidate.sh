@@ -15,8 +15,10 @@
 # nothing to delete. GH_TOKEN is a GitHub token that deletes the package's
 # versions: a workflow's GITHUB_TOKEN with packages: write, for a package
 # that a workflow of its repository created. GHCR refuses to delete a
-# package's last version, so when these are all of its versions, it deletes
-# the package, which the next push makes again.
+# package's last tagged version (HTTP 400), so when no version left would
+# carry a tag, as when these are all of its versions, or the others are an
+# earlier attempt's untagged leftovers, it deletes the package, which the
+# next push makes again.
 set -euo pipefail
 
 die() {
@@ -90,30 +92,36 @@ while read -r child; do
 done < <(curl -fsS -H "Authorization: Bearer $token" -H "Accept: $accept" \
 	"https://ghcr.io/v2/$owner/$name/manifests/$digest" 2>/dev/null | jq -r '.manifests[]?.digest' 2>/dev/null || :)
 
-# Their versions' IDs, and the versions that would be left.
+# Their versions' IDs, and how many of the versions that would be left
+# carry a tag.
 ids="$(jq -r --args '.[] | select(.name as $n | $ARGS.positional | index($n)) | "\(.id) \(.name)"' "${digests[@]}" <<<"$versions")"
-total="$(jq length <<<"$versions")"
+tagged="$(jq -r --args '[.[] | select(.name as $n | $ARGS.positional | index($n) | not)
+	| select((.metadata.container.tags // []) | length > 0)] | length' "${digests[@]}" <<<"$versions")"
 count="$(grep -c . <<<"$ids" || :)"
 if [[ "$count" -eq 0 ]]; then
 	echo "delete-candidate: $owner/$name has no version $digest"
 	exit 0
 fi
-if [[ "$count" -eq "$total" ]]; then
-	code="$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
-		-H 'Accept: application/vnd.github+json' "$package")"
+
+# remove URL WHAT: DELETE against GitHub's API, with GitHub's answer when it
+# refuses.
+remove() {
+	local out code
+	out="$(mktemp)"
+	code="$(curl -s -o "$out" -w '%{http_code}' -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
+		-H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' "$1")"
 	case "$code" in
-	204) echo "delete-candidate: deleted the package $owner/$name, whose versions were $TAG's alone" ;;
-	404) echo "delete-candidate: $owner/$name isn't there" ;;
-	*) die "deleting the package $owner/$name: HTTP $code" ;;
+	204) echo "delete-candidate: deleted $2" ;;
+	404) echo "delete-candidate: $2 isn't there" ;;
+	*) die "deleting $2: HTTP $code: $(head -c 300 "$out")" ;;
 	esac
+	rm -f "$out"
+}
+
+if [[ "$tagged" -eq 0 ]]; then
+	remove "$package" "the package $owner/$name, of which no tagged version but $TAG's was left"
 	exit 0
 fi
 while read -r id version; do
-	code="$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
-		-H 'Accept: application/vnd.github+json' "$package/versions/$id")"
-	case "$code" in
-	204) echo "delete-candidate: deleted $owner/$name $version" ;;
-	404) echo "delete-candidate: $owner/$name $version isn't there" ;;
-	*) die "deleting $owner/$name $version: HTTP $code" ;;
-	esac
+	remove "$package/versions/$id" "$owner/$name $version"
 done <<<"$ids"
