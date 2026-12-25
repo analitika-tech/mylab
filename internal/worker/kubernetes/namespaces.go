@@ -21,7 +21,7 @@ const (
 	workerNamespace = "mylab-system"
 	workerAccount   = "mylab-worker"
 	// manageRole is the ClusterRole that the worker may bind, and only in
-	// the namespaces that myLab manages, through the RoleBinding
+	// the namespaces that mylab manages, through the RoleBinding
 	// roleBinding.
 	manageRole  = "mylab-worker-manage"
 	roleBinding = "mylab-worker"
@@ -73,7 +73,7 @@ func write[Resp any](d *Driver, c protocol.Unary[protocol.KubeNamespaceSpec, Res
 	}}
 }
 
-// checkManaged checks a namespace that myLab manages: a namespace's name,
+// checkManaged checks a namespace that mylab manages: a namespace's name,
 // none that's reserved, and the IDs of its labels.
 func checkManaged(req protocol.KubeNamespaceSpec) error {
 	if err := checkNames(req.Name, "", ""); err != nil {
@@ -83,23 +83,23 @@ func checkManaged(req protocol.KubeNamespaceSpec) error {
 		return protocol.Errorf(protocol.CodeBadRequest, "the namespace %s is reserved", req.Name)
 	}
 	if req.ProjectID == "" || req.NamespaceID == "" {
-		return protocol.Errorf(protocol.CodeBadRequest, "a namespace of myLab's needs its project's ID and its own")
+		return protocol.Errorf(protocol.CodeBadRequest, "a namespace of mylab's needs its project's ID and its own")
 	}
 	return nil
 }
 
-// ours reports whether a namespace of the cluster is the one that myLab
-// manages as req: its labels name myLab and req's namespace.
+// ours reports whether a namespace of the cluster is the one that mylab
+// manages as req: its labels name mylab and req's namespace.
 func ours(ns *corev1.Namespace, req protocol.KubeNamespaceSpec) bool {
 	return ns.Labels[protocol.LabelManagedBy] == protocol.ManagedByMyLab &&
 		ns.Labels[protocol.LabelNamespaceID] == req.NamespaceID
 }
 
-// createNamespace creates the namespace, labelled with myLab's labels, and
+// createNamespace creates the namespace, labelled with mylab's labels, and
 // binds the worker's manage role in it, through the RoleBinding
 // mylab-worker. A namespace that's there with the same labels, as after a
 // retry, only gets its RoleBinding; one without them is refused with
-// conflict, since myLab doesn't take one over.
+// conflict, since mylab doesn't take one over.
 func (d *Driver) createNamespace(ctx context.Context, req protocol.KubeNamespaceSpec, c *Clients) (protocol.KubeNamespaceCreated, error) {
 	ctx, cancel := context.WithTimeout(ctx, d.opts.Timeout)
 	defer cancel()
@@ -122,10 +122,10 @@ func (d *Driver) createNamespace(ctx context.Context, req protocol.KubeNamespace
 	if !ours(ns, req) {
 		if ns.Labels[protocol.LabelManagedBy] == protocol.ManagedByMyLab {
 			return protocol.KubeNamespaceCreated{}, protocol.Errorf(protocol.CodeConflict,
-				"the namespace %s exists in the cluster, and is another namespace of myLab's", req.Name)
+				"the namespace %s exists in the cluster, and is another namespace of mylab's", req.Name)
 		}
 		return protocol.KubeNamespaceCreated{}, protocol.Errorf(protocol.CodeConflict,
-			"the namespace %s exists in the cluster, and myLab doesn't manage it", req.Name)
+			"the namespace %s exists in the cluster, and mylab doesn't manage it", req.Name)
 	}
 	_, err = c.Typed.RbacV1().RoleBindings(req.Name).Create(ctx, &rbacv1.RoleBinding{
 		ObjectMeta: metav1.ObjectMeta{Name: roleBinding, Namespace: req.Name,

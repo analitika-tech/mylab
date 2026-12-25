@@ -88,7 +88,7 @@ func message() mail.Message {
 	return mail.Message{
 		Kind:    mail.KindTest,
 		To:      recipient,
-		Subject: "Sign in to myLab",
+		Subject: "Sign in to mylab",
 		Text:    secret.FromString("Sign in: https://lab.example.com/sign-in#token=" + token + "\n"),
 	}
 }
@@ -133,7 +133,7 @@ func TestOutboxSendsAndDeletes(t *testing.T) {
 
 	f.sendDue(t)
 	want := mailtest.Sent{
-		ID: id, Kind: mail.KindTest, To: recipient, Subject: "Sign in to myLab",
+		ID: id, Kind: mail.KindTest, To: recipient, Subject: "Sign in to mylab",
 		Text: "Sign in: https://lab.example.com/sign-in#token=" + token + "\n",
 	}
 	if sent := sender.Sent(); len(sent) != 1 || sent[0] != want {
@@ -205,7 +205,7 @@ func TestEnqueueChecks(t *testing.T) {
 		change func(*mail.Message)
 	}{
 		{"subject with a header", func(m *mail.Message) { m.Subject = "Sign in\r\nBcc: eve@example.com" }},
-		{"subject with a newline", func(m *mail.Message) { m.Subject = "Sign in\nto myLab" }},
+		{"subject with a newline", func(m *mail.Message) { m.Subject = "Sign in\nto mylab" }},
 		{"blank subject", func(m *mail.Message) { m.Subject = " " }},
 		{"recipient with a header", func(m *mail.Message) { m.To = recipient + "\r\nBcc: eve@example.com" }},
 		{"two recipients", func(m *mail.Message) { m.To = recipient + ", eve@example.com" }},
@@ -418,8 +418,8 @@ func TestRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(m.Text.Reveal())
-	if m.Kind != mail.KindTest || m.To != recipient || m.Subject != "A test email from myLab" ||
-		!strings.Contains(text, "myLab at https://lab.example.com.\n") || !strings.Contains(text, "The token is "+token+".") {
+	if m.Kind != mail.KindTest || m.To != recipient || m.Subject != "A test email from mylab" ||
+		!strings.Contains(text, "mylab at https://lab.example.com.\n") || !strings.Contains(text, "The token is "+token+".") {
 		t.Errorf("rendered %+v with the text %q", m, text)
 	}
 

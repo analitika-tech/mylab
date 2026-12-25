@@ -125,7 +125,7 @@ var catalog = []Definition{
 	{Name: PlatformPlaybooksManage, Scope: ScopePlatform, Description: "Create, update, delete and validate platform playbooks, which every project can run, and detach them from git or attach them again.", Sensitive: true, Restricted: true},
 	{Name: PlatformVariablesManage, Scope: ScopePlatform, Description: "Create, read, update and delete platform variables, which every project can use.", Sensitive: true, Restricted: true},
 	{Name: AlertsReadAll, Scope: ScopePlatform, Description: "See every project's alerts, deleted projects' too, and their history."},
-	{Name: GitRepositoriesManage, Scope: ScopePlatform, Description: "Connect, change, sync and delete the git repositories that myLab follows, read their webhooks' deliveries, bind their folders to the platform's docs, and see every binding.", Restricted: true},
+	{Name: GitRepositoriesManage, Scope: ScopePlatform, Description: "Connect, change, sync and delete the git repositories that mylab follows, read their webhooks' deliveries, bind their folders to the platform's docs, and see every binding.", Restricted: true},
 	{Name: PlatformNotesRead, Scope: ScopePlatform, Description: "Read the platform's notes, which reference its variables, playbooks, users and projects, and the projects' workers and join tokens, and their timelines."},
 	{Name: PlatformNotesManage, Scope: ScopePlatform, Description: "Create, change, mark done, archive, reopen and delete the platform's notes."},
 

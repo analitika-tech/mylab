@@ -466,7 +466,7 @@ func deployCommand() *command {
 		ops:     []string{"deploy-stack", "deploy-resource"},
 		flags: func(fs *flag.FlagSet) {
 			fs.Int64Var(&expected, "expected-revision", 0, "refuse to deploy unless this `number` is the latest revision's")
-			fs.BoolVar(&adopt, "adopt", false, "a resource's: take over its cluster-scoped objects that the cluster has without myLab's labels")
+			fs.BoolVar(&adopt, "adopt", false, "a resource's: take over its cluster-scoped objects that the cluster has without mylab's labels")
 			timeoutFlag(fs, &timeout)
 			f.define(fs)
 		},

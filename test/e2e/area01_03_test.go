@@ -81,15 +81,15 @@ func areaInstall(t *testing.T, s *suite) {
 	}
 	s.st.Values["commit"] = version.str("commit")
 	// The master offers its users its source, as AGPL-3.0 asks (REL-09): the
-	// tree of its release tag in myLab's repository, or of its commit.
+	// tree of its release tag in mylab's repository, or of its commit.
 	repo := "https://github.com/analitika-tech/mylab/tree/"
 	if src := version.str("source"); src != repo+"v"+s.cfg.version && src != repo+version.str("commit") {
 		t.Errorf("/version's source is %q, want the tree of v%s or of %s", src, s.cfg.version, version.str("commit"))
 	}
-	// The image carries myLab's licence, NOTICE, and the notice of the
+	// The image carries mylab's licence, NOTICE, and the notice of the
 	// programs that it ships beside the binaries.
 	mustContain(t, "the image's LICENSE", s.imageFile(t, "/usr/share/doc/mylab/LICENSE"), "GNU AFFERO GENERAL PUBLIC LICENSE")
-	mustContain(t, "the image's NOTICE", s.imageFile(t, "/usr/share/doc/mylab/NOTICE"), "The myLab authors", "k8s.io/client-go")
+	mustContain(t, "the image's NOTICE", s.imageFile(t, "/usr/share/doc/mylab/NOTICE"), "The mylab authors", "k8s.io/client-go")
 	mustContain(t, "the image's THIRD-PARTY.md", s.imageFile(t, "/usr/share/doc/mylab/THIRD-PARTY.md"), "ansible-core")
 	s.st.Values["built_at"] = version.str("built_at")
 	if err := os.WriteFile(filepath.Join(s.cfg.out, "version.json"), body, 0o600); err != nil {
@@ -138,11 +138,11 @@ func areaInstall(t *testing.T, s *suite) {
 	mustEqual(t, "the current docs' slug", versions[0].str("slug"), "current")
 	mustEqual(t, "the current docs' version", versions[0].str("version"), s.cfg.version)
 	nav := s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/current/nav", want: http.StatusOK}).obj(t)
-	mustEqual(t, "the docs' title", nav.str("title"), "myLab")
+	mustEqual(t, "the docs' title", nav.str("title"), "mylab")
 	index := s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/current/pages/index", want: http.StatusOK}).obj(t)
-	mustContain(t, "the docs' index", index.str("html"), `This instance is <a href="`+masterURL+`">`, "runs myLab\n"+s.cfg.version)
+	mustContain(t, "the docs' index", index.str("html"), `This instance is <a href="`+masterURL+`">`, "runs mylab\n"+s.cfg.version)
 	markdown := string(s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/current/pages/index?format=markdown", want: http.StatusOK}).body)
-	mustContain(t, "the index's Markdown", markdown, "This instance is "+masterURL+", and runs myLab\n"+s.cfg.version+".")
+	mustContain(t, "the index's Markdown", markdown, "This instance is "+masterURL+", and runs mylab\n"+s.cfg.version+".")
 	mustEqual(t, "the index's Markdown, for Accept: text/markdown",
 		s.sh(t, "client", "curl", "-fsS", "-H", "Accept: text/markdown", masterURL+"/api/v1/docs/current/pages/index"), markdown)
 	found := s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/current/search?q=checksum+each+downl", want: http.StatusOK}).obj(t).items()

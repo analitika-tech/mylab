@@ -142,7 +142,7 @@ var invitees = []invitee{
 func (s *suite) signInWithLink(t *testing.T, u *user, n int) string {
 	t.Helper()
 	s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links", body: map[string]string{"email": u.Email}, want: http.StatusAccepted})
-	token := linkToken(t, s.waitMails(t, u.Email, "Your myLab sign-in link", n), "/sign-in")
+	token := linkToken(t, s.waitMails(t, u.Email, "Your mylab sign-in link", n), "/sign-in")
 	s.secret(u.Name+"'s sign-in link", token)
 	o := s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links/redeem", body: map[string]string{"token": token}, want: http.StatusOK}).obj(t)
 	mustEqual(t, "the user who signed in with the link", o.str("user.email"), u.Email)
@@ -170,11 +170,11 @@ func areaInvites(t *testing.T, s *suite) {
 	}
 
 	// Resent, an invite has a second email, whose link alone works.
-	s.waitMails(t, userEmails["operator"], "You're invited to myLab", 1)
-	first := linkToken(t, s.waitMails(t, userEmails["operator"], "You're invited to myLab", 1), "/accept-invite")
+	s.waitMails(t, userEmails["operator"], "You're invited to mylab", 1)
+	first := linkToken(t, s.waitMails(t, userEmails["operator"], "You're invited to mylab", 1), "/accept-invite")
 	o := s.labObj(t, admin, "invite", "resend", ids["operator"])
 	mustEqual(t, "invite resend: resent_count", o.str("resent_count"), "1")
-	second := linkToken(t, s.waitMails(t, userEmails["operator"], "You're invited to myLab", 2), "/accept-invite")
+	second := linkToken(t, s.waitMails(t, userEmails["operator"], "You're invited to mylab", 2), "/accept-invite")
 	s.secret("the operator's first invite", first)
 	s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/invites/preview", body: map[string]string{"token": first},
 		want: http.StatusUnauthorized, code: "invalid_or_expired_invite"})
@@ -183,7 +183,7 @@ func areaInvites(t *testing.T, s *suite) {
 	}
 
 	// A revoked invite's link is refused.
-	revoked := linkToken(t, s.waitMails(t, "extra@example.test", "You're invited to myLab", 1), "/accept-invite")
+	revoked := linkToken(t, s.waitMails(t, "extra@example.test", "You're invited to mylab", 1), "/accept-invite")
 	s.secret("the revoked invite", revoked)
 	mustEqual(t, "invite revoke", s.lab(t, admin, "invite", "revoke", extra.str("id")), "Invite revoked.\n")
 	s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/invites/preview", body: map[string]string{"token": revoked},
@@ -197,7 +197,7 @@ func areaInvites(t *testing.T, s *suite) {
 		if in.name == "operator" {
 			n = 2
 		}
-		token := linkToken(t, s.waitMails(t, u.Email, "You're invited to myLab", n), "/accept-invite")
+		token := linkToken(t, s.waitMails(t, u.Email, "You're invited to mylab", n), "/accept-invite")
 		s.secret(in.name+"'s invite", token)
 		p := s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/invites/preview", body: map[string]string{"token": token}, want: http.StatusOK}).obj(t)
 		mustEqual(t, "the invite's email", p.str("email"), u.Email)

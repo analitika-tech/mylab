@@ -241,7 +241,7 @@ jobs:
             index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             index:org.opencontainers.image.version=${{ inputs.version }}
             index:org.opencontainers.image.revision=${{ inputs.commit }}
-            index:org.opencontainers.image.description=The myLab platform
+            index:org.opencontainers.image.description=The mylab platform
           push: true
           sbom: true
           provenance: mode=max
@@ -389,7 +389,7 @@ jobs:
             index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             index:org.opencontainers.image.version=${{ inputs.version }}
             index:org.opencontainers.image.revision=${{ inputs.commit }}
-            index:org.opencontainers.image.description=The myLab worker, inside a connected Kubernetes cluster
+            index:org.opencontainers.image.description=The mylab worker, inside a connected Kubernetes cluster
           push: true
           sbom: true
           provenance: mode=max

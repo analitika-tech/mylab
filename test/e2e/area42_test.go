@@ -16,7 +16,7 @@ import (
 
 // totpStep and totpCode are RFC 6238's time step and 6-digit code, as an
 // authenticator app computes them: the suite's own, since it imports none
-// of myLab's packages.
+// of mylab's packages.
 func totpStep(t time.Time) int64 { return t.Unix() / 30 }
 
 func totpCode(seed []byte, step int64) string {
@@ -61,7 +61,7 @@ func (s *suite) mfaUser(t *testing.T, admin *user, name string) *user {
 	}
 	email := name + "@example.test"
 	s.labObj(t, admin, "invite", "create", email, "--grant", "e2e=viewer")
-	tok := linkToken(t, s.waitMails(t, email, "You're invited to myLab", 1), "/accept-invite")
+	tok := linkToken(t, s.waitMails(t, email, "You're invited to mylab", 1), "/accept-invite")
 	s.secret(name+"'s invite", tok)
 	accepted := s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/invites/accept",
 		body: map[string]string{"token": tok, "display_name": "E2E " + name}, want: http.StatusOK}).obj(t)
@@ -103,7 +103,7 @@ func (s *suite) challenge(t *testing.T, u *user, n int) string {
 	t.Helper()
 	s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links",
 		body: map[string]string{"email": u.Email}, want: http.StatusAccepted})
-	link := linkToken(t, s.waitMails(t, u.Email, "Your myLab sign-in link", n), "/sign-in")
+	link := linkToken(t, s.waitMails(t, u.Email, "Your mylab sign-in link", n), "/sign-in")
 	s.secret(u.Name+"'s sign-in link", link)
 	res := s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links/redeem",
 		body: map[string]string{"token": link}, want: http.StatusOK}).obj(t)
@@ -158,7 +158,7 @@ func areaMFA(t *testing.T, s *suite) {
 	ch = s.challenge(t, m, 2)
 	s.secondStep(t, ch, "code", code, http.StatusUnauthorized, "invalid_mfa_code")
 	s.secondStep(t, ch, "recovery_code", strings.ToUpper(mCodes[0]), http.StatusOK, "")
-	mustContain(t, "the recovery code's email", s.waitMails(t, m.Email, "A recovery code of yours was used in myLab", 1),
+	mustContain(t, "the recovery code's email", s.waitMails(t, m.Email, "A recovery code of yours was used in mylab", 1),
 		"9 of yours are left")
 	ch = s.challenge(t, m, 3)
 	s.secondStep(t, ch, "recovery_code", mCodes[0], http.StatusUnauthorized, "invalid_mfa_code")
@@ -198,7 +198,7 @@ func areaMFA(t *testing.T, s *suite) {
 		s.secondStep(t, ch, "code", lSecret.wrong(), http.StatusUnauthorized, "invalid_mfa_code")
 	}
 	s.secondStep(t, ch, "code", lSecret.wrong(), http.StatusTooManyRequests, "mfa_locked")
-	mustContain(t, "the lockout's email", s.waitMails(t, l.Email, "Your myLab sign-in's second step is locked", 1),
+	mustContain(t, "the lockout's email", s.waitMails(t, l.Email, "Your mylab sign-in's second step is locked", 1),
 		"five wrong codes")
 	ch = s.challenge(t, l, 2)
 	s.secondStep(t, ch, "code", lSecret.code(t), http.StatusTooManyRequests, "mfa_locked")
@@ -209,10 +209,10 @@ func areaMFA(t *testing.T, s *suite) {
 	s.labRefused(t, admin, "cannot_modify_self", "user", "mfa", "reset", admin.Email)
 	s.lab(t, admin, "user", "mfa", "reset", l.Email)
 	s.labRefused(t, admin, "mfa_not_enabled", "user", "mfa", "reset", l.Email)
-	s.waitMails(t, l.Email, "Your myLab account's MFA was reset", 1)
+	s.waitMails(t, l.Email, "Your mylab account's MFA was reset", 1)
 	s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links",
 		body: map[string]string{"email": l.Email}, want: http.StatusAccepted})
-	link := linkToken(t, s.waitMails(t, l.Email, "Your myLab sign-in link", 3), "/sign-in")
+	link := linkToken(t, s.waitMails(t, l.Email, "Your mylab sign-in link", 3), "/sign-in")
 	s.secret("L's sign-in link", link)
 	res := s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links/redeem",
 		body: map[string]string{"token": link}, want: http.StatusOK}).obj(t)

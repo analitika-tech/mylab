@@ -81,7 +81,7 @@ func areaKubernetesCluster(t *testing.T, s *suite) {
 	mustEqual(t, "k3s-cluster's run", run.str("status"), "succeeded")
 	mustContain(t, "k3s-cluster's Verify", res.stdout,
 		"Verify, with the worker's credentials:", "vm-5: a Ready node", "vm-6: a Ready node",
-		"the worker may list pods: yes, list Secrets: no, create Deployments outside myLab's namespaces: no",
+		"the worker may list pods: yes, list Secrets: no, create Deployments outside mylab's namespaces: no",
 		"vm-5: the worker is connected, with its kubeconfig",
 		"vm-6: the worker is connected; an agent's worker has no kubeconfig")
 
@@ -194,7 +194,7 @@ func (s *suite) kubernetesWorkers(t *testing.T, u *user) {
 	mustEqual(t, "the cluster's version, supported", cp.str("facts.kubernetes.version_supported"), "true")
 }
 
-// namespaces: e2e-k8s's namespaces (K8S-04), which myLab creates in the
+// namespaces: e2e-k8s's namespaces (K8S-04), which mylab creates in the
 // cluster, with its labels and the worker's RoleBinding, and deletes from
 // it. shop stays, for area 23, which deletes it before e2e-k8s.
 func (s *suite) namespaces(t *testing.T, admin *user) {
@@ -214,7 +214,7 @@ func (s *suite) namespaces(t *testing.T, admin *user) {
 		return got.str("in_cluster") == "true", got.str("in_cluster")
 	})
 
-	// In vm-5, the namespace has myLab's labels, and the worker's
+	// In vm-5, the namespace has mylab's labels, and the worker's
 	// RoleBinding, which lets it write there, and nowhere else.
 	var nsObj struct {
 		Metadata struct {

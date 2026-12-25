@@ -179,7 +179,7 @@ func (s *suite) tokenUser(t *testing.T, admin *user) *user {
 		return u
 	}
 	s.labObj(t, admin, "invite", "create", email, "--grant", "e2e=viewer")
-	token := linkToken(t, s.waitMails(t, email, "You're invited to myLab", 1), "/accept-invite")
+	token := linkToken(t, s.waitMails(t, email, "You're invited to mylab", 1), "/accept-invite")
 	s.secret("T's invite", token)
 	accepted := s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/invites/accept",
 		body: map[string]string{"token": token, "display_name": "E2E Token User"}, want: http.StatusOK}).obj(t)

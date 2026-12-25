@@ -8,7 +8,7 @@ names, in its time zone, the master starts the run that
 [`labctl run`](runs.md#start-a-run) would start, with the same playbook,
 servers, mode, extra vars and timeout, and the same checks, on behalf of
 the job's **owner**. Nightly backups, certificate renewals, patching and
-cleanups need no cron outside myLab.
+cleanups need no cron outside mylab.
 
 A job's runs are ordinary runs: the project's **Runs** lists them, they keep
 their output, they can be cancelled, they go with the runs' retention, and a
@@ -269,7 +269,7 @@ content**. Creating a job approves its playbook as it is, and so does a
 change that names another playbook; either needs you to be able to read it
 (`playbooks.read`, for a project's playbook). When the playbook changes
 after that, by a member who may update playbooks, a git sync of its file, an
-admin's change of a platform playbook, or an upgrade of myLab that changes a
+admin's change of a platform playbook, or an upgrade of mylab that changes a
 built-in, the job's fires are refused with `playbook_changed`, which
 `job_not_started` reports, until someone who holds `jobs.manage` and
 `playbook_runs.execute`, and may read the playbook, reviews what changed,

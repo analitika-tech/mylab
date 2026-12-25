@@ -37,7 +37,7 @@ The master reads its settings from environment variables that start with
 | `MYLAB_ALLOWED_ORIGINS` | — | comma-separated browser origins allowed on the master's live streams besides its own, such as `https://ops.example.com` |
 | `MYLAB_DATA_DIR` | `/var/lib/mylab` | holds the database, `mylab.db`. It must exist, with no access for its group and others |
 | `MYLAB_LOG_LEVEL`, `MYLAB_LOG_FORMAT` | `info`, `json` | the master's log |
-| `MYLAB_SOURCE_URL` | the release's | where the master's users get its source, which every page's footer and `/version` link, as myLab's licence asks ([Licences](../reference/licences.md#the-source-of-your-master)). Set it, to an `http` or `https` URL, when you run a master that you changed |
+| `MYLAB_SOURCE_URL` | the release's | where the master's users get its source, which every page's footer and `/version` link, as mylab's licence asks ([Licences](../reference/licences.md#the-source-of-your-master)). Set it, to an `http` or `https` URL, when you run a master that you changed |
 
 ## Keys and setup
 
@@ -55,7 +55,7 @@ The master reads its settings from environment variables that start with
 | `MYLAB_SMTP_PORT` | 587, 465 or 25, by the TLS mode | its port |
 | `MYLAB_SMTP_TLS` | `starttls` | `starttls`, or `tls` for implicit TLS. `none` only in development |
 | `MYLAB_SMTP_USERNAME`, `MYLAB_SMTP_PASSWORD` | — | the credentials, both or neither. Without them, the master doesn't authenticate |
-| `MYLAB_MAIL_FROM` | required | the sender, with or without a name, such as `myLab <noreply@example.com>` |
+| `MYLAB_MAIL_FROM` | required | the sender, with or without a name, such as `mylab <noreply@example.com>` |
 
 ## Sessions
 

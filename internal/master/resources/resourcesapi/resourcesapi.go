@@ -238,7 +238,7 @@ type CreateResourceRequest struct {
 	Deploy              bool   `json:"deploy,omitempty" required:"false" doc:"Deploy revision 1 too, which needs deployments.create besides resources.create: the resource, its revision and the deployment are saved together, or none of them is (#244)."`
 	TimeoutSeconds      int64  `json:"timeout_seconds,omitempty" required:"false" minimum:"60" maximum:"3600" doc:"With deploy: true, how long the deploy may run, from 60 to 3600 seconds; MYLAB_DEPLOY_DEFAULT_TIMEOUT, 300 unless it says otherwise, when it's left out."`
 	Trigger             string `json:"trigger,omitempty" required:"false" enum:"api,cli" doc:"With deploy: true, what starts the deploy: api, the default, or cli, from the CLI. It only informs: nothing checks it."`
-	Adopt               bool   `json:"adopt,omitempty" required:"false" doc:"With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does."`
+	Adopt               bool   `json:"adopt,omitempty" required:"false" doc:"With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does."`
 }
 
 // ValidateResourceRequest is the body of POST P/resources/validate.
@@ -264,7 +264,7 @@ type CreateResourceRevisionRequest struct {
 	// deploy's.
 	TimeoutSeconds int64  `json:"timeout_seconds,omitempty" required:"false" minimum:"60" maximum:"3600" doc:"With deploy: true, how long the deploy may run, from 60 to 3600 seconds; MYLAB_DEPLOY_DEFAULT_TIMEOUT, 300 unless it says otherwise, when it's left out."`
 	Trigger        string `json:"trigger,omitempty" required:"false" enum:"api,cli" doc:"With deploy: true, what starts the deploy: api, the default, or cli, from the CLI. It only informs: nothing checks it."`
-	Adopt          bool   `json:"adopt,omitempty" required:"false" doc:"With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does."`
+	Adopt          bool   `json:"adopt,omitempty" required:"false" doc:"With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does."`
 }
 
 // RestoreResourceRequest is the body of a restore.
@@ -275,7 +275,7 @@ type RestoreResourceRequest struct {
 	// CreateResourceRevisionRequest's.
 	TimeoutSeconds int64  `json:"timeout_seconds,omitempty" required:"false" minimum:"60" maximum:"3600" doc:"With deploy: true, how long the deploy may run, from 60 to 3600 seconds; MYLAB_DEPLOY_DEFAULT_TIMEOUT, 300 unless it says otherwise, when it's left out."`
 	Trigger        string `json:"trigger,omitempty" required:"false" enum:"api,cli" doc:"With deploy: true, what starts the deploy: api, the default, or cli, from the CLI. It only informs: nothing checks it."`
-	Adopt          bool   `json:"adopt,omitempty" required:"false" doc:"With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does."`
+	Adopt          bool   `json:"adopt,omitempty" required:"false" doc:"With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does."`
 }
 
 type listResourcesInput struct {
@@ -522,7 +522,7 @@ func RegisterResources(a *api.API, s *resources.Service, d *deployments.Service)
 		Operation: huma.Operation{
 			OperationID: "delete-resource", Method: http.MethodDelete, Path: ResourcePath,
 			Summary: "Delete a resource",
-			Description: "Deletes the resource, with its revisions and objects, from myLab: never anything in the " +
+			Description: "Deletes the resource, with its revisions and objects, from mylab: never anything in the " +
 				"cluster. A resource that git manages, even one whose file is gone from git, is a 409 managed_by_git: " +
 				"detach it first.",
 			Tags: []string{"Resources"}, Errors: []int{http.StatusNotFound, http.StatusConflict},

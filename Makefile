@@ -1,4 +1,4 @@
-# Build, test and lint myLab. Run "make" to list the targets.
+# Build, test and lint mylab. Run "make" to list the targets.
 #
 # Keep this file working with GNU Make 3.81, the version macOS ships.
 

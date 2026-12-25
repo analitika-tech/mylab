@@ -38,7 +38,7 @@ func (c *fakeCluster) Create(_ context.Context, projectID string, ns protocol.Ku
 	}
 	if id, ok := c.ns[ns.Name]; ok {
 		if id != ns.NamespaceID {
-			return false, apperr.New(apperr.Conflict, "conflict", "the namespace "+ns.Name+" exists in the cluster, and myLab doesn't manage it")
+			return false, apperr.New(apperr.Conflict, "conflict", "the namespace "+ns.Name+" exists in the cluster, and mylab doesn't manage it")
 		}
 		return false, nil
 	}

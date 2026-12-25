@@ -486,12 +486,12 @@ func TestAcceptInvite(t *testing.T) {
 
 	m := f.checkSent(t, 1)[0]
 	tok := tokenOf(t, m, "ada@example.com")
-	if m.Subject != "You're invited to myLab" {
+	if m.Subject != "You're invited to mylab" {
 		t.Errorf("the email's subject is %q", m.Subject)
 	}
 	lines := strings.Split(m.Text, "\n")
 	for _, line := range []string{
-		"User 1 invited you to myLab, with these roles:",
+		"User 1 invited you to mylab, with these roles:",
 		"- project-creator on the platform",
 		"- operator in the project Project 1",
 		tok,
@@ -1072,7 +1072,7 @@ func TestResend(t *testing.T) {
 	m := f.drain(t)[1]
 	lines := strings.Split(m.Text, "\n")
 	for _, line := range []string{
-		"User 1 invited you to myLab, with these roles:",
+		"User 1 invited you to mylab, with these roles:",
 		"- project-creator on the platform",
 		"The invite works once, until " + want.ExpiresAt.Format("2006-01-02 15:04") +
 			" UTC. If it's sent again, only the newest email works.",

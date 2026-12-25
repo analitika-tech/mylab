@@ -52,7 +52,7 @@ const ResourceStartDoc = "Before the deployment is created, the master checks, i
 	"kinds, which a connected cluster's are only once its admin ran labctl cluster connect --cluster-scoped, and a " +
 	"formed cluster's for the kinds that it served when k3s-cluster last ran (409 cluster_scoped_not_permitted), and " +
 	"the file's cluster-scoped objects that the cluster has already must be the project's, by their label " +
-	"mylab.project_id (409 owned_by_another_project), or, without myLab's labels, be adopted with adopt: true (409 " +
+	"mylab.project_id (409 owned_by_another_project), or, without mylab's labels, be adopted with adopt: true (409 " +
 	"object_not_managed); the details name them. Another deployment of the resource, " +
 	"queued or running, is a 409 deployment_in_progress, which names it, however many requests race.\n\n" +
 	"The worker applies the objects with server-side apply, as the field manager mylab, in order: Namespaces and " +
@@ -160,7 +160,7 @@ type ResourceDeploymentRequest struct {
 	ExpectedRevision *int64 `json:"expected_revision,omitempty" required:"false" minimum:"1" doc:"The number of the revision that the caller expects to deploy: when it isn't the resource's latest, which a deployment always applies, the answer is a 409 stale_revision."`
 	TimeoutSeconds   int64  `json:"timeout_seconds,omitempty" required:"false" minimum:"60" maximum:"3600" doc:"How long the deploy may run, from 60 to 3600 seconds; MYLAB_DEPLOY_DEFAULT_TIMEOUT, 300 unless it says otherwise, when it's left out."`
 	Trigger          string `json:"trigger,omitempty" required:"false" enum:"api,cli" doc:"What starts it: api, the default, or cli, from the CLI. It only informs: nothing checks it."`
-	Adopt            bool   `json:"adopt,omitempty" required:"false" doc:"Take over the file's cluster-scoped objects that the cluster has without myLab's labels, such as the CRDs of a connected cluster (K8S-14): without it, they're a 409 object_not_managed. Another project's objects are never taken over."`
+	Adopt            bool   `json:"adopt,omitempty" required:"false" doc:"Take over the file's cluster-scoped objects that the cluster has without mylab's labels, such as the CRDs of a connected cluster (K8S-14): without it, they're a 409 object_not_managed. Another project's objects are never taken over."`
 }
 
 // ResourceUndeployRequest is the body of POST …/resources/{resource_id}/undeploy.

@@ -17,8 +17,8 @@ import (
 
 var shop = protocol.KubeNamespaceSpec{Name: "shop", ProjectID: "p1", NamespaceID: "n1"}
 
-// k8s.create_namespace creates the namespace with myLab's labels and the
-// worker's RoleBinding; again, it changes nothing; a namespace that myLab
+// k8s.create_namespace creates the namespace with mylab's labels and the
+// worker's RoleBinding; again, it changes nothing; a namespace that mylab
 // doesn't manage, or that's another of its own, is a conflict; reserved
 // names are refused.
 func TestCreateNamespace(t *testing.T) {
@@ -49,13 +49,13 @@ func TestCreateNamespace(t *testing.T) {
 	other := shop
 	other.NamespaceID = "n2"
 	if _, err := mux.Call(ctx(t), m, protocol.K8sCreateNamespace, other); code(err) != protocol.CodeConflict ||
-		!strings.Contains(err.Error(), "another namespace of myLab's") {
-		t.Errorf("create_namespace of another of myLab's = %v", err)
+		!strings.Contains(err.Error(), "another namespace of mylab's") {
+		t.Errorf("create_namespace of another of mylab's = %v", err)
 	}
 	web := protocol.KubeNamespaceSpec{Name: "web", ProjectID: "p1", NamespaceID: "n3"}
 	if _, err := mux.Call(ctx(t), m, protocol.K8sCreateNamespace, web); code(err) != protocol.CodeConflict ||
-		!strings.Contains(err.Error(), "myLab doesn't manage it") {
-		t.Errorf("create_namespace of a namespace that myLab doesn't manage = %v", err)
+		!strings.Contains(err.Error(), "mylab doesn't manage it") {
+		t.Errorf("create_namespace of a namespace that mylab doesn't manage = %v", err)
 	}
 	for _, name := range []string{"default", "kube-public", "mylab-system", "Bad_Name"} {
 		req := protocol.KubeNamespaceSpec{Name: name, ProjectID: "p1", NamespaceID: "n4"}
@@ -110,10 +110,10 @@ func TestDeleteNamespace(t *testing.T) {
 	}
 	web := protocol.KubeNamespaceSpec{Name: "web", ProjectID: "p1", NamespaceID: "n3"}
 	if got, err := mux.Call(ctx(t), m, protocol.K8sDeleteNamespace, web); err != nil || got.Existed {
-		t.Errorf("delete_namespace of one that myLab doesn't manage = %+v, %v", got, err)
+		t.Errorf("delete_namespace of one that mylab doesn't manage = %+v, %v", got, err)
 	}
 	if _, err := l.typed.CoreV1().Namespaces().Get(t.Context(), "web", metav1.GetOptions{}); err != nil {
-		t.Errorf("the namespace that myLab doesn't manage is gone: %v", err)
+		t.Errorf("the namespace that mylab doesn't manage is gone: %v", err)
 	}
 }
 

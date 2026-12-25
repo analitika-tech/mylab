@@ -48,7 +48,7 @@ func TestLogsPage(t *testing.T) {
 	checkHTML(t, "GET the drawer", admin.get(servicesURL(lab)+"/"+svc.id), `<a href="`+page+`" class="link">Logs</a>`)
 	rec := admin.get(page)
 	checkPage(t, "GET the logs", rec, http.StatusOK, "Logs of", "Nothing is stored.")
-	checkHTML(t, "GET the logs", rec, `<title>Logs of hello_web · Lab · myLab</title>`,
+	checkHTML(t, "GET the logs", rec, `<title>Logs of hello_web · Lab · mylab</title>`,
 		`<form method="get" action="`+page+`"`, `value="200"`, `<option value="true" selected>Follow the new lines</option>`,
 		`<input id="stream-stdout" name="stream" value="stdout" type="checkbox" class="peer checkbox" checked>`,
 		`<input id="stream-stderr" name="stream" value="stderr" type="checkbox" class="peer checkbox" checked>`,
@@ -84,7 +84,7 @@ func TestLogsPage(t *testing.T) {
 	// service's ID; a service that's gone goes to the list, for those who
 	// see it; the monitor and the member, without logs.read, get 403s.
 	rec = signedInAs(t, api, logReaderEmail).get(page)
-	checkHTML(t, "GET the logs, as the log reader", rec, `<title>Logs of `+svc.id+` · Lab · myLab</title>`)
+	checkHTML(t, "GET the logs, as the log reader", rec, `<title>Logs of `+svc.id+` · Lab · mylab</title>`)
 	if strings.Contains(rec.Body.String(), "The service</a>") {
 		t.Error("GET the logs, as the log reader: a link to the drawer, want none")
 	}

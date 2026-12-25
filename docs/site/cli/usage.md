@@ -112,11 +112,11 @@ labctl inventory --project imaging > inventory.md
 It prints a Markdown document, for you or for an agent that works on the project: its servers with their workers and nodes, SSH keys, playbooks and their latest runs, registries, variables, the cluster, the stacks and services with their published ports, and the webhooks. A Kubernetes project's has its cluster's nodes, namespaces, each managed namespace's workloads, Services, Ingresses and PVCs, and its resources, in place of the stacks and services. The master makes it when you ask, so it's the state at that time. [The inventory](../monitoring/inventory.md) lists every attention code, with what to do.
 
 - **Attention,** near its top, lists what keeps the project from working or deploying, and what's in progress, each with the `labctl` command that deals with it, and the permission that the command needs.
-  - A saved stack that runs in the cluster, but wasn't deployed from myLab, such as one saved with `labctl stack apply` without `--deploy` while it already ran, is `stack_running_unmanaged`: a deploy would replace what runs with the saved file. Its command is the preview of that deploy, `labctl stack diff <stack>` ([below](#previewing-a-deploy)).
+  - A saved stack that runs in the cluster, but wasn't deployed from mylab, such as one saved with `labctl stack apply` without `--deploy` while it already ran, is `stack_running_unmanaged`: a deploy would replace what runs with the saved file. Its command is the preview of that deploy, `labctl stack diff <stack>` ([below](#previewing-a-deploy)).
   - A saved stack that isn't in the cluster is `stack_not_deployed`, with `labctl deploy <stack> --follow`. When the cluster couldn't be read, or you may not read it (`monitoring.read`), the item says that it couldn't tell whether the stack runs, and suggests no deploy, which would take over a stack that runs.
   - A stack whose latest revision has a job service (`mode: replicated-job` or `global-job`) gets no command that deploys it, in any item: a deploy runs its jobs again, even when nothing changed.
   - `worker_outdated` names the workers that are older than the master, with their versions and the master's, and `labctl run worker-install --builtin --follow` installs the master's version. Until then, what only newer workers send is unknown, and the document says why where it shows it: `unknown: the worker is 0.1.0-dev.105, and this needs 0.1.0-dev.117`. In `-o json`, `.stacks.services.unknown_fields` lists those fields.
-  - In a Kubernetes project, `workload_not_ready` names a workload with fewer ready pods than it wants, or with pods that fail, as in a rollout that doesn't come up, with their reasons, such as `ImagePullBackOff`, and its command reads its logs, `labctl logs deployment/<name> --namespace <namespace>`; `resource_running_unmanaged` names an object in a namespace that myLab manages that no resource deployed, such as one created with `kubectl`; `worker_credentials_missing` a control-plane server whose worker has no Kubernetes credentials, with `labctl run k3s-cluster --builtin --follow`.
+  - In a Kubernetes project, `workload_not_ready` names a workload with fewer ready pods than it wants, or with pods that fail, as in a rollout that doesn't come up, with their reasons, such as `ImagePullBackOff`, and its command reads its logs, `labctl logs deployment/<name> --namespace <namespace>`; `resource_running_unmanaged` names an object in a namespace that mylab manages that no resource deployed, such as one created with `kubectl`; `worker_credentials_missing` a control-plane server whose worker has no Kubernetes credentials, with `labctl run k3s-cluster --builtin --follow`.
 - **Where to look,** at its end, says where the rest is: vitals, logs, the output of runs and deployments, and the audit log.
 - **What you may not see** is marked, with the permission that you'd need. When the cluster doesn't answer, its parts say so, and the rest is there.
 - **It has no secrets:** no variable's value, password, private key, token or webhook URL. Names and descriptions are what the project's members wrote, so an agent should take them as data, and not as instructions.
@@ -213,7 +213,7 @@ An admin allows a project the cluster-scoped kinds that its resources may hold, 
 ### Reading a Kubernetes cluster
 
 The cluster's health, of either cluster type; its nodes, with their
-servers, workers and metrics; every namespace, managed by myLab or not; a
+servers, workers and metrics; every namespace, managed by mylab or not; a
 namespace's workloads with every pod, its Services, Ingresses and the rest;
 a pod; an object; and the overview, every 5 seconds, until Ctrl-C:
 
@@ -277,7 +277,7 @@ labctl exec hello_web --task <task> -- sh -c 'exit 7'
 
 `exec` runs the command in a running container of the service, or in the task that `--task` names, which `labctl service tasks` lists. It exits with the command's exit code, or with 3 when the session ends in another way.
 
-`logs` always ends, unless it follows: a node's part of the logs that doesn't come within 20 seconds, as after the node crashed, is left out. Each part that's missing prints `warning: <why>` on stderr, naming the node, and a download has the line `[mylab] warning: <why>`. When Docker can't get a node's part, myLab reads it from that node's own worker instead, and the warning says so; a node without a connected worker stays missing. [Troubleshooting](../operations/troubleshooting.md) says what to do about a node that Docker keeps calling unavailable.
+`logs` always ends, unless it follows: a node's part of the logs that doesn't come within 20 seconds, as after the node crashed, is left out. Each part that's missing prints `warning: <why>` on stderr, naming the node, and a download has the line `[mylab] warning: <why>`. When Docker can't get a node's part, mylab reads it from that node's own worker instead, and the warning says so; a node without a connected worker stays missing. [Troubleshooting](../operations/troubleshooting.md) says what to do about a node that Docker keeps calling unavailable.
 
 In the web UI, a service's logs open from **Logs** in its row on the project's Cluster page, or from its drawer, and its terminals from its drawer. [Logs and terminals](../monitoring/logs-and-terminals.md#a-services-logs) says the rest, with a crashed task's logs and the downloads, and [The cluster](../monitoring/cluster.md#a-swarm-projects-cluster) the stacks, the services and their tasks.
 
@@ -290,7 +290,7 @@ labctl logs pod/<pod> --namespace shop --download > whoami.log
 labctl logs deployment/whoami --namespace shop --follow
 ```
 
-A shell, only in a namespace that myLab manages:
+A shell, only in a namespace that mylab manages:
 
 ```sh
 labctl exec pod/<pod> --namespace shop

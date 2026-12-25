@@ -785,7 +785,7 @@ metadata: {name: w}
 `
 
 // A resource's CRD that the cluster has as another project's is a 409
-// owned_by_another_project; without myLab's labels, a 409
+// owned_by_another_project; without mylab's labels, a 409
 // object_not_managed, unless the deploy adopts it. The deploy's request
 // carries the project's kinds; a CRD that it kept is the resource's
 // missing object; an undeploy deletes the CRDs only for an admin (K8S-14).
@@ -821,7 +821,7 @@ func TestDeployClusterScoped(t *testing.T) {
 	}
 	e.kube.owners = []protocol.KubeObjectOwner{{KubeObjectID: crd}}
 	if _, err := e.s.DeployResource(e.ctx, e.project, res.ID, deployments.NewDeployment{}); code(err) != "object_not_managed" {
-		t.Errorf("a CRD without myLab's labels = %v", err)
+		t.Errorf("a CRD without mylab's labels = %v", err)
 	}
 	e.kube.apply = func(ctx context.Context, req protocol.KubeApplyRequest, run orchestrator.Run) (orchestrator.Result, error) {
 		r, err := applyOK(ctx, req, run)

@@ -53,7 +53,7 @@ type ClusterSource string
 
 // The sources of a cluster.
 const (
-	// Formed is a cluster that myLab forms on the project's servers, with
+	// Formed is a cluster that mylab forms on the project's servers, with
 	// swarm-cluster or k3s-cluster: the default, and every Swarm
 	// project's.
 	Formed ClusterSource = "formed"
@@ -161,7 +161,7 @@ var (
 // NormalizeClusterKinds returns a project's cluster_kinds, sorted by group
 // and kind, each once, or a validation error: each group is "" for the
 // core group, an API group or "*", and each kind a kind or "*". A
-// Namespace is never a resource's object: myLab creates the project's
+// Namespace is never a resource's object: mylab creates the project's
 // namespaces (K8S-04).
 func NormalizeClusterKinds(kinds []protocol.KubeGroupKind) ([]protocol.KubeGroupKind, error) {
 	if len(kinds) > MaxClusterKinds {
@@ -179,7 +179,7 @@ func NormalizeClusterKinds(kinds []protocol.KubeGroupKind) ([]protocol.KubeGroup
 			return nil, invalid("a kind is invalid", loc+".kind", "must be a kind, such as CustomResourceDefinition, or *")
 		case k.Group == "" && k.Kind == "Namespace":
 			return nil, invalid("a Namespace is never a resource's object", loc+".kind",
-				"myLab creates the project's namespaces, with labctl namespace create: a resource can't hold one")
+				"mylab creates the project's namespaces, with labctl namespace create: a resource can't hold one")
 		}
 		out = append(out, k)
 	}
@@ -756,7 +756,7 @@ func checkCluster(t ClusterType, src ClusterSource) (ClusterType, ClusterSource,
 		return t, Formed, nil
 	case Connected:
 		if t == Swarm {
-			return "", "", invalid("a Swarm cluster can't be connected: myLab forms it", "body.cluster_source",
+			return "", "", invalid("a Swarm cluster can't be connected: mylab forms it", "body.cluster_source",
 				"must be formed for a swarm project")
 		}
 		return t, Connected, nil

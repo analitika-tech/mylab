@@ -92,7 +92,7 @@ func areaNotifications(t *testing.T, s *suite) {
 	gone := s.user(t, "throwaway")
 	// A rerun starts from no message or rule of the area's.
 	for _, u := range []*user{a, viewer, gone} {
-		q := url.Values{"query": {fmt.Sprintf("to:%q subject:%q", u.Email, "[myLab]")}}
+		q := url.Values{"query": {fmt.Sprintf("to:%q subject:%q", u.Email, "[mylab]")}}
 		s.mailpit(t, http.MethodDelete, "/search?"+q.Encode(), nil)
 		for _, r := range s.labObj(t, u, "alert", "notify", "list").items() {
 			s.lab(t, u, "alert", "notify", "delete", r.str("id"))
@@ -109,7 +109,7 @@ func areaNotifications(t *testing.T, s *suite) {
 	mustEqual(t, "the rule's minimum severity", rule.str("min_severity"), "critical")
 	mustEqual(t, "the rule's changes", strings.Join(rule.strs("on"), ","), "fired,resolved")
 	mustEqual(t, "the email's test", s.labObj(t, a, "alert", "notify", "test", rule.str("id")).str("status"), "queued")
-	mustContain(t, "the test's email", s.waitMails(t, a.Email, "[myLab] A test of your alert notifications", 1),
+	mustContain(t, "the test's email", s.waitMails(t, a.Email, "[mylab] A test of your alert notifications", 1),
 		rule.str("id"))
 	mustEqual(t, "the rule's get", s.labObj(t, a, "alert", "notify", "get", rule.str("id")).str("id"), rule.str("id"))
 	// The user whom area 7 removed from e2e tells themselves about every
@@ -126,8 +126,8 @@ func areaNotifications(t *testing.T, s *suite) {
 	s.lab2(t, a, 1, "deploy", "notified", "--follow")
 	down := s.waitAlert(t, a, 2*time.Minute, "service_down of notified_app firing",
 		about("service_down", "notified_app", "firing"), "--state", "firing")
-	firing := "[myLab] Firing: Service notified_app: 0 of 1 tasks run"
-	resolved := "[myLab] Resolved: Service notified_app: 0 of 1 tasks run"
+	firing := "[mylab] Firing: Service notified_app: 0 of 1 tasks run"
+	resolved := "[mylab] Resolved: Service notified_app: 0 of 1 tasks run"
 	mustContain(t, "the firing's email", s.waitMails(t, a.Email, firing, 1), "Rule:     service_down",
 		"Target:   service notified_app", down.str("id"), rule.str("id"))
 	s.lab2(t, a, 0, "revision", "restore", "notified", "1", "--deploy", "--follow")
@@ -196,18 +196,18 @@ func areaNotifications(t *testing.T, s *suite) {
 		}
 		return n == 20, fmt.Sprint(n)
 	})
-	mustContain(t, "the grouped email", s.waitMails(t, a.Email, "[myLab] 20 alerts changed: 20 firing", 1),
+	mustContain(t, "the grouped email", s.waitMails(t, a.Email, "[mylab] 20 alerts changed: 20 firing", 1),
 		"flood_app01", "flood_app20")
 	waitFor(t, time.Minute, "the webhook's 20 firings", func() (bool, string) {
 		n := s.countHooks(t, hookOf("firing", "flood_*"))
 		return n == 20, fmt.Sprint(n)
 	})
 	s.lab2(t, a, 0, "stack", "undeploy", "flood", "--confirm", "flood", "--follow")
-	s.waitMails(t, a.Email, "[myLab] 20 alerts changed: 20 resolved", 1)
+	s.waitMails(t, a.Email, "[mylab] 20 alerts changed: 20 resolved", 1)
 	quiet()
 	mustEqual(t, "the single emails of flood", len(s.mails(t, a.Email, "Service flood_")), 0)
-	mustEqual(t, "the removed user's emails", len(s.mails(t, gone.Email, "[myLab]")), 0)
-	mustEqual(t, "the viewer's emails, without a rule", len(s.mails(t, viewer.Email, "[myLab]")), 0)
+	mustEqual(t, "the removed user's emails", len(s.mails(t, gone.Email, "[mylab]")), 0)
+	mustEqual(t, "the viewer's emails, without a rule", len(s.mails(t, viewer.Email, "[mylab]")), 0)
 
 	// Clean up.
 	for _, r := range []struct {

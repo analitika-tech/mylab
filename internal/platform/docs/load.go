@@ -43,7 +43,7 @@ type pageSource struct {
 	headings           []Heading
 	ids                map[string]bool
 	// lenient reads a page of a company's docs (DOC-03, tree.go), which
-	// myLab didn't write: its front matter may have other keys, which are
+	// mylab didn't write: its front matter may have other keys, which are
 	// ignored, it may have no title, and # headings below its top.
 	lenient bool
 }

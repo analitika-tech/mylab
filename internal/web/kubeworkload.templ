@@ -66,7 +66,7 @@ templ workloadPanel(d workloadDrawer) {
 					<dt class="label">Resource</dt>
 					<dd class="font-mono text-code-02 wrap-anywhere">
 						if w.Resource == nil {
-							<span class="font-sans text-muted">None: myLab doesn't manage it.</span>
+							<span class="font-sans text-muted">None: mylab doesn't manage it.</span>
 						} else if d.canResources && w.Resource.Name != nil {
 							<a href={ templ.SafeURL(d.project.resourcePath(w.Resource.ID)) } class="link">{ *w.Resource.Name }</a>
 						} else {

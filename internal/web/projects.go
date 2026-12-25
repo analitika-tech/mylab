@@ -40,7 +40,7 @@ type apiProject struct {
 	// ClusterType is the kind of the project's cluster, which can't
 	// change: swarm or kubernetes.
 	ClusterType string `json:"cluster_type"`
-	// ClusterSource is formed, by myLab on the project's servers, or
+	// ClusterSource is formed, by mylab on the project's servers, or
 	// connected, a Kubernetes cluster that exists already (K8S-11).
 	ClusterSource string `json:"cluster_source"`
 	// ServerExec is whether commands run on the project's servers, and
@@ -487,8 +487,8 @@ func (f projectForm) withCluster(clusterType string) projectForm {
 					"k3s-cluster forms on the project's servers."},
 			{value: clusterConnected, label: "Connect an existing Kubernetes cluster",
 				hint: "Deploys resources, as Kubernetes (k3s) does, on a cluster that exists already, kubeadm's, RKE2's, " +
-					"VKS's or a cloud's: its admin runs labctl cluster connect, and myLab's workers run inside it. The " +
-					"project needs no server, and myLab never touches the cluster's nodes."},
+					"VKS's or a cloud's: its admin runs labctl cluster connect, and mylab's workers run inside it. The " +
+					"project needs no server, and mylab never touches the cluster's nodes."},
 		},
 		hint: "The cluster can't change once the project exists.",
 	}

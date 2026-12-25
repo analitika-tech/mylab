@@ -267,7 +267,7 @@ func (s *Service) post(ctx context.Context, n queries.AlertNotification, payload
 		return "the URL isn't one that a request can go to"
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "myLab")
+	req.Header.Set("User-Agent", "mylab")
 	resp, err := s.notifier.client.Do(req)
 	if err != nil {
 		return describeRequest(err, WebhookTimeout)
@@ -577,7 +577,7 @@ func (s *Service) TestNotification(ctx context.Context, id string) (TestResult, 
 		return TestResult{Status: TestQueued}, nil
 	}
 	failure := s.post(ctx, row, webhookPayload{Change: changeTest, Alert: nil,
-		Text: "A test of your myLab alert notification rule " + id + ": the alerts that it matches will come here."})
+		Text: "A test of your mylab alert notification rule " + id + ": the alerts that it matches will come here."})
 	if ctx.Err() != nil {
 		return TestResult{}, context.Cause(ctx)
 	}

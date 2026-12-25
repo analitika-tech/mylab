@@ -125,7 +125,7 @@ func TestLive(t *testing.T) {
 	}
 	show("logs", lines)
 
-	// The worker may exec only where myLab binds its manage role.
+	// The worker may exec only where mylab binds its manage role.
 	if _, _, err := runExec(t, m, protocol.KubeExecRequest{Namespace: "kube-system", Pod: pod, Container: "coredns",
 		Command: []string{"true"}}); code(err) != protocol.CodeClusterForbidden {
 		t.Errorf("exec in kube-system = %v, want cluster_forbidden", err)

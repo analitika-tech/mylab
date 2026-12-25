@@ -1,4 +1,4 @@
-Subject: [myLab] {{.Change}}: {{.Summary}}
+Subject: [mylab] {{.Change}}: {{.Summary}}
 
 {{.Change}}, {{.Severity}}, {{.Where}}:
 

@@ -168,7 +168,7 @@ func postgresParameters() []Parameter {
 			Name: "ssh_from", Type: TypeList, Default: []any{}, MaxItems: 50,
 			Items: &Parameter{Type: TypeString, Format: FormatIPv4CIDROrAny},
 			Description: "Where else SSH is allowed from: IPv4, IPv4/prefix, or any. SSH from the address that " +
-				"myLab signs in from is always allowed.",
+				"mylab signs in from is always allowed.",
 		},
 		{
 			Name: "tls_names", Type: TypeList, Default: []any{}, MaxItems: 20,
@@ -214,7 +214,7 @@ func PostgresServer(cfg ClusterConfig) Builtin {
 			"tuned for the server's memory, with data checksums and pgAudit; PgBouncer as the only way in, on one " +
 			"address, TLS required, with a CA that it makes on the server, and one hba line per database and " +
 			"client; one owner role per database, whose password, a secret variable, is set only when it differs; " +
-			"ufw, with SSH from myLab's address always open; and pgBackRest, encrypted, to S3 or a directory, " +
+			"ufw, with SSH from mylab's address always open; and pgBackRest, encrypted, to S3 or a directory, " +
 			"with a first full backup and systemd's timers. It runs on one server whose cluster " +
 			"role is database, without Docker, on Debian or Ubuntu. Its dry run works to the end, on a new server " +
 			"too, and running it again changes nothing. Its output ends with what a client needs: the address, " +

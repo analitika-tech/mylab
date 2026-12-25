@@ -3,7 +3,7 @@ title: Create servers with a platform playbook
 description: Let every project create its VMs at a provider, with a platform playbook that runs on the master and the provider's credentials in platform variables.
 ---
 
-A project's servers have to exist before myLab can manage them. When they're
+A project's servers have to exist before mylab can manage them. When they're
 VMs at a provider, such as Proxmox or a cloud, a platform playbook can create
 them: an admin writes it once, and every project runs it with its own
 settings. It's the only kind of playbook that may run tasks on the master,

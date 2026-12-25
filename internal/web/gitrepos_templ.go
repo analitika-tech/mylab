@@ -12,7 +12,7 @@ import templruntime "github.com/a-h/templ/runtime"
 import "strconv"
 
 // gitRepoListPage is Administration → Git (UI-42): the git repositories
-// that myLab follows, each with its URL, its branch and its last sync, as
+// that mylab follows, each with its URL, its branch and its last sync, as
 // a list whose rows stack their cells on a phone, with Connect repository.
 func gitRepoListPage(p page, repos []apiGitRepository) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
@@ -43,7 +43,7 @@ func gitRepoListPage(p page, repos []apiGitRepository) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-wrap items-start justify-between gap-4\"><div class=\"max-w-2xl grow basis-96 space-y-4\"><h1 class=\"text-heading-04\">Git</h1><p class=\"text-muted\">The git repositories that myLab follows. Bindings map their folders into myLab: the company's docs, the platform's playbooks, and each project's folder, which every push, or poll, syncs.")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-wrap items-start justify-between gap-4\"><div class=\"max-w-2xl grow basis-96 space-y-4\"><h1 class=\"text-heading-04\">Git</h1><p class=\"text-muted\">The git repositories that mylab follows. Bindings map their folders into mylab: the company's docs, the platform's playbooks, and each project's folder, which every push, or poll, syncs.")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -1714,13 +1714,13 @@ func gitDeliveries(v gitRepoView) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "<p class=\"text-muted\">No delivery has come yet. The webhook's URL, above, takes the forge's pushes. myLab keeps the 100 most recent.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 141, "<p class=\"text-muted\">No delivery has come yet. The webhook's URL, above, takes the forge's pushes. mylab keeps the 100 most recent.</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "<p class=\"max-w-2xl text-muted\">The most recent first. myLab keeps the 100 most recent.</p><div class=\"panel\"><div class=\"git-delivery-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid\" aria-hidden=\"true\"><span>Received (UTC)</span> <span>Event</span> <span>Push</span> <span>Outcome</span> <span>From</span></div><ul aria-label=\"Deliveries\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 142, "<p class=\"max-w-2xl text-muted\">The most recent first. mylab keeps the 100 most recent.</p><div class=\"panel\"><div class=\"git-delivery-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid\" aria-hidden=\"true\"><span>Received (UTC)</span> <span>Event</span> <span>Push</span> <span>Outcome</span> <span>From</span></div><ul aria-label=\"Deliveries\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2031,7 +2031,7 @@ func deleteGitRepoPage(p page, repo apiGitRepository, failed *alert) templ.Compo
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Delete repository</h1><p class=\"max-w-2xl text-muted\">Deletes the repository, with its SSH key, its token, its webhook's secret and its deliveries. What its bindings brought into myLab stays. A repository that bindings read can't be deleted: delete them first. It can't be undone.</p></div><div class=\"max-w-md space-y-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 167, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Delete repository</h1><p class=\"max-w-2xl text-muted\">Deletes the repository, with its SSH key, its token, its webhook's secret and its deliveries. What its bindings brought into mylab stays. A repository that bindings read can't be deleted: delete them first. It can't be undone.</p></div><div class=\"max-w-md space-y-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2135,7 +2135,7 @@ func deletePlatformBindingPage(p page, repo apiGitRepository, b platformBindingV
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 175, "What else its syncs brought into myLab stays. The repository stays.</p></div><div class=\"max-w-md space-y-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 175, "What else its syncs brought into mylab stays. The repository stays.</p></div><div class=\"max-w-md space-y-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -575,7 +575,7 @@ func (p page) tabTitle() string {
 	if p.switcher != nil {
 		title += " · " + p.switcher.current.Name
 	}
-	return title + " · myLab"
+	return title + " · mylab"
 }
 
 // navSection is a section of the side navigation: its links, under its

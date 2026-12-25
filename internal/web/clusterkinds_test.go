@@ -49,7 +49,7 @@ func TestClusterKinds(t *testing.T) {
 	checkPage(t, "a kind that isn't one", admin.post(settings+"/cluster-kinds", map[string]string{"cluster_kinds": "example.com/"}),
 		http.StatusUnprocessableEntity, "Cluster-scoped kinds not saved.", "“example.com/” isn't a kind")
 	checkPage(t, "a Namespace", admin.post(settings+"/cluster-kinds", map[string]string{"cluster_kinds": "PersistentVolume\nNamespace"}),
-		http.StatusUnprocessableEntity, "“Namespace”: myLab creates the project's namespaces")
+		http.StatusUnprocessableEntity, "“Namespace”: mylab creates the project's namespaces")
 	checkPage(t, "a group that isn't one", admin.post(settings+"/cluster-kinds", map[string]string{"cluster_kinds": "bad_group/Thing"}),
 		http.StatusUnprocessableEntity, "“bad_group/Thing”: its group must be empty for the core group")
 	if len(shop.clusterKinds) != 3 {
@@ -105,11 +105,11 @@ func TestClusterScopedResource(t *testing.T) {
 		t.Error("the resource: a tooltip, want the note under the objects")
 	}
 
-	// A deploy of objects that the cluster has without myLab's labels says
+	// A deploy of objects that the cluster has without mylab's labels says
 	// to adopt them, naming them; Adopt deploys them.
 	rec = admin.postValues(page+"/deploy", url.Values{"expected_revision": {"1"}, "idempotency_key": {"k-1"}})
 	checkPage(t, "a deploy without adopt", rec, http.StatusConflict, "Not deployed.", "check Adopt existing objects",
-		"The CustomResourceDefinition widgets.example.com has no label of myLab's: adopt takes it over.", "object_not_managed")
+		"The CustomResourceDefinition widgets.example.com has no label of mylab's: adopt takes it over.", "object_not_managed")
 	rec = admin.postValues(page+"/deploy", url.Values{"expected_revision": {"1"}, "idempotency_key": {"k-2"}, "adopt": {"true"}})
 	d := shop.deployments[len(shop.deployments)-1]
 	checkRedirect(t, "a deploy with adopt", rec, "/projects/"+shop.id+"/deployments/"+d.id)

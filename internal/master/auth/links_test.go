@@ -185,13 +185,13 @@ func TestSignInLink(t *testing.T) {
 	for _, line := range []string{
 		tok,
 		"The link works once, until 2026-03-02 09:15 UTC. A newer link replaces it.",
-		"If you didn't ask to sign in to myLab, ignore this email.",
+		"If you didn't ask to sign in to mylab, ignore this email.",
 	} {
 		if !slices.Contains(lines, line) {
 			t.Errorf("the email has no line %q:\n%s", line, m.Text)
 		}
 	}
-	if m.Subject != "Your myLab sign-in link" {
+	if m.Subject != "Your mylab sign-in link" {
 		t.Errorf("the email's subject is %q", m.Subject)
 	}
 

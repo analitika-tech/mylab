@@ -40,7 +40,7 @@ func TestProjectAlerts(t *testing.T) {
 		t.Errorf("GET the project's alerts: the rows' order is firing %d, pending %d, resolved %d", f, p, r)
 	}
 	checkHTML(t, "GET the project's alerts", rec,
-		`<title>Alerts · Lab · myLab</title>`,
+		`<title>Alerts · Lab · mylab</title>`,
 		// The navigation: Overview, then Alerts, current, with the
 		// project's count alone, then Inventory.
 		`<a href="`+page+`" class="sidenav-link" aria-current="page">`,

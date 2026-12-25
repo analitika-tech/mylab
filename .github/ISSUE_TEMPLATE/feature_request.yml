@@ -1,5 +1,5 @@
 name: Feature request
-description: Something that myLab doesn't do yet, or should do differently.
+description: Something that mylab doesn't do yet, or should do differently.
 labels: [enhancement]
 body:
   - type: markdown
@@ -17,7 +17,7 @@ body:
     id: proposal
     attributes:
       label: What you'd like
-      description: How myLab could solve it, in the web UI, labctl or the API, as you'd use it.
+      description: How mylab could solve it, in the web UI, labctl or the API, as you'd use it.
     validations:
       required: true
   - type: textarea
@@ -29,7 +29,7 @@ body:
     id: area
     attributes:
       label: Where
-      description: The part of myLab that it's about.
+      description: The part of mylab that it's about.
       options:
         - Web UI
         - labctl

@@ -1,6 +1,6 @@
-# myLab
+# mylab
 
-myLab is software that lets developers **provision**, **manage** and **scale** their deployments. Those three words stand apart for a reason: they name the basic building blocks it's made of.
+mylab is software that lets developers **provision**, **manage** and **scale** their deployments. Those three words stand apart for a reason: they name the basic building blocks it's made of.
 
 It's self-hosted: on your own hardware, at a hosting provider, or both. Your data and your encryption key stay with you. It's free software, under the [GNU AGPL v3](LICENSE).
 
@@ -8,7 +8,7 @@ It's self-hosted: on your own hardware, at a hosting provider, or both. Your dat
 
 ## Quick start
 
-The dev lab runs myLab on your machine, in containers, with servers for it to manage. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`:
+The dev lab runs mylab on your machine, in containers, with servers for it to manage. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`:
 
 ```sh
 git clone https://github.com/analitika-tech/mylab.git && cd mylab
@@ -24,9 +24,9 @@ After five years in the industry, building and releasing software for startups a
 
 ## How we do it differently
 
-We build the infrastructure and the tools around things that are already proven, Docker Swarm and Kubernetes, instead of replacing them. Your applications' traffic is yours to route: myLab doesn't sit in front of it. This is where the building blocks come in:
+We build the infrastructure and the tools around things that are already proven, Docker Swarm and Kubernetes, instead of replacing them. Your applications' traffic is yours to route: mylab doesn't sit in front of it. This is where the building blocks come in:
 
-- **Provisioning** connects servers to the platform and configures them. myLab keeps each server's address and SSH key, and uses Ansible to connect to the servers and set them up.
+- **Provisioning** connects servers to the platform and configures them. mylab keeps each server's address and SSH key, and uses Ansible to connect to the servers and set them up.
 - **Monitoring** is the second building block. "Manage" sounds better than "monitor" in the first sentence, but this is what gives you insight into what you provisioned. It watches the servers themselves (CPU, memory, disk space, network traffic) and the services deployed in the clusters.
 - **Deployments** is an interface, the web UI and `labctl`, the command line, that makes deploying easier. It gives developers the three things they need to ship what they build: an easy surface to deploy on, automatic deployments, and scaling.
 
@@ -37,15 +37,15 @@ I don't want to hype you up, but we'd miss something if we didn't. This has been
 ## What it does
 
 - **Projects and access:** each project has its own servers, members and roles, and its own audit log. People get in by invitation, with an emailed sign-in link, MFA, and personal access tokens for automation.
-- **Servers:** register servers with their SSH keys, and run Ansible playbooks against them, by hand or on a schedule. Built-in playbooks install myLab's agent, form a Docker Swarm or a k3s cluster, and set up a PostgreSQL server.
+- **Servers:** register servers with their SSH keys, and run Ansible playbooks against them, by hand or on a schedule. Built-in playbooks install mylab's agent, form a Docker Swarm or a k3s cluster, and set up a PostgreSQL server.
 - **Deployments:** Compose stacks on Swarm, and resources, files of Kubernetes objects, on Kubernetes. Every change is a revision you can roll back to, and a git repository can drive them (GitOps).
 - **Live view:** each cluster's nodes and services, logs, terminals in running containers, and commands on servers, from the browser or the command line.
 - **Attention and alerts:** each project's inventory lists what's wrong, such as a server gone, a failed deployment or a full disk. Alerts reach each person the way they chose.
-- **Notes and docs:** notes tie knowledge to what it's about, with dates that raise alerts in time. Your company's docs, from git, are searchable in myLab.
+- **Notes and docs:** notes tie knowledge to what it's about, with dates that raise alerts in time. Your company's docs, from git, are searchable in mylab.
 
 ## How it works
 
-myLab is three programs:
+mylab is three programs:
 
 - **`mylab-master`**, the server. It holds all state in SQLite, serves the API, the web UI and the docs, and runs Ansible. It never talks to Docker.
 - **`mylab-worker`**, the agent on each managed server, or inside a Kubernetes cluster. It connects out to the master, reports the host's health, and runs the master's typed commands against the local Docker Engine or the cluster's API.
@@ -138,7 +138,7 @@ make check
 
 ## Status
 
-myLab is young and moving fast. This repository has no release yet: what `main` builds are development builds, versioned `0.8.0-dev.N`, which no release has vouched for. We're working toward 1.0, which will promise compatibility within 1.x for the API, the worker protocol and `labctl`. We use it for our own infrastructure: Swarm and Kubernetes clusters, a database server, and the runners that build myLab itself.
+mylab is young and moving fast. This repository has no release yet: what `main` builds are development builds, versioned `0.8.0-dev.N`, which no release has vouched for. We're working toward 1.0, which will promise compatibility within 1.x for the API, the worker protocol and `labctl`. We use it for our own infrastructure: Swarm and Kubernetes clusters, a database server, and the runners that build mylab itself.
 
 ## Documentation
 
@@ -152,4 +152,4 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Report a bug or ask for a feature in t
 
 ## Licence
 
-myLab is free software, under the [GNU Affero General Public License, version 3](LICENSE). Copyright © 2026 the myLab authors. [`NOTICE`](NOTICE) lists the Go modules that its binaries link, with their licences, and [`packaging/THIRD-PARTY.md`](packaging/THIRD-PARTY.md) what its images carry beside them. [Licences](docs/site/reference/licences.md), in the served docs, says what the licence lets you do, and asks of you.
+mylab is free software, under the [GNU Affero General Public License, version 3](LICENSE). Copyright © 2026 the mylab authors. [`NOTICE`](NOTICE) lists the Go modules that its binaries link, with their licences, and [`packaging/THIRD-PARTY.md`](packaging/THIRD-PARTY.md) what its images carry beside them. [Licences](docs/site/reference/licences.md), in the served docs, says what the licence lets you do, and asks of you.

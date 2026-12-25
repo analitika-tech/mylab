@@ -40,11 +40,11 @@ var (
 	// K8sExec runs a command in a pod's container, with
 	// swarm.container_session's inputs, items, end and limits (SES-01).
 	K8sExec = Streaming[KubeExecRequest, SessionOutput, SessionEnd]{Name: CmdK8sExec}
-	// K8sCreateNamespace creates a namespace that myLab manages, with its
+	// K8sCreateNamespace creates a namespace that mylab manages, with its
 	// labels, and binds the worker's role mylab-worker-manage in it
 	// (K8S-04).
 	K8sCreateNamespace = Unary[KubeNamespaceSpec, KubeNamespaceCreated]{Name: CmdK8sCreateNamespace}
-	// K8sDeleteNamespace deletes a namespace that myLab manages, with
+	// K8sDeleteNamespace deletes a namespace that mylab manages, with
 	// everything in it, and waits until it's gone, or its deadline
 	// (K8S-04).
 	K8sDeleteNamespace = Unary[KubeNamespaceSpec, KubeNamespaceDeleted]{Name: CmdK8sDeleteNamespace}
@@ -94,7 +94,7 @@ const (
 // its allowlist, as an Argo CD AppProject's clusterResourceWhitelist, "*"
 // matching any group or kind (K8S-14): a cluster-scoped object of another
 // kind is refused. Adopt takes over a cluster-scoped object that the
-// cluster has without myLab's labels, which a deploy otherwise refuses.
+// cluster has without mylab's labels, which a deploy otherwise refuses.
 // An older worker ignores both, and refuses every cluster-scoped object.
 type KubeApplyRequest struct {
 	ProjectID      string            `json:"project_id"`
@@ -268,19 +268,19 @@ type KubeObjectOwner struct {
 	ResourceID string `json:"resource_id"`
 }
 
-// The labels of a namespace that myLab manages (K8S-04).
+// The labels of a namespace that mylab manages (K8S-04).
 const (
 	// LabelManagedBy is Kubernetes' label of the tool that manages an
-	// object, which is ManagedByMyLab on a namespace of myLab's.
+	// object, which is ManagedByMyLab on a namespace of mylab's.
 	LabelManagedBy = "app.kubernetes.io/managed-by"
 	ManagedByMyLab = "mylab"
 	// LabelProjectID and LabelNamespaceID name the namespace's project,
-	// and its row in myLab.
+	// and its row in mylab.
 	LabelProjectID   = "mylab.project_id"
 	LabelNamespaceID = "mylab.namespace_id"
 )
 
-// KubeNamespaceSpec is a namespace that myLab manages: its name, its
+// KubeNamespaceSpec is a namespace that mylab manages: its name, its
 // project's ID and its own ID, which its labels carry.
 type KubeNamespaceSpec struct {
 	Name        string `json:"name"`

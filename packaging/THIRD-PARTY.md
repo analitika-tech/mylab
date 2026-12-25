@@ -1,6 +1,6 @@
-# What myLab's images carry beside myLab
+# What mylab's images carry beside mylab
 
-myLab is under the GNU Affero General Public License, version 3 (`LICENSE`), and `NOTICE` lists the Go modules that its binaries link, with their licences. This file is about the rest: what the images carry that isn't Go code, each part under its own licence. They're in `/usr/share/doc/mylab/` in both images, with `LICENSE` and `NOTICE`.
+mylab is under the GNU Affero General Public License, version 3 (`LICENSE`), and `NOTICE` lists the Go modules that its binaries link, with their licences. This file is about the rest: what the images carry that isn't Go code, each part under its own licence. They're in `/usr/share/doc/mylab/` in both images, with `LICENSE` and `NOTICE`.
 
 ## The web UI's files, in `mylab-master`
 
@@ -29,7 +29,7 @@ The platform image runs playbooks with Ansible, which it carries in `/opt/ansibl
 | cffi, PyYAML, pip | MIT | PyPI |
 | resolvelib | ISC | PyPI |
 
-`build/ansible/requirements.txt` and `build/ansible/requirements.yml`, in myLab's source, pin the exact versions. The Python packages are installed as their authors published them on PyPI, and the collections as they're published on Galaxy: their sources are there, at those versions. ansible-core is Python, so its source is in the image too.
+`build/ansible/requirements.txt` and `build/ansible/requirements.yml`, in mylab's source, pin the exact versions. The Python packages are installed as their authors published them on PyPI, and the collections as they're published on Galaxy: their sources are there, at those versions. ansible-core is Python, so its source is in the image too.
 
 ## The operating system
 

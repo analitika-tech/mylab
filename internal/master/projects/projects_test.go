@@ -185,7 +185,7 @@ func TestCreate(t *testing.T) {
 		t.Errorf("the second project %s has the DEK %s, %v; the first %s has %s", other.ID, otherKey.ID, err, p.ID, key.ID)
 	}
 
-	// A Kubernetes project, whose cluster myLab forms (K8S-01).
+	// A Kubernetes project, whose cluster mylab forms (K8S-01).
 	k8s, err := s.Create(ctx, projects.NewProject{Name: "Shop", ClusterType: projects.Kubernetes})
 	if err != nil || k8s.ClusterType != projects.Kubernetes || k8s.ClusterSource != projects.Formed {
 		t.Errorf("Create of a Kubernetes project = %+v, %v", k8s, err)

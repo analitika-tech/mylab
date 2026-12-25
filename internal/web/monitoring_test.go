@@ -60,7 +60,7 @@ func TestClusterPage(t *testing.T) {
 	rec := admin.get(clusterURL(lab))
 	checkPage(t, "GET the cluster", rec, http.StatusOK, "Resources", "Waiting for the first snapshot, which comes within 5 seconds.",
 		"2 of 3 running", "Degraded", "Updating", "None in the project", "Scaled to zero", "Observed", "by vm-1's worker.")
-	checkHTML(t, "GET the cluster", rec, `<title>Cluster · Lab · myLab</title>`,
+	checkHTML(t, "GET the cluster", rec, `<title>Cluster · Lab · mylab</title>`,
 		`<a href="`+clusterURL(lab)+`" class="sidenav-link" aria-current="page">`,
 		`<div hx-ext="sse" sse-connect="/projects/`+lab.id+`/monitoring/events" sse-close="ended">`,
 		`<div id="cluster" sse-swap="snapshot" class="space-y-12">`,
@@ -262,7 +262,7 @@ func TestServiceDrawer(t *testing.T) {
 	rec := admin.get(drawer)
 	checkPage(t, "GET the drawer", rec, http.StatusOK, "2 of 3 running", "Updating", "update in progress", "8000:80/tcp, ingress",
 		"hello_greeting_07305a320062 → /greeting.txt", "node.role == worker", "Refreshes every 2 seconds.")
-	checkHTML(t, "GET the drawer", rec, `<title>hello_web · Lab · myLab</title>`,
+	checkHTML(t, "GET the drawer", rec, `<title>hello_web · Lab · mylab</title>`,
 		`<script src="`+staticPath("vendor/htmx.min.js")+`" defer></script>`,
 		`<aside id="service-drawer" aria-labelledby="service-title"`,
 		`<h2 id="service-title" class="font-mono text-heading-03 wrap-anywhere">hello_web</h2>`,

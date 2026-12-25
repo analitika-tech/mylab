@@ -1,4 +1,4 @@
-Subject: Your myLab token {{.Name}} expires soon
+Subject: Your mylab token {{.Name}} expires soon
 
 Your personal access token {{.Name}} expires at {{.ExpiresAt}}. From then on, the scripts and CI jobs that use it get 401 token_expired.
 

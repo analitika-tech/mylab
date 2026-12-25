@@ -237,7 +237,7 @@ func (s *suite) seedUser(t *testing.T, admin *user, lu labUser) {
 	if got := s.labPoll(t, admin, "user", "get", u.Email, "-o", "json"); got.exit == 0 {
 		u.ID = got.obj(t).str("id")
 	} else {
-		const subject = "You're invited to myLab"
+		const subject = "You're invited to mylab"
 		before := len(s.mails(t, u.Email, subject))
 		s.labObj(t, admin, "invite", "create", u.Email, "--grant", lu.grant)
 		token := linkToken(t, s.newMail(t, u.Email, subject, before), "/accept-invite")
@@ -246,7 +246,7 @@ func (s *suite) seedUser(t *testing.T, admin *user, lu labUser) {
 		u.ID, u.Token = a.str("user.id"), a.str("token")
 	}
 	if !s.signedIn(t, u) {
-		const subject = "Your myLab sign-in link"
+		const subject = "Your mylab sign-in link"
 		before := len(s.mails(t, u.Email, subject))
 		s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links", body: map[string]string{"email": u.Email},
 			want: http.StatusAccepted})

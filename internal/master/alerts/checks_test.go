@@ -108,7 +108,7 @@ func TestURLCheck(t *testing.T) {
 	var status atomic.Int32
 	status.Store(http.StatusInternalServerError)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.Header.Get("User-Agent") != "myLab" {
+		if r.Method != http.MethodGet || r.Header.Get("User-Agent") != "mylab" {
 			t.Errorf("the check sent %s with %q", r.Method, r.Header.Get("User-Agent"))
 		}
 		w.WriteHeader(int(status.Load()))

@@ -149,7 +149,7 @@ func RegisterNamespaces(a *api.API, s *namespaces.Service) {
 			Method:      http.MethodGet,
 			Path:        NamespacesPath,
 			Summary:     "List a project's namespaces",
-			Description: "Lists the Kubernetes project's namespaces, the ones that myLab manages in its cluster, in the " +
+			Description: "Lists the Kubernetes project's namespaces, the ones that mylab manages in its cluster, in the " +
 				"order of their IDs.",
 			Tags:   []string{"Namespaces"},
 			Errors: []int{http.StatusNotFound},
@@ -183,7 +183,7 @@ func RegisterNamespaces(a *api.API, s *namespaces.Service) {
 				"mylab-worker, which lets the worker manage what's in it; then saves it. A name that isn't a DNS label " +
 				"is a 422 validation_failed, default, mylab-system and those that start with kube- a 422 " +
 				"namespace_name_reserved, and one that the project has a 409 namespace_name_taken. A namespace that the " +
-				"cluster has without myLab's labels, or as another of myLab's, is a 409 namespace_exists: myLab " +
+				"cluster has without mylab's labels, or as another of mylab's, is a 409 namespace_exists: mylab " +
 				"doesn't take one over. A cluster that no worker can reach is a 503 cluster_unavailable, and one whose " +
 				"workers may not create it a 503 cluster_forbidden; nothing is saved then.",
 			Tags:          []string{"Namespaces"},
@@ -264,11 +264,11 @@ func RegisterNamespaces(a *api.API, s *namespaces.Service) {
 			Summary:     "Delete a namespace",
 			Description: "Deletes the namespace from the project's cluster, through a worker, with everything in it, " +
 				"persistent volume claims and their data included, waits until it's gone, at most 5 minutes, then " +
-				"deletes it from myLab. confirm must be the namespace's name, or the deletion is a 422 " +
+				"deletes it from mylab. confirm must be the namespace's name, or the deletion is a 422 " +
 				"confirmation_mismatch. A namespace that the cluster doesn't have, as this one, is deleted at once, and " +
-				"one of the name without myLab's labels stays in the cluster. A cluster that no worker can reach is a " +
+				"one of the name without mylab's labels stays in the cluster. A cluster that no worker can reach is a " +
 				"503 cluster_unavailable, and a namespace that isn't gone in 5 minutes a 504 worker_timeout, which says " +
-				"what it waits for: it stays in myLab then, and deleting it again waits for it again. A namespace that a " +
+				"what it waits for: it stays in mylab then, and deleting it again waits for it again. A namespace that a " +
 				"resource's latest revision has objects in is a 409 namespace_in_use, whose errors list the resources.",
 			Tags:   []string{"Namespaces"},
 			Errors: []int{http.StatusNotFound, http.StatusConflict, http.StatusServiceUnavailable, http.StatusGatewayTimeout},

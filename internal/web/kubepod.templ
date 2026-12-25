@@ -234,7 +234,7 @@ templ objectPage(p page, v objectView) {
 					<dt class="label">Resource</dt>
 					<dd class="font-mono text-code-02 wrap-anywhere">
 						if v.resource == nil {
-							<span class="font-sans text-muted">None: myLab doesn't manage it.</span>
+							<span class="font-sans text-muted">None: mylab doesn't manage it.</span>
 						} else if v.canResources && v.resource.Name != nil {
 							<a href={ templ.SafeURL(v.project.resourcePath(v.resource.ID)) } class="link">{ *v.resource.Name }</a>
 						} else {

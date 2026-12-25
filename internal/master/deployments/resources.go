@@ -77,15 +77,15 @@ func resourceInProgress(id string) error {
 // name them.
 var (
 	// errOwnedByAnotherProject is a cluster-scoped object that another
-	// project's resource deployed, or that myLab itself applied, by its
+	// project's resource deployed, or that mylab itself applied, by its
 	// labels.
 	errOwnedByAnotherProject = apperr.New(apperr.Conflict, "owned_by_another_project",
-		"a cluster-scoped object of the file is another project's, by its label mylab.project_id, or myLab's own: a "+
+		"a cluster-scoped object of the file is another project's, by its label mylab.project_id, or mylab's own: a "+
 			"deploy never changes it; the details name it")
 	// errObjectNotManaged is a cluster-scoped object that the cluster has
-	// without myLab's labels, which a deploy takes over only with adopt.
+	// without mylab's labels, which a deploy takes over only with adopt.
 	errObjectNotManaged = apperr.New(apperr.Conflict, "object_not_managed",
-		"a cluster-scoped object of the file is in the cluster already, without myLab's labels: deploy with adopt "+
+		"a cluster-scoped object of the file is in the cluster already, without mylab's labels: deploy with adopt "+
 			"(labctl resource deploy --adopt) to take it over; the details name it")
 	// errClusterScopedNotPermitted is a cluster-scoped kind that the
 	// workers' credentials may not create or patch: a connected cluster's
@@ -140,7 +140,7 @@ func (s *Service) checkOwners(ctx context.Context, projectID string, p *resplan.
 			others = append(others, apperr.Detail{Location: "objects", Message: "the " + o.String() + " is another project's"})
 		case !adopt:
 			unmanaged = append(unmanaged, apperr.Detail{Location: "objects",
-				Message: "the " + o.String() + " has no label of myLab's: adopt takes it over"})
+				Message: "the " + o.String() + " has no label of mylab's: adopt takes it over"})
 		}
 	}
 	if len(others) > 0 {
@@ -440,7 +440,7 @@ func (s *Service) startResource(ctx context.Context, projectID string, res resou
 		header = append(header, "[mylab] pull secrets of the registries: "+strings.Join(p.PullSecrets, ", "))
 	}
 	if nd.Adopt {
-		header = append(header, "[mylab] adopting the cluster-scoped objects that the cluster has without myLab's labels")
+		header = append(header, "[mylab] adopting the cluster-scoped objects that the cluster has without mylab's labels")
 	}
 	header = append(header, from.header()...)
 	s.wg.Add(1)

@@ -91,7 +91,7 @@ func TestRefusals(t *testing.T) {
 			[]string{"object_duplicate documents[1].metadata.name 9:9"}},
 		{"another resource's object", "apiVersion: v1\nkind: Service\nmetadata:\n  name: old\n", "shop",
 			[]string{"object_owned documents[0].metadata.name 4:9"}},
-		{"a label of myLab's", "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n  labels:\n    mylab.resource_id: y\n", "shop",
+		{"a label of mylab's", "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: x\n  labels:\n    mylab.resource_id: y\n", "shop",
 			[]string{"label_reserved documents[0].metadata.labels.mylab.resource_id 6:5"}},
 		{"a secret variable in a Deployment's env",
 			"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: x\nspec:\n  template:\n    spec:\n      containers:\n" +

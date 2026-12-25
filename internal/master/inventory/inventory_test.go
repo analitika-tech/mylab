@@ -479,7 +479,7 @@ func TestAttention(t *testing.T) {
 			resource: "stack hello", command: "labctl deploy hello --follow", permission: rbac.DeploymentsCreate,
 		},
 		inventory.StackRunningUnmanaged: {
-			// Saved, never deployed from myLab, and in the cluster: its
+			// Saved, never deployed from mylab, and in the cluster: its
 			// command is the preview of a deploy (DEP-09).
 			spoil: func(e *env) {
 				e.addStack("spotdl", "services:\n  web:\n    image: registry:5000/whoami\n")

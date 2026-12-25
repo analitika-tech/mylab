@@ -5,8 +5,8 @@ description: "GitOps: connect the repository that holds your infrastructure, bin
 
 A team keeps its infrastructure in one repository: the company's docs, the
 platform's playbooks, and each project's docs, playbooks, stacks and
-Kubernetes resources, laid out as below. myLab follows it. An admin
-connects the repository, **bindings** map its folders into myLab, and every
+Kubernetes resources, laid out as below. mylab follows it. An admin
+connects the repository, **bindings** map its folders into mylab, and every
 push, or poll, **syncs** what changed.
 
 ```text
@@ -20,7 +20,7 @@ push, or poll, **syncs** what changed.
     └── <namespace>/<name>.yaml   a Kubernetes project's resource
 ```
 
-The mapping lives in myLab, never in the repository, so a push can't send
+The mapping lives in mylab, never in the repository, so a push can't send
 files into another project. A sync records each binding's files, and which
 of them changed. The docs become the [company docs](#company-docs), the
 platform's and each project's, the playbooks follow their folders
@@ -52,14 +52,14 @@ Kubernetes resources, which a push can deploy:
 A repository has a URL, a branch, `main` by default, and its credentials:
 
 - **An SSH key of its own**, for an `ssh://` URL or SCP's
-  `git@host:org/repo.git`: myLab generates it, and shows its public key, the
+  `git@host:org/repo.git`: mylab generates it, and shows its public key, the
   **deploy key**, to add on the forge as a read-only deploy key. The first
   sync pins the forge's SSH host key.
 - **A user and a token**, for an HTTPS URL, such as a forge's access token
   that can read the repository.
 - **None**, for a public HTTPS repository.
 
-myLab stores the private key and the token encrypted, and never shows them.
+mylab stores the private key and the token encrypted, and never shows them.
 The webhook's secret is shown once, when the repository is created, or its
 secret rotated.
 
@@ -375,7 +375,7 @@ projects/shop/                   a Kubernetes project's folder
   file directly in it is one resource, named after the file
   (`whoami.yaml` is `whoami`), whose objects that name no namespace go in
   the folder's. A folder that isn't one of the project's namespaces is an
-  error, `namespace_unknown`: myLab never creates a namespace from git, so
+  error, `namespace_unknown`: mylab never creates a namespace from git, so
   create it first. Two files that give one name, such as `shop/web.yaml`
   and `tools/web.yaml`, are both refused.
 - **Never stacks or namespaces:** `docs/`, `playbooks/` and hidden folders,
@@ -399,8 +399,8 @@ change through the API isn't applied, and the binding's `errors` say why.
 A push that changes only docs or playbooks writes no revision, so it
 deploys nothing.
 
-myLab deploys revisions: it never puts back what someone changed in the
-cluster outside myLab, as Argo CD or Flux would.
+mylab deploys revisions: it never puts back what someone changed in the
+cluster outside mylab, as Argo CD or Flux would.
 
 #### [Web UI](#tab/ui)
 
@@ -583,7 +583,7 @@ labctl git binding resume --project web
 ## Company docs
 
 The docs that the bindings read are the **company docs**, the company's own,
-beside myLab's: the platform's, from the docs binding's folder, `docs/`, and
+beside mylab's: the platform's, from the docs binding's folder, `docs/`, and
 each project's, from its binding's `docs/`, `projects/<project>/docs/`.
 Every sync brings what changed, and they show it at once.
 
@@ -630,7 +630,7 @@ Pages link to each other as they do on the forge:
   with `/` is from the repository's root.
 - **A link to any other file** of the repository goes to the forge, at the
   synced commit: a Markdown file that isn't a page, a `compose.yaml`, or a
-  folder without a page. myLab makes the forge's address from the
+  folder without a page. mylab makes the forge's address from the
   repository's URL, over https, without an SSH URL's port:
   `https://<host>/<owner>/<repo>/src/commit/<commit>/<path>` on Forgejo, Gitea
   and any other forge, `…/blob/<commit>/<path>` on GitHub, and
@@ -648,7 +648,7 @@ problems, and the other pages aren't affected. The binding lists them under
 
 Every signed-in user reads the platform's company docs, and a project's
 members read its own: anyone else gets a 404, and a client without a session
-a 401. They're never public, and never part of myLab's own docs. A project's
+a 401. They're never public, and never part of mylab's own docs. A project's
 pages are masked with its mask set, as its runs' output is: a secret
 variable's value shows as `[masked:NAME]`.
 
@@ -660,7 +660,7 @@ to the forge. Their history stays in git.
 #### [Web UI](#tab/ui)
 
 - **The platform's:** open **Docs**, and choose **Company** at the top of
-  its left column, which has **myLab** for myLab's own: **Docs** opens the
+  its left column, which has **mylab** for mylab's own: **Docs** opens the
   one that you read last. The column has the docs' title, their folder and
   commit, the search, and the folders: one with a page opens it, and one
   without only expands. Each page shows when it last changed, in which
@@ -715,7 +715,7 @@ Markdown, and a relative link in a page's Markdown, such as
 ## Delete
 
 Deleting a binding deletes the files that it recorded, and its
-[company docs](#company-docs). What else its syncs brought into myLab stays:
+[company docs](#company-docs). What else its syncs brought into mylab stays:
 its playbooks, stacks and resources are normal ones again, which the API may
 change and delete, and nothing is removed from the cluster. A repository with
 bindings can't be deleted (409 `git_repository_in_use`): delete them first.

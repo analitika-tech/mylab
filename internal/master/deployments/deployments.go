@@ -313,7 +313,7 @@ type NewDeployment struct {
 	// Trigger is TriggerCLI, or TriggerAPI, which "" is too.
 	Trigger string
 	// Adopt takes over a resource's cluster-scoped objects that the
-	// cluster has without myLab's labels (K8S-14); a stack has none.
+	// cluster has without mylab's labels (K8S-14); a stack has none.
 	Adopt bool
 }
 

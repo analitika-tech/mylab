@@ -21,7 +21,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/users"
 )
 
-// Binding maps a folder of a repository into myLab.
+// Binding maps a folder of a repository into mylab.
 type Binding struct {
 	ID           string
 	RepositoryID string
@@ -502,7 +502,7 @@ func (s *Service) Reread(ctx context.Context, q *queries.Queries, bindingID stri
 
 // DeleteBinding deletes the target's binding, with the files that it
 // recorded, for whoever may set it up, and runs the deletion hooks. What its
-// syncs brought into myLab stays, but its docs (DOC-03), which go with it.
+// syncs brought into mylab stays, but its docs (DOC-03), which go with it.
 func (s *Service) DeleteBinding(ctx context.Context, t Target) error {
 	if err := s.checkManage(ctx, t); err != nil {
 		return err

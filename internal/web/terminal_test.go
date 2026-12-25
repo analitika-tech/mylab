@@ -137,7 +137,7 @@ func TestTerminalPage(t *testing.T) {
 	// the terminal, which opens its WebSocket, the UI's.
 	rec = admin.get(serviceTerminal)
 	checkPage(t, "GET the service's terminal", rec, http.StatusOK, "Terminal in", "the command runs there, as Docker")
-	checkHTML(t, "GET the service's terminal", rec, `<title>Terminal in hello_web · Lab · myLab</title>`,
+	checkHTML(t, "GET the service's terminal", rec, `<title>Terminal in hello_web · Lab · mylab</title>`,
 		`<form method="get" action="`+serviceTerminal+`" class="panel max-w-md space-y-8 p-4">`,
 		`<input id="command" name="command" type="text" value="/bin/sh" class="field" autocomplete="off" autocapitalize="none" spellcheck="false"`,
 		`<link rel="stylesheet" href="`+staticPath("vendor/xterm.css")+`">`,
@@ -153,13 +153,13 @@ func TestTerminalPage(t *testing.T) {
 	// command splits as a shell's words do, and runs as they are. Without
 	// the service, the task's ID names it.
 	rec = admin.get(taskTerminal + "?service=" + svc.id + "&command=" + url.QueryEscape(`sh -c 'echo "$HOSTNAME"'`))
-	checkHTML(t, "GET task1's terminal", rec, `<title>Terminal in hello_web.1 · Lab · myLab</title>`,
+	checkHTML(t, "GET task1's terminal", rec, `<title>Terminal in hello_web.1 · Lab · mylab</title>`,
 		`On <span class="font-mono text-code-02">vm-1</span>`,
 		`<form method="get" action="`+taskTerminal+`"`, `<input type="hidden" name="service" value="`+svc.id+`">`,
 		`<container-terminal socket="`+taskTerminal+`/session" command="[&#34;sh&#34;,&#34;-c&#34;,&#34;echo \&#34;$HOSTNAME\&#34;&#34;]"`,
 		`<a href="`+taskTerminal+`?command=sh+-c+%27echo+%22%24HOSTNAME%22%27&amp;service=`+svc.id+`" class="btn btn-secondary btn-sm" data-reconnect hidden>`)
 	checkHTML(t, "GET task1's terminal, without its service", admin.get(taskTerminal),
-		`<title>Terminal in task task1 · Lab · myLab</title>`)
+		`<title>Terminal in task task1 · Lab · mylab</title>`)
 	// Container sessions is the current link of a task's terminal, and
 	// Cluster of a service's.
 	checkHTML(t, "GET task1's terminal", rec,

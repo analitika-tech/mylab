@@ -124,10 +124,10 @@ var (
 	apiVersionForm = regexp.MustCompile(`^(?:([a-z0-9]([-a-z0-9.]*[a-z0-9])?)/)?(v[0-9][a-z0-9]*)$`)
 )
 
-// clusterScoped are the cluster-scoped kinds that myLab knows, by group and
+// clusterScoped are the cluster-scoped kinds that mylab knows, by group and
 // kind, which a resource holds only when the project allows them (K8S-14):
-// otherwise myLab deploys into the project's namespaces only. A Namespace
-// is never a resource's: myLab creates the project's (K8S-04).
+// otherwise mylab deploys into the project's namespaces only. A Namespace
+// is never a resource's: mylab creates the project's (K8S-04).
 var clusterScoped = map[[2]string]bool{
 	{"", "Namespace"}: true, {"", "Node"}: true, {"", "PersistentVolume"}: true,
 	{"rbac.authorization.k8s.io", "ClusterRole"}: true, {"rbac.authorization.k8s.io", "ClusterRoleBinding"}: true,
@@ -163,7 +163,7 @@ func reservedVariable(name string) bool {
 	return strings.HasPrefix(name, "MYLAB_") || strings.HasPrefix(name, "DOCKER_")
 }
 
-// IsClusterScoped reports whether myLab knows the kind of the group as a
+// IsClusterScoped reports whether mylab knows the kind of the group as a
 // cluster-scoped one.
 func IsClusterScoped(group, kind string) bool { return clusterScoped[[2]string{group, kind}] }
 
@@ -373,7 +373,7 @@ func (v *validation) document(i int, doc *yaml.Node, namespaces []string) {
 	switch {
 	case group == "" && kind == "Namespace":
 		v.fail(CodeClusterScopedKind, loc+".kind", child(root, "kind"),
-			"a Namespace is never a resource's object: myLab creates the project's namespaces, with labctl namespace create")
+			"a Namespace is never a resource's object: mylab creates the project's namespaces, with labctl namespace create")
 		return
 	case cluster && !protocol.Allowed(v.opts.ClusterKinds, group, kind):
 		v.fail(CodeClusterScopedKind, loc+".kind", child(root, "kind"),
@@ -420,12 +420,12 @@ func (v *validation) document(i int, doc *yaml.Node, namespaces []string) {
 	}
 }
 
-// checkLabels refuses the labels that myLab sets.
+// checkLabels refuses the labels that mylab sets.
 func (v *validation) checkLabels(loc string, labels *yaml.Node) {
 	for _, e := range entries(labels) {
 		k := e[0].Value
 		if k == "app.kubernetes.io/managed-by" || strings.HasPrefix(k, "mylab.") {
-			v.fail(CodeLabelReserved, loc+"."+k, e[0], "myLab sets the label %s on the objects that it deploys: take it out", k)
+			v.fail(CodeLabelReserved, loc+"."+k, e[0], "mylab sets the label %s on the objects that it deploys: take it out", k)
 		}
 	}
 }

@@ -1,5 +1,5 @@
-Subject: A test email from myLab
+Subject: A test email from mylab
 
-This is a test email from myLab at {{.FrontendURL}}.
+This is a test email from mylab at {{.FrontendURL}}.
 
 {{.Note}}

@@ -12,12 +12,12 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/stacks"
 )
 
-// The messages of a saved stack that myLab didn't deploy (INV-02).
+// The messages of a saved stack that mylab didn't deploy (INV-02).
 const (
-	runsNever     = "It runs in the cluster, but was never deployed from myLab."
-	runsRemoved   = "It runs in the cluster, but myLab removed it: something else deployed it since."
-	unreadNever   = "It was never deployed from myLab, and the cluster couldn't be read to tell whether it runs."
-	unreadRemoved = "myLab removed it, and the cluster couldn't be read to tell whether it runs."
+	runsNever     = "It runs in the cluster, but was never deployed from mylab."
+	runsRemoved   = "It runs in the cluster, but mylab removed it: something else deployed it since."
+	unreadNever   = "It was never deployed from mylab, and the cluster couldn't be read to tell whether it runs."
+	unreadRemoved = "mylab removed it, and the cluster couldn't be read to tell whether it runs."
 	notDeployed   = "The stack isn't deployed: it never was, or it was removed."
 	jobsNote      = " Its latest revision has job services, which a deploy runs again, so no command is suggested."
 )
@@ -34,7 +34,7 @@ func item(t *testing.T, inv inventory.Inventory, code inventory.Code, stack stri
 	return inventory.Item{}
 }
 
-// A saved stack that runs in the cluster, but that myLab didn't deploy, is
+// A saved stack that runs in the cluster, but that mylab didn't deploy, is
 // stack_running_unmanaged, never stack_not_deployed, with the preview of a
 // deploy as its command (DEP-09). One that isn't in the cluster, or of which only
 // networks are left, is stack_not_deployed, as before. When the cluster
@@ -62,7 +62,7 @@ func TestRunningUnmanaged(t *testing.T) {
 			},
 			code: inventory.StackRunningUnmanaged, message: runsNever, command: diff,
 		},
-		"removed by myLab, and runs again": {
+		"removed by mylab, and runs again": {
 			spoil: func(e *env) (string, context.Context) {
 				e.deployment(e.stack, stacks.ActionRemove, 0, stacks.StatusSucceeded)
 				return "hello", e.ctx
@@ -100,7 +100,7 @@ func TestRunningUnmanaged(t *testing.T) {
 			},
 			code: inventory.StackNotDeployed, message: unreadNever,
 		},
-		"removed by myLab, and the cluster doesn't answer": {
+		"removed by mylab, and the cluster doesn't answer": {
 			spoil: func(e *env) (string, context.Context) {
 				e.deployment(e.stack, stacks.ActionRemove, 0, stacks.StatusSucceeded)
 				e.cluster.err = orchestrator.ErrClusterUnavailable

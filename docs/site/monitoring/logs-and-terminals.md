@@ -1,9 +1,9 @@
 ---
 title: Logs and terminals
-description: Both kinds of project's logs and terminals. A Swarm service's logs, live, from a given time, of its crashed tasks and as a download, and terminals in its containers; a Kubernetes pod's logs, also of a previous container, a workload's across its pods, and terminals in a pod's container, only in the namespaces that myLab manages; each terminal recorded as a container session.
+description: Both kinds of project's logs and terminals. A Swarm service's logs, live, from a given time, of its crashed tasks and as a download, and terminals in its containers; a Kubernetes pod's logs, also of a previous container, a workload's across its pods, and terminals in a pod's container, only in the namespaces that mylab manages; each terminal recorded as a container session.
 ---
 
-A project's containers write logs, and run commands, and myLab reads both
+A project's containers write logs, and run commands, and mylab reads both
 through a worker of the project. In a Swarm project, a manager's worker asks
 Docker for a service's logs, and the worker of a container's node runs its
 terminal; in a Kubernetes project, a worker asks the cluster's API server for
@@ -78,7 +78,7 @@ tasks' too. A line longer than 16 KiB counts as a line for each 16 KiB of
 it, as Docker cuts it. With **Until** or `--until`, the lines are the
 latest ones before then: `--tail 20 --until 2026-12-24T09:30:00Z` prints
 each task's last 20 lines before 09:30, whatever came after. To find them,
-myLab reads each task's lines up to then, and holds at most 8 MiB of them:
+mylab reads each task's lines up to then, and holds at most 8 MiB of them:
 a large tail of long lines leaves the earliest out, with a warning that
 says how many. Once the time of `--until` has passed, `--follow` and
 **Follow** have nothing more to show, and the logs end.
@@ -94,7 +94,7 @@ Docker gets each node's part of the logs from that node. A stream that
 doesn't follow always ends: a node's part that doesn't come within 20
 seconds, as after the node crashed, is left out. `labctl` then prints
 `warning: <why>` on stderr, naming the node, and the page says **Some logs
-are missing.** When myLab reads a node's part from that node's own worker
+are missing.** When mylab reads a node's part from that node's own worker
 instead, the warning says so, and the page says **Some lines come from a
 node's worker.** [Troubleshooting](../operations/troubleshooting.md) says
 what to do about a node that Docker keeps calling unavailable.
@@ -290,7 +290,7 @@ after its `<pod>/<container>`. Every container's lines come, or only the
 one that `-c` names. With `--follow`, the pods that start, as a rollout's
 or a crashed pod's replacement, join as the worker's cache sees them; a pod
 whose log can't be read, as one that went, is left out while the others go
-on. myLab follows 50 of a workload's pods at most.
+on. mylab follows 50 of a workload's pods at most.
 
 ## Downloads
 
@@ -327,7 +327,7 @@ previous container's.
    another, and **Open terminal** opens it.
 3. Leaving the page ends the session; **Reconnect** opens a new one.
 
-A pod of a namespace that myLab doesn't manage, such as `kube-system`, has no
+A pod of a namespace that mylab doesn't manage, such as `kube-system`, has no
 **Terminal**, and its drawer says why.
 
 #### [labctl](#tab/cli)
@@ -370,10 +370,10 @@ hasn't, `404 container_not_found`. Without `-c`, the terminal opens in the
 pod's only app container, never in an init container. A terminal is a
 [container session](#container-sessions).
 
-### Only in namespaces that myLab manages
+### Only in namespaces that mylab manages
 
 A terminal opens only in a [namespace](../deployments/namespaces.md) that
-myLab manages for the project: one of the project's, which carries myLab's
+mylab manages for the project: one of the project's, which carries mylab's
 labels for it in the cluster. Anywhere else, such as `kube-system`, it's
 refused with `403 namespace_not_managed`.
 

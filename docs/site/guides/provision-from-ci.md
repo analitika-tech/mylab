@@ -72,7 +72,7 @@ worker to the `docker` group.
 
 Work on a schedule, such as a nightly backup or a weekly patching run,
 doesn't need a CI cron: a [job](../provisioning/jobs.md) runs a playbook on
-a schedule inside myLab, as its owner, and pauses when they lose what it
+a schedule inside mylab, as its owner, and pauses when they lose what it
 needs, or when the token that set it up ends. Keep CI for work that follows
 a change, such as a commit.
 

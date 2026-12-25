@@ -3,7 +3,7 @@ title: Install labctl
 description: Install labctl, the command-line client, from this master, on macOS, Linux or Windows, check it, and update it.
 ---
 
-`labctl` covers a myLab master's API from a terminal. It's a single program
+`labctl` covers a mylab master's API from a terminal. It's a single program
 without dependencies, for macOS, Linux and Windows, on amd64 and arm64. It
 signs in through the web UI, so it never asks for a password, and can do
 what you can do there.

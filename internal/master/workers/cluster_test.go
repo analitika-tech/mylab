@@ -110,7 +110,7 @@ func TestRegisterInCluster(t *testing.T) {
 	}
 }
 
-// An in-cluster registration is refused in a project whose cluster myLab
+// An in-cluster registration is refused in a project whose cluster mylab
 // forms, for a pod of another project's cluster, and with a host's fields;
 // connecting and disconnecting a formed cluster are refused too.
 func TestRegisterInClusterRefuses(t *testing.T) {

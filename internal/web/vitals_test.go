@@ -113,7 +113,7 @@ func TestWorkerPage(t *testing.T) {
 	checkPage(t, "GET the worker", rec, http.StatusOK, "vm-1.lab", "Connected", "0.1.0", "linux/amd64",
 		"CPU 37 %", "Load (1, 5, 15 min)", "0.50, 0.25, 0.12", "Cores", "Reported",
 		"1 day, 1 hour", "1.5 KiB/s in, 512 B/s out", "3 running of 5")
-	checkHTML(t, "GET the worker", rec, `<title>vm-1 · Lab · myLab</title>`,
+	checkHTML(t, "GET the worker", rec, `<title>vm-1 · Lab · mylab</title>`,
 		`<a href="/projects/`+lab.id+`/servers/`+srv1.id+`" class="link">vm-1</a>`,
 		`<div id="`+id+`" class="panel space-y-6 p-4" hx-get="`+page+`/vitals" hx-trigger="every 10000ms" hx-swap="outerHTML">`,
 		`<cpu-chart id="`+id+`-cpu" hx-preserve="true" interval="10" aria-hidden="true"`,

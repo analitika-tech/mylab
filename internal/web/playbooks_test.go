@@ -136,7 +136,7 @@ func TestPlaybookList(t *testing.T) {
 	checkPage(t, "GET the playbooks, without any", rec, http.StatusOK,
 		"The project has no playbooks yet. Create one to run Ansible on the project's servers.")
 	checkHTML(t, "GET the playbooks, without any", rec,
-		`<title>Playbooks · Lab · myLab</title>`, `<h1 class="text-heading-04">Playbooks</h1>`, createLink, playbooksNavCurrent(lab))
+		`<title>Playbooks · Lab · mylab</title>`, `<h1 class="text-heading-04">Playbooks</h1>`, createLink, playbooksNavCurrent(lab))
 	checkInOrder(t, "GET the playbooks, without any", rec,
 		`<p id="nav-provisioning" class="sidenav-title">Provisioning</p>`,
 		`<a href="/projects/`+lab.id+`/ssh-keys" class="sidenav-link">`,
@@ -246,7 +246,7 @@ func TestCreatePlaybook(t *testing.T) {
 		"An Ansible playbook: one YAML document, a list of plays, each with the hosts or groups of the project's servers "+
 			"that it targets, up to 1 MiB. It isn't encrypted: reference secrets as variables, the project's "+
 			"or the platform's, mylab_vars.NAME.")
-	checkHTML(t, "GET Create playbook", rec, `<title>Create playbook · Lab · myLab</title>`, themeBackTo(form), playbooksNavCurrent(lab))
+	checkHTML(t, "GET Create playbook", rec, `<title>Create playbook · Lab · mylab</title>`, themeBackTo(form), playbooksNavCurrent(lab))
 	checkInOrder(t, "GET Create playbook", rec,
 		formStart,
 		nameFieldPrefix+`" class="field" autocomplete="off" required aria-describedby="name-hint">`,
@@ -393,7 +393,7 @@ func TestValidatePlaybook(t *testing.T) {
 		nameFieldPrefix+`Greet" class="field"`,
 		contentEditor("new", true),
 		contentArea(`aria-describedby="content-hint">`, greetPlaybook))
-	checkHTML(t, "POST Validate, with a warning", rec, `<title>Create playbook · Lab · myLab</title>`, themeBackTo(playbooksURL(lab)+"/new"))
+	checkHTML(t, "POST Validate, with a warning", rec, `<title>Create playbook · Lab · mylab</title>`, themeBackTo(playbooksURL(lab)+"/new"))
 	if len(lab.playbooks) != 0 || len(api.callsTo(apiPlaybooksPath(lab.id))) != 0 {
 		t.Error("POST Validate: a playbook saved, want none")
 	}
@@ -429,7 +429,7 @@ func TestValidatePlaybook(t *testing.T) {
 		contentEditor(pb.id, false), validateButtonOf(lab), `<button type="submit" class="btn btn-primary">Save</button>`)
 	rec = editor.post(validate, map[string]string{"playbook_id": pb.id, "name": "Pong", "description": "", "content": greetPlaybook})
 	checkPage(t, "POST Validate a playbook, as an editor", rec, http.StatusOK, "Playbook valid, with warnings.")
-	checkHTML(t, "POST Validate a playbook, as an editor", rec, `<title>Ping · Lab · myLab</title>`, themeBackTo(page),
+	checkHTML(t, "POST Validate a playbook, as an editor", rec, `<title>Ping · Lab · mylab</title>`, themeBackTo(page),
 		nameFieldPrefix+`Pong" class="field"`, contentEditor(pb.id, true), contentArea(`aria-describedby="content-hint">`, greetPlaybook))
 	if strings.Contains(rec.Body.String(), "/variables/new?name=") {
 		t.Error("POST Validate, as an editor: a link to Create variable, want none without variables.create")
@@ -471,7 +471,7 @@ func TestPlaybookPage(t *testing.T) {
 		name := "GET a playbook, as " + email
 		rec := signedInAs(t, api, email).get(page)
 		checkPage(t, name, rec, http.StatusOK)
-		checkHTML(t, name, rec, `<title>Greet · Lab · myLab</title>`, playbooksNavCurrent(lab),
+		checkHTML(t, name, rec, `<title>Greet · Lab · mylab</title>`, playbooksNavCurrent(lab),
 			`<dd id="content-hash" class="font-mono text-code-02 wrap-anywhere">`+hashOf(greetPlaybook)+`</dd>`,
 			`<copy-button for="content-hash"`, `<copy-button for="playbook-id"`,
 			`<li class="tag font-mono wrap-anywhere">GREETING</li><li class="tag font-mono wrap-anywhere">TARGET</li>`,

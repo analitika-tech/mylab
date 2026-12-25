@@ -1,6 +1,6 @@
 ---
 title: Projects
-description: Create a project, with its cluster type, Docker Swarm or Kubernetes, formed by myLab or connected, which never changes; change its name, its description, whether commands run on its servers and the cluster-scoped kinds that a Kubernetes project may deploy; and delete it.
+description: Create a project, with its cluster type, Docker Swarm or Kubernetes, formed by mylab or connected, which never changes; change its name, its description, whether commands run on its servers and the cluster-scoped kinds that a Kubernetes project may deploy; and delete it.
 ---
 
 A **project** is a set of servers and what runs on them, with one cluster.
@@ -27,7 +27,7 @@ Whoever creates a project becomes its owner.
 | Name | what the project is called | 1 to 100 characters. Two projects may share a name |
 | Description | what it's for, in Markdown | optional, up to 10,000 characters |
 | Cluster type | `swarm`, Docker Swarm, the default, or `kubernetes`, Kubernetes with k3s | set at creation, and never changed |
-| Cluster source | `formed`, the default: myLab forms the cluster on the project's servers; or `connected`, a Kubernetes cluster that exists already, whose admin connects it ([Connect an existing cluster](../guides/connect-a-cluster.md)) | set at creation, and never changed |
+| Cluster source | `formed`, the default: mylab forms the cluster on the project's servers; or `connected`, a Kubernetes cluster that exists already, whose admin connects it ([Connect an existing cluster](../guides/connect-a-cluster.md)) | set at creation, and never changed |
 | Server commands, `server_exec` | whether its members with `servers.exec` run commands on its servers: `on`, the default; `reads`, only as the SSH user; `off`, none ([Run commands on servers](../guides/server-commands.md#the-projects-setting)) | changed with `members.manage` too |
 | Cluster kinds, `cluster_kinds` | the cluster-scoped kinds that a Kubernetes project's resources may hold, such as `apiextensions.k8s.io/CustomResourceDefinition`, as an Argo CD AppProject's `clusterResourceWhitelist` ([Cluster-scoped objects and CRDs](../deployments/resources.md#cluster-scoped-objects-and-crds)) | none by default; changed by an admin alone |
 
@@ -115,7 +115,7 @@ labctl project update shop --cluster-kinds apiextensions.k8s.io/CustomResourceDe
 
 ## Delete a project
 
-Deleting a project deletes everything that it owns in myLab: its servers,
+Deleting a project deletes everything that it owns in mylab: its servers,
 keys, registries, variables, playbooks, runs, workers and deployments. It
 doesn't touch the servers themselves. It's refused while a run is in
 progress, and while a Kubernetes project has

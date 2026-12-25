@@ -10,7 +10,7 @@
 --   task_id
 --   node_id
 --   container_id
---   namespace     a Kubernetes session's: the pod's namespace, which myLab
+--   namespace     a Kubernetes session's: the pod's namespace, which mylab
 --   pod           manages, the pod, and the container, by their names;
 --   container     NULL for a Swarm session's
 -- The worker of a Kubernetes session is the one whose credentials ran the

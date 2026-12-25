@@ -135,7 +135,7 @@ func (w *World) Project(tb testing.TB, creator users.User) string {
 }
 
 // ProjectOf creates a project of the cluster type, swarm or kubernetes,
-// whose cluster myLab forms, as Project does (K8S-01).
+// whose cluster mylab forms, as Project does (K8S-01).
 func (w *World) ProjectOf(tb testing.TB, creator users.User, clusterType string) string {
 	tb.Helper()
 	return w.project(tb, creator, clusterType, "formed")

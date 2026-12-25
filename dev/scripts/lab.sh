@@ -198,7 +198,7 @@ cmd_status() {
 cmd_use() {
 	local dir="${1:-$home}"
 	dir="$(cd "$dir" 2>/dev/null && pwd -P)" || die "$1 isn't a directory"
-	[[ -f "$dir/go.mod" && -d "$dir/cmd/mylab-master" ]] || die "$dir isn't a myLab tree"
+	[[ -f "$dir/go.mod" && -d "$dir/cmd/mylab-master" ]] || die "$dir isn't a mylab tree"
 	if [[ "$dir" == "$home" ]]; then
 		# Back to this tree: the lock stays REPO's until the restore has
 		# ended, so that no worktree takes the lab in the middle of it.

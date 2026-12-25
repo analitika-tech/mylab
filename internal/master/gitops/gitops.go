@@ -1,22 +1,22 @@
 // Package gitops is GitOps (GIT-01, DESIGN §6.4): the git repositories that
-// myLab follows, the bindings that map one folder of a repository to the
+// mylab follows, the bindings that map one folder of a repository to the
 // platform or to a project, and the syncs that read what changed.
 //
 // A repository is a platform resource of the admins (git_repositories.manage):
 // its URL, its branch, its credentials, which are none, an SSH key of its own
-// that myLab generates, to add on the forge as a read-only deploy key, or an
+// that mylab generates, to add on the forge as a read-only deploy key, or an
 // HTTPS user and token, sealed with the platform DEK, and the secret that
 // its forge's webhook signs deliveries with. An SSH host key is pinned on
 // first use, and another one stops the syncs until someone accepts it, as a
 // server's does (RES-02).
 //
-// A binding maps one folder to something in myLab: the company's docs
+// A binding maps one folder to something in mylab: the company's docs
 // (platform_docs, docs/ by default, set up by an admin), the platform's
 // playbooks (platform_playbooks, playbooks/, by platform_playbooks.manage),
 // or a project (project, projects/<project's name>/, by the project's
 // git_bindings.manage, where a maintainer may bind only that folder or one
 // below it, and an admin any). There's one binding of each kind for the
-// platform, and one for each project. The mapping lives in myLab, never in
+// platform, and one for each project. The mapping lives in mylab, never in
 // the repository, so that a push can't send files into another project. A
 // binding acts on behalf of the user who set it up, and pauses, saying why,
 // when they lose a permission that it needs.

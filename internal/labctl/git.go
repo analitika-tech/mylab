@@ -27,7 +27,7 @@ var (
 // bindings, and the webhooks' deliveries.
 func gitCommands() *command {
 	repo := []arg{{"repository", "repository_id", "git-repository"}}
-	return group("git", "GitOps: the git repositories that myLab follows, and the bindings that map their folders into it",
+	return group("git", "GitOps: the git repositories that mylab follows, and the bindings that map their folders into it",
 		group("repo", "The git repositories, which an admin connects",
 			spec{name: "list", op: "list-git-repositories", cols: gitRepoCols}.command(),
 			spec{name: "get", op: "get-git-repository", args: repo, cols: gitRepoInfo}.command(),

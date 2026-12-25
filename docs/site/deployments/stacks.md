@@ -82,7 +82,7 @@ volumes:
     driver_opts: {type: none, o: bind, device: /srv/media-cluster/jellyfin/config}
 ```
 
-Only then does myLab see the disk and its data: the server's vitals list
+Only then does mylab see the disk and its data: the server's vitals list
 the disk, the `disk` alert watches how full it gets, and `volume_missing`
 fires when a volume's directory is gone, as when the disk was detached,
 while the services may still show as running. A disk mounted anywhere
@@ -157,7 +157,7 @@ configs:
 ```
 
 A shell command, whose `$$` reach `sh` as `$`, beside `${GREETING}`, which
-myLab fills in:
+mylab fills in:
 
 ```yaml
 services:
@@ -203,7 +203,7 @@ secrets:
   output or the services' logs, which mask it, in base64 too
   ([Masking](../getting-started/concepts.md#masking)), `labctl stack diff`,
   or the cluster's pages.
-  myLab names the Swarm secret `<stack>_<key>_<12 hex characters>`, after
+  mylab names the Swarm secret `<stack>_<key>_<12 hex characters>`, after
   the variable's ID and version, never after its value.
 - **A variable that isn't secret** may be a secret's `environment` too.
 - **`${DB_PASSWORD}` anywhere else is refused,** as it would put the value

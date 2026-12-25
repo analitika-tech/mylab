@@ -387,7 +387,7 @@ func (s *server) podSession(w http.ResponseWriter, r *http.Request) {
 // podTerminal serves GET …/namespaces/{namespace}/pods/{pod}/terminal: a
 // terminal in the pod's container, the one that ?container= names, or its
 // only one, with the command of the query. The API opens it only in a
-// namespace that myLab manages, and says why otherwise.
+// namespace that mylab manages, and says why otherwise.
 func (s *server) podTerminal(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
 	if !v.perms.canInProject("container_sessions.create") {
 		s.notAllowed(w, r, v, terminalNotAllowed)
@@ -605,7 +605,7 @@ func (s *server) sessionRefused(r *http.Request, err error) alert {
 		return alert{kind: noticeError, title: title, code: e.code, message: "The pod has no container of that name."}
 	case e.code == "namespace_not_managed":
 		return alert{kind: noticeError, title: title, code: e.code,
-			message: "Terminals open only in the namespaces that myLab manages: a shell elsewhere, such as in kube-system, would have the cluster admin's power over the node."}
+			message: "Terminals open only in the namespaces that mylab manages: a shell elsewhere, such as in kube-system, would have the cluster admin's power over the node."}
 	case e.code == "no_running_task":
 		return alert{kind: noticeError, title: title, code: e.code, message: "The service has no running task to open a session in."}
 	case e.code == "session_limit_reached":

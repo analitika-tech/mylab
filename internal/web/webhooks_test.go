@@ -246,7 +246,7 @@ func TestWebhookList(t *testing.T) {
 	rec := hooks.get(webhooksURL(lab))
 	checkPage(t, "GET the webhooks", rec, http.StatusOK, "Webhooks", "Not in the cluster", "Ignored",
 		"The cluster had no service of the name in a stack of the project.", "Never")
-	checkHTML(t, "GET the webhooks", rec, `<title>Webhooks · Lab · myLab</title>`,
+	checkHTML(t, "GET the webhooks", rec, `<title>Webhooks · Lab · mylab</title>`,
 		`<a href="`+webhooksURL(lab)+`" class="sidenav-link" aria-current="page">`,
 		`<a href="`+servicesURL(lab)+`/`+svc.id+`" class="link font-mono text-code-02 wrap-anywhere">hello_web</a>`,
 		`<span class="font-mono text-code-02 wrap-anywhere">hello_old</span>`,

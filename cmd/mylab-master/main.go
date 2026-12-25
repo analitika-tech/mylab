@@ -1,4 +1,4 @@
-// Command mylab-master is the myLab master: the API server. It holds all
+// Command mylab-master is the mylab master: the API server. It holds all
 // state in SQLite, runs Ansible and talks to the workers. It never talks to
 // Docker (DESIGN §1, §3).
 //
@@ -109,7 +109,7 @@ func rootCommand() *command {
 	root := &command{
 		name: name,
 		args: "[command]",
-		doc:  "mylab-master is the myLab master: the API server. Without a command, it runs serve.",
+		doc:  "mylab-master is the mylab master: the API server. Without a command, it runs serve.",
 		def:  "serve",
 	}
 	root.commands = []*command{

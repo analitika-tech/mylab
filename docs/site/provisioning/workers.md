@@ -207,7 +207,7 @@ installs a supported one.
 A worker whose cluster is of another version says so: its page has the
 warning **Unsupported Kubernetes version**, and `labctl worker get` prints
 it. The worker still serves the cluster, but some of what it reads may be
-missing. Upgrade myLab, whose next releases move the client along, or the
+missing. Upgrade mylab, whose next releases move the client along, or the
 cluster, to a supported version.
 
 ## See the workers

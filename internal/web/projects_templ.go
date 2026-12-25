@@ -510,7 +510,7 @@ func connectionSection(proj apiProject, c connectionView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else if !c.connected() {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p class=\"text-muted\">The cluster exists already: myLab's workers run inside it, once its admin connects it, with their own kubeconfig, which never reaches the master. Until then, nothing can be deployed.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "<p class=\"text-muted\">The cluster exists already: mylab's workers run inside it, once its admin connects it, with their own kubeconfig, which never reaches the master. Until then, nothing can be deployed.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -531,7 +531,7 @@ func connectionSection(proj apiProject, c connectionView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var21 string
-			templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs("Kubernetes " + orDash(c.version()) + ", connected: myLab's workers run inside it, and no server is needed.")
+			templ_7745c5c3_Var21, templ_7745c5c3_Err = templ.JoinStringErrs("Kubernetes " + orDash(c.version()) + ", connected: mylab's workers run inside it, and no server is needed.")
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `projects.templ`, Line: 163, Col: 114}
 			}
@@ -738,7 +738,7 @@ func projectSettingsPage(p page, v settingsView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if v.canDelete {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<section class=\"max-w-md space-y-4\"><h2 class=\"text-heading-03\">Delete project</h2><p class=\"text-muted\">Deleting the project deletes everything that it owns in myLab. It can't be undone.</p><a href=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<section class=\"max-w-md space-y-4\"><h2 class=\"text-heading-03\">Delete project</h2><p class=\"text-muted\">Deleting the project deletes everything that it owns in mylab. It can't be undone.</p><a href=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -797,7 +797,7 @@ func deleteProjectPage(p page, v deleteView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Delete project</h1><p class=\"max-w-2xl text-muted\">Deleting the project deletes everything that it owns in myLab, such as its servers, SSH keys, registries and variables, and its members' roles. Its audit events stay. It can't be undone.</p></div><div class=\"max-w-md space-y-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 62, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Delete project</h1><p class=\"max-w-2xl text-muted\">Deleting the project deletes everything that it owns in mylab, such as its servers, SSH keys, registries and variables, and its members' roles. Its audit events stay. It can't be undone.</p></div><div class=\"max-w-md space-y-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

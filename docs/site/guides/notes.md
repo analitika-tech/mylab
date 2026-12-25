@@ -5,13 +5,13 @@ description: Keep what the platform and each project hold, and what will need do
 
 A **note** says what something is, why it's there, and what will need doing
 about it, and links the resources that it's about. It's the dictionary of
-the platform and of each project: where a token is used besides myLab, the
+the platform and of each project: where a token is used besides mylab, the
 steps that rotate it, why a server has a firewall rule, how a stack was
 migrated last time.
 
 Take the access key that a playbook uses to write backups to S3 storage.
-It expires on a date that myLab doesn't know, it lives in a variable, in the
-storage's settings, and in a file that a script outside myLab reads, and
+It expires on a date that mylab doesn't know, it lives in a variable, in the
+storage's settings, and in a file that a script outside mylab reads, and
 someone has to remember all of it in a year. A note titled **Rotate the
 backup key** references the variable, holds the steps in its description,
 links the storage's settings and names the file, is due on the key's expiry,
@@ -39,7 +39,7 @@ else sees the reference's type alone.
 | **Description** | Markdown, up to 64 KiB: what it is, why, and the steps |
 | **Labels** | up to 20, each lower-case letters, digits and hyphens, such as `secret-rotation`, `certificate` or `runbook` |
 | **References** | up to 50 resources of the note's scope that it's about ([below](#references)) |
-| **Links** | up to 20 links outside myLab: a URL, a title, or both, such as the storage's settings page, or text alone, such as a file that a script reads |
+| **Links** | up to 20 links outside mylab: a URL, a title, or both, such as the storage's settings page, or text alone, such as a file that a script reads |
 | **State** | `open`; `done`, with what was done; or `archived` ([below](#done-archive-and-reopen)) |
 | **Date** | optionally, when it's due, with or without its alert, its lead times and its repeat ([below](#dates-and-alerts)) |
 
@@ -229,7 +229,7 @@ own.
 #### [labctl](#tab/cli)
 
 ```sh
-labctl note done <note> --comment "Rotated in the storage and in myLab, and sync.sh's file"
+labctl note done <note> --comment "Rotated in the storage and in mylab, and sync.sh's file"
 labctl note archive <note>
 labctl note reopen <note>
 labctl note delete <note>
@@ -327,7 +327,7 @@ its next date, and its cycles:
 ```sh
 labctl note list --sort due
 labctl alert list --rule reminder_due
-labctl note done <note> --comment "Rotated in the storage, myLab and sync.sh's file"
+labctl note done <note> --comment "Rotated in the storage, mylab and sync.sh's file"
 labctl note get <note>
 ```
 

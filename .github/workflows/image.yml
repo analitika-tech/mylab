@@ -183,7 +183,7 @@ jobs:
         run: |
           repo="${IMAGE%@*}"
           {
-            echo "## myLab $VERSION, of $REF"
+            echo "## mylab $VERSION, of $REF"
             echo
             echo "The commit [${COMMIT:0:10}]($COMMIT_URL), built without the checks, the isolation test or the end-to-end suite: try it out, on data of its own, but it's no release."
             echo

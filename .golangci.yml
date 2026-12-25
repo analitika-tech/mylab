@@ -133,14 +133,14 @@ linters:
               desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
             - pkg: github.com/analitika-tech/mylab/internal/worker/
               desc: labctl and the worker share it, so it imports neither binary's packages (DESIGN §3)
-        # The end-to-end suite sees myLab as a user does, through labctl and
+        # The end-to-end suite sees mylab as a user does, through labctl and
         # the API: it imports no package of the repository's.
         e2e:
           files:
             - "**/test/e2e/**"
           deny:
             - pkg: github.com/analitika-tech/mylab/
-              desc: the end-to-end suite sees myLab as a user does, through labctl and the API, and imports none of its packages (E2E-03)
+              desc: the end-to-end suite sees mylab as a user does, through labctl and the API, and imports none of its packages (E2E-03)
         docker:
           files:
             - $all

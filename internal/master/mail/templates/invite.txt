@@ -1,6 +1,6 @@
-Subject: You're invited to myLab
+Subject: You're invited to mylab
 
-{{.Inviter}} invited you to myLab{{if .Grants}}, with these roles:
+{{.Inviter}} invited you to mylab{{if .Grants}}, with these roles:
 {{range .Grants}}
 - {{.}}{{end}}{{else}}.{{end}}
 

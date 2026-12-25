@@ -204,13 +204,13 @@ func decode(c *Clients, req protocol.KubeApplyRequest) ([]object, error) {
 		switch {
 		case o.unusable != "":
 		case gvk.Group == "" && gvk.Kind == "Namespace":
-			o.unusable = "a Namespace is never a resource's object: myLab creates the project's namespaces"
+			o.unusable = "a Namespace is never a resource's object: mylab creates the project's namespaces"
 		case o.cluster && !protocol.Allowed(req.ClusterKinds, gvk.Group, gvk.Kind):
 			o.unusable = fmt.Sprintf("the cluster says that a %s is cluster-scoped, and the project doesn't allow the "+
 				"kind: a resource holds objects of the project's namespaces only, and the cluster-scoped kinds that an "+
 				"admin allows", gvk.Kind)
 		case o.cluster:
-			// The plan names no namespace for a kind that myLab knows as
+			// The plan names no namespace for a kind that mylab knows as
 			// cluster-scoped; one that only discovery knows loses the
 			// resource's default.
 			u.SetNamespace("")
@@ -226,8 +226,8 @@ func decode(c *Clients, req protocol.KubeApplyRequest) ([]object, error) {
 
 // owner is a cluster-scoped object's owner in the cluster, by its labels
 // (K8S-14): ownerNone when the cluster hasn't it, ownerProject the
-// request's project's, ownerUnmanaged without myLab's labels, and
-// ownerOther another project's, or myLab's own, such as the worker's
+// request's project's, ownerUnmanaged without mylab's labels, and
+// ownerOther another project's, or mylab's own, such as the worker's
 // roles.
 type owner int
 
@@ -241,7 +241,7 @@ const (
 // ownerOf returns whose the labels say an object is, for the project: its
 // label mylab.project_id names the project's, another project's, or none,
 // when the label app.kubernetes.io/managed-by: mylab still makes it
-// myLab's own.
+// mylab's own.
 func ownerOf(labels map[string]string, projectID string) owner {
 	project := labels[protocol.LabelProjectID]
 	switch {
@@ -332,7 +332,7 @@ func checkPermitted(ctx context.Context, p *permits, objs []object) error {
 }
 
 // checkOwners refuses a deploy whose cluster-scoped objects the cluster
-// has as another project's, or without myLab's labels unless the request
+// has as another project's, or without mylab's labels unless the request
 // adopts them, before anything is applied (K8S-14): the master checks the
 // same through k8s.object_owners, and this is the worker's own check, as
 // they may have changed since.
@@ -344,10 +344,10 @@ func checkOwners(ctx context.Context, c *Clients, objs []object, req protocol.Ku
 		}
 		switch {
 		case own == ownerOther:
-			return protocol.Errorf(protocol.CodeConflict, "the %s is another project's, by its labels, or myLab's own: "+
+			return protocol.Errorf(protocol.CodeConflict, "the %s is another project's, by its labels, or mylab's own: "+
 				"a deploy never changes it (owned_by_another_project)", o.id)
 		case own == ownerUnmanaged && !req.Adopt:
-			return protocol.Errorf(protocol.CodeConflict, "the %s is in the cluster without myLab's labels: deploy "+
+			return protocol.Errorf(protocol.CodeConflict, "the %s is in the cluster without mylab's labels: deploy "+
 				"with --adopt to take it over (object_not_managed)", o.id)
 		}
 	}
@@ -1089,12 +1089,12 @@ func (d *Driver) dryRun(ctx context.Context, req protocol.KubeApplyRequest) (pro
 		}
 		switch {
 		case own == ownerOther:
-			po.Action, po.Error = protocol.KubeFailed, "it's another project's, by its labels, or myLab's own: a deploy "+
+			po.Action, po.Error = protocol.KubeFailed, "it's another project's, by its labels, or mylab's own: a deploy "+
 				"never changes it (owned_by_another_project)"
 			out.Objects = append(out.Objects, po)
 			continue
 		case own == ownerUnmanaged && !req.Adopt:
-			po.Warnings = append(po.Warnings, "it's in the cluster without myLab's labels: a deploy takes it over only "+
+			po.Warnings = append(po.Warnings, "it's in the cluster without mylab's labels: a deploy takes it over only "+
 				"with --adopt (object_not_managed)")
 		}
 		var live *unstructured.Unstructured

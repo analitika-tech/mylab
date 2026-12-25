@@ -18,10 +18,10 @@ const (
 // deleteNamespaceWarning says what deleting a namespace does.
 const deleteNamespaceWarning = "Deleting the namespace deletes everything in it from the cluster: its workloads, " +
 	"Services, ConfigMaps and Secrets, and its persistent volume claims, with their data. It can't be undone. " +
-	"myLab waits until the cluster has deleted it, at most 5 minutes."
+	"mylab waits until the cluster has deleted it, at most 5 minutes."
 
 // apiNamespace is a namespace of a Kubernetes project, as the API lists it
-// (K8S-04): one that myLab manages in the project's cluster.
+// (K8S-04): one that mylab manages in the project's cluster.
 type apiNamespace struct {
 	ID string `json:"id"`
 	// Name is its name in the cluster, which never changes.
@@ -71,7 +71,7 @@ func (c *apiClient) namespace(projectID, id string) (apiNamespaceDetail, error) 
 }
 
 // createNamespace creates the namespace name in the project's cluster,
-// through a worker, then in myLab.
+// through a worker, then in mylab.
 func (c *apiClient) createNamespace(projectID, name, description string) (apiNamespace, error) {
 	var ns apiNamespace
 	err := c.call(http.MethodPost, namespacesAPIPath(projectID), map[string]string{"name": name, "description": description}, &ns)
@@ -83,7 +83,7 @@ func (c *apiClient) updateNamespace(projectID, id, description string) error {
 }
 
 // deleteNamespace deletes the namespace with id from the cluster, with
-// everything in it, and waits until it's gone, then from myLab, if confirm
+// everything in it, and waits until it's gone, then from mylab, if confirm
 // is its name.
 func (c *apiClient) deleteNamespace(projectID, id, confirm string) error {
 	q := url.Values{"confirm": {confirm}}
@@ -192,7 +192,7 @@ func newNamespaceForm(name, description string) namespaceForm {
 			required: true,
 			hint: "The namespace's name in the cluster: 1 to 63 lower-case letters, digits and hyphens, starting with a " +
 				"letter and ending with a letter or a digit. It never changes. default, mylab-system and the names that " +
-				"start with kube- are Kubernetes' or myLab's own.",
+				"start with kube- are Kubernetes' or mylab's own.",
 		},
 		description: formField{
 			id: "description", name: "description", label: "Description", value: description,
@@ -226,7 +226,7 @@ func (s *server) newNamespace(w http.ResponseWriter, r *http.Request, v *viewer,
 }
 
 // createNamespace serves POST /projects/{id}/namespaces: it creates the
-// namespace in the cluster, then in myLab, and goes to its page. A name
+// namespace in the cluster, then in mylab, and goes to its page. A name
 // that's reserved, taken, or the cluster's own, or a cluster that no worker
 // can reach, answers the form again, saying why.
 func (s *server) createNamespace(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
@@ -244,7 +244,7 @@ func (s *server) createNamespace(w http.ResponseWriter, r *http.Request, v *view
 	const title = "Namespace not created."
 	switch {
 	case err == nil:
-		s.setFlash(w, alert{kind: noticeSuccess, title: "Namespace created.", message: "The cluster has it, with myLab's labels."})
+		s.setFlash(w, alert{kind: noticeSuccess, title: "Namespace created.", message: "The cluster has it, with mylab's labels."})
 		http.Redirect(w, r, proj.namespacePath(ns.ID), http.StatusSeeOther) //nolint:gosec // G710: projectPath and namespacePath escape the IDs, so the path stays below /projects/ on this site.
 		return
 	case isUnauthenticated(err):
@@ -254,16 +254,16 @@ func (s *server) createNamespace(w http.ResponseWriter, r *http.Request, v *view
 		s.failPage(w, r, v, err)
 		return
 	case hasCode(err, "namespace_name_reserved"):
-		f.name.err = "That name is Kubernetes' or myLab's own: choose another."
+		f.name.err = "That name is Kubernetes' or mylab's own: choose another."
 		f.failed = &alert{kind: noticeError, title: title, message: fixBelow(1)}
 	case hasCode(err, "namespace_name_taken"):
 		f.name.err = "The project has a namespace with this name."
 		f.failed = &alert{kind: noticeError, title: title, message: fixBelow(1)}
 		status = http.StatusConflict
 	case hasCode(err, "namespace_exists"):
-		f.name.err = "The cluster has a namespace with this name that myLab doesn't manage: choose another."
+		f.name.err = "The cluster has a namespace with this name that mylab doesn't manage: choose another."
 		f.failed = &alert{kind: noticeError, title: title,
-			message: fixBelow(1) + " myLab doesn't take over a namespace that it didn't create."}
+			message: fixBelow(1) + " mylab doesn't take over a namespace that it didn't create."}
 		status = http.StatusConflict
 	case hasCode(err, "cluster_unavailable"), hasCode(err, "cluster_forbidden"):
 		f.failed, status = s.clusterFailed(v, err, title)
@@ -440,7 +440,7 @@ func (s *server) deleteNamespaceForm(w http.ResponseWriter, r *http.Request, v *
 
 // deleteNamespace serves POST /projects/{id}/namespaces/{namespace_id}/delete:
 // it deletes the namespace from the cluster, waits until it's gone, then
-// from myLab, if the name typed is the namespace's, and goes to the list. A
+// from mylab, if the name typed is the namespace's, and goes to the list. A
 // namespace that resources use lists them, each linked.
 func (s *server) deleteNamespace(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
 	form, ok := readForm(w, r)
@@ -488,7 +488,7 @@ func (s *server) deleteNamespace(w http.ResponseWriter, r *http.Request, v *view
 	case hasCode(err, "worker_timeout"):
 		e, _ := asAPIError(err)
 		dv.failed = &alert{kind: noticeWarning, title: "Namespace not deleted yet.",
-			message:   sentence(e.detail) + " The cluster is still deleting it, and it stays in myLab until it's gone: delete it again later, which waits for it again.",
+			message:   sentence(e.detail) + " The cluster is still deleting it, and it stays in mylab until it's gone: delete it again later, which waits for it again.",
 			requestID: e.requestID}
 		status = e.status
 	default:

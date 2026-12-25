@@ -11,8 +11,8 @@ import (
 )
 
 // The company docs (UI-42, DOC-03): the company's own docs, from git,
-// beside myLab's. The platform's are at /docs/company/, in the docs'
-// layout, with a switch between myLab's docs and the company's; a
+// beside mylab's. The platform's are at /docs/company/, in the docs'
+// layout, with a switch between mylab's docs and the company's; a
 // project's are at /projects/{id}/docs/, in the project's pages. The pages'
 // HTML, which the API renders, links to both paths, and an image of the
 // docs is at its own path below them.
@@ -21,7 +21,7 @@ const (
 	// companyDocsPath is the home page of the platform's company docs.
 	companyDocsPath = docsPath + "/company/"
 	// docsChoiceCookie remembers which docs /docs opens for a signed-in
-	// user: company for the company's, or none for myLab's, the default.
+	// user: company for the company's, or none for mylab's, the default.
 	// The docs' pages set it, as the user reads one or the other.
 	docsChoiceCookie  = "docs"
 	docsChoiceCompany = "company"
@@ -324,7 +324,7 @@ func projectDocsPath(id, p string) string {
 	return base + escapeSegments(p)
 }
 
-// rememberDocs keeps which docs a signed-in user reads, company or myLab,
+// rememberDocs keeps which docs a signed-in user reads, company or mylab,
 // "", for /docs, unless r's cookie has it already.
 func (s *server) rememberDocs(w http.ResponseWriter, r *http.Request, choice string) {
 	had := ""
@@ -355,12 +355,12 @@ func (s *server) plainCookie(name, value string, maxAge int) *http.Cookie {
 }
 
 // companyDocsSlug is the name below /docs of the platform's company docs,
-// which no version of myLab's docs can have.
+// which no version of mylab's docs can have.
 const companyDocsSlug = "company"
 
-// docsRoute returns h, the handler of a route of myLab's docs, below
+// docsRoute returns h, the handler of a route of mylab's docs, below
 // /docs/{version}/, which hands the company docs' paths, whose {version}
-// is company, to theirs: a pattern of their own would clash with myLab's
+// is company, to theirs: a pattern of their own would clash with mylab's
 // docs' search and files in ServeMux.
 func (s *server) docsRoute(h http.HandlerFunc) http.HandlerFunc {
 	company := s.signedIn(s.companyDocsRoute)

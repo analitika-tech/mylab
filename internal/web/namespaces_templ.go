@@ -42,7 +42,7 @@ func namespaceListPage(p page, v namespaceListView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-wrap items-start justify-between gap-4\"><div class=\"max-w-2xl grow basis-96 space-y-4\"><h1 class=\"text-heading-04\">Namespaces</h1><p class=\"text-muted\">The namespaces of the project's Kubernetes cluster that myLab manages: it creates and deletes them, and its resources go in them. The cluster's other namespaces, such as kube-system, myLab only reads.</p></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"flex flex-wrap items-start justify-between gap-4\"><div class=\"max-w-2xl grow basis-96 space-y-4\"><h1 class=\"text-heading-04\">Namespaces</h1><p class=\"text-muted\">The namespaces of the project's Kubernetes cluster that mylab manages: it creates and deletes them, and its resources go in them. The cluster's other namespaces, such as kube-system, mylab only reads.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -323,7 +323,7 @@ func newNamespacePage(p page, v createNamespaceView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Create namespace</h1><p class=\"max-w-2xl text-muted\">myLab asks a worker to create the namespace in the project's cluster, with its labels, and lets the workers manage what's in it. It saves the namespace once the cluster has it.</p></div><div class=\"max-w-md space-y-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 30, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Create namespace</h1><p class=\"max-w-2xl text-muted\">mylab asks a worker to create the namespace in the project's cluster, with its labels, and lets the workers manage what's in it. It saves the namespace once the cluster has it.</p></div><div class=\"max-w-md space-y-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -453,7 +453,7 @@ func namespacePage(p page, v namespaceView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</h1><p class=\"max-w-2xl text-muted\">A namespace of the project's cluster that myLab manages. Its name is the namespace's in the cluster, and never changes.</p></div><dl class=\"panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 37, "</h1><p class=\"max-w-2xl text-muted\">A namespace of the project's cluster that mylab manages. Its name is the namespace's in the cluster, and never changes.</p></div><dl class=\"panel grid max-w-2xl gap-6 p-4 sm:grid-cols-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

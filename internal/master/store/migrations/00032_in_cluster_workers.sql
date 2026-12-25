@@ -2,7 +2,7 @@
 -- P39): labctl cluster connect runs the worker as a StatefulSet in the
 -- customer's cluster, whose pods register with a join token, as a host's
 -- worker does, but for no server: the cluster's nodes aren't servers of
--- the project, and myLab never reaches them over SSH.
+-- the project, and mylab never reaches them over SSH.
 --
 -- workers gains:
 --   in_cluster      1 for a worker that runs inside a connected cluster,

@@ -63,7 +63,7 @@ func TestPlatformPlaybookList(t *testing.T) {
 	admin := signedInAs(t, api, adminEmail)
 	rec := admin.get(adminPlaybooksPath)
 	checkPage(t, "GET the playbooks, without any", rec, http.StatusOK, "The platform has no playbooks yet. Create one to share it with every project.")
-	checkHTML(t, "GET the playbooks, without any", rec, `<title>Playbooks · myLab</title>`, adminPlaybooksNavCurrent,
+	checkHTML(t, "GET the playbooks, without any", rec, `<title>Playbooks · mylab</title>`, adminPlaybooksNavCurrent,
 		`<a href="/admin/playbooks/new" class="btn btn-primary">Create playbook</a>`)
 	checkInOrder(t, "GET the playbooks, without any", rec, `<a href="/admin/variables" class="sidenav-link">`, adminPlaybooksNavCurrent,
 		`<a href="/admin/git" class="sidenav-link">`, `<a href="/admin/roles" class="sidenav-link">`)
@@ -213,7 +213,7 @@ func TestPlatformPlaybooksInProject(t *testing.T) {
 	for _, email := range []string{adminEmail, runReaderEmail} {
 		rec := signedInAs(t, api, email).get(catalog)
 		checkPage(t, "GET the catalog, as "+email, rec, http.StatusOK, "On <Proxmox>.")
-		checkHTML(t, "GET the catalog, as "+email, rec, `<title>Platform playbooks · Lab · myLab</title>`, `<a href="`+page+`" class="link">Create a VM</a>`)
+		checkHTML(t, "GET the catalog, as "+email, rec, `<title>Platform playbooks · Lab · mylab</title>`, `<a href="`+page+`" class="link">Create a VM</a>`)
 	}
 
 	// The page shows the content, read-only, and what each viewer may do.

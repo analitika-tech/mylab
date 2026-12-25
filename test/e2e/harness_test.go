@@ -136,7 +136,7 @@ func (s *suite) compose(ctx context.Context, stdin []byte, args ...string) (stdo
 }
 
 // sh runs a command in a service, and fails t unless it exits 0. It returns
-// stdout. Checks outside myLab only read: the VMs' docker, journals and
+// stdout. Checks outside mylab only read: the VMs' docker, journals and
 // files.
 func (s *suite) sh(t *testing.T, service string, args ...string) string {
 	t.Helper()

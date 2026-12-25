@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with myLab. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md). A vulnerability is reported privately, as [`SECURITY.md`](SECURITY.md) says, never in an issue or a pull request.
+Thanks for helping with mylab. Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md). A vulnerability is reported privately, as [`SECURITY.md`](SECURITY.md) says, never in an issue or a pull request.
 
 ## Workflow
 
@@ -14,7 +14,7 @@ Thanks for helping with myLab. Everyone who takes part follows the [code of cond
 
 ## Sign off your commits (DCO)
 
-myLab is under the [GNU AGPL v3](LICENSE), and so is every contribution: by sending one, you license it under the AGPL-3.0, and you keep your copyright. There's no contributor licence agreement. Instead, every commit of a pull request carries a `Signed-off-by:` line with your name and the commit's author's email address, which `git commit -s` adds:
+mylab is under the [GNU AGPL v3](LICENSE), and so is every contribution: by sending one, you license it under the AGPL-3.0, and you keep your copyright. There's no contributor licence agreement. Instead, every commit of a pull request carries a `Signed-off-by:` line with your name and the commit's author's email address, which `git commit -s` adds:
 
 ```text
 Signed-off-by: Ada Lovelace <ada@example.com>
@@ -256,7 +256,7 @@ A release is a SemVer tag, `vX.Y.Z`, on a commit of `main`, whose version the bi
 Releases are cut by hand: a maintainer runs `make smoke` on the commit, which no workflow runs, and is the only check of Caddy, the master's capabilities and the Ansible installs (RUN-05), then pushes the tag, which runs [`release.yml`](.github/workflows/release.yml):
 
 ```sh
-git tag -a v0.1.0-rc.1 -m 'myLab 0.1.0-rc.1' origin/main
+git tag -a v0.1.0-rc.1 -m 'mylab 0.1.0-rc.1' origin/main
 git push origin v0.1.0-rc.1
 ```
 
@@ -273,7 +273,7 @@ There are no build attestations: BuildKit attaches an SBOM and provenance to the
 
 **When a run fails** in the gate, nothing is published: fix the cause on `main`, and tag the fix with the next version, such as `v0.1.0-rc.2`. When only the release job failed, after the image was pushed, re-run the failed jobs: the image's tags already name the release's image. A draft release that the job created before it failed must be deleted first. A re-run runs the tagged commit's `release.yml`, though: when the fix is in the workflow itself, as for `v0.1.1-rc.2`, whose release job couldn't copy the binaries out of the image, fix it on `main` and tag the next version.
 
-[Operating myLab](docs/site/operations/install.md), in the served docs, installs and upgrades a release.
+[Operating mylab](docs/site/operations/install.md), in the served docs, installs and upgrades a release.
 
 ## For maintainers
 

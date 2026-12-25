@@ -1,12 +1,12 @@
 //go:build e2e
 
-// Package e2e is myLab's end-to-end suite (E2E-03): one ordered scenario that
+// Package e2e is mylab's end-to-end suite (E2E-03): one ordered scenario that
 // drives a fresh deployment of the platform image, as production runs it,
 // through labctl, the binary that the master under test serves, the way a
 // user does. test/e2e/env.sh starts the environment, from compose.test.yaml,
 // and runs TestE2E; make e2e does both.
 //
-// The suite sees myLab as a user does: it imports no package of the
+// The suite sees mylab as a user does: it imports no package of the
 // repository, which depguard enforces. labctl runs in the client service,
 // each user with a HOME of their own. The API is called directly only for
 // what a person does in a browser, and the cluster is only read, with docker

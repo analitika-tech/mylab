@@ -52,16 +52,16 @@ the cluster, with their published ports and networks.
 
 **A Kubernetes project's** has, in their place:
 
-- **Cluster:** the API server's version, whether myLab supports it,
-  whether myLab formed it or it's connected, readiness, the nodes' counts,
+- **Cluster:** the API server's version, whether mylab supports it,
+  whether mylab formed it or it's connected, readiness, the nodes' counts,
   and its IngressClasses and StorageClasses.
 - **Workers inside the cluster:** a connected cluster's, by pod, which have
   no server ([Connect an existing cluster](../guides/connect-a-cluster.md)).
 - **Nodes:** each node with its server and worker, ready or not, and
   metrics-server's CPU and memory, or why there are none.
-- **Namespaces:** every namespace, managed by myLab or not, with its
+- **Namespaces:** every namespace, managed by mylab or not, with its
   workloads, pods and pods that aren't ready.
-- **Workloads:** each namespace that myLab manages: its workloads with ready
+- **Workloads:** each namespace that mylab manages: its workloads with ready
   of desired, and why their pods aren't ready, such as `ImagePullBackOff`; its
   Services, its Ingresses with their hosts, and its other objects, PVCs among
   them, each with the resource that deployed it.
@@ -109,10 +109,10 @@ history and your silences; some items never fire one, such as
 | `metrics_unavailable` | metrics-server doesn't answer, so the nodes have no CPU and memory figures | `labctl node list` says why ([Troubleshooting](../operations/troubleshooting.md)) |
 | `variables_missing` | a stack's latest revision needs variables that nobody has | `labctl variable create …` |
 | `stack_not_deployed` | a saved stack isn't deployed | `labctl deploy <stack> --follow` |
-| `stack_running_unmanaged` | a saved stack runs in the cluster, but wasn't deployed from myLab | `labctl stack diff <stack>`: what a deploy would replace |
+| `stack_running_unmanaged` | a saved stack runs in the cluster, but wasn't deployed from mylab | `labctl stack diff <stack>`: what a deploy would replace |
 | `stack_outdated` | a stack's latest revision isn't the deployed one; not after a deploy of the latest revision that failed, when an older one is the last that deployed, which `deployment_failed` covers ([below](#after-a-failed-deploy)) | `labctl deploy <stack> --follow` |
 | `resource_not_deployed` | a resource isn't deployed: it never was, or it was undeployed | `labctl deploy <resource> --follow` |
-| `resource_running_unmanaged` | an object runs in a namespace that myLab manages, and no resource deployed it, such as one created with `kubectl` | `labctl object get <Kind.group> <name> --namespace <namespace>`; or, for an object that a resource's file has, `labctl resource diff <resource>`, what its deploy would take over |
+| `resource_running_unmanaged` | an object runs in a namespace that mylab manages, and no resource deployed it, such as one created with `kubectl` | `labctl object get <Kind.group> <name> --namespace <namespace>`; or, for an object that a resource's file has, `labctl resource diff <resource>`, what its deploy would take over |
 | `ingress_class_missing` | an Ingress of a resource names an IngressClass that the cluster hasn't, so no controller serves it, as in a kubeadm cluster without one | `labctl cluster get` lists the cluster's classes: install the controller, or change the resource |
 | `storage_class_missing` | a PVC of a resource, or a StatefulSet's volume claim template, names a StorageClass that the cluster hasn't, so it's never bound | `labctl cluster get` lists the cluster's classes: add the class, or change the resource |
 | `deployment_failed` | a stack's or a resource's latest deployment failed; after a stack's failed deploy of its latest revision, it says which revision is the last that deployed ([below](#after-a-failed-deploy)) | `labctl deployment output <deployment>` says why; after a stack's failed deploy of its latest revision, `labctl revision restore <stack> <revision> --deploy --follow` restores the last that deployed, and the message has the output's command |

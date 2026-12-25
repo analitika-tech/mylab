@@ -56,7 +56,7 @@ spec:
 // which the suite never forms, connected (K8S-11). The customer's admin
 // runs labctl cluster connect with their own kubeconfig, which never
 // reaches the master: the workers run inside the cluster, and the project
-// works on it as on a formed one. Disconnecting removes myLab from it, and
+// works on it as on a formed one. Disconnecting removes mylab from it, and
 // leaves the workloads.
 func areaConnectedCluster(t *testing.T, s *suite) {
 	admin := s.user(t, "admin")
@@ -98,7 +98,7 @@ func areaConnectedCluster(t *testing.T, s *suite) {
 	first := s.inClusterWorkers(t, admin)
 	mustEqual(t, "the workers' pods", strings.Join(sortedKeys(first), " "), "mylab-worker-0 mylab-worker-1")
 	// The workers' ServiceAccount: it reads everything but Secrets, and
-	// writes only in the namespaces that myLab manages.
+	// writes only in the namespaces that mylab manages.
 	as := "--as=system:serviceaccount:mylab-system:mylab-worker"
 	for check, want := range map[string]string{
 		"list pods --all-namespaces":                       "yes",
@@ -203,7 +203,7 @@ func areaConnectedCluster(t *testing.T, s *suite) {
 	// The admin's credentials never reach the master: not in its data.
 	s.masterHasNone(t, "the connected cluster's admin key", s.extAdminKey)
 
-	// Disconnecting: the workers are revoked, and myLab leaves the
+	// Disconnecting: the workers are revoked, and mylab leaves the
 	// cluster, but for shop and what runs in it.
 	out = lab("cluster", "disconnect", "--kubeconfig", extKubeconfig)
 	mustContain(t, "cluster disconnect", out, "Revoked 2 workers", "The namespace shop stays")

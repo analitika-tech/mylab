@@ -6,7 +6,7 @@ description: A Kubernetes project's resources, YAML files of one or more Kuberne
 A Kubernetes project keeps its Kubernetes objects as **resources**. A
 resource is a named YAML file of one or more objects, such as a Deployment
 and the Service in front of it, with **revisions**, as a Swarm project's
-stacks have. myLab validates each revision when it's saved, and deploys
+stacks have. mylab validates each revision when it's saved, and deploys
 the latest to the project's cluster, through the same deployments, output
 and events as a stack's. In the web UI, they're under **Deployments →
 Resources** in a Kubernetes project's side navigation.
@@ -60,11 +60,11 @@ with its code:
 
 | Code | What's wrong |
 |---|---|
-| `cluster_scoped_kind` | a cluster-scoped kind that the project doesn't allow: Node, PersistentVolume, ClusterRole, ClusterRoleBinding, CustomResourceDefinition, StorageClass, PriorityClass, IngressClass, RuntimeClass, a webhook configuration, APIService, CSIDriver or VolumeAttachment, or a custom resource whose CRD, in the file, says it's cluster-scoped. A resource holds objects of the project's namespaces, and the cluster-scoped kinds that an admin allows ([below](#cluster-scoped-objects-and-crds)). A Namespace is always refused: myLab creates the project's [namespaces](namespaces.md) |
+| `cluster_scoped_kind` | a cluster-scoped kind that the project doesn't allow: Node, PersistentVolume, ClusterRole, ClusterRoleBinding, CustomResourceDefinition, StorageClass, PriorityClass, IngressClass, RuntimeClass, a webhook configuration, APIService, CSIDriver or VolumeAttachment, or a custom resource whose CRD, in the file, says it's cluster-scoped. A resource holds objects of the project's namespaces, and the cluster-scoped kinds that an admin allows ([below](#cluster-scoped-objects-and-crds)). A Namespace is always refused: mylab creates the project's [namespaces](namespaces.md) |
 | `namespace_unknown` | an object's namespace isn't one of the project's, or it names none and the resource has no default |
 | `object_duplicate` | the same object twice in the file |
 | `object_owned` | an object that another resource of the project has, which the message names |
-| `label_reserved` | the label `app.kubernetes.io/managed-by`, or one that starts with `mylab.`: myLab sets them |
+| `label_reserved` | the label `app.kubernetes.io/managed-by`, or one that starts with `mylab.`: mylab sets them |
 | `secret_variable_not_allowed` | a secret variable outside a Secret's `stringData` ([below](#variables-and-secrets)) |
 | `variable_reserved` | a reserved name, such as `MYLAB_TOKEN` |
 | `object_invalid` | a document that isn't an object, or one without `apiVersion`, `kind` or `metadata.name` |
@@ -75,7 +75,7 @@ with `latest`; a container without resource requests; a Service whose
 selector matches no pod template of the file; and a variable that neither
 the project nor the platform has yet.
 
-A kind that myLab doesn't know, such as a custom resource, is accepted when
+A kind that mylab doesn't know, such as a custom resource, is accepted when
 it's saved: the deploy's dry run refuses it if the cluster says it's
 cluster-scoped, and the project doesn't allow the kind.
 
@@ -536,7 +536,7 @@ The project's `cluster_kinds` are a list of kinds, each with its API group:
 `apiextensions.k8s.io/CustomResourceDefinition`,
 `rbac.authorization.k8s.io/ClusterRole`, or `PersistentVolume` for the core
 group; `*` stands for any group or any kind, as `example.com/*` or `*/*`. A
-Namespace is never one: myLab creates the project's
+Namespace is never one: mylab creates the project's
 [namespaces](namespaces.md). Only an admin changes them; anyone else is
 refused with `403 permission_denied`, which the audit log records as
 `authz.denied`.
@@ -619,15 +619,15 @@ labctl resource undeploy operator --confirm operator --delete-crds --follow
 
 ### Ownership
 
-Each cluster-scoped object carries myLab's labels, `mylab.project_id` and
+Each cluster-scoped object carries mylab's labels, `mylab.project_id` and
 `mylab.resource_id`, as every object does. Before a deploy starts, a worker
 reads the labels of the file's cluster-scoped objects that the cluster has
 already:
 
-- **Another project's,** or one of myLab's own, such as the worker's
+- **Another project's,** or one of mylab's own, such as the worker's
   roles: the deploy is refused with `409 owned_by_another_project`, which
   names it. A deploy never changes it, even with `--adopt`.
-- **Without myLab's labels,** as a cluster connected with
+- **Without mylab's labels,** as a cluster connected with
   [labctl cluster connect](../guides/connect-a-cluster.md) may have them,
   installed by hand or by Helm: refused with `409 object_not_managed`.
   `--adopt` takes it over: the deploy applies it, with the project's labels,
@@ -662,14 +662,14 @@ The workers change cluster-scoped objects through their role
 built from the cluster's API resources:
 
 - **A formed cluster's** get it by default, from
-  [`k3s-cluster`](../guides/k3s-cluster.md), since myLab owns the cluster.
+  [`k3s-cluster`](../guides/k3s-cluster.md), since mylab owns the cluster.
 - **A connected cluster's** get it only when the cluster's admin opts in,
   with [`labctl cluster connect --cluster-scoped`](../guides/connect-a-cluster.md#let-the-workers-change-cluster-scoped-objects).
 
 Which kinds a deploy may change, the project's `cluster_kinds` decide, on
 the master. A kind that the role doesn't name, a connected cluster's without
 the opt-in, one that an operator added after the role was built, or a
-cluster formed before myLab 0.3.0, is refused before the deploy starts,
+cluster formed before mylab 0.3.0, is refused before the deploy starts,
 `409 cluster_scoped_not_permitted`, and the preview fails it, naming what
 grants it: `--cluster-scoped`, or `k3s-cluster` run again. A custom kind
 whose CRD the same deploy brings, cluster-scoped, isn't in the role until
@@ -700,7 +700,7 @@ An undeploy deletes the resource's objects from the cluster, by their
 label, and waits until they're gone. Its **PVCs stay**, with their data,
 unless `--delete-volumes`, and its **CRDs stay**, with every object of their
 kinds, unless an admin's `--delete-crds` ([above](#never-pruned)). The
-resource, its revisions and its history stay in myLab: deploy it again, or
+resource, its revisions and its history stay in mylab: deploy it again, or
 delete it.
 
 `--forget`, or **Forget the resource**, records the removal without
@@ -723,7 +723,7 @@ labctl resource delete whoami
 
 ---
 
-It deletes the resource from myLab, with its revisions and deployments:
+It deletes the resource from mylab, with its revisions and deployments:
 never anything in the cluster. A resource that may be deployed is refused,
 `409 resource_deployed`: undeploy it first. So is one with a deployment in
 progress, `409 deployment_in_progress`. A namespace that a resource's latest

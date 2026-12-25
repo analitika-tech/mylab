@@ -61,7 +61,7 @@ labctl namespace create shop --description "The shop"
 
 ---
 
-myLab creates `shop` in the cluster, and lets its workers manage what's in
+mylab creates `shop` in the cluster, and lets its workers manage what's in
 it ([Namespaces](../deployments/namespaces.md)).
 
 ## 2. Write the file

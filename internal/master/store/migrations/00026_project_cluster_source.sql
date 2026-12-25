@@ -1,8 +1,8 @@
--- The source of a project's cluster (DESIGN §8.1, K8S-01): whether myLab
+-- The source of a project's cluster (DESIGN §8.1, K8S-01): whether mylab
 -- forms it on the project's servers, or connects one that exists already.
 --
 -- projects gains:
---   cluster_source  formed: myLab forms the cluster, with swarm-cluster or
+--   cluster_source  formed: mylab forms the cluster, with swarm-cluster or
 --                   k3s-cluster, every Swarm project's, and the default;
 --                   connected: a Kubernetes cluster that exists already,
 --                   which K8S-11 connects. Set when the project is

@@ -80,7 +80,7 @@ func WorkerInstall(cfg WorkerInstallConfig) Builtin {
 	return Builtin{
 		Key:  WorkerInstallKey,
 		Name: "Worker install",
-		Description: "Installs or upgrades the myLab worker on the project's servers, of the master's own version, " +
+		Description: "Installs or upgrades the mylab worker on the project's servers, of the master's own version, " +
 			"which it downloads from the master: the system user mylab-worker, its state directory, the binary " +
 			"and its systemd unit. It registers the worker where it isn't registered for its server, or with " +
 			"reregister, with a join token that the run mints and revokes once it ends, and which only the " +

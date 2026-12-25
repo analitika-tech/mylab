@@ -39,7 +39,7 @@ func setupPage(p page, v setupView) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Set up myLab</h1><p class=\"max-w-2xl text-muted\">Create the first admin, who can then invite everyone else. The setup token shows that you run this master.</p></div><div class=\"max-w-md space-y-4\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"space-y-4\"><h1 class=\"text-heading-04\">Set up mylab</h1><p class=\"max-w-2xl text-muted\">Create the first admin, who can then invite everyone else. The setup token shows that you run this master.</p></div><div class=\"max-w-md space-y-4\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

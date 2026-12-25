@@ -9,7 +9,7 @@ import (
 
 // GitOps (UI-42, GIT-01): the git repositories that an admin connects
 // under Administration → Git, and the bindings that map their folders into
-// myLab, the platform's two on a repository's page and a project's in its
+// mylab, the platform's two on a repository's page and a project's in its
 // settings.
 
 // The 403 pages' messages of the GitOps pages.
@@ -53,7 +53,7 @@ type apiGitPendingHostKey struct {
 	SeenAt time.Time `json:"seen_at"`
 }
 
-// apiGitRepository is a git repository that myLab follows, as the API
+// apiGitRepository is a git repository that mylab follows, as the API
 // shows it: never its token, its private key, or its webhook's secret.
 type apiGitRepository struct {
 	ID     string `json:"id"`

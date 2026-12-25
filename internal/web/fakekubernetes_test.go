@@ -51,7 +51,7 @@ type fakeResource struct {
 	broken bool
 	// missing are the CRDs that the cluster keeps though the latest
 	// revision no longer has them (K8S-14), and unmanaged the
-	// cluster-scoped objects that the cluster has without myLab's labels,
+	// cluster-scoped objects that the cluster has without mylab's labels,
 	// which a deploy adopts, or refuses.
 	missing   []fakeObject
 	unmanaged []string
@@ -327,7 +327,7 @@ func (f *fakeAPI) serveNamespaces(w http.ResponseWriter, r *http.Request, email,
 
 // createNamespaceLocked answers POST …/namespaces in p, as the API does, in
 // its order: the name's form, a reserved name, a name that the project
-// has, the cluster, and one that it has without myLab's labels, which
+// has, the cluster, and one that it has without mylab's labels, which
 // p.foreignNamespaces names.
 func (f *fakeAPI) createNamespaceLocked(w http.ResponseWriter, p *fakeProject, name string, description *string) {
 	switch {
@@ -338,7 +338,7 @@ func (f *fakeAPI) createNamespaceLocked(w http.ResponseWriter, p *fakeProject, n
 		})
 	case name == "default" || name == "mylab-system" || strings.HasPrefix(name, "kube-"):
 		writeProblem(w, http.StatusUnprocessableEntity, "namespace_name_reserved",
-			"the name is reserved: default, mylab-system and the names that start with kube- are Kubernetes' or myLab's own",
+			"the name is reserved: default, mylab-system and the names that start with kube- are Kubernetes' or mylab's own",
 			fieldProblem{Location: "body.name", Message: "is reserved"})
 	case slices.ContainsFunc(p.namespaces, func(ns *fakeNamespace) bool { return ns.name == name }):
 		writeProblem(w, http.StatusConflict, "namespace_name_taken", "the project has a namespace with this name",
@@ -347,7 +347,7 @@ func (f *fakeAPI) createNamespaceLocked(w http.ResponseWriter, p *fakeProject, n
 		writeProblem(w, http.StatusServiceUnavailable, "cluster_unavailable", "no worker of the project can reach its Kubernetes cluster")
 	case slices.Contains(p.foreignNamespaces, name):
 		writeProblem(w, http.StatusConflict, "namespace_exists",
-			"the cluster has a namespace "+name+" that myLab doesn't manage as this one: myLab doesn't take one over")
+			"the cluster has a namespace "+name+" that mylab doesn't manage as this one: mylab doesn't take one over")
 	default:
 		d := ""
 		if description != nil {
@@ -678,7 +678,7 @@ func (f *fakeAPI) restoreResourceAndDeploy(w http.ResponseWriter, r *http.Reques
 // resourceDeployChecks answers what a deploy of content to res, in p, is
 // refused with, in the API's order: the file's validation and its
 // variables, its cluster-scoped objects that the cluster has without
-// myLab's labels, unless adopt, a worker with Kubernetes credentials, and
+// mylab's labels, unless adopt, a worker with Kubernetes credentials, and
 // no other deployment of res active. It reports whether it refused it.
 func (f *fakeAPI) resourceDeployChecks(w http.ResponseWriter, p *fakeProject, res *fakeResource, content string, adopt bool) bool {
 	report := f.validateResource(p, content, res.namespace)
@@ -696,10 +696,10 @@ func (f *fakeAPI) resourceDeployChecks(w http.ResponseWriter, p *fakeProject, re
 	if len(res.unmanaged) > 0 && !adopt {
 		fields := make([]fieldProblem, len(res.unmanaged))
 		for i, o := range res.unmanaged {
-			fields[i] = fieldProblem{Location: "objects", Message: "the " + o + " has no label of myLab's: adopt takes it over"}
+			fields[i] = fieldProblem{Location: "objects", Message: "the " + o + " has no label of mylab's: adopt takes it over"}
 		}
 		writeProblem(w, http.StatusConflict, "object_not_managed",
-			"a cluster-scoped object of the file is in the cluster already, without myLab's labels: deploy with adopt "+
+			"a cluster-scoped object of the file is in the cluster already, without mylab's labels: deploy with adopt "+
 				"(labctl resource deploy --adopt) to take it over; the details name it", fields...)
 		return true
 	}
@@ -913,7 +913,7 @@ func (f *fakeAPI) updateClusterKinds(w http.ResponseWriter, email, id string, ki
 			return
 		case k.Group == "" && k.Kind == "Namespace":
 			writeProblem(w, http.StatusUnprocessableEntity, "validation_failed", "a Namespace is never a resource's object",
-				fieldProblem{Location: loc + ".kind", Message: "myLab creates the project's namespaces, with labctl namespace create: a resource can't hold one"})
+				fieldProblem{Location: loc + ".kind", Message: "mylab creates the project's namespaces, with labctl namespace create: a resource can't hold one"})
 			return
 		}
 	}

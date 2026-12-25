@@ -15,7 +15,7 @@ import (
 )
 
 // userAgent is the User-Agent of the master's requests to forges.
-const userAgent = "myLab-gitops"
+const userAgent = "mylab-gitops"
 
 // The media types of git's smart HTTP protocol.
 const (

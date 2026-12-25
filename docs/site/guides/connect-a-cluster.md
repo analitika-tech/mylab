@@ -1,9 +1,9 @@
 ---
 title: Connect an existing cluster
-description: Connect a Kubernetes cluster that exists already, made with kubeadm or RKE2, or run by VKS, EKS, AKS or GKE, to a project, with myLab's worker running inside it; connect it again after an upgrade, and disconnect it.
+description: Connect a Kubernetes cluster that exists already, made with kubeadm or RKE2, or run by VKS, EKS, AKS or GKE, to a project, with mylab's worker running inside it; connect it again after an upgrade, and disconnect it.
 ---
 
-A Kubernetes project's cluster is **formed** by myLab, with
+A Kubernetes project's cluster is **formed** by mylab, with
 [`k3s-cluster`](k3s-cluster.md) on the project's servers, or **connected**:
 a cluster that exists already, made with kubeadm or RKE2, or run by a
 platform such as VKS, EKS, AKS or GKE. A connected project then works as a
@@ -16,22 +16,22 @@ terminals](../monitoring/logs-and-terminals.md), and refreshes.
 
 | | Formed | Connected |
 |---|---|---|
-| The cluster | k3s, on the project's servers | any conformant cluster, of the versions that myLab supports |
-| Its nodes | myLab forms, joins and upgrades them, over SSH | never touched: the cluster's own tools manage them |
-| The servers | the nodes, which myLab reaches over SSH | none needed |
-| myLab's workers | on the servers, as a service | inside the cluster, as a StatefulSet |
+| The cluster | k3s, on the project's servers | any conformant cluster, of the versions that mylab supports |
+| Its nodes | mylab forms, joins and upgrades them, over SSH | never touched: the cluster's own tools manage them |
+| The servers | the nodes, which mylab reaches over SSH | none needed |
+| mylab's workers | on the servers, as a service | inside the cluster, as a StatefulSet |
 | Who sets it up | someone with `playbook_runs.execute` | the cluster's admin, with their own kubeconfig |
 
 Connect a cluster when it exists already, or when a platform replaces its
-nodes, as VKS's Supervisor does on every upgrade: myLab must not manage
+nodes, as VKS's Supervisor does on every upgrade: mylab must not manage
 them over SSH.
 
-**What myLab installs in the cluster:** its worker, and nothing else. In the
+**What mylab installs in the cluster:** its worker, and nothing else. In the
 namespace `mylab-system`, its ServiceAccount, its state Secrets, its join
 token's Secret, and a StatefulSet of two pods; and three cluster roles, as
 `k3s-cluster` gives the workers of a formed cluster: one that reads
 everything but Secrets, one that creates and deletes the namespaces that
-myLab manages, and one that writes only in them. It installs no ingress
+mylab manages, and one that writes only in them. It installs no ingress
 controller, storage class or metrics-server: the
 [inventory](../monitoring/inventory.md) says what a resource needs that the
 cluster hasn't.
@@ -46,7 +46,7 @@ cluster hasn't.
 - A kubeconfig of the cluster that may create namespaces, cluster roles and
   their bindings: a cluster admin's. It stays on your machine.
 - The cluster's pods reach the master's URL for workers, which an
-  administrator of myLab knows (`MYLAB_WORKER_URL`), through the cluster's
+  administrator of mylab knows (`MYLAB_WORKER_URL`), through the cluster's
   egress and DNS.
 - The cluster pulls the worker's image, which the master names, of its own
   version: from GitHub's container registry,
@@ -87,7 +87,7 @@ in their own Secrets, which only they may read. Within a minute,
 **No servers:** a connected project needs none. Its nodes appear in
 `labctl node list` without a server, and without vitals, which a host's
 worker reports. Where you want a node's vitals, on a kubeadm or RKE2 node
-that myLab can reach over SSH, add it as a server and
+that mylab can reach over SSH, add it as a server and
 [install its worker](worker-install.md): it reports the host, and has no
 Kubernetes credentials. No built-in forms, joins or upgrades a connected
 cluster's nodes: `k3s-cluster` refuses the project.
@@ -107,13 +107,13 @@ resources, to build the read role, and changes nothing in the cluster.
 
 ## Connect it again
 
-Run `labctl cluster connect` again **after upgrading myLab**, so that the
+Run `labctl cluster connect` again **after upgrading mylab**, so that the
 workers follow the master's version, and **after installing an operator**,
 whose custom resources the read role then names. The read role,
 `mylab-worker-read`, is k3s-cluster's: get, list and watch on everything that
 the cluster serves but Secrets, and get on the API server's health checks,
 `/readyz` and `/readyz/*`, and no other non-resource URL; a cluster connected
-before myLab 0.2.1 gets those when it's connected again. With
+before mylab 0.2.1 gets those when it's connected again. With
 `--cluster-scoped`, it builds the cluster role again too
 ([below](#let-the-workers-change-cluster-scoped-objects)). It updates the manifests,
 builds the read role again from the cluster's resources, binds the
@@ -124,9 +124,9 @@ credentials. With another
 
 ## Let the workers change cluster-scoped objects
 
-By default, the workers write nothing outside the namespaces that myLab
+By default, the workers write nothing outside the namespaces that mylab
 manages. A project may deploy cluster-scoped objects, such as an operator's
-CRDs or a ClusterRole, of the kinds that a myLab admin allows it
+CRDs or a ClusterRole, of the kinds that a mylab admin allows it
 ([Cluster-scoped objects and CRDs](../deployments/resources.md#cluster-scoped-objects-and-crds)),
 but on a connected cluster, only once **the cluster's admin opts in**:
 
@@ -142,9 +142,9 @@ on ClusterRoles, which a ClusterRole that a project deploys needs.
 > [!WARNING]
 > That amounts to the cluster's admin: a worker that may create
 > ClusterRoleBindings and escalate ClusterRoles may give itself any
-> permission. myLab's deploys change only the kinds that a myLab admin allows
+> permission. mylab's deploys change only the kinds that a mylab admin allows
 > the project, as Argo CD's controller, which is cluster-admin, deploys only
-> what an AppProject allows. Opt in only where you'd give myLab that.
+> what an AppProject allows. Opt in only where you'd give mylab that.
 
 Without it, a deploy of a resource with a cluster-scoped object is refused
 before it starts, `409 cluster_scoped_not_permitted`, and its preview fails
@@ -162,7 +162,7 @@ labctl cluster disconnect --project shop --kubeconfig ~/.kube/config
 
 The master revokes the workers inside the cluster, and your kubeconfig
 deletes `mylab-system`, the worker's cluster roles and their bindings, and
-its RoleBindings in the namespaces that myLab manages. Those namespaces stay,
+its RoleBindings in the namespaces that mylab manages. Those namespaces stay,
 with what runs in them. `--delete-namespaces`, with `--confirm` and the
 project's name, deletes them too, with everything in them.
 

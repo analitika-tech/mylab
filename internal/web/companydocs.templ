@@ -1,12 +1,12 @@
 package web
 
-// docsSwitch is the switch between myLab's docs and the company's (UI-42),
+// docsSwitch is the switch between mylab's docs and the company's (UI-42),
 // at the top of the docs' left column, for a signed-in user: company is
 // the company's, which is current. /docs opens the docs that the user read
 // last.
 templ docsSwitch(company bool) {
 	@linkSwitch("Docs", []switchLink{
-		{label: "myLab", href: docsVersionPath(currentDocs), current: !company},
+		{label: "mylab", href: docsVersionPath(currentDocs), current: !company},
 		{label: "Company", href: companyDocsPath, current: company},
 	})
 }

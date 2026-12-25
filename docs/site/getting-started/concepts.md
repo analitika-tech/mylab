@@ -3,7 +3,7 @@ title: Concepts
 description: Projects, servers, clusters, workers, stacks, playbooks, jobs, variables and roles, and how they fit together.
 ---
 
-myLab has two programs. The **master** is the server that you use, through
+mylab has two programs. The **master** is the server that you use, through
 its web UI, its API or `labctl`. It keeps everything in its database, runs
 Ansible against your servers over SSH, and talks to the workers. A
 **worker** runs on each of your servers. It connects out to the master,
@@ -21,7 +21,7 @@ they're one of its members, or an admin.
 Each member holds one or more **roles** in the project, and each role is a
 set of permissions, such as `servers.create` or `deployments.create`. Every
 page of these docs says, under **Before you start**, which permissions its
-tasks need. myLab comes with these project roles:
+tasks need. mylab comes with these project roles:
 
 | Role | What it may do |
 |---|---|
@@ -103,7 +103,7 @@ swarm's managers, and the others its workers
 ([Form a Swarm cluster](../guides/swarm-cluster.md)). The Swarm runs
 **services**, and each service runs one or more **tasks**, its containers,
 on the cluster's **nodes**. The Cluster page shows all of them live, as the
-cluster answers: myLab keeps no copy of that state.
+cluster answers: mylab keeps no copy of that state.
 
 A Kubernetes cluster is **formed** by the built-in playbook `k3s-cluster`,
 with k3s: the servers whose cluster role is `manager` become its control
@@ -111,15 +111,15 @@ plane, with embedded etcd, and the others its agents
 ([Form a Kubernetes cluster](../guides/k3s-cluster.md)). Or it's
 **connected**: a cluster that exists already, made with kubeadm or RKE2, or
 run by VKS, EKS, AKS or GKE, whose admin runs `labctl cluster connect`, and
-myLab's workers then run inside it, as pods: myLab never touches its nodes,
+mylab's workers then run inside it, as pods: mylab never touches its nodes,
 and the project needs no server
 ([Connect an existing cluster](../guides/connect-a-cluster.md)). A project's
 cluster source, formed or connected, is set when it's created.
 
 A Kubernetes project's **namespaces** are the namespaces of its cluster
-that myLab manages: it creates them in the cluster, and deletes them, with
+that mylab manages: it creates them in the cluster, and deletes them, with
 everything in them. Its resources go in them, and the workers write only in
-them; the cluster's other namespaces, such as `kube-system`, myLab only
+them; the cluster's other namespaces, such as `kube-system`, mylab only
 reads ([Namespaces](../deployments/namespaces.md)).
 
 Its **resources** are YAML files of one or more Kubernetes objects, such as
@@ -188,7 +188,7 @@ project's servers. There are three kinds:
 - **The project's own,** which its members write.
 - **The platform's,** which admins write once for every project, such as one
   that creates VMs at a provider.
-- **Built-in ones,** which come with myLab: `swarm-cluster` and
+- **Built-in ones,** which come with mylab: `swarm-cluster` and
   `worker-install`.
 
 Each execution is a **run**, either applied or as a dry run, with its
@@ -226,7 +226,7 @@ cluster can pull the project's private images.
 
 ### Masking
 
-myLab masks secrets in the output that it stores, streams or shows, such as
+mylab masks secrets in the output that it stores, streams or shows, such as
 that of runs, deployments and commands on servers, services' and pods'
 logs, and company docs: a secret variable's value, the project's or the
 platform's, shows as `[masked:NAME]`, a registry's password as

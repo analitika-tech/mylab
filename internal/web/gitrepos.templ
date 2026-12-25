@@ -3,7 +3,7 @@ package web
 import "strconv"
 
 // gitRepoListPage is Administration → Git (UI-42): the git repositories
-// that myLab follows, each with its URL, its branch and its last sync, as
+// that mylab follows, each with its URL, its branch and its last sync, as
 // a list whose rows stack their cells on a phone, with Connect repository.
 templ gitRepoListPage(p page, repos []apiGitRepository) {
 	@layout(p) {
@@ -11,7 +11,7 @@ templ gitRepoListPage(p page, repos []apiGitRepository) {
 			<div class="max-w-2xl grow basis-96 space-y-4">
 				<h1 class="text-heading-04">Git</h1>
 				<p class="text-muted">
-					The git repositories that myLab follows. Bindings map their folders into myLab: the company's docs, the platform's playbooks, and each project's folder, which every push, or poll, syncs.{ " " }
+					The git repositories that mylab follows. Bindings map their folders into mylab: the company's docs, the platform's playbooks, and each project's folder, which every push, or poll, syncs.{ " " }
 					@docsLink("guides/gitops", "How GitOps works")
 				</p>
 			</div>
@@ -489,10 +489,10 @@ templ gitDeliveries(v gitRepoView) {
 			if v.cursor != "" {
 				<p class="text-muted">There are no older deliveries.</p>
 			} else {
-				<p class="text-muted">No delivery has come yet. The webhook's URL, above, takes the forge's pushes. myLab keeps the 100 most recent.</p>
+				<p class="text-muted">No delivery has come yet. The webhook's URL, above, takes the forge's pushes. mylab keeps the 100 most recent.</p>
 			}
 		} else {
-			<p class="max-w-2xl text-muted">The most recent first. myLab keeps the 100 most recent.</p>
+			<p class="max-w-2xl text-muted">The most recent first. mylab keeps the 100 most recent.</p>
 			<div class="panel">
 				<div class="git-delivery-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid" aria-hidden="true">
 					<span>Received (UTC)</span>
@@ -579,7 +579,7 @@ templ deleteGitRepoPage(p page, repo apiGitRepository, failed *alert) {
 		<div class="space-y-4">
 			<h1 class="text-heading-04">Delete repository</h1>
 			<p class="max-w-2xl text-muted">
-				Deletes the repository, with its SSH key, its token, its webhook's secret and its deliveries. What its bindings brought into myLab stays. A repository that bindings read can't be deleted: delete them first. It can't be undone.
+				Deletes the repository, with its SSH key, its token, its webhook's secret and its deliveries. What its bindings brought into mylab stays. A repository that bindings read can't be deleted: delete them first. It can't be undone.
 			</p>
 		</div>
 		<div class="max-w-md space-y-4">
@@ -609,7 +609,7 @@ templ deletePlatformBindingPage(p page, repo apiGitRepository, b platformBinding
 				} else {
 					Deletes the binding of the platform's playbooks, with the files that it recorded.
 				}
-				What else its syncs brought into myLab stays. The repository stays.
+				What else its syncs brought into mylab stays. The repository stays.
 			</p>
 		</div>
 		<div class="max-w-md space-y-4">

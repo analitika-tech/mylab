@@ -11,7 +11,7 @@ refresh is what **Pull latest image** does by hand: the image that the tag
 names now runs, and nothing else of the deploy changes.
 
 The URL holds a token, `mlh_…`, which is its only credential: anyone who has
-it can refresh its target, and nothing else. myLab keeps only the token's
+it can refresh its target, and nothing else. mylab keeps only the token's
 hash, so the URL is shown once, when it's created.
 
 ## Before you start

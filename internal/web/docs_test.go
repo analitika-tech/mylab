@@ -32,14 +32,14 @@ func checkDocsPage(t *testing.T, name string, rec *httptest.ResponseRecorder, sl
 	t.Helper()
 	checkHTML(t, name, rec,
 		`<aside class="docs-sidebar max-lg:hidden print:hidden" aria-label="Docs">`,
-		`<a href="/docs/`+slug+`/" class="block text-heading-compact-01 text-fg hover:underline">myLab docs</a>`,
+		`<a href="/docs/`+slug+`/" class="block text-heading-compact-01 text-fg hover:underline">mylab docs</a>`,
 		`<form method="get" action="/docs/`+slug+`/search" role="search" class="px-4">`,
 		`<input id="docs:search-side" name="q" type="search" class="field" placeholder="Search docs"`,
 		`<details class="docs-menu panel mb-8 lg:hidden print:hidden"><summary>Menu`,
 		`<span class="min-w-0 flex-1 truncate">v: `+version+`</span>`,
 		`>`+fakeVersion+` · this instance</a>`,
 		`>0.1.4</a>`,
-		`<footer class="text-label-01 text-muted">myLab 1.4.0 · dad3eb8 · 2026-12-10 · `+
+		`<footer class="text-label-01 text-muted">mylab 1.4.0 · dad3eb8 · 2026-12-10 · `+
 			`<a href="/docs/current/reference/licences" class="link">AGPL-3.0</a> · `+
 			`<a href="`+fakeSource+`" class="link">Source code</a></footer>`,
 	)
@@ -70,12 +70,12 @@ func TestDocsIndex(t *testing.T) {
 	b := docsBrowser(t, newFakeAPI().withAdmin())
 	checkLocation(t, "/docs", b.get("/docs"), http.StatusSeeOther, "/docs/current/")
 	rec := b.get("/docs/current/")
-	checkPage(t, "the index", rec, http.StatusOK, "Introduction", "What myLab is, and where to start.",
-		"and runs myLab "+fakeVersion+".")
+	checkPage(t, "the index", rec, http.StatusOK, "Introduction", "What mylab is, and where to start.",
+		"and runs mylab "+fakeVersion+".")
 	checkDocsPage(t, "the index", rec, "current", fakeVersion)
 	checkHTML(t, "the index", rec,
-		`<title>Introduction · Docs · myLab</title>`,
-		`<a href="/" class="shell-name">myLab</a>`,
+		`<title>Introduction · Docs · mylab</title>`,
+		`<a href="/" class="shell-name">mylab</a>`,
 		`<a href="/sign-in?next=%2Fdocs%2Fcurrent%2F" class="shell-action">Sign in</a>`,
 		`<p class="docs-caption px-4">Getting started</p>`,
 		`<a href="/docs/current/" class="docs-link pl-4" aria-current="page">Introduction</a>`,

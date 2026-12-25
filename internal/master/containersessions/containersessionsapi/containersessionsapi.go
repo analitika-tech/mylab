@@ -127,7 +127,7 @@ type serviceSessionInput struct {
 
 type podSessionInput struct {
 	ProjectID string `path:"project_id" doc:"The project's ID."`
-	Namespace string `path:"namespace" doc:"The pod's namespace, which myLab must manage for the project, or a 403 namespace_not_managed."`
+	Namespace string `path:"namespace" doc:"The pod's namespace, which mylab must manage for the project, or a 403 namespace_not_managed."`
 	Pod       string `path:"pod" doc:"The pod's name."`
 	Container string `query:"container" doc:"The container's name, an app container's or an init container's, native sidecars included, which a pod of several app containers needs: without it, such a pod is a 422 container_required, whose details name its app containers."`
 	Origin    string `header:"Origin" doc:"The origin of the page that opens the session, which browsers send: the master's own, or one of MYLAB_ALLOWED_ORIGINS, or a 403 origin_not_allowed."`
@@ -244,7 +244,7 @@ func RegisterSessions(a *api.API, s *containersessions.Service) {
 				"sidecars included, as kubectl exec -c finds them, or the pod's only app container: a pod of " +
 				"several app containers without container is a 422 container_required, which names them, and a " +
 				"container that it hasn't a 404 container_not_found. " +
-				"Only in a namespace that myLab manages for the project (K8S-04): anywhere else, such as " +
+				"Only in a namespace that mylab manages for the project (K8S-04): anywhere else, such as " +
 				"kube-system, it's a 403 namespace_not_managed, since a shell there is cluster-admin's power over " +
 				"the node, while reading what runs there is fine. The command runs through the API server's exec, " +
 				"from any worker of the project with Kubernetes credentials, as the container's user, in its " +

@@ -691,7 +691,7 @@ var authzFixtures = map[string]fixture{
 		foreign: foreignWorker,
 	},
 	// A connected cluster's workers (K8S-11), in KA and KB, whose clusters
-	// myLab forms: an admitted call gets the 422.
+	// mylab forms: an admitted call gets the 422.
 	"POST /api/v1/projects/{project_id}/cluster/connect": {
 		status: http.StatusUnprocessableEntity, code: "cluster_not_connected",
 	},

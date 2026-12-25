@@ -25,7 +25,7 @@ import (
 // the commit's release tags, and prints this one when it can't.
 const DevVersion = "0.0.0-dev"
 
-// Repository is where myLab's source is published, and developed, on
+// Repository is where mylab's source is published, and developed, on
 // GitHub. Info.Source links into it.
 const Repository = "https://github.com/analitika-tech/mylab"
 

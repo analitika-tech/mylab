@@ -1,4 +1,4 @@
--- A project's custom checks (DESIGN §8.1, ALR-04): what myLab doesn't run
+-- A project's custom checks (DESIGN §8.1, ALR-04): what mylab doesn't run
 -- itself, such as a storage layer on the hosts, which the master checks
 -- every interval, and whose failure fires the rule custom_check, with the
 -- check as its target. They're the project's, shared by its members as the

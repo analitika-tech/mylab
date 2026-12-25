@@ -1,9 +1,9 @@
 ---
 title: Alerts
-description: The alerts that myLab raises by itself from the clusters' state, the workers' vitals and failed runs and deployments, from a project's own URL and command checks, and from notes' dates; the built-in rules and their durations, an alert's states and history, who sees which alerts, your own silences, thresholds and saved filters, and how you're told by email or webhook.
+description: The alerts that mylab raises by itself from the clusters' state, the workers' vitals and failed runs and deployments, from a project's own URL and command checks, and from notes' dates; the built-in rules and their durations, an alert's states and history, who sees which alerts, your own silences, thresholds and saved filters, and how you're told by email or webhook.
 ---
 
-myLab watches its projects all the time, and raises an **alert** when
+mylab watches its projects all the time, and raises an **alert** when
 something needs a person: a service that runs fewer tasks than it desires, a
 worker that went away, a disk that fills, a deployment that failed. Alerts
 are shared facts: one fires the same for everyone who may see its project,
@@ -157,7 +157,7 @@ On a phone, each row stacks its cells, each with its label.
 needs attention now, as the cluster answers; an alert is what lasted long
 enough to fire, with its history and your silences. Most alerts come from an
 Attention item, but some items never fire one, such as a stack that runs
-but that myLab doesn't manage, a service whose update is paused while all
+but that mylab doesn't manage, a service whose update is paused while all
 of its tasks run, whose failed deployment raises `deployment_failed`, or a
 cluster that was never formed; and the vitals, the runs, the deployments
 and the custom checks raise alerts of their own.
@@ -496,7 +496,7 @@ alert_notification_not_found`.
 
 ## Custom checks
 
-myLab watches what it runs itself. A **custom check** watches what it
+mylab watches what it runs itself. A **custom check** watches what it
 doesn't: a storage layer on the hosts, a database outside the cluster, a
 health endpoint. It's the project's, and every member who may read its
 alerts sees it. A check is one of:

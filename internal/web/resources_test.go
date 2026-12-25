@@ -25,7 +25,7 @@ func TestResourceList(t *testing.T) {
 	// resource for those who may.
 	rec := admin.get(list)
 	checkPage(t, "GET the resources", rec, http.StatusOK, "The <whoami> app")
-	checkHTML(t, "GET the resources", rec, `<title>Resources · Shop · myLab</title>`,
+	checkHTML(t, "GET the resources", rec, `<title>Resources · Shop · mylab</title>`,
 		`<a href="`+resourceURL(shop, whoami)+`" class="link">whoami</a>`,
 		`<span class="tag">Deployment</span><span class="tag">Service</span>`,
 		`<p class="mt-1 text-label-01 wrap-anywhere">In <span class="font-mono">shop</span></p>`,
@@ -313,7 +313,7 @@ func TestRestoreAndDeployResource(t *testing.T) {
 	}
 	running.status = runSucceeded
 
-	// Cluster-scoped objects that the cluster has without myLab's labels:
+	// Cluster-scoped objects that the cluster has without mylab's labels:
 	// the form has Adopt existing objects, as the deploy has, which a
 	// refusal keeps.
 	shop.clusterKinds = []apiClusterKind{{"apiextensions.k8s.io", "CustomResourceDefinition"}}
@@ -322,7 +322,7 @@ func TestRestoreAndDeployResource(t *testing.T) {
 		"Only Restore and deploy uses it.")
 	rec = admin.postValues(page+"/revisions/1/restore", restore)
 	checkPage(t, "POST Restore and deploy without adopt", rec, http.StatusConflict, "Not restored, and not deployed.",
-		"check Adopt existing objects", "The CustomResourceDefinition widgets.example.com has no label of myLab's: adopt takes it over.")
+		"check Adopt existing objects", "The CustomResourceDefinition widgets.example.com has no label of mylab's: adopt takes it over.")
 	if len(whoami.revisions) != 3 || len(shop.deployments) != 1 {
 		t.Errorf("POST Restore and deploy without adopt: %d revisions, %d deployments", len(whoami.revisions), len(shop.deployments))
 	}
@@ -403,7 +403,7 @@ func TestDeployResource(t *testing.T) {
 	}
 	rec = admin.get(dpage)
 	checkPage(t, "GET the deployment", rec, http.StatusOK, "Deployment started.", "Deploy of revision 1.")
-	checkHTML(t, "GET the deployment", rec, `<title>Deployment of whoami · Shop · myLab</title>`,
+	checkHTML(t, "GET the deployment", rec, `<title>Deployment of whoami · Shop · mylab</title>`,
 		`<a href="`+page+`" class="link font-mono">whoami</a>`, `<a href="`+page+`/revisions/1" class="link">Revision 1</a>`)
 
 	// While it runs, another is refused, linking to it; its page lists

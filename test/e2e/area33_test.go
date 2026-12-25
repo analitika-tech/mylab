@@ -96,9 +96,9 @@ func areaNotes(t *testing.T, s *suite) {
 
 	// 4. Done, then archived: hidden from the list but by --state archived,
 	// then open again.
-	n = s.labObj(t, operator, "note", "done", id, "--comment", "Rotated in the storage and in myLab")
+	n = s.labObj(t, operator, "note", "done", id, "--comment", "Rotated in the storage and in mylab")
 	mustEqual(t, "the done note's state", n.str("state"), "done")
-	mustEqual(t, "the done comment", n.str("done_comment"), "Rotated in the storage and in myLab")
+	mustEqual(t, "the done comment", n.str("done_comment"), "Rotated in the storage and in mylab")
 	s.labRefused(t, operator, "note_not_open", "note", "done", id)
 	mustEqual(t, "the archived note's state", s.labObj(t, operator, "note", "archive", id).str("state"), "archived")
 	if find(s.labObj(t, viewer, "note", "list").items(), "id", id) != nil {

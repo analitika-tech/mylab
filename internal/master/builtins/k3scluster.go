@@ -36,7 +36,7 @@ func K3sCluster(cfg ClusterConfig) Builtin {
 			"and 8472/udp between every two nodes, and 2379-2380/tcp between control-plane nodes, which it doesn't " +
 			"open. It downloads k3s from its GitHub release, and checks its SHA-256. It runs after worker-install: " +
 			"it gives the workers on control-plane nodes a kubeconfig of their own, for a ServiceAccount that reads " +
-			"everything but Secrets, and writes only in the namespaces that myLab manages, and restarts them. " +
+			"everything but Secrets, and writes only in the namespaces that mylab manages, and restarts them. " +
 			"Running it again changes nothing; another k3s_version upgrades the nodes one at a time, the control " +
 			"plane first.",
 		ClusterType:  projects.Kubernetes,

@@ -474,8 +474,8 @@ func (d *Driver) getObject(ctx context.Context, req protocol.KubeObjectRequest, 
 	return protocol.KubeObject{YAML: string(out)}, nil
 }
 
-// errSecret refuses a Secret: myLab never reads one.
-var errSecret = protocol.Errorf(protocol.CodeBadRequest, "myLab never reads a Secret")
+// errSecret refuses a Secret: mylab never reads one.
+var errSecret = protocol.Errorf(protocol.CodeBadRequest, "mylab never reads a Secret")
 
 // isSecret reports whether a group and a kind are a Secret's.
 func isSecret(group, kind string) bool {
@@ -545,7 +545,7 @@ func checkNames(namespace, pod, container string) error {
 	return nil
 }
 
-// metaOf returns an object's name, age, and myLab's labels.
+// metaOf returns an object's name, age, and mylab's labels.
 func metaOf(o metav1.Object) protocol.KubeMeta {
 	l := o.GetLabels()
 	return protocol.KubeMeta{Name: o.GetName(), CreatedAt: o.GetCreationTimestamp().UTC(), ManagedBy: l[ManagedByLabel],

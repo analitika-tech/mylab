@@ -72,7 +72,7 @@ func clusterKindsField(text string) formField {
 		id: "cluster-kinds", name: "cluster_kinds", label: "Cluster-scoped kinds", value: text, rows: 4, code: true,
 		hint: "One kind a line, with its API group: apiextensions.k8s.io/CustomResourceDefinition, " +
 			"rbac.authorization.k8s.io/ClusterRole, or PersistentVolume alone for the core group; * stands for any group or " +
-			"kind, as example.com/* or */*. Empty for none, the default. Never Namespace: myLab creates the project's namespaces.",
+			"kind, as example.com/* or */*. Empty for none, the default. Never Namespace: mylab creates the project's namespaces.",
 	}
 }
 
@@ -198,7 +198,7 @@ func hasCRDs(objects []apiResourceObject) bool {
 func adoptField(checked bool) *checkField {
 	return &checkField{
 		id: "adopt", name: "adopt", value: "true", checked: checked,
-		hint: "Takes over the file's cluster-scoped objects that the cluster has without myLab's labels, such as CRDs that " +
+		hint: "Takes over the file's cluster-scoped objects that the cluster has without mylab's labels, such as CRDs that " +
 			"were installed by hand or with Helm: the deploy applies them with the project's labels, and they're the " +
 			"resource's from then on. Another project's objects are never taken over.",
 	}
@@ -224,9 +224,9 @@ func clusterScopedFailure(err error, title string) (deployFailure, bool) {
 	var message string
 	switch e.code {
 	case "object_not_managed":
-		message = "The cluster has these cluster-scoped objects already, without myLab's labels: check Adopt existing objects to take them over, then deploy again."
+		message = "The cluster has these cluster-scoped objects already, without mylab's labels: check Adopt existing objects to take them over, then deploy again."
 	case "owned_by_another_project":
-		message = "These cluster-scoped objects are another project's, or myLab's own: a deploy never changes them."
+		message = "These cluster-scoped objects are another project's, or mylab's own: a deploy never changes them."
 	case "cluster_scoped_not_permitted":
 		message = "The project's workers may not create or patch these cluster-scoped kinds."
 	default:

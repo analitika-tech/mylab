@@ -74,7 +74,7 @@ called list or search is read with a / after its name.`,
 				return companyDocs(ctx, a, in, target, limit)
 			}
 			if a.opts.project != "" {
-				return usagef("--project is for --company: myLab's own docs are the same in every project")
+				return usagef("--project is for --company: mylab's own docs are the same in every project")
 			}
 			switch verb {
 			case "", "list", "versions":
@@ -341,7 +341,7 @@ func companyDocs(ctx context.Context, a *app, in call, target string, limit int)
 	}
 	switch {
 	case in.set["version"]:
-		return usagef("--version is for myLab's own docs: the company's are as git has them")
+		return usagef("--version is for mylab's own docs: the company's are as git has them")
 	case verb == "versions":
 		return usagef("the company's docs have no versions: git has their history")
 	case verb == "search" && len(in.args) == 1:

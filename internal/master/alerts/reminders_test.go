@@ -176,7 +176,7 @@ func TestReminderPlatform(t *testing.T) {
 	}
 	msgs := e.mails(t)
 	check(t, "the emails", subjects(msgs),
-		admin.Email+" [myLab] Firing: Note Renew the domain is due within 1d, on 2026-12-15 10:00 UTC")
+		admin.Email+" [mylab] Firing: Note Renew the domain is due within 1d, on 2026-12-15 10:00 UTC")
 	if !strings.Contains(msgs[0].Text, "Firing, warning, on the platform:") {
 		t.Errorf("the email is %+v", msgs[0])
 	}

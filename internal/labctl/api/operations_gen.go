@@ -465,7 +465,7 @@ var Operations = []Operation{
 			{Name: "due_at", Type: "string", Doc: "When it's due, an RFC 3339 time, such as 2027-12-09T17:59:00Z"},
 			{Name: "labels", Type: "strings", Doc: "Up to 20 labels, each 1 to 63 lower-case letters, digits and hyphens, such as secret-rotation: one given twice counts once"},
 			{Name: "lead", Type: "strings", Doc: "With alert, up to 5 lead times before the date, at which the alert fires, and then changes, in days (d), hours (h) or minutes (m), up to 365d, in any order, each counted once: without any, 30d, 7d and 1d"},
-			{Name: "links", Type: "json", Doc: "Up to 20 links outside myLab"},
+			{Name: "links", Type: "json", Doc: "Up to 20 links outside mylab"},
 			{Name: "refs", Type: "json", Doc: "Up to 50 resources of the note's scope that it's about, each once, which you may read: else a 422 note_ref_not_found, whose details name each"},
 			{Name: "repeat", Type: "string", Doc: "How often the date repeats, which needs it: months (mo), up to 120mo, or days (d), up to 3650d, such as 12mo or 90d"},
 			{Name: "title", Type: "string", Required: true, Doc: "The note's title, 1 to 200 characters"},
@@ -538,7 +538,7 @@ var Operations = []Operation{
 		ID: "create-project", Method: "POST", Path: "/api/v1/projects",
 		Summary: "Create a project",
 		Body: []Field{
-			{Name: "cluster_source", Type: "string", Enum: []string{"formed", "connected"}, Doc: "Where the project's cluster comes from, which never changes: formed, the default, by myLab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs myLab's worker inside it"},
+			{Name: "cluster_source", Type: "string", Enum: []string{"formed", "connected"}, Doc: "Where the project's cluster comes from, which never changes: formed, the default, by mylab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs mylab's worker inside it"},
 			{Name: "cluster_type", Type: "string", Doc: "The type of the project's one cluster, which never changes: swarm, the default, whose project deploys stacks, or kubernetes, whose project deploys Kubernetes resources"},
 			{Name: "description", Type: "string", Doc: "What the project is for, in markdown, up to 10,000 characters"},
 			{Name: "name", Type: "string", Required: true, Doc: "The project's name: 1 to 100 characters, trimmed of whitespace"},
@@ -559,7 +559,7 @@ var Operations = []Operation{
 			{Name: "due_at", Type: "string", Doc: "When it's due, an RFC 3339 time, such as 2027-12-09T17:59:00Z"},
 			{Name: "labels", Type: "strings", Doc: "Up to 20 labels, each 1 to 63 lower-case letters, digits and hyphens, such as secret-rotation: one given twice counts once"},
 			{Name: "lead", Type: "strings", Doc: "With alert, up to 5 lead times before the date, at which the alert fires, and then changes, in days (d), hours (h) or minutes (m), up to 365d, in any order, each counted once: without any, 30d, 7d and 1d"},
-			{Name: "links", Type: "json", Doc: "Up to 20 links outside myLab"},
+			{Name: "links", Type: "json", Doc: "Up to 20 links outside mylab"},
 			{Name: "refs", Type: "json", Doc: "Up to 50 resources of the note's scope that it's about, each once, which you may read: else a 422 note_ref_not_found, whose details name each"},
 			{Name: "repeat", Type: "string", Doc: "How often the date repeats, which needs it: months (mo), up to 120mo, or days (d), up to 3650d, such as 12mo or 90d"},
 			{Name: "title", Type: "string", Required: true, Doc: "The note's title, 1 to 200 characters"},
@@ -596,7 +596,7 @@ var Operations = []Operation{
 		ID: "create-resource", Method: "POST", Path: "/api/v1/projects/{project_id}/resources",
 		Summary: "Create a resource",
 		Body: []Field{
-			{Name: "adopt", Type: "boolean", Doc: "With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does"},
+			{Name: "adopt", Type: "boolean", Doc: "With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does"},
 			{Name: "content", Type: "string", Required: true, Doc: "ResourceRevision 1's content: a YAML file of one or more Kubernetes objects, of at most 1 MiB, which isn't encrypted"},
 			{Name: "deploy", Type: "boolean", Doc: "Deploy revision 1 too, which needs deployments.create besides resources.create: the resource, its revision and the deployment are saved together, or none of them is (#244)"},
 			{Name: "description", Type: "string", Doc: "What the resource is for"},
@@ -627,7 +627,7 @@ var Operations = []Operation{
 		ID: "create-resource-revision", Method: "POST", Path: "/api/v1/projects/{project_id}/resources/{resource_id}/revisions",
 		Summary: "Save a resource's revision",
 		Body: []Field{
-			{Name: "adopt", Type: "boolean", Doc: "With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does"},
+			{Name: "adopt", Type: "boolean", Doc: "With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does"},
 			{Name: "base_revision", Type: "integer", Required: true, Doc: "The number of the revision that this one is based on, which must be the latest: otherwise a 409 revision_conflict"},
 			{Name: "content", Type: "string", Required: true, Doc: "The new revision's content: a YAML file of at most 1 MiB, which must differ from the latest revision's"},
 			{Name: "deploy", Type: "boolean", Doc: "Deploy the new revision too, which needs deployments.create besides resources.update: the revision and the deployment are saved together, or neither is (#244)"},
@@ -943,7 +943,7 @@ var Operations = []Operation{
 		ID: "deploy-resource", Method: "POST", Path: "/api/v1/projects/{project_id}/resources/{resource_id}/deployments",
 		Summary: "Deploy a resource",
 		Body: []Field{
-			{Name: "adopt", Type: "boolean", Doc: "Take over the file's cluster-scoped objects that the cluster has without myLab's labels, such as the CRDs of a connected cluster (K8S-14): without it, they're a 409 object_not_managed"},
+			{Name: "adopt", Type: "boolean", Doc: "Take over the file's cluster-scoped objects that the cluster has without mylab's labels, such as the CRDs of a connected cluster (K8S-14): without it, they're a 409 object_not_managed"},
 			{Name: "expected_revision", Type: "integer", Doc: "The number of the revision that the caller expects to deploy: when it isn't the resource's latest, which a deployment always applies, the answer is a 409 stale_revision"},
 			{Name: "timeout_seconds", Type: "integer", Doc: "How long the deploy may run, from 60 to 3600 seconds; MYLAB_DEPLOY_DEFAULT_TIMEOUT, 300 unless it says otherwise, when it's left out"},
 			{Name: "trigger", Type: "string", Enum: []string{"api", "cli"}, Doc: "What starts it: api, the default, or cli, from the CLI"},
@@ -3113,7 +3113,7 @@ var Operations = []Operation{
 		ID: "restore-resource-revision", Method: "POST", Path: "/api/v1/projects/{project_id}/resources/{resource_id}/revisions/{number}/restore",
 		Summary: "Restore a resource's revision",
 		Body: []Field{
-			{Name: "adopt", Type: "boolean", Doc: "With deploy: true, take over the file's cluster-scoped objects that the cluster has without myLab's labels (K8S-14), as a deploy's adopt does"},
+			{Name: "adopt", Type: "boolean", Doc: "With deploy: true, take over the file's cluster-scoped objects that the cluster has without mylab's labels (K8S-14), as a deploy's adopt does"},
 			{Name: "deploy", Type: "boolean", Doc: "Deploy the new revision too, which needs deployments.create besides resources.update: the revision and the deployment are saved together, or neither is (#253)"},
 			{Name: "description", Type: "string", Doc: "The new revision's description"},
 			{Name: "timeout_seconds", Type: "integer", Doc: "With deploy: true, how long the deploy may run, from 60 to 3600 seconds; MYLAB_DEPLOY_DEFAULT_TIMEOUT, 300 unless it says otherwise, when it's left out"},

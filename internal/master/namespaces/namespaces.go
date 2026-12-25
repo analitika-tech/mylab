@@ -1,5 +1,5 @@
 // Package namespaces is a Kubernetes project's namespaces (K8S-04, DESIGN
-// §8.1): the namespaces that myLab creates and deletes in the project's
+// §8.1): the namespaces that mylab creates and deletes in the project's
 // cluster, and the only ones that it manages. The worker writes only in
 // them: creating one binds the worker's role mylab-worker-manage in it.
 //
@@ -63,7 +63,7 @@ type NewNamespace struct {
 // The codes and errors of the namespaces, besides the cluster's, which
 // the orchestrator answers, and rbac.ErrProjectNotFound.
 const (
-	// CodeExists is a namespace that the cluster has, and that myLab
+	// CodeExists is a namespace that the cluster has, and that mylab
 	// doesn't manage as this one: a 409.
 	CodeExists = "namespace_exists"
 	// CodeInUse is a namespace that a resource's latest revision has
@@ -80,9 +80,9 @@ var (
 	// ErrNameTaken is a name that another namespace of the project has.
 	ErrNameTaken = apperr.New(apperr.Conflict, "namespace_name_taken", "the project has a namespace with this name").
 			WithDetails(apperr.Detail{Location: "body.name", Message: "is taken"})
-	// ErrNameReserved is a name that Kubernetes or myLab keeps for itself.
+	// ErrNameReserved is a name that Kubernetes or mylab keeps for itself.
 	ErrNameReserved = apperr.New(apperr.Validation, "namespace_name_reserved",
-		"the name is reserved: default, mylab-system and the names that start with kube- are Kubernetes' or myLab's own").
+		"the name is reserved: default, mylab-system and the names that start with kube- are Kubernetes' or mylab's own").
 		WithDetails(apperr.Detail{Location: "body.name", Message: "is reserved"})
 	// ErrNameInvalid is a name that isn't a DNS label.
 	ErrNameInvalid = apperr.New(apperr.Validation, "validation_failed", "the request is invalid").
@@ -113,7 +113,7 @@ type Cluster interface {
 	// there, as this one.
 	Delete(ctx context.Context, projectID string, ns protocol.KubeNamespaceSpec) (bool, error)
 	// Namespaces returns the cluster's namespaces, by name, with the
-	// label mylab.namespace_id, "" for one that myLab doesn't manage.
+	// label mylab.namespace_id, "" for one that mylab doesn't manage.
 	Namespaces(ctx context.Context, projectID string) (map[string]string, error)
 }
 
@@ -226,7 +226,7 @@ func (s *Service) Resources(ctx context.Context, ns Namespace) ([]ResourceRef, e
 // and returns it. The caller needs namespaces.manage in the project. A
 // name that isn't a DNS label is ErrNameInvalid, a reserved one
 // ErrNameReserved, and one that the project has ErrNameTaken. A namespace
-// that the cluster has, and that myLab doesn't manage as this one, is a
+// that the cluster has, and that mylab doesn't manage as this one, is a
 // CodeExists error; a cluster that can't answer is the orchestrator's
 // error, and nothing is saved. In one transaction, it saves the namespace,
 // records namespace.created, and publishes namespace.updated.
@@ -418,7 +418,7 @@ func (s *Service) deleteGuard(ctx context.Context, q *queries.Queries, projectID
 }
 
 // clusterError returns the error of the cluster's answer: a namespace that
-// it has, and that myLab doesn't manage as this one, is a CodeExists
+// it has, and that mylab doesn't manage as this one, is a CodeExists
 // error; the others are the orchestrator's.
 func clusterError(err error) error {
 	if e, ok := errors.AsType[*apperr.Error](err); ok && e.Code == "conflict" {

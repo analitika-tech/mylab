@@ -1,6 +1,6 @@
 ---
 title: Install and upgrade workers
-description: Install the myLab worker on a project's servers with the built-in playbook worker-install, upgrade it after the master, and remove it.
+description: Install the mylab worker on a project's servers with the built-in playbook worker-install, upgrade it after the master, and remove it.
 ---
 
 Each of a project's servers runs a worker, `mylab-worker`: the agent through

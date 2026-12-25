@@ -1,12 +1,12 @@
 ---
 title: Namespaces
-description: A Kubernetes project's namespaces, which myLab creates and deletes in its cluster, and the only ones that it manages; create, list, change and delete them, and what deleting one removes.
+description: A Kubernetes project's namespaces, which mylab creates and deletes in its cluster, and the only ones that it manages; create, list, change and delete them, and what deleting one removes.
 ---
 
 A Kubernetes project's **namespaces** are the namespaces of its cluster
-that myLab manages. myLab creates them in the cluster, and deletes them from
+that mylab manages. mylab creates them in the cluster, and deletes them from
 it: the project's resources go in them, and the workers write only in them.
-The cluster's other namespaces, such as `kube-system`, myLab only reads.
+The cluster's other namespaces, such as `kube-system`, mylab only reads.
 In the web UI, they're under **Deployments → Namespaces** in a Kubernetes
 project's side navigation.
 
@@ -27,12 +27,12 @@ cluster_type_mismatch`.
 
 | Field | What it is | Rules |
 |---|---|---|
-| Name | the namespace's name in the cluster | a DNS label: 1 to 63 lower-case letters, digits and hyphens, starting with a letter and ending with a letter or a digit. Unique in the project, and never changed. `default`, `mylab-system` and those that start with `kube-` are Kubernetes' or myLab's own |
+| Name | the namespace's name in the cluster | a DNS label: 1 to 63 lower-case letters, digits and hyphens, starting with a letter and ending with a letter or a digit. Unique in the project, and never changed. `default`, `mylab-system` and those that start with `kube-` are Kubernetes' or mylab's own |
 | Description | what it's for, in Markdown | optional, up to 10,000 characters |
 | In cluster | whether the cluster has the namespace, as a worker last saw it | `false` once it's gone from the cluster; `null` when no worker could say |
 | Resources | the project's resources that use the namespace | they keep it from being deleted |
 
-In the cluster, a namespace of myLab's has the labels
+In the cluster, a namespace of mylab's has the labels
 `app.kubernetes.io/managed-by: mylab`, `mylab.project_id` and
 `mylab.namespace_id`, and the RoleBinding `mylab-worker`, which binds the
 workers' role `mylab-worker-manage` there: the workers may create and change
@@ -40,7 +40,7 @@ objects in it, and in no other namespace.
 
 ## Create a namespace
 
-myLab asks a worker to create the namespace in the cluster, with its labels
+mylab asks a worker to create the namespace in the cluster, with its labels
 and the RoleBinding, and saves it once the cluster has it. A cluster that no
 worker can reach saves nothing.
 
@@ -66,8 +66,8 @@ labctl namespace get shop
 
 ---
 
-A namespace that the cluster already has without myLab's labels is refused
-with `namespace_exists`: myLab doesn't take one over. Choose another name.
+A namespace that the cluster already has without mylab's labels is refused
+with `namespace_exists`: mylab doesn't take one over. Choose another name.
 
 ## List and read the namespaces
 
@@ -115,9 +115,9 @@ labctl namespace update shop --description "The shop, in production"
 > with their data. It can't be undone.
 
 So the deletion needs the namespace's name typed in, and a namespace that a
-resource uses can't be deleted: delete the resource first. myLab asks a
+resource uses can't be deleted: delete the resource first. mylab asks a
 worker to delete the namespace, waits until it's gone from the cluster, at
-most 5 minutes, and then deletes it from myLab. A namespace that's already
+most 5 minutes, and then deletes it from mylab. A namespace that's already
 gone from the cluster is deleted at once.
 
 #### [Web UI](#tab/ui)
@@ -140,7 +140,7 @@ labctl namespace delete shop --confirm shop
 
 A namespace whose content takes longer than 5 minutes to go, such as one
 with a finalizer that nothing removes, answers `504 worker_timeout`, whose
-message says what it waits for. It stays in myLab, still being deleted in
+message says what it waits for. It stays in mylab, still being deleted in
 the cluster: delete it again later, which waits for it again.
 
 A project with namespaces can't be deleted: delete its namespaces first.
@@ -152,7 +152,7 @@ A project with namespaces can't be deleted: delete its namespaces first.
 | `validation_failed` on `name` | the name isn't a DNS label |
 | `namespace_name_reserved` | `default`, `mylab-system`, or a name that starts with `kube-` |
 | `namespace_name_taken` | the project has a namespace with the name |
-| `namespace_exists` | the cluster has a namespace of the name that myLab doesn't manage, or that's another of its own |
+| `namespace_exists` | the cluster has a namespace of the name that mylab doesn't manage, or that's another of its own |
 | `namespace_in_use` | a [resource](resources.md)'s latest revision has objects in the namespace, which the errors list: delete it first |
 | `confirmation_mismatch` | the confirmation isn't the namespace's name |
 | `cluster_unavailable` | no worker of the project can reach the cluster: run `k3s-cluster`, or check the control-plane nodes' workers |

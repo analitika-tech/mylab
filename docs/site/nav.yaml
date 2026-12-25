@@ -4,7 +4,7 @@
 # pages follow the web UI's side navigation: Provisioning, Deployments,
 # Monitoring and Administration.
 format: 1
-title: myLab
+title: mylab
 sections:
   - title: Getting started
     pages:
@@ -60,7 +60,7 @@ sections:
       - cli/login.md
       - cli/usage.md
       - cli/docs.md
-  - title: Operating myLab
+  - title: Operating mylab
     pages:
       - operations/install.md
       - operations/upgrade.md

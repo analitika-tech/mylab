@@ -66,14 +66,14 @@ in again from the start.
 
 - **Without your phone,** choose **Use a recovery code** and type one of
   your recovery codes, with or without its hyphens. It works once, and
-  myLab emails you that it was used, with how many you have left.
+  mylab emails you that it was used, with how many you have left.
 - **`labctl login`** asks for no code: you approve it in a browser that
   already passed the second step.
 
 ### The lockout
 
 Five wrong codes for your account within 15 minutes lock the second step
-for 15 minutes, even for the right code, and myLab emails you. Someone who
+for 15 minutes, even for the right code, and mylab emails you. Someone who
 gets that far knows your password or has your mailbox: if it wasn't you,
 change your password if you have one, secure your mailbox, and tell your
 admin.
@@ -118,7 +118,7 @@ requires MFA, you have to set it up again at your next sign-in.
 - **With your recovery codes:** sign in with one, then turn MFA off and on
   again with your new phone, or make new recovery codes.
 - **Without them:** ask an admin to reset your MFA. You sign in without a
-  code again, and myLab emails you that it was reset.
+  code again, and mylab emails you that it was reset.
 
 #### [Web UI](#tab/ui)
 

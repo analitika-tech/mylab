@@ -412,7 +412,7 @@ func RegisterMonitoring(a *api.API, s *monitoring.Service) {
 	register(a, "get-cluster", http.MethodGet, ClusterPath, "Get the cluster's health",
 		"Returns the cluster's health, by the project's cluster type, which cluster_type says. A Swarm cluster's: its "+
 			"nodes, by state, its managers, by reachability, its leader, and whether it has a quorum. A Kubernetes "+
-			"cluster's (K8S-07): the API server's version, whether myLab supports it, and whether it's ready, its "+
+			"cluster's (K8S-07): the API server's version, whether mylab supports it, and whether it's ready, its "+
 			"nodes by Ready's status and pressure, its control-plane nodes with their etcd members' health where k3s "+
 			"gives it, and etcd's; error is the API server's message when it isn't ready. A Kubernetes cluster's "+
 			"answer comes from a worker's watch-based caches.",

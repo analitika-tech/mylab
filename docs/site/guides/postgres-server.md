@@ -3,7 +3,7 @@ title: Run a PostgreSQL server
 description: Make a project's database server a PostgreSQL server of its own with the built-in playbook postgres-server, its typed parameters, how a client connects, the backups and a restore.
 ---
 
-`postgres-server` is a built-in playbook: it comes with myLab, and every
+`postgres-server` is a built-in playbook: it comes with mylab, and every
 project can run it. It makes the project's
 [database server](../provisioning/servers.md#database-servers) a PostgreSQL
 server of its own, outside any cluster:
@@ -16,7 +16,7 @@ server of its own, outside any cluster:
   client.
 - **One owner role per database,** whose password is a secret variable,
   set only when it differs.
-- **ufw**, which lets in SSH from the address that myLab signs in from,
+- **ufw**, which lets in SSH from the address that mylab signs in from,
   always, on the port that it signs in on, and PgBouncer's port from the
   clients alone, and drops the rest, once a rule lets SSH in.
 - **pgBackRest**, encrypted, to an S3 bucket or a directory, with a first
@@ -171,7 +171,7 @@ one can't be read.
 | `whose value isn't one line, without a control character`, or `isn't printable ASCII without spaces` | give the variable a value of one line, or a password without spaces, such as from `openssl rand -hex 32` |
 | `one_server_required`, `database_server_required` | run it on the database server alone, `--server pg-1` |
 | `server_has_docker`, or `has Docker, or another container runtime` | use a server without Docker: a database server of its own runs none |
-| `ufw has no rule that lets SSH in on port …` | the run didn't turn ufw on, which would have locked myLab out: check that SSH listens on the server's port, and run it again |
+| `ufw has no rule that lets SSH in on port …` | the run didn't turn ufw on, which would have locked mylab out: check that SSH listens on the server's port, and run it again |
 | `pgBackRest's stanza main: …` | the repository can't be read: its bucket, its key, or `cipher_pass` changed |
 
 ## Related

@@ -40,8 +40,8 @@ func TestCompanyDocs(t *testing.T) {
 	rec := m.get("/docs/company/")
 	checkPage(t, "the home page", rec, http.StatusOK, "Welcome.", "are listed below.")
 	checkHTML(t, "the home page", rec,
-		`<title>Example Co · Company docs · myLab</title>`,
-		`<div role="group" aria-label="Docs" class="switch w-fit max-w-full overflow-x-auto"><a href="/docs/current/" class="px-2 sm:px-4">myLab</a><a href="/docs/company/" class="px-2 sm:px-4" aria-current="page">Company</a></div>`,
+		`<title>Example Co · Company docs · mylab</title>`,
+		`<div role="group" aria-label="Docs" class="switch w-fit max-w-full overflow-x-auto"><a href="/docs/current/" class="px-2 sm:px-4">mylab</a><a href="/docs/company/" class="px-2 sm:px-4" aria-current="page">Company</a></div>`,
 		`<a href="/docs/company/" class="block text-heading-compact-01 text-fg hover:underline wrap-anywhere">Example Co</a>`,
 		`<p class="font-mono text-code-01 text-muted wrap-anywhere">docs/ at 3f2a9c1e0b7d</p>`,
 		`<form method="get" action="/docs/company/search" role="search" class="px-4">`,
@@ -68,7 +68,7 @@ func TestCompanyDocs(t *testing.T) {
 	rec = m.get("/docs/company/decisions")
 	checkPage(t, "a page", rec, http.StatusOK, "We record why.")
 	checkHTML(t, "a page", rec,
-		`<title>Decisions · Company docs · myLab</title>`,
+		`<title>Decisions · Company docs · mylab</title>`,
 		`<li><a href="/docs/company/" class="link">Example Co</a></li><li aria-hidden="true">›</li><li aria-current="page" class="text-fg">Decisions</li>`,
 		`<a href="/docs/company/decisions" class="docs-link pl-4" aria-current="page">Decisions</a>`,
 		`<a href="#why" class="docs-link text-muted pl-8">Why</a>`,
@@ -102,22 +102,22 @@ func TestCompanyDocs(t *testing.T) {
 	checkPage(t, "a missing page", m.get("/docs/company/decisions/nope"), http.StatusNotFound,
 		"Page not found", "The docs have no page at this address")
 
-	// myLab's docs have the switch too, with myLab current, and reading
+	// mylab's docs have the switch too, with mylab current, and reading
 	// them makes /docs open them again; a browser that isn't signed in
 	// gets neither.
 	checkRedirect(t, "/docs, after the company docs", m.get("/docs"), "/docs/company/")
 	rec = m.get("/docs/current/")
-	checkHTML(t, "myLab's docs, signed in", rec,
-		`<a href="/docs/current/" class="px-2 sm:px-4" aria-current="page">myLab</a><a href="/docs/company/" class="px-2 sm:px-4">Company</a>`)
+	checkHTML(t, "mylab's docs, signed in", rec,
+		`<a href="/docs/current/" class="px-2 sm:px-4" aria-current="page">mylab</a><a href="/docs/company/" class="px-2 sm:px-4">Company</a>`)
 	if _, ok := m.cookies[docsChoiceCookie]; ok {
-		t.Error("myLab's docs: the docs cookie stays, want it deleted")
+		t.Error("mylab's docs: the docs cookie stays, want it deleted")
 	}
-	checkRedirect(t, "/docs, after myLab's docs", m.get("/docs"), "/docs/current/")
+	checkRedirect(t, "/docs, after mylab's docs", m.get("/docs"), "/docs/current/")
 	anon := docsBrowser(t, api)
 	anon.cookies[docsChoiceCookie] = docsChoiceCompany
 	checkRedirect(t, "/docs, signed out", anon.get("/docs"), "/docs/current/")
 	if strings.Contains(anon.get("/docs/current/").Body.String(), `aria-label="Docs" class="switch`) {
-		t.Error("myLab's docs, signed out: the switch, want none")
+		t.Error("mylab's docs, signed out: the switch, want none")
 	}
 }
 
@@ -135,7 +135,7 @@ func TestCompanyDocsSearch(t *testing.T) {
 	rec = m.get("/docs/company/search?q=forgejo")
 	checkPage(t, "a search", rec, http.StatusOK, "listens on 2222.")
 	checkHTML(t, "a search", rec,
-		`<title>forgejo · Search · Company docs · myLab</title>`,
+		`<title>forgejo · Search · Company docs · mylab</title>`,
 		`<a href="/docs/company/decisions/forgejo" class="link text-heading-compact-01 wrap-anywhere">Forgejo over SSH</a>`,
 		`<a href="/projects/`+web.id+`/docs/#forgejo" class="link text-heading-compact-01 wrap-anywhere">web › Web › Forgejo</a>`,
 		`<mark>forgejo</mark>`,
@@ -204,7 +204,7 @@ func TestProjectDocs(t *testing.T) {
 	rec := m.get(docs)
 	checkPage(t, "the project's docs", rec, http.StatusOK, "See the")
 	checkHTML(t, "the project's docs", rec,
-		`<title>Lab · Docs · Lab · myLab</title>`,
+		`<title>Lab · Docs · Lab · mylab</title>`,
 		`<a href="`+docs+`" class="sidenav-link" aria-current="page">`,
 		`<main class="w-full max-w-4xl min-w-0 p-8"><div class="space-y-12"><div class="space-y-8"><details class="docs-menu panel print:hidden"><summary>Menu`,
 		`<a href="`+docs+`runbooks/restore">restore</a>`,

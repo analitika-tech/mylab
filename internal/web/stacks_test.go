@@ -50,7 +50,7 @@ func TestStackList(t *testing.T) {
 	// Create stack for those who may; Deployments' Stacks is current.
 	rec := admin.get(list)
 	checkPage(t, "GET the stacks", rec, http.StatusOK, "The <hello> app")
-	checkHTML(t, "GET the stacks", rec, `<title>Stacks · Lab · myLab</title>`,
+	checkHTML(t, "GET the stacks", rec, `<title>Stacks · Lab · mylab</title>`,
 		`<a href="`+stackURL(lab, hello)+`" class="link">hello</a>`, `<a href="`+list+`/new" class="btn btn-primary">Create stack</a>`,
 		`<a href="`+list+`" class="sidenav-link" aria-current="page">`)
 	next := html.UnescapeString(between(rec.Body.String(), `<a href="`+list+`?`, `" class="btn btn-secondary">Next page</a>`))
@@ -261,7 +261,7 @@ func TestRevisions(t *testing.T) {
 	// latest, and Restore.
 	rec := admin.get(page + "/revisions/1")
 	checkPage(t, "GET revision 1", rec, http.StatusOK, "Compared with the latest, revision 2", "Lines 1 to 5", "Restore revision 1")
-	checkHTML(t, "GET revision 1", rec, `<title>Revision 1 of web · Lab · myLab</title>`, `readonly`,
+	checkHTML(t, "GET revision 1", rec, `<title>Revision 1 of web · Lab · mylab</title>`, `readonly`,
 		`<code-editor kind="compose" document="`+web.id+`-1" class="block">`,
 		`<tr class="bg-danger/10"><td class="w-12 px-2 text-right text-muted select-none">3</td><td class="w-12 px-2 text-right text-muted select-none"></td>`,
 		`<span class="sr-only">Removed: </span>    image: nginx:1.27</td>`, `<span class="sr-only">Added: </span>    image: nginx:1.28</td>`,

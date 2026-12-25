@@ -1,4 +1,4 @@
-Subject: [myLab] {{.Count}} alerts changed: {{.Counts}}
+Subject: [mylab] {{.Count}} alerts changed: {{.Counts}}
 
 {{.Count}} alerts changed within {{.Window}}, so they come in one email:
 

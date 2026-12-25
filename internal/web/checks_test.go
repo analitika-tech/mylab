@@ -61,7 +61,7 @@ func TestChecksPage(t *testing.T) {
 		"Check seaweedfs: HTTP 503, expected 200", "mountpoint -q /data", "on vm-1, as the SSH user",
 		"Every 5 min; fires at once", "Not run yet")
 	checkHTML(t, "the checks", rec,
-		`<title>Checks · Lab · myLab</title>`,
+		`<title>Checks · Lab · mylab</title>`,
 		`<a href="/projects/`+lab.id+`/alerts" class="sidenav-link" aria-current="page">`,
 		`<a href="/projects/`+lab.id+`/alerts" class="px-2 sm:px-4">Alerts</a>`,
 		`<a href="`+page+`" class="px-2 sm:px-4" aria-current="page">Checks</a>`,

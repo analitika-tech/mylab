@@ -3,8 +3,8 @@ title: Which kind of playbook
 description: When to write a project's own playbook, when to use a platform playbook, and what the built-in playbooks are for.
 ---
 
-myLab runs Ansible playbooks against a project's servers. A playbook comes
-from one of three places: the project itself, the platform, or myLab. Each
+mylab runs Ansible playbooks against a project's servers. A playbook comes
+from one of three places: the project itself, the platform, or mylab. Each
 run of any of them works the same way, but who writes it, what it may do and
 where it runs differ.
 
@@ -12,7 +12,7 @@ where it runs differ.
 
 | | The project's own | The platform's | Built-in |
 |---|---|---|---|
-| **Who writes it** | the project's members, with `playbooks.create` | the platform's admins | myLab: it comes with the master, of its version |
+| **Who writes it** | the project's members, with `playbooks.create` | the platform's admins | mylab: it comes with the master, of its version |
 | **Who can read it** | the project's members, with `playbooks.read` | every signed-in user | every signed-in user |
 | **Where it's found** | the project's **Playbooks** | **Playbooks → Platform playbooks** in every project, and **Operations → Playbooks** | **Playbooks → Built-in playbooks** in every project |
 | **What it runs on** | the project's servers | the project's servers, and the master itself | the project's servers |
@@ -33,7 +33,7 @@ its runs are listed among the project's **Runs**, tagged **Platform** or
   for a task that has no server to run on yet, such as calling a provider's
   API to [create servers](platform-playbook-servers.md).
 - **Installing the workers, forming the project's cluster, and a database
-  server:** run the built-ins, which come with myLab:
+  server:** run the built-ins, which come with mylab:
 
   | Built-in | For | What it does |
   |---|---|---|

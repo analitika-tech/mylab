@@ -1,8 +1,8 @@
-Subject: Your myLab sign-in's second step is locked
+Subject: Your mylab sign-in's second step is locked
 
 Someone entered five wrong codes for your account's second step within 15 minutes, so the second step is locked for the next 15 minutes: until {{.LockedUntil}}.
 
-To get that far, they had your password or a sign-in link from your mailbox. If it wasn't you, change your password if you have one, check your mailbox's security, and tell your myLab admin.
+To get that far, they had your password or a sign-in link from your mailbox. If it wasn't you, change your password if you have one, check your mailbox's security, and tell your mylab admin.
 
 If it was you, wait until the lockout ends, and check that your authenticator app's clock is right.
 

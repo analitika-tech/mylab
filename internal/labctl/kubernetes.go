@@ -41,7 +41,7 @@ func resourceCommands() *command {
 		spec{name: "get", op: "get-resource", args: resource, cols: withNotes(resourceInfo), print: printResourceDetail}.command(),
 		spec{name: "update", op: "update-resource", args: resource, cols: resourceSummary, check: "labctl resource get"}.command(),
 		spec{name: "delete", op: "delete-resource", args: resource, done: "Resource deleted.",
-			doc: "It deletes the resource from myLab, with its revisions: never anything in the cluster."}.command(),
+			doc: "It deletes the resource from mylab, with its revisions: never anything in the cluster."}.command(),
 		spec{name: "detach", op: "detach-resource", args: resource, cols: resourceGitInfo, check: "labctl resource get"}.command(),
 		spec{name: "attach", op: "attach-resource", args: resource, cols: resourceGitInfo, check: "labctl resource get"}.command(),
 	)
@@ -121,7 +121,7 @@ with 2.`,
 			fs.StringVar(&description, "description", "", "the description of a resource that it creates")
 			fs.StringVar(&message, "message", "", "what the revision changes")
 			fs.BoolVar(&deploy, "deploy", false, "deploy the revision too")
-			fs.BoolVar(&adopt, "adopt", false, "with --deploy, take over the file's cluster-scoped objects that the cluster has without myLab's labels")
+			fs.BoolVar(&adopt, "adopt", false, "with --deploy, take over the file's cluster-scoped objects that the cluster has without mylab's labels")
 			fs.BoolVar(&dryRun, "dry-run", false, "validate and preview the file, and save nothing")
 			timeoutFlag(fs, &timeout)
 			f.define(fs)
@@ -197,7 +197,7 @@ with 2.`,
 
 // deployResource deploys the latest revision of the resource with the ID,
 // which must be expected unless that's 0 (K8S-06), and, with adopt, takes
-// over its cluster-scoped objects that the cluster has without myLab's
+// over its cluster-scoped objects that the cluster has without mylab's
 // labels (K8S-14).
 func (a *app) deployResource(ctx context.Context, resourceID string, expected int64, timeout time.Duration, adopt bool,
 	f followFlags) error {
@@ -471,7 +471,7 @@ func (a *app) dryRunResource(ctx context.Context, name, namespace, file, content
 
 // resourceDeployCommand deploys a resource's latest revision (K8S-06), as
 // labctl deploy does, and takes over its cluster-scoped objects that the
-// cluster has without myLab's labels with --adopt (K8S-14).
+// cluster has without mylab's labels with --adopt (K8S-14).
 func resourceDeployCommand() *command {
 	var (
 		f        followFlags
@@ -484,12 +484,12 @@ func resourceDeployCommand() *command {
 		ops: []string{"deploy-resource"},
 		doc: `It's labctl deploy, for a resource. A cluster-scoped object of the file,
 of a kind that the project allows, which the cluster has already without
-myLab's labels, as a connected cluster may, is refused with
+mylab's labels, as a connected cluster may, is refused with
 object_not_managed: --adopt takes it over. Another project's never is
 (owned_by_another_project).`,
 		flags: func(fs *flag.FlagSet) {
 			fs.Int64Var(&expected, "expected-revision", 0, "refuse to deploy unless this `number` is the latest revision's")
-			fs.BoolVar(&adopt, "adopt", false, "take over the file's cluster-scoped objects that the cluster has without myLab's labels")
+			fs.BoolVar(&adopt, "adopt", false, "take over the file's cluster-scoped objects that the cluster has without mylab's labels")
 			timeoutFlag(fs, &timeout)
 			f.define(fs)
 		},

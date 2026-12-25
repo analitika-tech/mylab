@@ -760,7 +760,7 @@
     - name: Say that the host has no worker
       when: not worker_unit.stat.exists
       ansible.builtin.debug:
-        msg: "{{ inventory_hostname }} has no myLab worker: run the worker-install built-in, which installs it."
+        msg: "{{ inventory_hostname }} has no mylab worker: run the worker-install built-in, which installs it."
 
     - name: Add the worker to the docker group
       when: worker_unit.stat.exists

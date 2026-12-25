@@ -1,4 +1,4 @@
-Subject: [myLab] A test of your alert notifications
+Subject: [mylab] A test of your alert notifications
 
 This is a test of your alert notification rule {{.Notification}}, which sends the alerts that it matches to this address.
 

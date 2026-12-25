@@ -1,13 +1,13 @@
 # Dev lab
 
-The dev lab runs myLab and the servers it manages on your machine, in containers:
+The dev lab runs mylab and the servers it manages on your machine, in containers:
 
 - **master**: `mylab-master serve`, rebuilt and restarted by [air](https://github.com/air-verse/air) whenever you save a Go file or a template. Its build also lands the worker, which the VMs reinstall and restart, and `labctl`, which the client runs ([Hot reload](#hot-reload)).
 - **client**: where `labctl` runs, each seeded user with a context of their own ([Working in the live lab](#working-in-the-live-lab)).
 - **mailpit**: catches every email the master sends.
 - **registry**: a private Docker registry with a password.
 - **forgejo**: a forge, Forgejo, which GitOps' syncs fetch from (GIT-01).
-- **vm-1** to **vm-4**: Debian "VMs" with systemd, sshd and Docker Engine. They stand in for the servers myLab manages.
+- **vm-1** to **vm-4**: Debian "VMs" with systemd, sshd and Docker Engine. They stand in for the servers mylab manages.
 
 It's for development only. Its secrets are generated on your machine, and the VMs accept root logins with a key from `dev/.secrets/`.
 
@@ -101,7 +101,7 @@ From your machine: `curl -u "lab:$(cat dev/.secrets/registry-password)" http://1
 | --- | --- | --- |
 | `kek` | the master's key-encryption key | the master, as `MYLAB_KEK_FILE` |
 | `setup-token` | the token that creates the first admin | the master, as `MYLAB_SETUP_TOKEN_FILE` |
-| `lab_ed25519`, `lab_ed25519.pub` | the SSH key the VMs accept for root | `make lab-ssh`, and you, when you add the VMs to myLab as servers |
+| `lab_ed25519`, `lab_ed25519.pub` | the SSH key the VMs accept for root | `make lab-ssh`, and you, when you add the VMs to mylab as servers |
 | `registry-password` | the registry password of the user `lab` | `make lab-seed` and `docker login` |
 | `htpasswd` | the password's bcrypt hash | the registry |
 
@@ -1025,7 +1025,7 @@ curl -sS localhost:8080/api/v1/projects/$PROJECT/services/$WEB/tasks -H "Authori
   | jq -c '.items[] | {slot, node_hostname, state}'
 ```
 
-Each answer says when the worker answered (`observed_at`) and which one (`source`), and identical requests within 2 s share one answer: nothing is stored. Scale `hello_web` on vm-1, outside myLab, and the service's view shows it without a deploy. Then stop vm-1's worker, the only manager's: the views answer 503 `cluster_unavailable`, at once, and never what a stopped worker last said. Start it again:
+Each answer says when the worker answered (`observed_at`) and which one (`source`), and identical requests within 2 s share one answer: nothing is stored. Scale `hello_web` on vm-1, outside mylab, and the service's view shows it without a deploy. Then stop vm-1's worker, the only manager's: the views answer 503 `cluster_unavailable`, at once, and never what a stopped worker last said. Start it again:
 
 ```sh
 docker compose -f dev/compose.yaml exec vm-1 docker service scale hello_web=3
@@ -1262,7 +1262,7 @@ rm webhook-url
 
 A project's Kubernetes cluster may exist already, made with kubeadm or RKE2,
 or run by VKS or a cloud (K8S-11): its admin connects it with `labctl
-cluster connect`, and myLab's workers run inside it, as a StatefulSet.
+cluster connect`, and mylab's workers run inside it, as a StatefulSet.
 `make lab-ext-k8s` starts such a cluster, `ext-k8s`, k3s's own image, which
 the lab doesn't form, without an ingress controller or metrics-server, as a
 kubeadm cluster has none. It also:

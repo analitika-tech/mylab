@@ -190,7 +190,7 @@ see:
   project nor the platform has. A platform playbook that names a
   platform-only variable takes all of its variables from the platform
   alone, so the project's own don't count there.
-- **Built-in playbooks:** those that come with myLab, such as
+- **Built-in playbooks:** those that come with mylab, such as
   [`swarm-cluster`](../guides/swarm-cluster.md),
   [`worker-install`](../guides/worker-install.md) and
   [`postgres-server`](../guides/postgres-server.md). Their pages list their

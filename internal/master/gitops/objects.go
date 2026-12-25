@@ -13,14 +13,14 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
-// What the handlers that write myLab's objects from a binding's files share:
+// What the handlers that write mylab's objects from a binding's files share:
 // GIT-02's playbooks, and GIT-03's stacks and resources. Each file names one
 // object of a kind, by a rule of its own; two files that give one name are
 // both refused; an object whose file is gone is marked missing from git;
 // and a binding acts on behalf of its user, whose permissions decide what
 // it may write.
 
-// NamedFile is a file of a binding's folder that names one of myLab's
+// NamedFile is a file of a binding's folder that names one of mylab's
 // objects: a playbook, a stack or a resource.
 type NamedFile struct {
 	// Name is the object's.

@@ -65,7 +65,7 @@ projects, a platform permission, or a project that you don't see.
 labctl token create ci --preset provisioning --limit-project shop --expires-in 90d
 ```
 
-It prints the token alone on stdout, once: myLab keeps only its hash. Keep
+It prints the token alone on stdout, once: mylab keeps only its hash. Keep
 it in your CI's secrets right away.
 
 - `--permission` adds one permission of the catalog, such as `servers.read`,

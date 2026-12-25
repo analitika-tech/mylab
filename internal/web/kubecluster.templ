@@ -72,7 +72,7 @@ templ kubeHealth(d kubeData) {
 					<dd class="mt-1">
 						@statusLabel(statusWarning, "Unsupported version")
 					</dd>
-					<dd class="helper">myLab supports the client's Kubernetes version and the two before it.</dd>
+					<dd class="helper">mylab supports the client's Kubernetes version and the two before it.</dd>
 				}
 			</div>
 			<div>
@@ -128,7 +128,7 @@ templ kubeHealth(d kubeData) {
 }
 
 // kubeNamespaces is every namespace of the cluster, the managed ones
-// first, each a disclosure, open at first for those that myLab manages.
+// first, each a disclosure, open at first for those that mylab manages.
 templ kubeNamespaces(d kubeData) {
 	<section aria-labelledby="kube-namespaces" class="space-y-4">
 		<h2 id="kube-namespaces" class="text-heading-03">Namespaces</h2>
@@ -146,7 +146,7 @@ templ kubeNamespaces(d kubeData) {
 }
 
 // kubeNamespace is a namespace's disclosure, built like a stack's (UI-55):
-// its name, whether myLab manages it, and its one status, Terminating in
+// its name, whether mylab manages it, and its one status, Terminating in
 // place of the others; inside, a line of facts and its tables, or why its
 // tree couldn't be read.
 templ kubeNamespace(d kubeData, n kubeNamespaceView) {
@@ -155,7 +155,7 @@ templ kubeNamespace(d kubeData, n kubeNamespaceView) {
 			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
 			<span class="font-mono wrap-anywhere">{ n.ns.Name }</span>
 			if n.ns.Managed {
-				<span class="tag">Managed by myLab</span>
+				<span class="tag">Managed by mylab</span>
 			} else {
 				<span class="tag">Not managed</span>
 			}
@@ -203,7 +203,7 @@ templ kubeNamespaceFacts(d kubeData, n kubeNamespaceView, t apiKubeTree) {
 					if n.ns.Managed {
 						None
 					} else {
-						None: myLab doesn't manage it
+						None: mylab doesn't manage it
 					}
 				</dd>
 			} else {

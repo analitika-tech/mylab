@@ -106,9 +106,9 @@ templ sourceLinks(source string) {
 templ appHeader(p page) {
 	<header class="shell-header">
 		if p.user != nil || p.docs {
-			<a href="/" class="shell-name">myLab</a>
+			<a href="/" class="shell-name">mylab</a>
 		} else {
-			<span class="shell-name">myLab</span>
+			<span class="shell-name">mylab</span>
 		}
 		<div class="ml-auto flex min-w-0 items-center justify-end max-sm:contents">
 			@themeSwitch(p)

@@ -3,7 +3,7 @@ title: Form a Kubernetes cluster
 description: Form a Kubernetes project's cluster with k3s on its servers, with the built-in playbook k3s-cluster, keep it in line with them, upgrade it, and give the workers their credentials.
 ---
 
-`k3s-cluster` is a built-in playbook: it comes with myLab, and every
+`k3s-cluster` is a built-in playbook: it comes with mylab, and every
 Kubernetes project can run it. It forms the project's Kubernetes cluster
 with [k3s](https://k3s.io) on the project's servers, or brings the cluster
 up to date with them.
@@ -129,7 +129,7 @@ each server's worker:
 Verify, with the worker's credentials:
 vm-5: a Ready node
 vm-6: a Ready node
-the worker may list pods: yes, list Secrets: no, create Deployments outside myLab's namespaces: no
+the worker may list pods: yes, list Secrets: no, create Deployments outside mylab's namespaces: no
 vm-5: the worker is connected, with its kubeconfig
 vm-6: the worker is connected; an agent's worker has no kubeconfig
 ```
@@ -170,7 +170,7 @@ echo 'k3s_version: v1.37.3+k3s1' | labctl run k3s-cluster --builtin --extra-vars
 Run it with another `k3s_version`. Each node whose k3s differs gets the new
 binary, then the nodes restart **one at a time**, the control-plane nodes
 first, and each waits until it's Ready with the new version before the next.
-A release of myLab that changes the default `k3s_version` upgrades the
+A release of mylab that changes the default `k3s_version` upgrades the
 cluster at its next run.
 
 ## The supported Kubernetes versions
@@ -180,7 +180,7 @@ The workers talk to the cluster with one version of the Kubernetes client,
 `k3s_version` is one of them. Each worker's facts say its cluster's version,
 and whether it's supported: the worker's page, and `labctl worker get`, warn
 about one that isn't. Such a worker still serves the cluster, but some of
-what it reads may be missing: upgrade myLab, or k3s, to a supported version.
+what it reads may be missing: upgrade mylab, or k3s, to a supported version.
 
 ## The workers' credentials
 
@@ -195,16 +195,16 @@ The run creates, in the cluster:
   run picks up new API groups and CRDs. It also grants get on two of the API
   server's non-resource URLs, `/readyz` and `/readyz/*`, its health checks,
   such as etcd's, and on no other, such as `/metrics`, `/debug` or `/logs`.
-  A cluster formed before myLab 0.2.1 gets them when `k3s-cluster` runs
+  A cluster formed before mylab 0.2.1 gets them when `k3s-cluster` runs
   again, which changes the role in place;
 - **`mylab-worker-manage`,** every verb on every resource, bound only in the
-  [namespaces](../deployments/namespaces.md) that myLab manages, so the
+  [namespaces](../deployments/namespaces.md) that mylab manages, so the
   worker writes nowhere else, and deploys only there;
 - **`mylab-worker-namespaces`,** which lets the worker create, list and
   delete namespaces, and bind `mylab-worker-manage` in them, and no other
   role;
 - **`mylab-worker-cluster`,** a ClusterRole bound cluster-wide, which a
-  formed cluster gets by default, since myLab owns it (a connected cluster
+  formed cluster gets by default, since mylab owns it (a connected cluster
   only when its admin opts in, with `labctl cluster connect
   --cluster-scoped`): every verb of a deploy on each cluster-scoped resource
   that the cluster serves, but namespaces, from its discovery at each run,
@@ -213,7 +213,7 @@ The run creates, in the cluster:
   [allowed kinds](../deployments/resources.md#cluster-scoped-objects-and-crds)
   decide, on the master: none, until an admin allows some. Run `k3s-cluster`
   again after installing an operator whose cluster-scoped kinds a project
-  deploys; a cluster formed before myLab 0.3.0 gets the role then too.
+  deploys; a cluster formed before mylab 0.3.0 gets the role then too.
 
 With it, the workers of the control-plane nodes serve the cluster to the
 master: its health, its nodes, namespaces and objects, pods and their logs
@@ -245,12 +245,12 @@ run's output: a failed join shows k3s's error with it replaced by
 | `database_server`: `<server> is a database server, in no cluster` | leave it out of the run: a database server is in no cluster, and the run forms the cluster of the others |
 | `database_server`: `the project's servers are all database servers` | add a server whose cluster role is `manager`, or give one that role |
 | `k3s didn't join the cluster of …`, with k3s's error | the error says why, with the token hidden; usually a firewall, or a clock that's far off |
-| `has no myLab worker` | not a failure: run [`worker-install`](worker-install.md), then `k3s-cluster` again |
+| `has no mylab worker` | not a failure: run [`worker-install`](worker-install.md), then `k3s-cluster` again |
 
 The run is refused before it starts in a Swarm project
 (`builtin_cluster_type_mismatch`): Swarm projects run
 [`swarm-cluster`](swarm-cluster.md). It's refused in a project whose cluster
-is connected too (`builtin_cluster_source_mismatch`): myLab never forms,
+is connected too (`builtin_cluster_source_mismatch`): mylab never forms,
 joins or upgrades a connected cluster's nodes
 ([Connect an existing cluster](connect-a-cluster.md)).
 

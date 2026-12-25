@@ -21,7 +21,7 @@ Tell us, as far as you know them:
 
 ## Supported versions
 
-myLab has no release yet: there are only the builds of `main`, `0.8.0-dev.N`, which get fixes as they land. Once releases begin, the newest release gets security fixes, as a patch release. From 1.0, the newest minor release of 1.x does. An older release gets none: upgrade to get a fix ([Upgrade the master](docs/site/operations/upgrade.md)).
+mylab has no release yet: there are only the builds of `main`, `0.8.0-dev.N`, which get fixes as they land. Once releases begin, the newest release gets security fixes, as a patch release. From 1.0, the newest minor release of 1.x does. An older release gets none: upgrade to get a fix ([Upgrade the master](docs/site/operations/upgrade.md)).
 
 ## Scope
 

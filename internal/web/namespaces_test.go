@@ -103,7 +103,7 @@ func TestNamespaceList(t *testing.T) {
 	rec := admin.get(namespacesURL(shop))
 	checkPage(t, "GET the namespaces", rec, http.StatusOK, "The <shop>", "In the cluster", "Not in the cluster", "Unknown",
 		"Details unavailable")
-	checkHTML(t, "GET the namespaces", rec, `<title>Namespaces · Shop · myLab</title>`,
+	checkHTML(t, "GET the namespaces", rec, `<title>Namespaces · Shop · mylab</title>`,
 		`<a href="`+namespaceURL(shop, ns)+`" class="link">shop</a>`,
 		`<a href="`+resourceURL(shop, whoami)+`" class="link font-mono text-code-02 wrap-anywhere">whoami</a>`,
 		`<a href="`+namespacesURL(shop)+`/new" class="btn btn-primary">Create namespace</a>`,
@@ -141,10 +141,10 @@ func TestCreateNamespace(t *testing.T) {
 		texts       []string
 	}{
 		{"a name that isn't one", "Web!", http.StatusUnprocessableEntity, []string{"Name isn't 1 to 63 lower-case letters"}},
-		{"a reserved name", "kube-public", http.StatusUnprocessableEntity, []string{"That name is Kubernetes' or myLab's own: choose another."}},
+		{"a reserved name", "kube-public", http.StatusUnprocessableEntity, []string{"That name is Kubernetes' or mylab's own: choose another."}},
 		{"a name that's taken", "shop", http.StatusConflict, []string{"The project has a namespace with this name."}},
 		{"the cluster's own", "legacy", http.StatusConflict,
-			[]string{"The cluster has a namespace with this name that myLab doesn't manage: choose another."}},
+			[]string{"The cluster has a namespace with this name that mylab doesn't manage: choose another."}},
 	} {
 		rec := admin.postValues(list, url.Values{"name": {tc.value}})
 		checkPage(t, "POST a namespace with "+tc.name, rec, tc.status, append(tc.texts, "Namespace not created.")...)

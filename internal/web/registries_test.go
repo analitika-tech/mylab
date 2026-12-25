@@ -151,7 +151,7 @@ func TestRegistryList(t *testing.T) {
 	checkHTML(t, "GET the registries, without any", rec,
 		"The container registries that the project's deploys sign in to, to pull images. "+
 			"The master keeps their passwords encrypted, and no page shows one.",
-		`<title>Registries · Lab · myLab</title>`, `<h1 class="text-heading-04">Registries</h1>`, addLink, registriesNavCurrent(lab))
+		`<title>Registries · Lab · mylab</title>`, `<h1 class="text-heading-04">Registries</h1>`, addLink, registriesNavCurrent(lab))
 	if strings.Contains(rec.Body.String(), "<table") {
 		t.Error("GET the registries, without any: a table, want none")
 	}
@@ -265,7 +265,7 @@ func TestAddRegistry(t *testing.T) {
 		"The password, or an access token, that the master signs in with. It's stored encrypted, and no page shows it.")
 	checkHTML(t, "GET Add registry", rec,
 		"Test credentials signs in to the registry with them, and saves nothing. Add registry saves the registry, without a test.",
-		`<title>Add registry · Lab · myLab</title>`,
+		`<title>Add registry · Lab · mylab</title>`,
 		`<h1 class="text-heading-04">Add registry</h1>`,
 		formStart,
 		registryNameInput("", `required aria-describedby="name-hint">`),
@@ -296,7 +296,7 @@ func TestAddRegistry(t *testing.T) {
 	checkPage(t, "POST Test credentials", rec, http.StatusOK, "Credentials accepted.",
 		"The registry at registry:5000 accepted the credentials. "+clearText, typeAgainHint)
 	checkHTML(t, "POST Test credentials", rec,
-		`<title>Add registry · Lab · myLab</title>`,
+		`<title>Add registry · Lab · mylab</title>`,
 		warningNotice,
 		registryTestCode(registryTestOK),
 		formStart,
@@ -383,7 +383,7 @@ func TestAddRegistry(t *testing.T) {
 		name := "POST Test credentials with " + tc.name
 		rec := admin.post(list, map[string]string{"test": "", "name": "lab", "description": "", "url": tc.url, "username": tc.username, "password": tc.password})
 		checkPage(t, name, rec, http.StatusUnprocessableEntity, tc.texts...)
-		checkHTML(t, name, rec, append([]string{`<title>Add registry · Lab · myLab</title>`, errorNotice, formStart}, tc.html...)...)
+		checkHTML(t, name, rec, append([]string{`<title>Add registry · Lab · mylab</title>`, errorNotice, formStart}, tc.html...)...)
 	}
 
 	// Any other failure of the test gets its notice, above the form, and a
@@ -527,7 +527,7 @@ func TestCreateRegistry(t *testing.T) {
 		rec := admin.post(list, values)
 		checkPage(t, name, rec, tc.status, tc.texts...)
 		checkHTML(t, name, rec, append([]string{
-			`<title>Add registry · Lab · myLab</title>`, errorNotice, formStart,
+			`<title>Add registry · Lab · mylab</title>`, errorNotice, formStart,
 			registryNameInput(values["name"], "required"),
 			"\n" + values["description"] + "</textarea>",
 			serverInput("url", "url", values["url"], "inputmode"),
@@ -598,7 +598,7 @@ func TestRegistryPage(t *testing.T) {
 	checkHTML(t, "GET a registry", rec,
 		"The project's deploys sign in to the registry with its credentials. "+
 			"Test registry signs in with them now, to check that the registry still accepts them.",
-		`<title>lab · Lab · myLab</title>`,
+		`<title>lab · Lab · mylab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">lab</h1>`,
 		busyFormStart()+`<form method="post" action="`+page+`/test">`+
 			`<button type="submit" class="btn btn-primary" data-busy="Testing…">Test registry</button></form></busy-form>`,
@@ -743,7 +743,7 @@ func TestSaveRegistry(t *testing.T) {
 	checkPage(t, "POST a registry with another host, without a password", rec, http.StatusUnprocessableEntity,
 		"Registry not saved.", "Fix the error below and try again.", needed)
 	checkHTML(t, "POST a registry with another host, without a password", rec,
-		`<title>dev-lab · Lab · myLab</title>`, errorNotice, formStart,
+		`<title>dev-lab · Lab · mylab</title>`, errorNotice, formStart,
 		serverInput("url", "url", "http://registry.lab.test:5000", `inputmode="url" required aria-describedby="url-hint">`),
 		passwordInput(`aria-invalid="true" aria-describedby="password-error">`),
 		`<p id="password-error" class="error">`+html.EscapeString(needed)+`</p>`,
@@ -797,7 +797,7 @@ func TestSaveRegistry(t *testing.T) {
 		rec := admin.post(page, values)
 		checkPage(t, name, rec, tc.status, tc.texts...)
 		checkHTML(t, name, rec,
-			`<title>dev-lab · Lab · myLab</title>`, errorNotice, formStart,
+			`<title>dev-lab · Lab · mylab</title>`, errorNotice, formStart,
 			registryNameInput(values["name"], "required"),
 			serverInput("url", "url", values["url"], "inputmode"),
 			serverInput("username", "username", values["username"], "required"),
@@ -907,7 +907,7 @@ func TestTestRegistry(t *testing.T) {
 	rec = limited.post(test, nil)
 	checkPage(t, "POST test, too often", rec, http.StatusTooManyRequests, "Too many attempts.", "Try again in 42 seconds.")
 	checkHTML(t, "POST test, too often", rec,
-		`<title>lab · Lab · myLab</title>`, `<div class="max-w-2xl">`+warningNotice, `<form method="post" action="`+test+`">`, themeBackTo(page))
+		`<title>lab · Lab · mylab</title>`, `<div class="max-w-2xl">`+warningNotice, `<form method="post" action="`+test+`">`, themeBackTo(page))
 	if got := rec.Header().Get("Retry-After"); got != "42" {
 		t.Errorf("POST test, too often: Retry-After %q, want 42", got)
 	}
@@ -948,7 +948,7 @@ func TestDeleteRegistry(t *testing.T) {
 	rec := admin.get(target)
 	checkPage(t, "GET delete", rec, http.StatusOK, deleteRegistryWarning)
 	checkHTML(t, "GET delete", rec,
-		`<title>Delete registry · Lab · myLab</title>`,
+		`<title>Delete registry · Lab · mylab</title>`,
 		`<h1 class="text-heading-04">Delete registry</h1>`,
 		busyFormStart()+`<form method="post" action="`+target+`" class="panel space-y-8 p-4">`,
 		`<dt class="label">Registry</dt><dd class="text-body-compact-01 wrap-anywhere">lab</dd><dd class="helper">http://registry:5000, as lab</dd>`,
@@ -973,7 +973,7 @@ func TestDeleteRegistry(t *testing.T) {
 	rec = fails.post(target, nil)
 	checkPage(t, "POST delete when the API fails", rec, http.StatusInternalServerError, "Something went wrong.", "req-internal")
 	checkHTML(t, "POST delete when the API fails", rec,
-		`<title>Delete registry · Lab · myLab</title>`, errorNotice, `<form method="post" action="`+target+`" class="panel space-y-8 p-4">`)
+		`<title>Delete registry · Lab · mylab</title>`, errorNotice, `<form method="post" action="`+target+`" class="panel space-y-8 p-4">`)
 	lost := newBrowser(t, Config{}, refusing(api, http.MethodDelete, call, http.StatusForbidden, "permission_denied",
 		"the operation requires the permission registries.delete"), nil)
 	lost.cookies[sessionCookie] = api.signIn(adminEmail)

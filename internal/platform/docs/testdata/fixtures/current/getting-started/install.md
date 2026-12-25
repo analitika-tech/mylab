@@ -1,6 +1,6 @@
 # Install labctl
 
-labctl is the command line of myLab. This master serves it for every
+labctl is the command line of mylab. This master serves it for every
 platform, in its own version, %%version%%.
 
 ## On Linux

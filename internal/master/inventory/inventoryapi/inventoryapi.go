@@ -311,11 +311,11 @@ type Inventory struct {
 type InventoryKubernetes struct {
 	Health     InventoryKubeHealth                            `json:"health" doc:"The cluster's health, as GET …/cluster answers it."`
 	Nodes      InventoryKubeNodes                             `json:"nodes" doc:"The nodes, as GET …/cluster/nodes answers them, each with its server and worker."`
-	Namespaces InventoryLiveList[monitoringapi.KubeNamespace] `json:"namespaces" doc:"Every namespace, managed by myLab or not."`
-	Trees      InventoryLiveList[monitoringapi.KubeTree]      `json:"trees" doc:"Each namespace that myLab manages, as GET …/cluster/namespaces/{namespace} answers it: its workloads, each with ready of desired and its pods, Services, Ingresses with their hosts, and its other objects, PVCs among them, each with its resource."`
+	Namespaces InventoryLiveList[monitoringapi.KubeNamespace] `json:"namespaces" doc:"Every namespace, managed by mylab or not."`
+	Trees      InventoryLiveList[monitoringapi.KubeTree]      `json:"trees" doc:"Each namespace that mylab manages, as GET …/cluster/namespaces/{namespace} answers it: its workloads, each with ready of desired and its pods, Services, Ingresses with their hosts, and its other objects, PVCs among them, each with its resource."`
 	Resources  InventoryKubeResources                         `json:"resources"`
 	Connected  bool                                           `json:"connected" doc:"Whether the cluster exists already, and labctl cluster connect runs the workers inside it (K8S-11): it needs no server."`
-	Workers    InventoryList[InventoryClusterWorker]          `json:"workers" doc:"The workers inside a connected cluster, which have no server; none for a cluster that myLab forms."`
+	Workers    InventoryList[InventoryClusterWorker]          `json:"workers" doc:"The workers inside a connected cluster, which have no server; none for a cluster that mylab forms."`
 	// UnknownFields are the fields that an older worker left out (INV-03).
 	UnknownFields []InventoryUnknownField `json:"unknown_fields" nullable:"false" doc:"The namespaces', trees', workloads' and pods' fields that the worker that answered left out, since it's older than the version that added them: they're null, unknown, not none."`
 }

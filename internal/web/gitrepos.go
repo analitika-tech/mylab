@@ -47,7 +47,7 @@ type gitRepoForm struct {
 
 // gitAuthChoices are the credentials that a repository may have.
 var gitAuthChoices = []radioChoice{
-	{value: gitAuthSSHKey, label: "SSH key", hint: "myLab makes a key of the repository's own, whose public key you add on the forge as a read-only deploy key. The only choice for an ssh:// URL."},
+	{value: gitAuthSSHKey, label: "SSH key", hint: "mylab makes a key of the repository's own, whose public key you add on the forge as a read-only deploy key. The only choice for an ssh:// URL."},
 	{value: gitAuthHTTPS, label: "HTTPS user and token", hint: "A user, and a token that can read the repository, such as a forge's access token."},
 	{value: gitAuthNone, label: "None", hint: "A public repository, over HTTPS."},
 }
@@ -71,7 +71,7 @@ func newGitRepoForm(values url.Values, editing bool) gitRepoForm {
 		},
 		auth: radioField{
 			id: "auth", name: "auth", label: "Credentials", choices: gitAuthChoices, value: values.Get("auth"),
-			hint: "myLab stores the SSH key and the token encrypted, and no page shows them.",
+			hint: "mylab stores the SSH key and the token encrypted, and no page shows them.",
 		},
 		httpsUser: formField{
 			id: "https-username", name: "https_username", label: "HTTPS user", kind: "text", value: strings.TrimSpace(values.Get("https_username")),
@@ -84,7 +84,7 @@ func newGitRepoForm(values url.Values, editing bool) gitRepoForm {
 		poll: formField{
 			id: "poll-interval", name: "poll_interval_seconds", label: "Poll interval (seconds)", kind: "text", inputMode: "numeric",
 			value: strings.TrimSpace(values.Get("poll_interval_seconds")),
-			hint:  "Optional. How often myLab asks the forge for the branch's head: 300 by default, 0 for never, or 60 to 86400.",
+			hint:  "Optional. How often mylab asks the forge for the branch's head: 300 by default, 0 for never, or 60 to 86400.",
 		},
 	}
 	if !slices.ContainsFunc(gitAuthChoices, func(c radioChoice) bool { return c.value == f.auth.value }) {
@@ -94,7 +94,7 @@ func newGitRepoForm(values url.Values, editing bool) gitRepoForm {
 		f.name.required, f.branch.required, f.poll.required = true, true, true
 		f.name.hint = "Lower-case letters, digits and hyphens, starting with a letter."
 		f.branch.hint = ""
-		f.poll.hint = "How often myLab asks the forge for the branch's head: 0 for never, or 60 to 86400."
+		f.poll.hint = "How often mylab asks the forge for the branch's head: 0 for never, or 60 to 86400."
 		f.auth.hint = "Changing to SSH key makes a new key, which you add on the forge again."
 		f.httpsToken.hint = "Leave it empty to keep the stored one. Another host, port or scheme of the URL needs it again."
 	}
@@ -530,7 +530,7 @@ func (s *server) acceptGitHostKey(w http.ResponseWriter, r *http.Request, v *vie
 	switch {
 	case err == nil:
 		s.setFlash(w, alert{kind: noticeSuccess, title: "Host key accepted.",
-			message: "myLab accepts only the new key from now on, and syncs the repository."})
+			message: "mylab accepts only the new key from now on, and syncs the repository."})
 		http.Redirect(w, r, gitRepoPath(id), http.StatusSeeOther) //nolint:gosec // G710: gitRepoPath escapes the ID, so the path stays below /admin/git/ on this site.
 	case hasCode(err, "host_key_fingerprint_mismatch"):
 		s.renderGitRepo(w, r, v, http.StatusConflict, func(gv *gitRepoView) {

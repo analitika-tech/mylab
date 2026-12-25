@@ -3,7 +3,7 @@ title: Form a Swarm cluster
 description: Form a project's Docker Swarm from its servers with the built-in playbook swarm-cluster, and keep it in line with them.
 ---
 
-`swarm-cluster` is a built-in playbook: it comes with myLab, and every
+`swarm-cluster` is a built-in playbook: it comes with mylab, and every
 project whose cluster is a Swarm can run it. It forms the project's Docker
 Swarm from the project's servers, or brings the swarm up to date with them.
 
@@ -154,7 +154,7 @@ the `swarm.*` commands.
   `swarm-cluster` again.
 - **Change a server's role:** change its cluster role on its page, then run
   `swarm-cluster` again.
-- **Remove a server:** deleting it in myLab leaves its node in the swarm,
+- **Remove a server:** deleting it in mylab leaves its node in the swarm,
   since `swarm-cluster` leaves alone the nodes that aren't the project's
   servers. Remove the node with Docker: run `docker swarm leave` on the
   server, then `docker node rm <node>` on a manager. A manager needs to be

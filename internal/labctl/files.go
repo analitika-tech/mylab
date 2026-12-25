@@ -525,7 +525,7 @@ func printWorker(a *app, v any) error {
 	version, _ := lookup(v, "facts.kubernetes.server_version").(string)
 	if supported, _ := lookup(v, "facts.kubernetes.version_supported").(bool); version != "" && !supported {
 		_, err := fmt.Fprintf(a.Stderr, "Warning: the cluster's Kubernetes %s is outside the versions that the worker "+
-			"supports. The worker still serves it, but some of what it reads may be missing: upgrade myLab, or the "+
+			"supports. The worker still serves it, but some of what it reads may be missing: upgrade mylab, or the "+
 			"cluster, to a supported version.\n", version)
 		return err
 	}

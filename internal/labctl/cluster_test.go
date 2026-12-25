@@ -74,7 +74,7 @@ func TestClusterTree(t *testing.T) {
 {"name":"upstream","type":"ExternalName","cluster_ip":"","ports":[],"pods":[]}],"ingresses":[],
 "objects":[],"standalone":[],"truncated":false}`)
 	u.check(0, []string{"cluster", "tree", "--namespace", "shop"},
-		"shop (managed by myLab)\n",
+		"shop (managed by mylab)\n",
 		"  Deployment whoami  2/2  [resource whoami]\n    pod whoami-1  Running  1/1 ready  vm-5  10.42.0.5\n",
 		"  Service whoami  ClusterIP 10.43.0.9  80/TCP  [resource whoami]\n    dns whoami.shop.svc.lab.internal:80\n"+
 			"    pod whoami-1\n    pod whoami-2\n",
@@ -88,10 +88,10 @@ func TestClusterTree(t *testing.T) {
 		"  Ingress plain\n    http://plain.shop.test/ -> plain:80\n    * -> plain:80\n",
 		"  Ingress older\n    older.shop.test/ -> older:80\n",
 		"  ConfigMap whoami-config  [resource whoami]\n")
-	u.check(0, []string{"cluster", "tree"}, "kube-system (not managed by myLab)\n  Deployment coredns  1/1\n",
+	u.check(0, []string{"cluster", "tree"}, "kube-system (not managed by mylab)\n  Deployment coredns  1/1\n",
 		"  Service kube-dns  ClusterIP 10.43.0.10  53/UDP,53/TCP,9153/TCP\n    dns kube-dns.kube-system.svc.cluster.local:53\n"+
 			"    dns kube-dns.kube-system.svc.cluster.local:9153\n    pod coredns-1\n",
-		"  Service upstream  ExternalName None  \n    dns upstream.kube-system.svc.cluster.local\n", "shop (managed by myLab)")
+		"  Service upstream  ExternalName None  \n    dns upstream.kube-system.svc.cluster.local\n", "shop (managed by mylab)")
 	u.check(0, []string{"cluster", "tree", "-o", "json"}, `{"items":[{"namespace":"kube-system"`)
 }
 

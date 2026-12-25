@@ -149,7 +149,7 @@ func TestRoleList(t *testing.T) {
 	checkHTML(t, "GET /admin/roles, as an admin", rec,
 		// The text of a page's template is its HTML.
 		"A role is a set of permissions. Platform roles apply on the whole platform, and project roles in the projects that they're granted in.",
-		`<title>Roles · myLab</title>`, `<h1 class="text-heading-04">Roles</h1>`, createRoleLink, adminNavTitle, rolesNavCurrent,
+		`<title>Roles · mylab</title>`, `<h1 class="text-heading-04">Roles</h1>`, createRoleLink, adminNavTitle, rolesNavCurrent,
 		`<th scope="col" class="min-w-48">Name</th>`)
 	if n := len(api.callsTo("/roles")) - calls; n != 3 {
 		t.Errorf("GET /admin/roles: %d calls of the list, want 3, for its 6 roles, 2 a page", n)
@@ -223,7 +223,7 @@ func TestNewRoleForm(t *testing.T) {
 			"Once the role exists, it can be granted: a platform role to users, and a project role to a project's members.",
 			`<p id="scope-label" class="label">Scope</p>`,
 			`<div role="group" aria-labelledby="scope-label" aria-describedby="scope-hint" class="switch">`,
-			`<title>Create role · myLab</title>`,
+			`<title>Create role · mylab</title>`,
 			`<form method="post" action="/admin/roles/new?scope=project"`,
 			`<a href="/admin/roles/new?scope=project" class="flex-1" aria-current="page">Project</a>`,
 			`<a href="/admin/roles/new?scope=platform" class="flex-1">Platform</a>`,
@@ -414,7 +414,7 @@ func TestShowRole(t *testing.T) {
 		"The master created it at its first startup, and admins may change or delete it.")
 	checkHTML(t, "GET a default role", rec,
 		"Only a role that no one holds, and that no pending invite gives, can be deleted. It can't be undone.",
-		`<title>maintainer · myLab</title>`,
+		`<title>maintainer · mylab</title>`,
 		`<h1 class="text-heading-04 wrap-anywhere">maintainer</h1>`,
 		`<form method="post" action="`+page+`"`,
 		`<dd class="text-body-compact-01 wrap-anywhere">Project</dd>`,
@@ -516,7 +516,7 @@ func TestUpdateRole(t *testing.T) {
 	}
 	rec = b.get(page)
 	checkPage(t, "GET the role after it", rec, http.StatusOK, "Role saved.")
-	checkHTML(t, "GET the role after it", rec, `<title>maintainer-2 · myLab</title>`, nameFieldPrefix+`maintainer-2"`,
+	checkHTML(t, "GET the role after it", rec, `<title>maintainer-2 · mylab</title>`, nameFieldPrefix+`maintainer-2"`,
 		descriptionPrefix+"New,\nwith lines.</textarea>")
 	checkCheckboxes(t, "GET the role after it", rec, projectBoxes, []string{"project.read", "members.read"})
 
@@ -543,7 +543,7 @@ func TestUpdateRole(t *testing.T) {
 		// page.
 		checkHTML(t, name, rec,
 			nameFieldPrefix+tc.values.Get("name")+`"`, "\nKept.</textarea>",
-			`<title>maintainer-2 · myLab</title>`, `<h1 class="text-heading-04 wrap-anywhere">maintainer-2</h1>`,
+			`<title>maintainer-2 · mylab</title>`, `<h1 class="text-heading-04 wrap-anywhere">maintainer-2</h1>`,
 			`<dd class="text-body-compact-01 wrap-anywhere">Default</dd>`,
 			`<input type="hidden" name="next" value="`+page+`">`)
 		checkCheckboxes(t, name, rec, projectBoxes, tc.values["permissions"])
@@ -593,7 +593,7 @@ func TestDeleteRole(t *testing.T) {
 	checkPage(t, "GET delete", rec, http.StatusOK, "A default project role, with 2 permissions.")
 	checkHTML(t, "GET delete", rec,
 		"Only a role that no one holds, and that no pending invite gives, can be deleted. It can't be undone.",
-		`<title>Delete role · myLab</title>`,
+		`<title>Delete role · mylab</title>`,
 		`<form method="post" action="`+target+`"`,
 		`<dd class="text-body-compact-01 wrap-anywhere">viewer</dd>`,
 		`<a href="`+rolePath(viewer.id)+`" class="btn btn-secondary">Cancel</a>`,

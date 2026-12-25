@@ -1,11 +1,11 @@
 ---
 title: The cluster
-description: A project's live cluster. A Swarm project's stacks, their services, and a service's drawer with its tasks, logs, terminals and restart; a Kubernetes project's resources, health, its nodes with their servers and metrics, every namespace, each namespace's workloads, Services, Ingresses and objects, a workload's pods, the addresses inside the cluster, what managed by myLab means, a pod, an object's YAML, the overview, and why Secrets never show.
+description: A project's live cluster. A Swarm project's stacks, their services, and a service's drawer with its tasks, logs, terminals and restart; a Kubernetes project's resources, health, its nodes with their servers and metrics, every namespace, each namespace's workloads, Services, Ingresses and objects, a workload's pods, the addresses inside the cluster, what managed by mylab means, a pod, an object's YAML, the overview, and why Secrets never show.
 ---
 
 A project's **cluster** is what runs on its servers: a Docker Swarm, or a
 Kubernetes cluster that [`k3s-cluster`](../guides/k3s-cluster.md) formed.
-myLab shows it live, as a worker of the project reads it: nothing is
+mylab shows it live, as a worker of the project reads it: nothing is
 stored, and nothing stored is ever shown instead. A
 [database server](../provisioning/servers.md#database-servers) is in no
 cluster: the cluster's views, its nodes and their resources, leave it out.
@@ -66,7 +66,7 @@ labctl cluster watch --count 1 -o json
 #### [Web UI](#tab/ui)
 
 **Health**, after Resources on the Cluster page, shows the version, and
-**Unsupported version** when myLab doesn't support it; the nodes ready of
+**Unsupported version** when mylab doesn't support it; the nodes ready of
 all; the **API server**'s readiness and **etcd**'s, each Healthy, Failing,
 with why, or Not readable, when the workers' role doesn't allow the check;
 and each control-plane node, Ready or NotReady, with its etcd member.
@@ -96,7 +96,7 @@ Seen by:          vm-5
 Observed:         2026-12-13 13:00:00Z
 ```
 
-**Supported** says whether the version is one that myLab supports, 1.35 to
+**Supported** says whether the version is one that mylab supports, 1.35 to
 1.37. **Ready** is the API server's readiness, and **Error** its message when
 it isn't ready. `-o json` adds the nodes under memory, disk or PID pressure,
 the control-plane nodes, each with its etcd member's health where k3s gives
@@ -178,7 +178,7 @@ labctl cluster watch --count 1 -o json | jq '.nodes[] | {name, filesystems: [.vi
 #### [Web UI](#tab/ui)
 
 **Namespaces**, on the Cluster page, lists every namespace, the managed ones
-first, each with **Managed by myLab** or **Not managed**, and its status.
+first, each with **Managed by mylab** or **Not managed**, and its status.
 Managed namespaces start open, and the others, such as `kube-system`,
 closed: open one to see its workloads, pods and objects
 ([A namespace's tree](#a-namespaces-tree)). The page keeps the ones that
@@ -199,17 +199,17 @@ kube-system      no       Active  5          7     0
 shop             yes      Active  1          2     0
 ```
 
-Every namespace of the cluster is listed, those that myLab doesn't manage
+Every namespace of the cluster is listed, those that mylab doesn't manage
 too, such as `kube-system`. **Managed** means that it's one of the project's
-[namespaces](../deployments/namespaces.md): myLab created it, labelled it,
-and lets its workers deploy into it. The others myLab only reads.
+[namespaces](../deployments/namespaces.md): mylab created it, labelled it,
+and lets its workers deploy into it. The others mylab only reads.
 
 ## A namespace's tree
 
 #### [Web UI](#tab/ui)
 
 Each namespace is a disclosure, as a Swarm project's stack is. Its summary
-has its name, **Managed by myLab** or **Not managed**, and one status:
+has its name, **Managed by mylab** or **Not managed**, and one status:
 **Healthy** when all of its pods are ready, **Degraded** when some aren't,
 **Down** when none is, **Empty** when it has no workloads and no pods, or
 **Terminating** while Kubernetes deletes it. Open, it has a line of facts:
@@ -256,7 +256,7 @@ labctl cluster tree
 ---
 
 ```text
-shop (managed by myLab)
+shop (managed by mylab)
   Deployment whoami  2/2  [resource whoami]
     pod whoami-7c9d8f6b5-x2k4p  Running  1/1 ready  vm-5  10.42.0.12
     pod whoami-7c9d8f6b5-q8m2n  Running  1/1 ready  vm-6  10.42.1.7
@@ -296,7 +296,7 @@ The tree has, in this order:
 - **The standalone pods,** which no workload owns.
 
 An object that a [resource](../deployments/resources.md) deployed names it,
-by its label `mylab.resource_id`; the others are **not managed by myLab**,
+by its label `mylab.resource_id`; the others are **not managed by mylab**,
 such as what `kubectl` or Helm put there. A namespace with very many pods or
 objects is cut short, and the tree says so.
 
@@ -373,7 +373,7 @@ each linked, and resource; each init container and container, with its
 state, restarts, image and the digest that runs, with **Copy**, and its last
 end's reason and exit code; then the pod's events, the newest first. Each
 container has **Logs**, **Previous logs** when it restarted, and **Terminal**
-while it runs, in a namespace that myLab manages: elsewhere, the drawer says
+while it runs, in a namespace that mylab manages: elsewhere, the drawer says
 why there's none. An init container has **Terminal** while it runs, as a
 native sidecar does.
 **YAML** shows the pod's.
@@ -513,11 +513,11 @@ isn't restarted at once: restart its services one by one.
 
 ## Why Secrets never show
 
-myLab never reads a Secret's data: its workers' read role covers every kind
+mylab never reads a Secret's data: its workers' read role covers every kind
 but Secrets, and a deploy's worker drops a Secret's values from everything
 that the API server answers. So the tree leaves Secrets out, and
 `labctl object get Secret …` is `404 not_found`, whether the Secret exists
-or not, so that myLab never even confirms that one does. A
+or not, so that mylab never even confirms that one does. A
 [resource's](../deployments/resources.md) Secrets are in its file, with
 their values' references, never the values.
 
@@ -746,7 +746,7 @@ first 12 characters.
   workload's logs, and terminals in a service's or a pod's container.
 - [Stacks](../deployments/stacks.md): what deploys a Swarm project's
   services.
-- [Namespaces](../deployments/namespaces.md): the ones that myLab manages.
+- [Namespaces](../deployments/namespaces.md): the ones that mylab manages.
 - [Resources](../deployments/resources.md): what deploys the objects of the
   tree.
 - [Troubleshooting](../operations/troubleshooting.md): metrics-server not

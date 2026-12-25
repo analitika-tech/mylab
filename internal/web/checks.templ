@@ -17,7 +17,7 @@ templ checksPage(p page, v checksView) {
 			</div>
 			@linkSwitch("Alerts or checks", alertsTabs(v.project, true))
 			<p class="max-w-2xl text-muted">
-				The project's custom checks: what myLab doesn't run itself, such as a storage layer on the hosts. Each runs every interval; one that fails for its duration fires custom_check, which resolves once it passes again.
+				The project's custom checks: what mylab doesn't run itself, such as a storage layer on the hosts. Each runs every interval; one that fails for its duration fires custom_check, which resolves once it passes again.
 			</p>
 		</div>
 		if len(v.checks) == 0 {

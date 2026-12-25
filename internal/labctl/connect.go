@@ -44,18 +44,18 @@ func connectCommand() *command {
 		clusterScoped bool
 	)
 	return &command{
-		name: "connect", nargs: 0, summary: "Connect the project's existing Kubernetes cluster: run myLab's worker inside it",
+		name: "connect", nargs: 0, summary: "Connect the project's existing Kubernetes cluster: run mylab's worker inside it",
 		ops: []string{"connect-cluster"},
 		doc: `For a project whose cluster is connected (project create --cluster-source
 connected): with your own kubeconfig, which never leaves this machine, it
-applies myLab's worker to the cluster, in the namespace mylab-system: its
+applies mylab's worker to the cluster, in the namespace mylab-system: its
 ServiceAccount and roles, which read everything but Secrets and write only in
-the namespaces that myLab manages, a join token from the master, and a
+the namespaces that mylab manages, a join token from the master, and a
 StatefulSet of the worker's image, of the master's version, whose pods meet
 Pod Security's restricted profile. The workers then register, and labctl
 worker list shows them.
 
-Running it again, as after upgrading myLab, updates them to the master's
+Running it again, as after upgrading mylab, updates them to the master's
 version, builds the read role again from the cluster's resources, and changes
 nothing else. --ca-file gives the CA of the master's certificate, when a
 private CA issued it. --output yaml prints the manifests instead, for a review
@@ -66,7 +66,7 @@ join_tokens.manage, and a kubeconfig that may create cluster roles.
 they may then create, change and delete every cluster-scoped kind that the
 cluster serves now, but namespaces, such as CRDs and ClusterRoles, and bind
 and escalate ClusterRoles, which amounts to the cluster's admin. The
-project's deploys change only the kinds that a myLab admin allows the
+project's deploys change only the kinds that a mylab admin allows the
 project (labctl project update --cluster-kinds). Without it, the workers
 write nowhere outside the project's namespaces, and a connect without it
 removes the role that an earlier one gave.`,
@@ -201,18 +201,18 @@ func disconnectCommand() *command {
 		confirm          string
 	)
 	return &command{
-		name: "disconnect", nargs: 0, summary: "Disconnect the project's connected cluster: remove myLab's worker from it",
+		name: "disconnect", nargs: 0, summary: "Disconnect the project's connected cluster: remove mylab's worker from it",
 		ops: []string{"disconnect-cluster"},
 		doc: `The master revokes the workers inside the project's connected cluster, and
 your kubeconfig then deletes from the cluster what cluster connect applied:
 the namespace mylab-system, the worker's cluster roles and their bindings, and
-its RoleBindings in the namespaces that myLab manages. Those namespaces stay,
+its RoleBindings in the namespaces that mylab manages. Those namespaces stay,
 with what runs in them, unless --delete-namespaces, whose --confirm takes the
 project's name: then they're deleted, with everything in them. It needs
 workers.manage.`,
 		flags: func(fs *flag.FlagSet) {
 			k.add(fs)
-			fs.BoolVar(&deleteNamespaces, "delete-namespaces", false, "deletes the namespaces that myLab manages, with everything that runs in them")
+			fs.BoolVar(&deleteNamespaces, "delete-namespaces", false, "deletes the namespaces that mylab manages, with everything that runs in them")
 			fs.StringVar(&confirm, "confirm", "", "the project's `name`, which confirms --delete-namespaces")
 		},
 		run: func(ctx context.Context, a *app, _ call) error {

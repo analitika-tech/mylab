@@ -40,7 +40,7 @@ stdin is a terminal. labctl exits with the command's exit code, or with 3 when
 the session ends otherwise.
 
 In a Kubernetes project, pod/<pod> runs it in a pod's container, with
---namespace, which myLab must manage, and -c for a pod of several containers,
+--namespace, which mylab must manage, and -c for a pod of several containers,
 or for an init container while it runs, as a native sidecar does.`,
 		flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&task, "task", "", "the `task` to run it in, by its ID, rather than the service's first running one")

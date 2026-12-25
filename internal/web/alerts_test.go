@@ -39,7 +39,7 @@ func TestAlertsHome(t *testing.T) {
 		t.Errorf("GET /alerts: the rows' order is firing %d, pending %d, resolved %d", f, p, r)
 	}
 	checkHTML(t, "GET /alerts, as a member", rec,
-		`<title>Alerts · myLab</title>`,
+		`<title>Alerts · mylab</title>`,
 		`<a href="/alerts/`+firing.id+`" class="link block text-fg wrap-anywhere">Service shop_web: 0 of 1 tasks run</a>`,
 		`<a href="/projects/`+lab.id+`/services/svc-shop_web" class="link">Service shop_web</a>`,
 		`<form method="post" action="/alerts/`+firing.id+`/silence"`,

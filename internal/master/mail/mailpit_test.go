@@ -30,7 +30,7 @@ func TestMailpit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sender, err := mail.NewSMTPSender(mail.SMTPConfig{Host: host, Port: port, TLS: mail.NoTLS, From: "myLab <noreply@mylab.test>"})
+	sender, err := mail.NewSMTPSender(mail.SMTPConfig{Host: host, Port: port, TLS: mail.NoTLS, From: "mylab <noreply@mylab.test>"})
 	if err != nil {
 		t.Fatal(err)
 	}

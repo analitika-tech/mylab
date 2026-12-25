@@ -81,7 +81,7 @@ var fakeBuiltins = []fakeBuiltin{
 		extra: []string{"servers.update"},
 	},
 	{
-		key: "worker-install", name: "Worker install", description: "Installs or upgrades the myLab worker on the project's servers.",
+		key: "worker-install", name: "Worker install", description: "Installs or upgrades the mylab worker on the project's servers.",
 		content: "- hosts: all\n  tasks: []\n",
 		params:  []fakeParam{{name: "reregister", typ: "bool", def: false, description: "Whether to register every server's worker again."}},
 		extra:   []string{"join_tokens.manage"},

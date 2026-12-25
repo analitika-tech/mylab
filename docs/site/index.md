@@ -1,11 +1,11 @@
 ---
-title: myLab
-description: What myLab is, and where to start in its docs.
+title: mylab
+description: What mylab is, and where to start in its docs.
 ---
 
-myLab runs your servers from one place: their clusters, the stacks that
+mylab runs your servers from one place: their clusters, the stacks that
 they run, the playbooks that keep them in shape, their logs, and a shell in
-their containers. This instance is %%public_url%%, and runs myLab
+their containers. This instance is %%public_url%%, and runs mylab
 %%version%%.
 
 Everything that the web UI does, the API does too, and so does `labctl`,
@@ -14,7 +14,7 @@ UI** or **labctl** above the steps, and the docs remember your choice.
 
 ## Where to start
 
-- **New to myLab?** [Concepts](getting-started/concepts.md) explains
+- **New to mylab?** [Concepts](getting-started/concepts.md) explains
   projects, servers, clusters, workers, stacks and playbooks, and how they
   fit together.
 - **Setting up a project?** Add its SSH key and its servers, then
@@ -27,7 +27,7 @@ UI** or **labctl** above the steps, and the docs remember your choice.
 - **Working from a terminal?** [Install labctl](cli/install.md) from this
   instance, and [log in](cli/login.md). `labctl docs` prints these pages
   there too, without a login ([Read the docs in a terminal](cli/docs.md)).
-- **Running the master itself?** [Operating myLab](operations/install.md)
+- **Running the master itself?** [Operating mylab](operations/install.md)
   installs it, and covers upgrades, backups, keys and troubleshooting.
 
 ## Versions of these docs
@@ -70,12 +70,12 @@ labctl docs index --version 0.1
 
 | Section | What it has |
 |---|---|
-| Getting started | what myLab is, and its concepts |
+| Getting started | what mylab is, and its concepts |
 | Guides | a task from start to end: when you'd do it, how it works, the steps, and what to do when it fails |
 | Provisioning | each page of a project's Provisioning section: what it is, its fields, and how to create, find, change and delete it |
 | Platform administration | what only the platform's admins manage, for every project |
 | Command line | installing `labctl`, logging in, and how its commands work |
-| Operating myLab | installing and running the master, for whoever runs its host |
+| Operating mylab | installing and running the master, for whoever runs its host |
 
 > [!NOTE]
 > These docs are being written. Until every page is, the web UI and

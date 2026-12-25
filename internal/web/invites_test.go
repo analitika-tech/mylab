@@ -228,7 +228,7 @@ func TestInviteList(t *testing.T) {
 	checkPage(t, "GET /admin/invites", rec, http.StatusOK)
 	checkHTML(t, "GET /admin/invites", rec,
 		"An invite emails a link that creates the user, with the roles that the invite grants. The link works once, for 7 days. Resending a pending invite emails a new link, which replaces the old one. Once an invite has expired, invite the address again.",
-		`<title>Invites · myLab</title>`, `<h1 class="text-heading-04">Invites</h1>`, inviteUserLink, adminNavTitle, invitesNavCurrent,
+		`<title>Invites · mylab</title>`, `<h1 class="text-heading-04">Invites</h1>`, inviteUserLink, adminNavTitle, invitesNavCurrent,
 		statusSwitch("All"), `<th scope="col" class="min-w-48">Email</th>`, `<th scope="col">Expires (UTC)</th>`)
 	if q := queriesOf(api, "/invites", n); len(q) != 3 || slices.ContainsFunc(q, func(q string) bool { return strings.Contains(q, "status") }) {
 		t.Errorf("GET /admin/invites: the queries %q, want 3, for its 5 invites, 2 a page, without a status", q)
@@ -319,7 +319,7 @@ func TestNewInvite(t *testing.T) {
 	rec := signedInAs(t, api, adminEmail).get("/admin/invites/new")
 	checkPage(t, "GET /admin/invites/new", rec, http.StatusOK)
 	checkHTML(t, "GET /admin/invites/new", rec,
-		`<title>Invite user · myLab</title>`, `<h1 class="text-heading-04">Invite user</h1>`, invitesNavCurrent,
+		`<title>Invite user · mylab</title>`, `<h1 class="text-heading-04">Invite user</h1>`, invitesNavCurrent,
 		`<form method="post" action="/admin/invites/new" class="panel space-y-8 p-4">`,
 		`<input id="email" name="email" type="email" value="" class="field" autocomplete="off" required>`,
 		`<fieldset class="min-w-0" aria-describedby="roles-hint"><legend class="label mb-0">Roles</legend> <p id="roles-hint" class="helper">`+inviteRolesHint+`</p>`,
@@ -611,7 +611,7 @@ func TestAcceptInvite(t *testing.T) {
 	// link's token.
 	rec := guest.get("/accept-invite")
 	checkPage(t, "GET /accept-invite", rec, http.StatusOK, "To accept an invite, open the link in its email.", "Opening your invite…")
-	checkHTML(t, "GET /accept-invite", rec, `<title>Accept invite · myLab</title>`, `<h1 class="text-heading-04">Accept invite</h1>`,
+	checkHTML(t, "GET /accept-invite", rec, `<title>Accept invite · mylab</title>`, `<h1 class="text-heading-04">Accept invite</h1>`,
 		`<fragment-token hidden><form method="post" action="/accept-invite"><input type="hidden" name="token"> <input type="hidden" name="next" value="/">`)
 
 	// The post shows the invite: who sent it, to which address, with which
@@ -619,7 +619,7 @@ func TestAcceptInvite(t *testing.T) {
 	// token.
 	rec = guest.post("/accept-invite", map[string]string{"token": ann.token, "next": "/"})
 	checkPage(t, "POST /accept-invite", rec, http.StatusOK,
-		adminName+" invited you to myLab. Accepting creates your user, with the roles below, and signs you in.")
+		adminName+" invited you to mylab. Accepting creates your user, with the roles below, and signs you in.")
 	checkHTML(t, "POST /accept-invite", rec,
 		`<form method="post" action="/accept-invite/accept" class="panel space-y-8 p-4"><input type="hidden" name="token" value="`+ann.token+`">`,
 		`<dt class="label">Email</dt><dd class="text-body-compact-01 wrap-anywhere">ann@lab.test</dd>`,
@@ -673,7 +673,7 @@ func TestAcceptInvite(t *testing.T) {
 	// the error.
 	rec = guest.post("/accept-invite/accept", map[string]string{"token": ann.token, "display_name": " "})
 	checkPage(t, "accept, without a name", rec, http.StatusUnprocessableEntity, "Invite not accepted.", "Fix the error below and try again.",
-		"Display name is empty.", adminName+" invited you to myLab.")
+		"Display name is empty.", adminName+" invited you to mylab.")
 	checkHTML(t, "accept, without a name", rec, `<input type="hidden" name="token" value="`+ann.token+`">`, `name="display_name" type="text" value=" "`)
 	if ann.status != "pending" {
 		t.Errorf("accept, without a name: the status %s, want pending", ann.status)
@@ -727,7 +727,7 @@ func TestAcceptInvite(t *testing.T) {
 	dee := api.addInvite("dee2@lab.test", adminEmail, sent, fakeGrant{project: lab.id, role: "viewer"})
 	rec = newBrowser(t, Config{}, failing(api, http.MethodPost, "/invites/accept"), nil).
 		post("/accept-invite/accept", map[string]string{"token": dee.token, "display_name": "Dee"})
-	checkPage(t, "accept, failing", rec, http.StatusInternalServerError, "Something went wrong.", "req-internal", adminName+" invited you to myLab.")
+	checkPage(t, "accept, failing", rec, http.StatusInternalServerError, "Something went wrong.", "req-internal", adminName+" invited you to mylab.")
 	checkHTML(t, "accept, failing", rec, `name="display_name" type="text" value="Dee"`, `<input type="hidden" name="next" value="/accept-invite">`)
 }
 

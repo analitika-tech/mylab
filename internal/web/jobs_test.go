@@ -61,7 +61,7 @@ func TestJobList(t *testing.T) {
 
 	rec := signedInAs(t, api, jobViewerEmail).get(list)
 	checkPage(t, "GET the jobs, without any", rec, http.StatusOK, "The project has no jobs yet.")
-	checkHTML(t, "GET the jobs, without any", rec, `<title>Jobs · Lab · myLab</title>`,
+	checkHTML(t, "GET the jobs, without any", rec, `<title>Jobs · Lab · mylab</title>`,
 		`<a href="`+list+`" class="sidenav-link" aria-current="page">`)
 	if contains(rec, "New job") {
 		t.Error("GET the jobs, as a viewer: New job, want none without jobs.manage")
@@ -166,7 +166,7 @@ func TestNewJob(t *testing.T) {
 	target := form + "?playbook=project:" + ping.id
 	rec := maint.get(target)
 	checkPage(t, "GET New job", rec, http.StatusOK, "Type a schedule, or fill one in with a preset, to see its next times.")
-	checkHTML(t, "GET New job", rec, `<title>New job · Lab · myLab</title>`,
+	checkHTML(t, "GET New job", rec, `<title>New job · Lab · mylab</title>`,
 		`<aside id="job-drawer" aria-labelledby="job-drawer-title"`, `<h2 id="job-drawer-title" class="text-heading-03">New job</h2>`,
 		`<a href="`+html.EscapeString(jobsURL(lab)+"?playbook=project%3A"+ping.id)+`" class="btn btn-ghost shrink-0">`,
 		`<option value="project:`+ping.id+`" selected>Ping</option>`, `<option value="run" selected>Apply: make the changes</option>`,
@@ -329,7 +329,7 @@ func TestJobPage(t *testing.T) {
 		checkPage(t, name, rec, http.StatusOK, "nightly", "Apply of Ping, at the times of its schedule, as its owner.",
 			"Tue 2026-12-22 02:00 CET", "2026-12-22 01:00 UTC", tc.owner, "Version 1", hashOf(pingPlaybook),
 			"Backs up the databases.", "30m 0s", "Europe/Sarajevo")
-		checkHTML(t, name, rec, `<title>nightly · Lab · myLab</title>`,
+		checkHTML(t, name, rec, `<title>nightly · Lab · mylab</title>`,
 			`<a href="`+runURL(lab, run.id)+`" class="link">Started</a>`,
 			`<a href="`+html.EscapeString(runsURL(lab)+"?job_id="+j.id)+`" class="link">All its runs</a>`,
 			`<a href="/projects/`+lab.id+`/playbooks/`+ping.id+`" class="link">Ping</a>`)
@@ -508,7 +508,7 @@ func TestEditJob(t *testing.T) {
 	rec := maint.get(edit)
 	checkPage(t, "GET Edit job", rec, http.StatusOK, "This job will run as you from now on: it runs as "+adminEmail+" now.",
 		"Tue 2026-12-22 02:00 CET")
-	checkHTML(t, "GET Edit job", rec, `<title>Edit nightly · Lab · myLab</title>`, `<p class="label">Edit job</p>`,
+	checkHTML(t, "GET Edit job", rec, `<title>Edit nightly · Lab · mylab</title>`, `<p class="label">Edit job</p>`,
 		`name="name" type="text" value="nightly"`, `name="schedule" type="text" value="0 2 * * *"`,
 		`name="time_zone" type="text" value="Europe/Sarajevo"`, `<option value="check" selected>`,
 		`<option value="project:`+ping.id+`" selected>Ping</option>`, `name="timeout" type="text" value="30"`,

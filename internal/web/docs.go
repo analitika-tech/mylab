@@ -292,7 +292,7 @@ func (v docsView) footer() string {
 	if v.build == nil {
 		return ""
 	}
-	parts := []string{"myLab " + v.build.Version}
+	parts := []string{"mylab " + v.build.Version}
 	if c := v.build.Commit; c != "" && c != "unknown" {
 		parts = append(parts, c[:min(len(c), 7)])
 	}
@@ -331,7 +331,7 @@ func (s *server) loadDocs(w http.ResponseWriter, r *http.Request, v *viewer, slu
 	c := s.api(r, "")
 	dv := docsView{company: v != nil}
 	if v != nil {
-		// /docs opens myLab's docs again, as the user reads them.
+		// /docs opens mylab's docs again, as the user reads them.
 		s.rememberDocs(w, r, "")
 	}
 	versions, err := c.docsVersions()

@@ -159,7 +159,7 @@ type fakeProject struct {
 	containerSessions []*fakeContainerSession
 	// namespaces and resources are a Kubernetes project's, in the order
 	// that they were created (K8S-04, K8S-05); foreignNamespaces are the
-	// cluster's namespaces that myLab doesn't manage, which creating one
+	// cluster's namespaces that mylab doesn't manage, which creating one
 	// of their names refuses.
 	namespaces        []*fakeNamespace
 	resources         []*fakeResource

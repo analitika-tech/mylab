@@ -461,7 +461,7 @@ func registerRepositories(a *api.API, s *gitops.Service) {
 		Operation: huma.Operation{
 			OperationID: "list-git-repositories", Method: http.MethodGet, Path: RepositoriesPath,
 			Summary:     "List the git repositories",
-			Description: "Lists the git repositories that myLab follows, in the order of their IDs, for every signed-in user: a project's maintainer picks one to bind. " + repoDoc,
+			Description: "Lists the git repositories that mylab follows, in the order of their IDs, for every signed-in user: a project's maintainer picks one to bind. " + repoDoc,
 			Tags:        []string{tag},
 		},
 		Permission: api.Authenticated,
@@ -485,7 +485,7 @@ func registerRepositories(a *api.API, s *gitops.Service) {
 		Operation: huma.Operation{
 			OperationID: "create-git-repository", Method: http.MethodPost, Path: RepositoriesPath,
 			Summary: "Connect a git repository",
-			Description: "Connects a git repository, which bindings then map into myLab. An ssh:// repository gets an SSH key " +
+			Description: "Connects a git repository, which bindings then map into mylab. An ssh:// repository gets an SSH key " +
 				"of its own, whose public key, deploy_key, must be added on the forge as a read-only deploy key; its host " +
 				"key is pinned by the first sync. Give the forge's webhook the webhook_url and the webhook_secret, which " +
 				"is shown only here, for push events: a push then syncs within seconds; the poll interval syncs " +
@@ -697,8 +697,8 @@ func registerHook(a *api.API, s *gitops.Service) {
 	})
 }
 
-const bindingDoc = "A binding maps one folder of a repository into myLab, on behalf of the user who set it up, and " +
-	"pauses, saying why, when they lose the permission that it needs. The mapping lives in myLab, never in the " +
+const bindingDoc = "A binding maps one folder of a repository into mylab, on behalf of the user who set it up, and " +
+	"pauses, saying why, when they lose the permission that it needs. The mapping lives in mylab, never in the " +
 	"repository, so a push can't send files into another project. The platform has one binding of each kind, " +
 	"and each project one."
 
