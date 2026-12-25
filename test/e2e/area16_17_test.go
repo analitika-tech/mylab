@@ -201,7 +201,8 @@ func newestFirstBySlot(t *testing.T, s *suite, u *user, service string) {
 // rejected, and pauses. Right after the deploy fails, while the old task
 // may still run, labctl says 1 of 2 running, degraded, with the update
 // paused and Docker's message; the service's list and the stack's totals
-// say the same.
+// say the same, within the few seconds that the master's shared queries
+// may take.
 func pausedUpdateHealth(t *testing.T, s *suite, operator *user) {
 	t.Helper()
 	maintainer := s.user(t, "maintainer")
@@ -231,12 +232,23 @@ func pausedUpdateHealth(t *testing.T, s *suite, operator *user) {
 	}
 	mustContain(t, "service get: the paused update", s.lab(t, operator, "service", "get", "svc-health_app"),
 		"Update:          paused\n", "Update message:  "+message+"\n")
-	listed := find(s.labObj(t, operator, "service", "list").items(), "name", "svc-health_app")
-	mustEqual(t, "service list: the paused service's health and running tasks", listed.str("health")+" "+
-		listed.str("replicas.running"), "degraded 1")
-	stack := find(s.labObj(t, operator, "cluster", "stacks").items(), "name", "svc-health")
-	mustEqual(t, "cluster stacks: svc-health's health and running tasks", stack.str("health")+" "+stack.str("replicas.running"),
-		"degraded 1")
+	// The lists' answers are shared: an answer serves the project's
+	// identical queries for orchestrator.ShareFor, 2 s, after it came, and
+	// the alerts' watch of the project, every MYLAB_ALERTS_INTERVAL, lists
+	// the services and the stacks too. A watch from just before the update
+	// paused said ok 2, and so did the lists until its answer expired.
+	// Within 10 s, while the stopped task still runs its 30 s, they say
+	// what service get says.
+	waitFor(t, 10*time.Second, "service list: the paused service's health and running tasks", func() (bool, string) {
+		listed := find(s.labObj(t, operator, "service", "list").items(), "name", "svc-health_app")
+		got := listed.str("health") + " " + listed.str("replicas.running")
+		return got == "degraded 1", got
+	})
+	waitFor(t, 10*time.Second, "cluster stacks: svc-health's health and running tasks", func() (bool, string) {
+		stack := find(s.labObj(t, operator, "cluster", "stacks").items(), "name", "svc-health")
+		got := stack.str("health") + " " + stack.str("replicas.running")
+		return got == "degraded 1", got
+	})
 	// The update replaced a task, whose slot's tasks are newest first.
 	newestFirstBySlot(t, s, operator, "svc-health_app")
 
