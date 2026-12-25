@@ -771,8 +771,17 @@ func TestPlatformOnlyVariables(t *testing.T) {
 // doesn't hold it, so its streaming redactor never holds back a prefix of
 // it, which the 16 KiB lines would have shown as a line that comes late. A
 // secret of the project's own still is masked, as ever.
+//
+// Each probe is compared with the same probe against the set from before the
+// platform's secret existed: the project's own SSH key is in the set too, and
+// its lines, which change with the IDs of the day, may start with any
+// character, as one did with "Z" on 2026-12-25.
 func TestNoPrefixOracle(t *testing.T) {
 	e := newEnv(t)
+	before, err := e.vars.MaskSet(t.Context(), e.p)
+	if err != nil {
+		t.Fatal(err)
+	}
 	platform := platformvariables.New(e.w.DB, e.w.RBAC, e.w.Keyring, e.w.Audit, e.vars)
 	const token = "Xq7Lm2Pz9Rt4Vw8Ka1Bc3De5Fg6Hj0Nk" //nolint:gosec // G101: a test's value.
 	if _, err := platform.Create(testworld.As(t.Context(), e.w.User(t, rbac.AdminRole)), platformvariables.NewVariable{
@@ -786,9 +795,12 @@ func TestNoPrefixOracle(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, guess := range []string{"X", "Xq7Lm", token[:len(token)-1], "Z"} {
-		if early := serverexecs.Probe(set, guess); early != 1 {
-			t.Errorf("a probe of %q: %d lines before the line ended, want 1: the redactor held it back", guess, early)
+		if early, want := serverexecs.Probe(set, guess), serverexecs.Probe(before, guess); early != want {
+			t.Errorf("a probe of %q: %d lines before the line ended, want %d as without the platform's secret: the redactor held it back", guess, early, want)
 		}
+	}
+	if early := serverexecs.Probe(set, token[:len(token)-1]); early != 1 {
+		t.Errorf("a probe of all but the platform's secret's last character: %d lines before the line ended, want 1", early)
 	}
 	if got := set.MaskString(token); got != token {
 		t.Errorf("the project's set masks the platform playbooks' secret: %q", got)
