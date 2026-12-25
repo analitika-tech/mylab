@@ -14,7 +14,7 @@ An AI agent can do it for you: the `install-master` skill of the [mylab skillset
 - **A Linux host**, amd64 or arm64, with Docker Engine and the Compose v2 plugin (`docker compose version`).
 - **A domain name** whose DNS record points at the host, and the ports 80 and 443 open to the internet: Caddy gets the certificate from Let's Encrypt, and serves HTTP/3 on 443/udp. The managed servers must reach the domain too, since their workers connect to it.
 - **An SMTP account**, with which the master sends invites and sign-in links.
-- **Access to the image,** which the release's registry serves without a login. To take the same image from another registry, such as a mirror of your own, set `MYLAB_IMAGE`, and log in to that registry if it asks. Until the first release, there's none to pull: you build it, [below](#before-the-first-release).
+- **Access to the image,** `ghcr.io/analitika-tech/mylab/platform`, which GitHub's container registry serves without a login, and which `compose.yaml` takes by default. To take the same image from another registry, such as a mirror of your own, set `MYLAB_IMAGE`, and log in to that registry if it asks. Until the first release, there's none to pull: you build it, [below](#before-the-first-release).
 
 
 ## Installing
