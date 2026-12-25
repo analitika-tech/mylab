@@ -7,6 +7,8 @@ These pages are for whoever runs the master's host. This one installs the master
 
 Every command below runs in the deployment's directory, `/opt/mylab` in the examples, as a user who may run `docker`. The master's settings are the `MYLAB_*` variables of [Configuration](configuration.md).
 
+An AI agent can do it for you: the `install-master` skill of the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) follows this page on your server over SSH, and records the installation in a repository of your own.
+
 ## Requirements
 
 - **A Linux host**, amd64 or arm64, with Docker Engine and the Compose v2 plugin (`docker compose version`).

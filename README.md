@@ -107,6 +107,8 @@ sudo cat secrets/mylab_kek
 
 [Install the master](docs/site/operations/install.md), in the served docs, goes through it step by step. The pages after it cover upgrades, backups, keys and troubleshooting.
 
+**With an AI agent:** the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) is a repository of skills that an agent, such as Claude Code, follows. Its `install-master` skill does all of the above on your server over SSH, checks it from outside, and records it in a private copy of the skillset, which keeps your infrastructure's docs. Its other skills install `labctl`, build a first project, deploy services and keep mylab up to date.
+
 ### Use it
 
 Every master serves `labctl` for each platform, and its own docs. Its **Command line** page gives the command for your machine, such as, on Linux:
@@ -145,6 +147,7 @@ mylab is young and moving fast. This repository has no release yet: what `main` 
 - **The served docs,** which every master serves at `/docs`, and `labctl docs` in the terminal, are in [`docs/site/`](docs/site/index.md).
 - **The design** and the rules the code follows: [`docs/DESIGN.md`](docs/DESIGN.md). The web UI's design system: [`docs/GUIDE.md`](docs/GUIDE.md).
 - **The API:** [`api/openapi.json`](api/openapi.json), and `/api/v1/docs` on a master in development.
+- **Skills for AI agents,** which install, set up, deploy to and maintain mylab: the [mylab skillset](https://github.com/analitika-tech/mylab-skillset).
 
 ## Contributing
 
