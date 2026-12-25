@@ -1,6 +1,6 @@
 # myLab
 
-myLab is one place to run your own servers and the applications on them. A team signs in and sees every project: its servers, what runs on them, and what needs attention. From the same place they set servers up, form clusters, deploy, read logs, open terminals and fix what's broken. Every action is recorded with who did it and when.
+myLab is software that lets developers **provision**, **manage** and **scale** their deployments. Those three words stand apart for a reason: they name the basic building blocks it's made of.
 
 It's self-hosted: on your own hardware, at a hosting provider, or both. Your data and your encryption key stay with you. It's free software, under the [GNU AGPL v3](LICENSE).
 
@@ -18,23 +18,21 @@ make lab-seed-data
 
 Then sign in at <http://localhost:8080> as `admin@lab.test`, with the password `correct horse battery staple`, and open a project.
 
-## Why we built it
+## How it came about
 
-We run our own servers, and the knowledge of how they ran was spread out. Some of it lived in scripts on someone's laptop, some in a wiki that had fallen behind, and the rest in chat history and in the heads of one or two people. Day to day, that worked. During an outage, it didn't:
+After five years in the industry, building and releasing software for startups and enterprises, I kept watching the same problems repeat themselves, and Analitika needed a way to deploy clusters to host and manage its own software. None of the existing PaaS (Platform as a Service) products covered our needs.
 
-- an application was down until someone happened to notice it;
-- every look at a server meant writing and running another one-off script;
-- the logs of half the servers couldn't be read;
-- deployments waited forever, without saying why.
+## How we do it differently
 
-We wanted one tool for the whole job, for a team without a platform team of its own. The big platforms assume one, and the server panels stop at a single machine. So myLab is built around a few ideas:
+We build the infrastructure and the tools around things that are already proven, Docker Swarm and Kubernetes, instead of replacing them. Your applications' traffic is yours to route: myLab doesn't sit in front of it. This is where the building blocks come in:
 
-- **One place:** servers, applications, people, permissions, history and knowledge, instead of a dozen tools and a wiki.
-- **Self-hosted:** it runs where you decide, and encrypts its secrets with a key that only you hold.
-- **Start simple, grow when it's worth it:** Docker Swarm first, Kubernetes beside it, project by project, including clusters that you already run.
-- **Accountable:** every change, and every refused attempt, has a name and a time in the audit log.
-- **Knowledge next to the infrastructure:** notes and your own docs, from git, sit beside the things they describe, so they don't drift into an old wiki.
-- **API first:** the web UI and the command line are clients of the same API, which scripts, CI and AI assistants can use too.
+- **Provisioning** connects servers to the platform and configures them. myLab keeps each server's address and SSH key, and uses Ansible to connect to the servers and set them up.
+- **Monitoring** is the second building block. "Manage" sounds better than "monitor" in the first sentence, but this is what gives you insight into what you provisioned. It watches the servers themselves (CPU, memory, disk space, network traffic) and the services deployed in the clusters.
+- **Deployments** is an interface, the web UI and `labctl`, the command line, that makes deploying easier. It gives developers the three things they need to ship what they build: an easy surface to deploy on, automatic deployments, and scaling.
+
+## Why we're doing this
+
+I don't want to hype you up, but we'd miss something if we didn't. This has been a passion of mine, and I've done it by hand for a long time. Now it's time to automate it, and to share the idea and the experience with others, who will need it. Call them "software factories" or anything else: tech is changing, more and more software will be made, and more and more companies will want to deploy it on their own premises. They'll need a PaaS to manage it all. Why not drive that movement?
 
 ## What it does
 

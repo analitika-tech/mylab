@@ -17,8 +17,10 @@
 #   (forgejo:3000), and a host named forgejo under a name that's reserved for
 #   examples and tests (RFC 2606, RFC 6761), such as forgejo.example.com or
 #   forgejo.test. Any other forgejo host is a real one.
-# - The company's name only in the repository's own paths, on GitHub and on
+# - The company's name as a word on its own, such as the README's story of
+#   how myLab came about, in the repository's own paths, on GitHub and on
 #   GHCR, and in the project's public contact address, support@analitika.tech.
+#   Any other host, domain, path or address of the company's is a real one.
 # - Addresses: examples use the documentation ranges (RFC 5737), or the dev
 #   lab's and Docker's private ones. VPNs such as mesh VPNs hand out
 #   100.64.0.0/10, and offices and homes use 192.168.0.0/16: only the few
@@ -74,10 +76,10 @@ rule "a host named after the maintainers' servers" '-vps-' \
 	'[a-z0-9]+-vps-[a-z0-9-]+' '' \
 	'name an example host instead, such as vm-1'
 
-rule "the company's name outside the repository's paths" 'analitika' \
+rule "a host, path or address of the company's" 'analitika' \
 	'analitika' \
-	'(github\.com|ghcr\.io)/analitika-tech/mylab(?![a-z0-9_-])|support@analitika\.tech(?![a-z0-9-]|\.[a-z0-9])' \
-	'only github.com/analitika-tech/mylab and ghcr.io/analitika-tech/mylab name it: use "Example Co" or example-org in examples'
+	'(github\.com|ghcr\.io)/analitika-tech/mylab(?![a-z0-9_-])|support@analitika\.tech(?![a-z0-9-]|\.[a-z0-9])|(?<![a-z0-9_.@/-])analitika(?![a-z0-9_-]|\.[a-z0-9])' \
+	'the name on its own, github.com/analitika-tech/mylab, ghcr.io/analitika-tech/mylab and support@analitika.tech are allowed: use "Example Co" or example-org in examples'
 
 rule "the maintainers' VPN" 'netbird' \
 	'netbird' '' \
