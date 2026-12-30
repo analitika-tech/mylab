@@ -7,10 +7,15 @@
 #   lab_ed25519, lab_ed25519.pub  the SSH key the VMs accept for root
 #   registry-password, htpasswd   the lab registry's password for user lab,
 #                                 and its bcrypt hash, which the registry reads
+#   dex-password                  the password of each of Dex's users
+#   dex-client-secret             mylab's client secret at Dex
+#   dex.key, dex.crt              Dex's self-signed certificate, which the
+#                                 master trusts
+#   dex.yaml                      dev/dex/config.yaml with these, for Dex
 #
 # To replace a secret, delete it and run this again. A new registry-password
-# comes with a new htpasswd. htpasswd runs in a container, because Linux
-# distributions don't install it by default.
+# comes with a new htpasswd, and new Dex secrets with a new dex.yaml. htpasswd
+# runs in a container, because Linux distributions don't install it by default.
 set -eu
 
 # Updated by hand (CONTRIBUTING.md). It's only used to hash the password.
@@ -18,6 +23,8 @@ HTTPD_IMAGE=httpd:2.4.71-alpine@sha256:32bd0639bcc4917ef1fd9363a1d9dd2dd9c498565
 
 umask 077
 cd "$(dirname "$0")/.."
+# This tree's, even when .secrets is a link to another's.
+dex_template="$(pwd)/dex/config.yaml"
 mkdir -p .secrets
 chmod 0700 .secrets
 cd .secrets
@@ -81,5 +88,53 @@ if [ ! -s htpasswd ]; then
 	created htpasswd
 fi
 
+# Dex, the OpenID Connect provider (LATER-06). Its host, dex.localhost, is a
+# loopback address in browsers, and Dex's alias in the lab's network.
+if [ ! -s dex-password ]; then
+	openssl rand -hex 12 > dex-password.tmp
+	rm -f dex.yaml
+	created dex-password
+fi
+if [ ! -s dex-client-secret ]; then
+	openssl rand -hex 24 > dex-client-secret.tmp
+	rm -f dex.yaml
+	created dex-client-secret
+fi
+if [ ! -s dex.key ] || [ ! -s dex.crt ] || ! openssl x509 -checkend 604800 -noout -in dex.crt >/dev/null; then
+	cat > dex.cnf <<-'EOF'
+		[req]
+		distinguished_name = dn
+		x509_extensions = leaf
+		prompt = no
+		[dn]
+		CN = dex.localhost
+		[leaf]
+		basicConstraints = critical,CA:FALSE
+		keyUsage = critical,digitalSignature,keyEncipherment
+		extendedKeyUsage = serverAuth
+		subjectAltName = DNS:dex.localhost
+	EOF
+	openssl req -x509 -new -nodes -newkey rsa:2048 -sha256 -days 398 -config dex.cnf \
+		-keyout dex.key.tmp -out dex.crt.tmp 2>/dev/null
+	rm dex.cnf
+	created dex.key
+	created dex.crt
+fi
+if [ ! -s dex.yaml ] || [ "$dex_template" -nt dex.yaml ]; then
+	# Dex takes a bcrypt cost of 10 or more.
+	hash="$(docker run --rm -i "$HTTPD_IMAGE" htpasswd -niB -C 10 lab < dex-password | sed -n 's/^lab://p' | tr -d '\r')"
+	case "$hash" in
+	'$2y$10$'*) ;;
+	*)
+		echo >&2 'lab-secrets: htpasswd printed something unexpected'
+		exit 1
+		;;
+	esac
+	sed -e "s|@HOST@|dex.localhost|" -e "s|@MYLAB_URL@|http://localhost:8080|" \
+		-e "s|@CLIENT_SECRET@|$(cat dex-client-secret)|" -e "s|@PASSWORD_HASH@|$hash|" "$dex_template" > dex.yaml.tmp
+	created dex.yaml
+fi
+
 # Files made by hand or by an older version of this script may be looser.
-chmod 0600 kek setup-token lab_ed25519 lab_ed25519.pub registry-password htpasswd
+chmod 0600 kek setup-token lab_ed25519 lab_ed25519.pub registry-password htpasswd \
+	dex-password dex-client-secret dex.key dex.crt dex.yaml

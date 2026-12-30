@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
@@ -50,6 +51,9 @@ const (
 	reasonUsed        = "used"
 	reasonSuperseded  = "superseded"
 	reasonExpired     = "expired"
+	// reasonSSOEnforced is a link of a user whose email domain an enabled
+	// provider enforces by now (LATER-06).
+	reasonSSOEnforced = "sso_enforced"
 )
 
 // expiryLayout is how a sign-in link's email shows when the link expires.
@@ -84,6 +88,10 @@ func NewSignInLinks(s *Service, mailer Mailer, renderer *mail.Renderer) *SignInL
 // address. In one write transaction, it supersedes the user's links that
 // aren't used, creates the new one, and enqueues the email.
 //
+// A user whose email domain an enabled OpenID Connect provider enforces gets
+// an email that says to use single sign-on, and no link (LATER-06). The
+// answer is the same, so the request tells no one who enforces what.
+//
 // Each email address gets at most LinkEmailLimit of requests, counted
 // whether or not the address is a user's. Requests over the limit, for an
 // address that isn't a user's or a valid one, or for a user who isn't
@@ -108,6 +116,13 @@ func (l *SignInLinks) Request(ctx context.Context, email string) error {
 	}
 	if err != nil {
 		return fmt.Errorf("auth: look up a user: %w", err)
+	}
+	enforcing, err := EnforcingProviders(ctx, l.s.db.Read(), u.Email)
+	if err != nil {
+		return err
+	}
+	if len(enforcing) > 0 {
+		return l.sendNotice(ctx, u, enforcing, now)
 	}
 
 	tok, hash := token.New(token.SignInLink)
@@ -158,6 +173,55 @@ func (l *SignInLinks) Request(ctx context.Context, email string) error {
 	return nil
 }
 
+// EnforcingProviders returns the enabled OpenID Connect providers that
+// enforce single sign-on for the domain of the email address, a normalized
+// one, by name, read through q (LATER-06).
+func EnforcingProviders(ctx context.Context, q *queries.Queries, email string) ([]Provider, error) {
+	rows, err := q.ListOIDCProvidersEnforcing(ctx, email[strings.LastIndexByte(email, '@')+1:])
+	if err != nil {
+		return nil, fmt.Errorf("auth: look up who enforces single sign-on: %w", err)
+	}
+	providers := make([]Provider, len(rows))
+	for i, r := range rows {
+		providers[i] = Provider{ID: r.ID, Name: r.Name}
+	}
+	return providers, nil
+}
+
+// sendNotice emails u, who asked for a sign-in link at now, to sign in
+// through one of the providers instead, unless they're no longer active, and
+// supersedes the links that they still have (LATER-06).
+func (l *SignInLinks) sendNotice(ctx context.Context, u users.User, providers []Provider, now time.Time) error {
+	names := make([]string, len(providers))
+	for i, p := range providers {
+		names[i] = p.Name
+	}
+	m, err := l.renderer.Render(mail.KindSSORequired, u.Email, mail.Data{"Providers": strings.Join(names, " or ")})
+	if err != nil {
+		return fmt.Errorf("auth: render a single sign-on notice: %w", err)
+	}
+	defer m.Text.Wipe()
+	err = l.s.db.WriteTx(ctx, func(ctx context.Context, q *queries.Queries) error {
+		cur, err := l.s.users.Get(ctx, q, u.ID)
+		if err != nil {
+			return err
+		}
+		if cur.Status != users.Active {
+			return nil
+		}
+		_, err = q.SupersedeSignInTokens(ctx, queries.SupersedeSignInTokensParams{UserID: u.ID, Now: store.TimeToDB(now)})
+		if err != nil {
+			return fmt.Errorf("supersede the sign-in links: %w", err)
+		}
+		_, err = l.mailer.Enqueue(ctx, q, m)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("auth: send a single sign-on notice: %w", err)
+	}
+	return nil
+}
+
 // Redeem signs in the user whose sign-in link has the token, and creates a
 // session with the method sign_in_link.
 //
@@ -166,7 +230,8 @@ func (l *SignInLinks) Request(ctx context.Context, email string) error {
 // redeems at most once, however many requests race. In the same
 // transaction, for an active user, it records the sign-in, creates the
 // session and records auth.signed_in. A user who isn't active doesn't sign
-// in, and the link stays used.
+// in, and the link stays used; nor does one whose email domain a provider
+// enforces since the link was sent (LATER-06).
 //
 // Every failure is ErrInvalidLink, and records auth.sign_in_failed on its
 // own, about the link's user if there is one, with the reason.
@@ -195,6 +260,13 @@ func (l *SignInLinks) Redeem(ctx context.Context, tok secret.Value) (SignIn, err
 		}
 		if u.Status != users.Active {
 			userID, reason = u.ID, reasonUserDisabled
+			return nil
+		}
+		// A link from before the user's domain was enforced signs no one in.
+		if enforcing, err := EnforcingProviders(ctx, q, u.Email); err != nil {
+			return err
+		} else if len(enforcing) > 0 {
+			userID, reason = u.ID, reasonSSOEnforced
 			return nil
 		}
 		// A user with MFA on gets the second step, and no session yet: the

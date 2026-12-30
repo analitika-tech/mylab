@@ -21,6 +21,9 @@
 #   the master's syncs fetch from, and whose webhooks post to
 #   https://mylab.test, trusting the suite's CA. Area 36 makes its user,
 #   repository, deploy key and webhook, through its CLI and API.
+# - dex: the OpenID Connect provider of single sign-on (LATER-06), with the
+#   dev lab's users (dev/dex/config.yaml) and the suite's certificate, at
+#   https://dex.localhost:5556 for the master, as in the lab.
 # - vm-1 to vm-4: the dev lab's systemd "VMs" with sshd and Docker Engine.
 #   vm-1 to vm-3 become project e2e's cluster; vm-4 is project e2e-b's, and
 #   never joins a cluster.
@@ -176,6 +179,26 @@ services:
       timeout: 5s
       retries: 3
     networks: [mylab]
+    restart: unless-stopped
+
+  # In place of a browser, the client signs in to it with curl (area 47).
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    command: [dex, serve, /etc/dex/config.yaml]
+    volumes:
+      - ./e2e/dex.yaml:/etc/dex/config.yaml:ro
+      - ./e2e/certs/dex.localhost.crt:/etc/dex/tls.crt:ro
+      - ./e2e/certs/dex.localhost.key:/etc/dex/tls.key:ro
+    networks:
+      mylab:
+        aliases: [dex.localhost]
+    healthcheck:
+      test: [CMD, wget, -q, --no-check-certificate, -O, /dev/null, https://127.0.0.1:5556/healthz]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
     restart: unless-stopped
 
   registry:

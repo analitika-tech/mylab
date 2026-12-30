@@ -120,11 +120,14 @@ const (
 	// MethodDevice is a device login, which the user approved in another
 	// session (AUTH-08).
 	MethodDevice Method = "device"
+	// MethodOIDC is a sign-in through an OpenID Connect provider
+	// (LATER-06).
+	MethodOIDC Method = "oidc"
 )
 
 // Valid reports whether m is one of the methods.
 func (m Method) Valid() bool {
-	return m == MethodPassword || m == MethodSignInLink || m == MethodInvite || m == MethodDevice
+	return m == MethodPassword || m == MethodSignInLink || m == MethodInvite || m == MethodDevice || m == MethodOIDC
 }
 
 // Reason is why a session was revoked, which the session and the audit
@@ -159,6 +162,9 @@ type Session struct {
 	// ClientName is what the client of a device login calls itself, which
 	// nothing trusts. It's "" without a name, and for the other methods.
 	ClientName string
+	// Provider is the OpenID Connect provider of a sign-in through one, as
+	// it was then, or nil for the other methods (LATER-06).
+	Provider *Provider
 	// CreatedAt is when the user signed in.
 	CreatedAt time.Time
 	// LastSeenAt is when a request last used the session, written at most
@@ -174,6 +180,11 @@ type Session struct {
 	// step, the enrollment that turned MFA on in it, or a device login that
 	// such a session approved.
 	MFA bool
+}
+
+// Provider names an OpenID Connect provider (LATER-06).
+type Provider struct {
+	ID, Name string
 }
 
 // caller returns the principal of the request that ctx carries, which must

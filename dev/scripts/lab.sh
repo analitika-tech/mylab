@@ -352,6 +352,11 @@ run_suite() {
 	mkdir -p "$work/secrets" "$work/out"
 	chmod 0700 "$work"
 	cp "$secrets/registry-password" "$work/secrets/registry-password"
+	# Area 47's, which make lab-secrets creates.
+	local name
+	for name in dex-password dex-client-secret; do
+		[[ ! -f "$secrets/$name" ]] || cp "$secrets/$name" "$work/secrets/$name"
+	done
 	local addrs="1=10.213.0.11,2=10.213.0.12,3=10.213.0.13,4=10.213.0.14,5=10.213.0.15,6=10.213.0.16,7=10.213.0.17"
 	(
 		cd "$repo"

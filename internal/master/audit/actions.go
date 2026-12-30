@@ -59,11 +59,17 @@ var (
 	MFAReset                    = action("mfa.reset")
 	MFARecoveryCodeUsed         = action("mfa.recovery_code_used")
 	MFARecoveryCodesRegenerated = action("mfa.recovery_codes_regenerated")
-	RoleCreated                 = action("role.created")
-	RoleUpdated                 = action("role.updated")
-	RoleDeleted                 = action("role.deleted")
-	RoleBindingGranted          = action("role_binding.granted")
-	RoleBindingRevoked          = action("role_binding.revoked")
+	// Single sign-on (LATER-06).
+	OIDCProviderCreated = action("oidc_provider.created")
+	OIDCProviderUpdated = action("oidc_provider.updated")
+	OIDCProviderDeleted = action("oidc_provider.deleted")
+	UserOIDCLinked      = action("user.oidc_linked")
+	UserOIDCUnlinked    = action("user.oidc_unlinked")
+	RoleCreated         = action("role.created")
+	RoleUpdated         = action("role.updated")
+	RoleDeleted         = action("role.deleted")
+	RoleBindingGranted  = action("role_binding.granted")
+	RoleBindingRevoked  = action("role_binding.revoked")
 	// AuthzDenied records a denial of a sensitive permission (DESIGN §7).
 	AuthzDenied = action("authz.denied")
 

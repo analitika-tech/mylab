@@ -10,11 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/netip"
 	"strings"
-	"syscall"
 	"time"
 	"unicode"
 
@@ -270,7 +268,7 @@ func (s *Service) post(ctx context.Context, n queries.AlertNotification, payload
 	req.Header.Set("User-Agent", "myLab")
 	resp, err := s.notifier.client.Do(req)
 	if err != nil {
-		return describeRequest(err, WebhookTimeout)
+		return egress.Describe(err, WebhookTimeout)
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswerBytes))
 	_ = resp.Body.Close()
@@ -281,30 +279,6 @@ func (s *Service) post(ctx context.Context, n queries.AlertNotification, payload
 		return fmt.Sprintf("HTTP %d: the master follows no redirect", resp.StatusCode)
 	}
 	return fmt.Sprintf("HTTP %d", resp.StatusCode)
-}
-
-// describeRequest returns why a request, whose bound was timeout, failed
-// with err, without its text, which may quote what a server sent.
-func describeRequest(err error, timeout time.Duration) string {
-	var ne net.Error
-	switch {
-	case errors.Is(err, egress.ErrNotAllowed):
-		return "the host is at an address that the master doesn't connect to: " + egress.NotAllowed
-	case errors.As(err, new(*net.DNSError)):
-		return "the host doesn't resolve"
-	case errors.As(err, &ne) && ne.Timeout(), errors.Is(err, context.DeadlineExceeded):
-		return fmt.Sprintf("no answer within %s", timeout)
-	case errors.Is(err, syscall.ECONNREFUSED):
-		return "the connection was refused: nothing listens on the port"
-	case errors.As(err, new(*tls.CertificateVerificationError)):
-		return "the certificate isn't valid for the host, or a CA that the master trusts didn't issue it"
-	case errors.As(err, new(tls.RecordHeaderError)), errors.Is(err, http.ErrSchemeMismatch):
-		return "the server didn't answer with TLS"
-	}
-	if oe, ok := errors.AsType[*net.OpError](err); ok && oe.Op == "dial" {
-		return "the master can't connect to the host"
-	}
-	return "the server closed the connection, or didn't answer with HTTP"
 }
 
 // sendEmails sends the emails of the users whose window has ended.

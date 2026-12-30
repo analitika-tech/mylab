@@ -381,7 +381,8 @@ func (d *DeviceLogins) Redeem(ctx context.Context, deviceCode secret.Value) (Sig
 		if err != nil {
 			return err
 		}
-		sessionTok, session, err := d.s.createSession(ctx, q, u.ID, MethodDevice, login.ClientName, login.DecidedWithMfa == 1)
+		sessionTok, session, err := d.s.createSession(ctx, q, u.ID, MethodDevice,
+			sessionOptions{clientName: login.ClientName, mfa: login.DecidedWithMfa == 1})
 		if err != nil {
 			return err
 		}

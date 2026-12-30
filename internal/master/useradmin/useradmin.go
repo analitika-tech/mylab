@@ -36,6 +36,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/audit"
 	"github.com/analitika-tech/mylab/internal/master/auth"
+	"github.com/analitika-tech/mylab/internal/master/oidc"
 	"github.com/analitika-tech/mylab/internal/master/pats"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 	"github.com/analitika-tech/mylab/internal/master/request"
@@ -128,11 +129,22 @@ type Service struct {
 	removalHooks []RemovalHook
 	// mfa resets users' MFA (LATER-05), or is nil.
 	mfa *auth.MFA
+	// sso keeps users' links to OpenID Connect providers (LATER-06), or is
+	// nil.
+	sso *oidc.Service
 }
 
 // SetMFA makes s reset users' MFA with m (LATER-05). It's set before the API
 // serves.
 func (s *Service) SetMFA(m *auth.MFA) { s.mfa = m }
+
+// SetSSO makes s list and delete users' links to OpenID Connect providers
+// with sso, and delete those of a removed user (LATER-06). It's set before
+// the API serves.
+func (s *Service) SetSSO(sso *oidc.Service) {
+	s.sso = sso
+	s.AddRemovalHook(sso.UserRemoved)
+}
 
 // ResetMFA turns off the MFA of the user with the ID, who lost their
 // authenticator app, records mfa.reset, and emails them (LATER-05). The
@@ -633,6 +645,61 @@ func (s *Service) RevokeToken(ctx context.Context, id, tokenID string) error {
 	s.rbac.Invalidate()
 	return nil
 }
+
+// ListOIDCLinks returns up to limit of the accounts at OpenID Connect
+// providers that sign in the user with the ID, in the order of their IDs,
+// from the one after the ID after (LATER-06). The caller needs users.read. A
+// user who doesn't exist is users.ErrNotFound.
+func (s *Service) ListOIDCLinks(ctx context.Context, id, after string, limit int) ([]oidc.Link, error) {
+	if err := checkOwnToken(ctx, id); err != nil {
+		return nil, err
+	}
+	if err := s.rbac.CheckPlatform(ctx, rbac.UsersRead); err != nil {
+		return nil, err
+	}
+	if s.sso == nil {
+		return nil, errNoSSO
+	}
+	q := s.db.Read()
+	if _, err := s.users.Get(ctx, q, id); err != nil {
+		return nil, err
+	}
+	return s.sso.ListUserLinks(ctx, q, id, after, limit)
+}
+
+// UnlinkOIDC deletes the link with the ID linkID of the user with the ID,
+// recording user.oidc_unlinked (LATER-06). The caller needs users.manage,
+// and every platform permission that the user holds: otherwise the error is
+// escalation_denied. A user who doesn't exist is users.ErrNotFound, and a
+// link that isn't theirs oidc.ErrLinkNotFound.
+func (s *Service) UnlinkOIDC(ctx context.Context, id, linkID string) error {
+	if err := checkOwnToken(ctx, id); err != nil {
+		return err
+	}
+	if err := s.rbac.CheckPlatform(ctx, rbac.UsersManage); err != nil {
+		return err
+	}
+	if s.sso == nil {
+		return errNoSSO
+	}
+	actor, err := s.rbac.Caller(ctx)
+	if err != nil {
+		return err
+	}
+	err = s.db.WriteTx(ctx, func(ctx context.Context, q *queries.Queries) error {
+		if _, _, err := s.target(ctx, q, actor, id); err != nil {
+			return err
+		}
+		return s.sso.Unlink(ctx, q, id, linkID)
+	})
+	if err != nil {
+		return fmt.Errorf("useradmin: unlink %s from the user %s: %w", linkID, id, err)
+	}
+	return nil
+}
+
+// errNoSSO is a Service without SetSSO.
+var errNoSSO = errors.New("useradmin: no single sign-on service")
 
 // errSessionRequired is a personal access token acting on its own user
 // through the user administration, which a session alone may do (LATER-01).

@@ -29,7 +29,7 @@ The master reads its settings from environment variables that start with
 | `MYLAB_ENV` | `production` | `development` allows plain HTTP and SMTP without TLS, and logs emails. Never use it in production |
 | `MYLAB_LISTEN_ADDR` | `:8080` | the address that the master listens on |
 | `MYLAB_PUBLIC_URL` | required | the URL that people reach the master at, which emails and these docs use |
-| `MYLAB_FRONTEND_URL` | the public URL | where the links of emails point: the web UI, which the master serves |
+| `MYLAB_FRONTEND_URL` | the public URL | where the links of emails point: the web UI, which the master serves. [Single sign-on](../admin/single-sign-on.md)'s providers send browsers back there |
 | `MYLAB_WORKER_URL` | the public URL | the URL that workers connect to, which `worker-install` gives them |
 | `MYLAB_TLS_CERT_FILE`, `MYLAB_TLS_KEY_FILE` | — | a certificate and its key, for the master to terminate TLS itself, with TLS 1.2 and later |
 | `MYLAB_TLS_BEHIND_PROXY` | `false` | `true` when a reverse proxy, such as the deployment's Caddy, terminates TLS. In production, the master refuses to start without either this or the TLS files, and its URLs must be `https://` |

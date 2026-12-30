@@ -1,0 +1,32 @@
+package web
+
+// ssoSection is the sign-in page's buttons, one for each OpenID Connect
+// provider (UI-53), or nothing without providers, or a failed start.
+templ ssoSection(v signInView) {
+	if len(v.providers) > 0 || v.ssoFailed != nil {
+		<section class="max-w-md space-y-4">
+			<h2 class="text-heading-03">With single sign-on</h2>
+			if v.ssoFailed != nil {
+				@alertNotice(*v.ssoFailed)
+			}
+			for _, x := range v.providers {
+				<form method="post" action={ templ.SafeURL(x.startPath()) }>
+					<input type="hidden" name="next" value={ v.next }/>
+					<button type="submit" class="btn btn-secondary max-w-full wrap-anywhere">{ "Continue with " + x.Name }</button>
+				</form>
+			}
+		</section>
+	}
+}
+
+// ssoRedirectPage takes the browser to the provider's page at to, on host:
+// its answer's Refresh header does at once, and its link otherwise.
+templ ssoRedirectPage(p page, to, host string) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Sign in</h1>
+			<p class="text-muted" role="status">{ "Taking you to " + host + " to sign in…" }</p>
+			<a href={ templ.SafeURL(to) } class="btn btn-primary">Continue</a>
+		</div>
+	}
+}

@@ -26,12 +26,27 @@ import (
 //
 // The caller checks that the user may sign in, and records how they did.
 func (s *Service) CreateSession(ctx context.Context, q *queries.Queries, userID string, method Method) (secret.Value, Session, error) {
-	return s.createSession(ctx, q, userID, method, nil, false)
+	return s.createSession(ctx, q, userID, method, sessionOptions{})
 }
 
-// createSession is CreateSession, with the name of a device login's client,
-// or nil, and whether the sign-in passed MFA.
-func (s *Service) createSession(ctx context.Context, q *queries.Queries, userID string, method Method, clientName *string, mfa bool) (secret.Value, Session, error) {
+// CreateProviderSession is CreateSession for a sign-in through the OpenID
+// Connect provider p, with the method oidc (LATER-06).
+func (s *Service) CreateProviderSession(ctx context.Context, q *queries.Queries, userID string, p Provider) (secret.Value, Session, error) {
+	return s.createSession(ctx, q, userID, MethodOIDC, sessionOptions{provider: &p})
+}
+
+// sessionOptions are what only some sign-ins have.
+type sessionOptions struct {
+	// clientName is the name of a device login's client, or nil.
+	clientName *string
+	// mfa is whether the sign-in passed MFA.
+	mfa bool
+	// provider is the provider of a sign-in with the method oidc, or nil.
+	provider *Provider
+}
+
+// createSession is CreateSession, with the sign-in's options.
+func (s *Service) createSession(ctx context.Context, q *queries.Queries, userID string, method Method, o sessionOptions) (secret.Value, Session, error) {
 	if !method.Valid() {
 		return secret.Value{}, Session{}, fmt.Errorf("auth: unknown sign-in method %q", method)
 	}
@@ -42,12 +57,15 @@ func (s *Service) createSession(ctx context.Context, q *queries.Queries, userID 
 		UserID:     userID,
 		TokenHash:  hash,
 		Method:     string(method),
-		ClientName: clientName,
+		ClientName: o.clientName,
 		CreatedAt:  store.TimeToDB(now),
 		LastSeenAt: store.TimeToDB(now),
 		ExpiresAt:  store.TimeToDB(now.Add(s.cfg.MaxAge)),
 	}
-	if mfa {
+	if o.provider != nil {
+		params.ProviderID, params.ProviderName = &o.provider.ID, &o.provider.Name
+	}
+	if o.mfa {
 		params.MfaVerifiedAt = new(store.TimeToDB(now))
 	}
 	info := request.FromContext(ctx)
@@ -364,6 +382,9 @@ func (s *Service) sessionOf(r queries.Session) Session {
 	}
 	if r.ClientName != nil {
 		se.ClientName = *r.ClientName
+	}
+	if r.ProviderID != nil && r.ProviderName != nil {
+		se.Provider = &Provider{ID: *r.ProviderID, Name: *r.ProviderName}
 	}
 	return se
 }

@@ -1,9 +1,9 @@
 -- name: CreateSession :one
 -- CreateSession stores a new session, and returns it.
 INSERT INTO sessions (id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, ip, user_agent,
-                      mfa_verified_at)
+                      mfa_verified_at, provider_id, provider_name)
 VALUES (@id, @user_id, @token_hash, @method, @client_name, @created_at, @last_seen_at, @expires_at, @ip, @user_agent,
-        @mfa_verified_at)
+        @mfa_verified_at, @provider_id, @provider_name)
 RETURNING *;
 
 -- name: GetSessionByTokenHash :one

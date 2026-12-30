@@ -11,10 +11,10 @@ import (
 
 const createSession = `-- name: CreateSession :one
 INSERT INTO sessions (id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, ip, user_agent,
-                      mfa_verified_at)
+                      mfa_verified_at, provider_id, provider_name)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-        ?11)
-RETURNING id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at
+        ?11, ?12, ?13)
+RETURNING id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at, provider_id, provider_name
 `
 
 type CreateSessionParams struct {
@@ -29,6 +29,8 @@ type CreateSessionParams struct {
 	Ip            *string
 	UserAgent     *string
 	MfaVerifiedAt *int64
+	ProviderID    *string
+	ProviderName  *string
 }
 
 // CreateSession stores a new session, and returns it.
@@ -45,6 +47,8 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		arg.Ip,
 		arg.UserAgent,
 		arg.MfaVerifiedAt,
+		arg.ProviderID,
+		arg.ProviderName,
 	)
 	var i Session
 	err := row.Scan(
@@ -61,6 +65,8 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.Ip,
 		&i.UserAgent,
 		&i.MfaVerifiedAt,
+		&i.ProviderID,
+		&i.ProviderName,
 	)
 	return i, err
 }
@@ -169,7 +175,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (
 }
 
 const listLiveUserSessions = `-- name: ListLiveUserSessions :many
-SELECT id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at
+SELECT id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at, provider_id, provider_name
 FROM sessions
 WHERE user_id = ?1
   AND id > ?2
@@ -221,6 +227,8 @@ func (q *Queries) ListLiveUserSessions(ctx context.Context, arg ListLiveUserSess
 			&i.Ip,
 			&i.UserAgent,
 			&i.MfaVerifiedAt,
+			&i.ProviderID,
+			&i.ProviderName,
 		); err != nil {
 			return nil, err
 		}

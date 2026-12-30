@@ -204,6 +204,10 @@ type signInView struct {
 	// email and password are the fields of a sign-in with a password, and
 	// linkEmail the field of a request for a link.
 	email, password, linkEmail formField
+	// providers are the providers of single sign-on, and ssoFailed is what
+	// went wrong with one, or nil (UI-53).
+	providers []signInProvider
+	ssoFailed *alert
 }
 
 func newSignInView(next string) signInView {
@@ -235,8 +239,14 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 
 // renderSignIn renders the sign-in page v with status. A post that failed
 // renders it too, at the post's path, which has no page: the theme switch
-// sends the browser back to GET /sign-in, with v's next, instead.
+// sends the browser back to GET /sign-in, with v's next, instead. It offers
+// the providers of single sign-on, unless the API can't list them.
 func (s *server) renderSignIn(w http.ResponseWriter, r *http.Request, status int, v signInView) {
+	var err error
+	if v.providers, err = s.api(r, "").signInProviders(); err != nil {
+		// The other ways to sign in still work.
+		s.log.Warn("can't list the single sign-on providers", "error", err.Error())
+	}
 	p := s.newPage(r, nil, "Sign in")
 	p.path = signInPath(v.next)
 	s.render(w, r, status, signInPage(p, v))

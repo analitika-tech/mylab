@@ -34,21 +34,33 @@ var SignInRateLimit = ratelimit.Limit{Count: 20, Per: time.Minute}
 
 // Session is a session as the API shows it.
 type Session struct {
-	ID            string      `json:"id" doc:"The session's ID."`
-	Method        auth.Method `json:"method" enum:"password,sign_in_link,invite,device" doc:"How the user signed in."`
-	ClientName    *string     `json:"client_name" doc:"What the client of a device login calls itself, or null without a name, and for the other methods. It's only what the client says: nothing checks or trusts it." example:"labctl on build-01"`
-	CreatedAt     time.Time   `json:"created_at" doc:"When the user signed in."`
-	LastSeenAt    time.Time   `json:"last_seen_at" doc:"When a request last used the session. It's written at most once a minute."`
-	ExpiresAt     time.Time   `json:"expires_at" doc:"When the session ends, however active it is."`
-	IdleExpiresAt time.Time   `json:"idle_expires_at" doc:"When the session ends unless a request uses it before: last_seen_at plus the idle timeout. The session ends at the earlier of expires_at and idle_expires_at."`
-	MFA           bool        `json:"mfa" doc:"Whether the session's sign-in passed MFA: a code or a recovery code after the first factor, the enrollment that turned MFA on in it, or a device login that such a session approved."`
+	ID            string           `json:"id" doc:"The session's ID."`
+	Method        auth.Method      `json:"method" enum:"password,sign_in_link,invite,device,oidc" doc:"How the user signed in: oidc is through an OpenID Connect provider."`
+	Provider      *SessionProvider `json:"provider" doc:"The OpenID Connect provider of the sign-in, as it was then, or null for the other methods."`
+	ClientName    *string          `json:"client_name" doc:"What the client of a device login calls itself, or null without a name, and for the other methods. It's only what the client says: nothing checks or trusts it." example:"labctl on build-01"`
+	CreatedAt     time.Time        `json:"created_at" doc:"When the user signed in."`
+	LastSeenAt    time.Time        `json:"last_seen_at" doc:"When a request last used the session. It's written at most once a minute."`
+	ExpiresAt     time.Time        `json:"expires_at" doc:"When the session ends, however active it is."`
+	IdleExpiresAt time.Time        `json:"idle_expires_at" doc:"When the session ends unless a request uses it before: last_seen_at plus the idle timeout. The session ends at the earlier of expires_at and idle_expires_at."`
+	MFA           bool             `json:"mfa" doc:"Whether the session's sign-in passed MFA: a code or a recovery code after the first factor, the enrollment that turned MFA on in it, or a device login that such a session approved."`
+}
+
+// SessionProvider is the OpenID Connect provider of a session's sign-in.
+type SessionProvider struct {
+	ID   string `json:"id" doc:"The provider's ID."`
+	Name string `json:"name" doc:"The provider's name." example:"Company SSO"`
 }
 
 // SessionOf returns s as the API shows it.
 func SessionOf(s auth.Session) Session {
+	var provider *SessionProvider
+	if s.Provider != nil {
+		provider = &SessionProvider{ID: s.Provider.ID, Name: s.Provider.Name}
+	}
 	return Session{
 		ID:            s.ID,
 		Method:        s.Method,
+		Provider:      provider,
 		ClientName:    orNull(s.ClientName),
 		CreatedAt:     s.CreatedAt.UTC(),
 		LastSeenAt:    s.LastSeenAt.UTC(),

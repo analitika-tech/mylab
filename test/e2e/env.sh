@@ -30,8 +30,9 @@
 #   E2E_KEEP         1 keeps the environment after "all"
 #   E2E_OUT          where the recording goes; test/e2e/out
 #
-# The suite's secrets are its own: a CA, the certificates of mylab.test and
-# mailpit, the registry's password and the master's KEK, all made here.
+# The suite's secrets are its own: a CA, the certificates of mylab.test,
+# mailpit and Dex, the passwords of the registry and of Dex's users, Dex's
+# client secret and the master's KEK, all made here.
 # Nothing mounts the host's Docker socket, and every port is on 127.0.0.1.
 #
 # It needs Docker with Compose, openssl and Go.
@@ -92,7 +93,7 @@ up() {
 	mkdir -p "$secrets"
 	chmod 0700 "$work" "$secrets"
 
-	log "making the suite's CA, the certificates of mylab.test and mailpit, and the registry's password"
+	log "making the suite's CA, the certificates of mylab.test, mailpit and Dex, and the passwords"
 	(
 		umask 077
 		cat >"$secrets/ca.cnf" <<'EOF'
@@ -112,8 +113,11 @@ EOF
 		rm "$secrets/ca.cnf"
 		cert mylab.test
 		cert mailpit
+		cert dex.localhost
 		openssl rand -hex 24 >"$secrets/registry-password"
 		openssl rand -hex 24 >"$secrets/smtp-password"
+		openssl rand -hex 12 >"$secrets/dex-password"
+		openssl rand -hex 24 >"$secrets/dex-client-secret"
 	)
 	# The registry reads a bcrypt hash, which httpd's htpasswd makes, as
 	# make lab-secrets does.
@@ -123,6 +127,11 @@ EOF
 	docker run --rm -i "$httpd" htpasswd -niB lab <"$secrets/registry-password" | sed '/^$/d' >"$secrets/htpasswd"
 	grep -Eqx 'lab:\$2y\$.+' "$secrets/htpasswd" || die "htpasswd printed something unexpected"
 
+	# Dex takes a bcrypt cost of 10 or more (LATER-06).
+	local dex_hash
+	dex_hash="$(docker run --rm -i "$httpd" htpasswd -niB -C 10 lab <"$secrets/dex-password" | sed -n 's/^lab://p' | tr -d '\r')"
+	[[ "$dex_hash" == '$2y$10$'* ]] || die "htpasswd printed something unexpected"
+
 	log "laying out the deployment in $dir"
 	"$repo/deploy/layout.sh" create "$dir" "$image" \
 		MYLAB_DOMAIN=mylab.test MYLAB_SMTP_HOST=mailpit MYLAB_SMTP_PORT=1025 MYLAB_SMTP_USERNAME=mylab-e2e \
@@ -130,15 +139,20 @@ EOF
 		"E2E_IMAGE=$image" "E2E_VERSION=${E2E_VERSION:?set E2E_VERSION, the version of the image: make e2e-up does}" \
 		"E2E_NET=$net" "E2E_HTTPS_PORT=$https_port" "E2E_MAIL_PORT=$mail_port" \
 		<"$secrets/smtp-password"
-	# The suite's files, which compose.test.yaml mounts. Caddy and Mailpit
-	# read the leaf keys, test keys of this environment alone.
+	# The suite's files, which compose.test.yaml mounts. Caddy, Mailpit
+	# and Dex read the leaf keys, test keys of this environment alone.
 	mkdir -p "$dir/e2e/certs"
 	cp "$here/Caddyfile" "$dir/e2e/Caddyfile"
 	cp "$secrets/ca.crt" "$secrets/mylab.test.crt" "$secrets/mylab.test.key" \
-		"$secrets/mailpit.crt" "$secrets/mailpit.key" "$dir/e2e/certs/"
+		"$secrets/mailpit.crt" "$secrets/mailpit.key" \
+		"$secrets/dex.localhost.crt" "$secrets/dex.localhost.key" "$dir/e2e/certs/"
 	chmod 0644 "$dir/e2e/certs/"*
 	cp "$secrets/htpasswd" "$dir/e2e/htpasswd"
 	chmod 0644 "$dir/e2e/htpasswd"
+	sed -e "s|@HOST@|dex.localhost|" -e "s|@MYLAB_URL@|https://mylab.test|" \
+		-e "s|@CLIENT_SECRET@|$(cat "$secrets/dex-client-secret")|" -e "s|@PASSWORD_HASH@|$dex_hash|" \
+		"$repo/dev/dex/config.yaml" >"$dir/e2e/dex.yaml"
+	chmod 0644 "$dir/e2e/dex.yaml"
 	# The master trusts the image's own roots and the suite's CA.
 	docker run --rm --network none --entrypoint cat "$image" /etc/ssl/certs/ca-certificates.crt >"$dir/e2e/ca-bundle.crt"
 	cat "$secrets/ca.crt" >>"$dir/e2e/ca-bundle.crt"

@@ -1,0 +1,9 @@
+Subject: Sign in to myLab with single sign-on
+
+Someone, probably you, asked for a link to sign in to myLab. Your organization uses single sign-on for your email address, so myLab sends no links to it.
+
+To sign in, open this page and choose {{.Providers}}:
+
+{{.FrontendURL}}/sign-in
+
+If you didn't ask to sign in to myLab, ignore this email.

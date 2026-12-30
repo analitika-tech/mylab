@@ -88,6 +88,9 @@ type fakeAPI struct {
 	// pats are the users' personal access tokens (UI-46), in the order
 	// that they were created.
 	pats []*fakePAT
+	// sso are the OpenID Connect providers, the links and the sign-ins
+	// through them (UI-53).
+	sso fakeSSO
 }
 
 // fakeUser is a user of fakeAPI.
@@ -211,7 +214,7 @@ var fakeProjectPermissions = map[string][]string{
 // fakeAdminPermissions are the platform permissions of an admin, and
 // fakeCreatorPermissions those of a project-creator.
 var (
-	fakeAdminPermissions   = []string{"projects.create", "users.read", "users.invite", "users.manage", "roles.read", "roles.manage", "audit.read_all", "platform_playbooks.manage", "platform_variables.manage", "git_repositories.manage", "platform_notes.read", "platform_notes.manage"}
+	fakeAdminPermissions   = []string{"projects.create", "users.read", "users.invite", "users.manage", "roles.read", "roles.manage", "audit.read_all", "platform_playbooks.manage", "platform_variables.manage", "git_repositories.manage", "platform_notes.read", "platform_notes.manage", "settings.read", "settings.manage"}
 	fakeCreatorPermissions = []string{"projects.create"}
 )
 
@@ -508,7 +511,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	op := r.Method + " " + strings.TrimPrefix(r.URL.Path, apiPath)
-	if f.serveMFA(w, op, session, in) {
+	if f.serveMFA(w, op, session, in) || f.serveSSO(w, r, op, session, b) {
 		return
 	}
 	if path := strings.TrimPrefix(r.URL.Path, apiPath); path == "/alerts" || strings.HasPrefix(path, "/alerts/") ||

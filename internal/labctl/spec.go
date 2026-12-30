@@ -77,6 +77,9 @@ var fieldFlags = map[string]fieldFlag{
 	"permissions":          {flag: "permission"},
 	"private_key":          {flag: "private-key-file", secret: "private key", lines: true},
 	"password":             {flag: "password-file", secret: "password"},
+	"client_secret":        {flag: "client-secret-file", secret: "client secret"},
+	"scopes":               {flag: "scope"},
+	"enforced_domains":     {parse: parseNames},
 	"value":                {flag: "value-file", secret: "value"},
 	"content":              {flag: "file", file: true},
 	"cluster_kinds":        {flag: "cluster-kinds", parse: parseClusterKinds},
@@ -165,6 +168,9 @@ func usageOf(f api.Field, ff fieldFlag) string {
 	case f.Name == "cluster_kinds":
 		doc = "the cluster-scoped `kinds` that the project's resources may hold, as group/Kind, separated by commas, " +
 			"such as apiextensions.k8s.io/CustomResourceDefinition, Kind alone for the core group, * for any; \"\" for none; an admin's"
+	case f.Name == "enforced_domains":
+		doc = "the email `domains` whose users must sign in through the provider, separated by commas, such as " +
+			"example.com; \"\" for none. While it's enabled, they get no sign-in link"
 	case f.Name == "platform_only_variables":
 		doc = "the `names` of the platform variables for platform playbooks only that the playbook may use, separated by " +
 			"commas, such as HCLOUD_TOKEN; \"\" for none. Such a variable reaches only the playbooks that name it, and a " +

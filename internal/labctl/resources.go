@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/analitika-tech/mylab/internal/labctl/api"
@@ -31,6 +32,11 @@ var (
 	// meInfo is accountInfo with what GET /me adds: the user's MFA (LATER-05).
 	meInfo = cols("Email email, Name display_name, ID id, Status status, Password has_password, MFA mfa.enabled, " +
 		"MFA_required mfa.required, Last_sign-in last_sign_in_at")
+
+	oidcProviderCols = cols("NAME name, ISSUER issuer, ENABLED enabled, ENFORCED_DOMAINS enforced_domains, ID id")
+	oidcProviderInfo = cols("Name name, ID id, Issuer issuer, Client_ID client_id, Scopes scopes, Enforced_domains enforced_domains, " +
+		"Enabled enabled, Redirect_URI redirect_uri, Created created_at, Updated updated_at")
+	oidcLinkCols = cols("PROVIDER provider.name, EMAIL email, SUBJECT subject, LINKED created_at, LAST_SIGN-IN last_sign_in_at, ID id")
 
 	inviteCols = cols("EMAIL email, STATUS status, GRANTS grants, EXPIRES expires_at, ID id")
 	inviteInfo = cols("Email email, Status status, Grants grants, Expires expires_at, Resent resent_count, ID id")
@@ -110,7 +116,7 @@ var (
 	namespaceDetail = cols("Name name, ID id, Description description, In_cluster in_cluster, Resources resources, Created created_at, Updated updated_at")
 
 	containerSessionCols = cols("ID id, SERVICE service.name, NAMESPACE pod.namespace, POD pod.name, CONTAINER pod.container, PROGRAM program, STATUS status, STARTED started_at, ENDED ended_at, WHY end_reason, EXIT exit_code")
-	sessionCols          = cols("ID id, SIGNED_IN_WITH method, CLIENT client_name, THIS_ONE current, CREATED created_at, LAST_SEEN last_seen_at, EXPIRES expires_at")
+	sessionCols          = cols("ID id, SIGNED_IN_WITH method, PROVIDER provider.name, CLIENT client_name, THIS_ONE current, CREATED created_at, LAST_SEEN last_seen_at, EXPIRES expires_at")
 )
 
 // rootCommand returns labctl and its commands, in the order of its usage.
@@ -127,7 +133,7 @@ was cancelled. A mistake, a refusal or a master that can't be reached is 3.`,
 	root.commands = []*command{
 		loginCommand(), logoutCommand(), authCommand(), contextCommand(),
 		runCommand(), deployCommand(), logsCommand(), execCommand(),
-		inventoryCommand(), projectCommands(), memberCommands(), userCommands(), inviteCommands(), roleCommands(), auditCommand(),
+		inventoryCommand(), projectCommands(), memberCommands(), userCommands(), oidcProviderCommands(), inviteCommands(), roleCommands(), auditCommand(),
 		sshKeyCommands(), serverCommands(), serverExecCommands(), registryCommands(), variableCommands(), platformVariableCommands(),
 		playbookCommands(), platformPlaybookCommands(), builtinCommands(), playbookRunCommands(), jobCommands(),
 		joinTokenCommands(), workerCommands(),
@@ -223,9 +229,41 @@ func userCommands() *command {
 				doc: "For a user who lost their authenticator app and their recovery codes. They're emailed, and add " +
 					"their app again on their account page. Your own MFA is turned off on your account page, with a code."}.command(),
 		),
+		group("oidc-link", "A user's accounts at OpenID Connect providers",
+			spec{name: "list", op: "list-user-oidc-links", args: user, cols: oidcLinkCols}.command(),
+			spec{name: "delete", op: "delete-user-oidc-link", args: append(slices.Clip(user), arg{"link", "link_id", ""}),
+				done: "User unlinked.", doc: "The link is given by its ID, which labctl user oidc-link list shows. The next " +
+					"account at the provider with the user's verified email address is linked in its place."}.command(),
+		),
 		spec{name: "remove", op: "remove-user", args: user, done: "User removed."}.command(),
 	)
 }
+
+// oidcProviderCommands are the providers of single sign-on (LATER-06).
+func oidcProviderCommands() *command {
+	provider := []arg{{"provider", "provider_id", "oidc-provider"}}
+	return group("oidc-provider", "The OpenID Connect providers that users sign in through",
+		spec{name: "list", op: "list-oidc-providers", cols: oidcProviderCols}.command(),
+		spec{name: "get", op: "get-oidc-provider", args: provider, cols: oidcProviderInfo}.command(),
+		spec{name: "create", op: "create-oidc-provider", args: []arg{{"name", "name", ""}}, cols: oidcProviderInfo,
+			check: "labctl oidc-provider list",
+			doc: "Register a client at the provider first: labctl oidc-provider get shows the redirect URI, which is the\n" +
+				"master's URL and /sign-in/oidc/callback. --enabled=false keeps the provider off until you're ready."}.command(),
+		spec{name: "update", op: "update-oidc-provider", args: provider, hide: []string{"enabled"}, cols: oidcProviderInfo,
+			check: "labctl oidc-provider get"}.command(),
+		spec{name: "enable", op: "update-oidc-provider", summary: "Let users sign in through a provider", args: provider,
+			fixed: map[string]any{"enabled": true}, hide: oidcProviderFields, cols: oidcProviderInfo,
+			check: "labctl oidc-provider get"}.command(),
+		spec{name: "disable", op: "update-oidc-provider", summary: "Stop the sign-ins through a provider, and what it enforces",
+			args: provider, fixed: map[string]any{"enabled": false}, hide: oidcProviderFields, cols: oidcProviderInfo,
+			check: "labctl oidc-provider get"}.command(),
+		spec{name: "delete", op: "delete-oidc-provider", args: provider, done: "Provider deleted."}.command(),
+	)
+}
+
+// oidcProviderFields are the fields of a provider that enable and disable
+// leave alone.
+var oidcProviderFields = []string{"name", "issuer", "client_id", "client_secret", "scopes", "enforced_domains"}
 
 func inviteCommands() *command {
 	invite := []arg{{"invite", "invite_id", "invite"}}

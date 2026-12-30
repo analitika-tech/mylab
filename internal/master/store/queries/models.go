@@ -471,6 +471,43 @@ type NoteRef struct {
 	RefID    string
 }
 
+type OIDCAttempt struct {
+	ID          string
+	ProviderID  string
+	StateHash   string
+	AttemptHash string
+	NonceHash   string
+	Verifier    []byte
+	CreatedAt   int64
+	ExpiresAt   int64
+	UsedAt      *int64
+}
+
+type OIDCLink struct {
+	ID           string
+	ProviderID   string
+	UserID       string
+	Subject      string
+	Email        string
+	CreatedAt    int64
+	LastSignInAt int64
+}
+
+type OIDCProvider struct {
+	ID              string
+	Name            string
+	Issuer          string
+	ClientID        string
+	ClientSecret    []byte
+	Scopes          string
+	EnforcedDomains string
+	Enabled         int64
+	CreatedAt       int64
+	CreatedBy       string
+	UpdatedAt       int64
+	UpdatedBy       string
+}
+
 type PersonalAccessToken struct {
 	ID               string
 	UserID           string
@@ -768,6 +805,8 @@ type Session struct {
 	Ip            *string
 	UserAgent     *string
 	MfaVerifiedAt *int64
+	ProviderID    *string
+	ProviderName  *string
 }
 
 type SignInToken struct {

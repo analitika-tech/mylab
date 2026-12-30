@@ -33,9 +33,10 @@ var Operations = []Operation{
 		Response: []string{
 			"dropped_grants", "session", "session.client_name", "session.created_at",
 			"session.expires_at", "session.id", "session.idle_expires_at", "session.last_seen_at",
-			"session.method", "session.mfa", "token", "user",
-			"user.created_at", "user.display_name", "user.email", "user.has_password",
-			"user.id", "user.last_sign_in_at", "user.status",
+			"session.method", "session.mfa", "session.provider", "session.provider.id",
+			"session.provider.name", "token", "user", "user.created_at",
+			"user.display_name", "user.email", "user.has_password", "user.id",
+			"user.last_sign_in_at", "user.status",
 		},
 	},
 	{
@@ -191,9 +192,9 @@ var Operations = []Operation{
 			"challenge_token", "expires_at", "mfa_required", "session",
 			"session.client_name", "session.created_at", "session.expires_at", "session.id",
 			"session.idle_expires_at", "session.last_seen_at", "session.method", "session.mfa",
-			"token", "user", "user.created_at", "user.display_name",
-			"user.email", "user.has_password", "user.id", "user.last_sign_in_at",
-			"user.status",
+			"session.provider", "session.provider.id", "session.provider.name", "token",
+			"user", "user.created_at", "user.display_name", "user.email",
+			"user.has_password", "user.id", "user.last_sign_in_at", "user.status",
 		},
 	},
 	{
@@ -454,6 +455,25 @@ var Operations = []Operation{
 		Response: []string{
 			"created_at", "created_by", "description", "id",
 			"name", "updated_at", "updated_by",
+		},
+	},
+	{
+		ID: "create-oidc-provider", Method: "POST", Path: "/api/v1/settings/oidc-providers",
+		Summary: "Create an OpenID Connect provider",
+		Body: []Field{
+			{Name: "client_id", Type: "string", Required: true, Doc: "The ID of the client that you registered at the provider, a confidential one"},
+			{Name: "client_secret", Type: "string", Required: true, Doc: "The client's secret"},
+			{Name: "enabled", Type: "boolean", Doc: "Whether users can sign in through the provider: true by default"},
+			{Name: "enforced_domains", Type: "strings", Doc: "The email domains whose users must sign in through the provider: while it's enabled, a request for a sign-in link sends them an email that says so in place of a link, and no other provider signs them in"},
+			{Name: "issuer", Type: "string", Required: true, Doc: "The issuer's https URL, exactly as the provider's discovery document gives it, a trailing slash included"},
+			{Name: "name", Type: "string", Required: true, Doc: "What the sign-in page calls the provider: 1 to 100 characters, unique whatever its case"},
+			{Name: "scopes", Type: "strings", Doc: "The scopes that a sign-in asks for: openid, and what the provider needs to put a verified email address into the ID token"},
+		},
+		Answer: "json",
+		Response: []string{
+			"client_id", "created_at", "created_by", "enabled",
+			"enforced_domains", "id", "issuer", "name",
+			"redirect_uri", "scopes", "updated_at", "updated_by",
 		},
 	},
 	{
@@ -864,6 +884,11 @@ var Operations = []Operation{
 		Answer: "none",
 	},
 	{
+		ID: "delete-oidc-provider", Method: "DELETE", Path: "/api/v1/settings/oidc-providers/{provider_id}",
+		Summary: "Delete an OpenID Connect provider",
+		Answer:  "none",
+	},
+	{
 		ID: "delete-platform-note", Method: "DELETE", Path: "/api/v1/platform-notes/{note_id}",
 		Summary: "Delete a platform note",
 		Answer:  "none",
@@ -924,6 +949,11 @@ var Operations = []Operation{
 	{
 		ID: "delete-stack", Method: "DELETE", Path: "/api/v1/projects/{project_id}/stacks/{stack_id}",
 		Summary: "Delete a stack",
+		Answer:  "none",
+	},
+	{
+		ID: "delete-user-oidc-link", Method: "DELETE", Path: "/api/v1/users/{user_id}/oidc-links/{link_id}",
+		Summary: "Unlink a user from a provider",
 		Answer:  "none",
 	},
 	{
@@ -1092,6 +1122,24 @@ var Operations = []Operation{
 		ID: "end-container-session", Method: "DELETE", Path: "/api/v1/projects/{project_id}/container-sessions/{session_id}",
 		Summary: "End a container session",
 		Answer:  "none",
+	},
+	{
+		ID: "finish-oidc-sign-in", Method: "POST", Path: "/api/v1/auth/oidc/{provider_id}/callback",
+		Summary: "Finish a sign-in through a provider",
+		Body: []Field{
+			{Name: "attempt_token", Type: "string", Required: true, Doc: "The attempt_token that starting the sign-in answered with"},
+			{Name: "code", Type: "string", Required: true, Doc: "The callback URL's code"},
+			{Name: "state", Type: "string", Required: true, Doc: "The callback URL's state"},
+		},
+		Answer: "json",
+		Response: []string{
+			"challenge_token", "expires_at", "mfa_required", "session",
+			"session.client_name", "session.created_at", "session.expires_at", "session.id",
+			"session.idle_expires_at", "session.last_seen_at", "session.method", "session.mfa",
+			"session.provider", "session.provider.id", "session.provider.name", "token",
+			"user", "user.created_at", "user.display_name", "user.email",
+			"user.has_password", "user.id", "user.last_sign_in_at", "user.status",
+		},
 	},
 	{
 		ID: "get-alert", Method: "GET", Path: "/api/v1/alerts/{alert_id}",
@@ -1412,6 +1460,16 @@ var Operations = []Operation{
 			"created_at", "created_by", "description", "id",
 			"in_cluster", "name", "notes", "resources",
 			"updated_at", "updated_by",
+		},
+	},
+	{
+		ID: "get-oidc-provider", Method: "GET", Path: "/api/v1/settings/oidc-providers/{provider_id}",
+		Summary: "Get an OpenID Connect provider",
+		Answer:  "json",
+		Response: []string{
+			"client_id", "created_at", "created_by", "enabled",
+			"enforced_domains", "id", "issuer", "name",
+			"redirect_uri", "scopes", "updated_at", "updated_by",
 		},
 	},
 	{
@@ -2185,7 +2243,7 @@ var Operations = []Operation{
 		Response: []string{
 			"client_name", "created_at", "current", "expires_at",
 			"id", "idle_expires_at", "last_seen_at", "method",
-			"mfa",
+			"mfa", "provider", "provider.id", "provider.name",
 		},
 	},
 	{
@@ -2239,6 +2297,20 @@ var Operations = []Operation{
 			"lead", "links", "project_id", "refs",
 			"repeat", "scope", "state", "suggest_archive",
 			"suggest_done", "title", "updated_at", "updated_by",
+		},
+	},
+	{
+		ID: "list-oidc-providers", Method: "GET", Path: "/api/v1/settings/oidc-providers",
+		Summary: "List the OpenID Connect providers",
+		Query: []Field{
+			{Name: "limit", Type: "integer", Doc: "The number of items to return, at most"},
+			{Name: "cursor", Type: "string", Doc: "The next_cursor of the previous page, to get the next page"},
+		},
+		Answer: "json", List: true, Paged: true,
+		Response: []string{
+			"client_id", "created_at", "created_by", "enabled",
+			"enforced_domains", "id", "issuer", "name",
+			"redirect_uri", "scopes", "updated_at", "updated_by",
 		},
 	},
 	{
@@ -2562,6 +2634,14 @@ var Operations = []Operation{
 		},
 	},
 	{
+		ID: "list-sign-in-providers", Method: "GET", Path: "/api/v1/auth/oidc/providers",
+		Summary: "List the providers to sign in with",
+		Answer:  "json", List: true, Paged: true,
+		Response: []string{
+			"id", "name",
+		},
+	},
+	{
 		ID: "list-ssh-keys", Method: "GET", Path: "/api/v1/projects/{project_id}/ssh-keys",
 		Summary: "List a project's SSH keys",
 		Query: []Field{
@@ -2636,6 +2716,19 @@ var Operations = []Operation{
 			"git.subject", "id", "latest_revision", "latest_revision.content_hash",
 			"latest_revision.created_at", "latest_revision.created_by", "latest_revision.number", "managed_by_git",
 			"missing_from_git", "name", "updated_at", "updated_by",
+		},
+	},
+	{
+		ID: "list-user-oidc-links", Method: "GET", Path: "/api/v1/users/{user_id}/oidc-links",
+		Summary: "List a user's single sign-on links",
+		Query: []Field{
+			{Name: "limit", Type: "integer", Doc: "The number of items to return, at most"},
+			{Name: "cursor", Type: "string", Doc: "The next_cursor of the previous page, to get the next page"},
+		},
+		Answer: "json", List: true, Paged: true,
+		Response: []string{
+			"created_at", "email", "id", "last_sign_in_at",
+			"provider", "provider.id", "provider.name", "subject",
 		},
 	},
 	{
@@ -2937,9 +3030,9 @@ var Operations = []Operation{
 			"challenge_token", "expires_at", "mfa_required", "session",
 			"session.client_name", "session.created_at", "session.expires_at", "session.id",
 			"session.idle_expires_at", "session.last_seen_at", "session.method", "session.mfa",
-			"token", "user", "user.created_at", "user.display_name",
-			"user.email", "user.has_password", "user.id", "user.last_sign_in_at",
-			"user.status",
+			"session.provider", "session.provider.id", "session.provider.name", "token",
+			"user", "user.created_at", "user.display_name", "user.email",
+			"user.has_password", "user.id", "user.last_sign_in_at", "user.status",
 		},
 	},
 	{
@@ -2953,9 +3046,9 @@ var Operations = []Operation{
 			"challenge_token", "expires_at", "mfa_required", "session",
 			"session.client_name", "session.created_at", "session.expires_at", "session.id",
 			"session.idle_expires_at", "session.last_seen_at", "session.method", "session.mfa",
-			"token", "user", "user.created_at", "user.display_name",
-			"user.email", "user.has_password", "user.id", "user.last_sign_in_at",
-			"user.status",
+			"session.provider", "session.provider.id", "session.provider.name", "token",
+			"user", "user.created_at", "user.display_name", "user.email",
+			"user.has_password", "user.id", "user.last_sign_in_at", "user.status",
 		},
 	},
 	{
@@ -3410,9 +3503,9 @@ var Operations = []Operation{
 			"challenge_token", "expires_at", "mfa_required", "session",
 			"session.client_name", "session.created_at", "session.expires_at", "session.id",
 			"session.idle_expires_at", "session.last_seen_at", "session.method", "session.mfa",
-			"token", "user", "user.created_at", "user.display_name",
-			"user.email", "user.has_password", "user.id", "user.last_sign_in_at",
-			"user.status",
+			"session.provider", "session.provider.id", "session.provider.name", "token",
+			"user", "user.created_at", "user.display_name", "user.email",
+			"user.has_password", "user.id", "user.last_sign_in_at", "user.status",
 		},
 	},
 	{
@@ -3438,6 +3531,14 @@ var Operations = []Operation{
 		Answer:  "json",
 		Response: []string{
 			"expires_at", "otpauth_uri", "secret",
+		},
+	},
+	{
+		ID: "start-oidc-sign-in", Method: "POST", Path: "/api/v1/auth/oidc/{provider_id}/start",
+		Summary: "Start a sign-in through a provider",
+		Answer:  "json",
+		Response: []string{
+			"attempt_token", "authorization_url", "expires_at",
 		},
 	},
 	{
@@ -3808,6 +3909,25 @@ var Operations = []Operation{
 		Response: []string{
 			"created_at", "created_by", "description", "id",
 			"name", "updated_at", "updated_by",
+		},
+	},
+	{
+		ID: "update-oidc-provider", Method: "PATCH", Path: "/api/v1/settings/oidc-providers/{provider_id}",
+		Summary: "Update an OpenID Connect provider",
+		Body: []Field{
+			{Name: "client_id", Type: "string", Doc: "The new client's ID"},
+			{Name: "client_secret", Type: "string", Doc: "The new client secret"},
+			{Name: "enabled", Type: "boolean", Doc: "false disables the provider: no one signs in through it, and it enforces no domain"},
+			{Name: "enforced_domains", Type: "strings", Doc: "The new enforced email domains, which replace all of them: [] for none"},
+			{Name: "issuer", Type: "string", Doc: "The new issuer, as on create"},
+			{Name: "name", Type: "string", Doc: "The new name, as on create"},
+			{Name: "scopes", Type: "strings", Doc: "The new scopes, which replace all of them"},
+		},
+		Answer: "json",
+		Response: []string{
+			"client_id", "created_at", "created_by", "enabled",
+			"enforced_domains", "id", "issuer", "name",
+			"redirect_uri", "scopes", "updated_at", "updated_by",
 		},
 	},
 	{

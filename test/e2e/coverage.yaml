@@ -146,6 +146,13 @@ commands:
   labctl note timeline: {step: 35-note-timeline}
   labctl note update: {step: 33-notes}
   labctl object get: {step: 26-kubernetes-resources}
+  labctl oidc-provider create: {step: 47-single-sign-on}
+  labctl oidc-provider delete: {step: 47-single-sign-on}
+  labctl oidc-provider disable: {step: 47-single-sign-on}
+  labctl oidc-provider enable: {step: 47-single-sign-on}
+  labctl oidc-provider get: {step: 47-single-sign-on}
+  labctl oidc-provider list: {step: 47-single-sign-on}
+  labctl oidc-provider update: {step: 47-single-sign-on}
   labctl platform-playbook attach: {step: 38-playbooks-from-git}
   labctl platform-playbook create: {step: 13-platform-playbooks}
   labctl platform-playbook delete: {step: 13-platform-playbooks}
@@ -250,6 +257,8 @@ commands:
   labctl user get: {step: 06-invites-and-users}
   labctl user list: {step: 06-invites-and-users}
   labctl user mfa reset: {step: 42-mfa}
+  labctl user oidc-link delete: {step: 47-single-sign-on}
+  labctl user oidc-link list: {step: 47-single-sign-on}
   labctl user remove: {step: 23-clean-up}
   labctl user set-roles: {step: 06-invites-and-users}
   labctl user sign-out: {step: 06-invites-and-users}
@@ -304,6 +313,7 @@ operations:
   create-my-alert-silence: {method: POST, path: "/api/v1/me/alert-silences", step: 30-silences, status: 201}
   create-my-token: {method: POST, path: "/api/v1/me/tokens", step: 41-tokens, status: 201}
   create-namespace: {method: POST, path: "/api/v1/projects/{project_id}/namespaces", step: 25-kubernetes-cluster, status: 201}
+  create-oidc-provider: {method: POST, path: "/api/v1/settings/oidc-providers", step: 47-single-sign-on, status: 201}
   create-platform-note: {method: POST, path: "/api/v1/platform-notes", step: 33-notes, status: 201}
   create-platform-playbook: {method: POST, path: "/api/v1/platform-playbooks", step: 13-platform-playbooks, status: 201}
   create-platform-variable: {method: POST, path: "/api/v1/platform-variables", step: 11-variables, status: 201}
@@ -332,6 +342,7 @@ operations:
   delete-my-alert-silence: {method: DELETE, path: "/api/v1/me/alert-silences/{silence_id}", step: 30-silences, status: 204}
   delete-my-alert-threshold: {method: DELETE, path: "/api/v1/me/alert-thresholds/{threshold_id}", step: 30-silences, status: 204}
   delete-namespace: {method: DELETE, path: "/api/v1/projects/{project_id}/namespaces/{namespace_id}", step: 25-kubernetes-cluster, status: 204}
+  delete-oidc-provider: {method: DELETE, path: "/api/v1/settings/oidc-providers/{provider_id}", step: 47-single-sign-on, status: 204}
   delete-platform-note: {method: DELETE, path: "/api/v1/platform-notes/{note_id}", step: 33-notes, status: 204}
   delete-platform-playbook: {method: DELETE, path: "/api/v1/platform-playbooks/{platform_playbook_id}", step: 13-platform-playbooks, status: 204}
   delete-platform-variable: {method: DELETE, path: "/api/v1/platform-variables/{name}", step: 11-variables, status: 204}
@@ -344,6 +355,7 @@ operations:
   delete-server: {method: DELETE, path: "/api/v1/projects/{project_id}/servers/{server_id}", step: 18-permissions, status: 204}
   delete-ssh-key: {method: DELETE, path: "/api/v1/projects/{project_id}/ssh-keys/{ssh_key_id}", step: 08-ssh-keys, status: 204}
   delete-stack: {method: DELETE, path: "/api/v1/projects/{project_id}/stacks/{stack_id}", step: 15-stacks-and-deployments, status: 204}
+  delete-user-oidc-link: {method: DELETE, path: "/api/v1/users/{user_id}/oidc-links/{link_id}", step: 47-single-sign-on, status: 204}
   delete-variable: {method: DELETE, path: "/api/v1/projects/{project_id}/variables/{name}", step: 11-variables, status: 204}
   deny-device-login: {method: POST, path: "/api/v1/auth/device-logins/deny", step: 02-setup-and-sign-in, status: 204}
   deploy-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/deployments", step: 26-kubernetes-resources, status: 202}
@@ -361,6 +373,7 @@ operations:
   download-worker: {method: GET, path: "/api/v1/worker/downloads/{os}/{arch}", step: 14-cluster-and-workers, status: 200}
   download-worker-checksum: {method: GET, path: "/api/v1/worker/downloads/{os}/{arch}/sha256", step: 14-cluster-and-workers, status: 200}
   end-container-session: {method: DELETE, path: "/api/v1/projects/{project_id}/container-sessions/{session_id}", step: 16-services-logs-sessions, status: 204}
+  finish-oidc-sign-in: {method: POST, path: "/api/v1/auth/oidc/{provider_id}/callback", step: 47-single-sign-on, status: 200}
   get-alert: {method: GET, path: "/api/v1/alerts/{alert_id}", step: 29-alerts, status: 200}
   get-alert-check: {method: GET, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}", step: 32-custom-checks, status: 200}
   get-builtin-playbook: {method: GET, path: "/api/v1/builtin-playbooks/{key}", step: 12-playbooks, status: 200}
@@ -387,6 +400,7 @@ operations:
   get-my-permissions: {method: GET, path: "/api/v1/me/permissions", step: 02-setup-and-sign-in, status: 200}
   get-my-token: {method: GET, path: "/api/v1/me/tokens/{token_id}", step: 41-tokens, status: 200}
   get-namespace: {method: GET, path: "/api/v1/projects/{project_id}/namespaces/{namespace_id}", step: 25-kubernetes-cluster, status: 200}
+  get-oidc-provider: {method: GET, path: "/api/v1/settings/oidc-providers/{provider_id}", step: 47-single-sign-on, status: 200}
   get-openapi: {method: GET, path: "/api/v1/openapi.json", step: 01-install, status: 200}
   get-platform-note: {method: GET, path: "/api/v1/platform-notes/{note_id}", step: 33-notes, status: 200}
   get-platform-playbook: {method: GET, path: "/api/v1/platform-playbooks/{platform_playbook_id}", step: 13-platform-playbooks, status: 200}
@@ -443,6 +457,7 @@ operations:
   list-my-tokens: {method: GET, path: "/api/v1/me/tokens", step: 41-tokens, status: 200}
   list-namespaces: {method: GET, path: "/api/v1/projects/{project_id}/namespaces", step: 25-kubernetes-cluster, status: 200}
   list-notes: {method: GET, path: "/api/v1/notes", step: 33-notes, status: 200}
+  list-oidc-providers: {method: GET, path: "/api/v1/settings/oidc-providers", step: 47-single-sign-on, status: 200}
   list-permissions: {method: GET, path: "/api/v1/permissions", step: 05-roles, status: 200}
   list-platform-note-timeline: {method: GET, path: "/api/v1/platform-notes/{note_id}/timeline", step: 35-note-timeline, status: 200}
   list-platform-notes: {method: GET, path: "/api/v1/platform-notes", step: 33-notes, status: 200}
@@ -463,11 +478,13 @@ operations:
   list-roles: {method: GET, path: "/api/v1/roles", step: 05-roles, status: 200}
   list-server-execs: {method: GET, path: "/api/v1/projects/{project_id}/server-execs", step: 28-server-commands, status: 200}
   list-servers: {method: GET, path: "/api/v1/projects/{project_id}/servers", step: 09-servers, status: 200}
+  list-sign-in-providers: {method: GET, path: "/api/v1/auth/oidc/providers", step: 47-single-sign-on, status: 200}
   list-ssh-keys: {method: GET, path: "/api/v1/projects/{project_id}/ssh-keys", step: 08-ssh-keys, status: 200}
   list-stack-deployments: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/deployments", step: 15-stacks-and-deployments, status: 200}
   list-stack-revisions: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/revisions", step: 15-stacks-and-deployments, status: 200}
   list-stack-services: {method: GET, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/services", step: 15-stacks-and-deployments, status: 200}
   list-stacks: {method: GET, path: "/api/v1/projects/{project_id}/stacks", step: 15-stacks-and-deployments, status: 200}
+  list-user-oidc-links: {method: GET, path: "/api/v1/users/{user_id}/oidc-links", step: 47-single-sign-on, status: 200}
   list-user-tokens: {method: GET, path: "/api/v1/users/{user_id}/tokens", step: 41-tokens, status: 200}
   list-users: {method: GET, path: "/api/v1/users", step: 06-invites-and-users, status: 200}
   list-variables: {method: GET, path: "/api/v1/projects/{project_id}/variables", step: 11-variables, status: 200}
@@ -536,6 +553,7 @@ operations:
   sign-out: {method: POST, path: "/api/v1/auth/sign-out", step: 02-setup-and-sign-in, status: 204}
   start-device-login: {method: POST, path: "/api/v1/auth/device-logins", step: 02-setup-and-sign-in, status: 201}
   start-mfa-enrollment: {method: POST, path: "/api/v1/me/mfa/totp", step: 42-mfa, status: 200}
+  start-oidc-sign-in: {method: POST, path: "/api/v1/auth/oidc/{provider_id}/start", step: 47-single-sign-on, status: 200}
   start-playbook-run: {method: POST, path: "/api/v1/projects/{project_id}/playbook-runs", step: 12-playbooks, status: 202}
   stream-alerts: {method: GET, path: "/api/v1/alerts/stream", step: 29-alerts, status: 200}
   stream-deployment-output: {method: GET, path: "/api/v1/projects/{project_id}/deployments/{deployment_id}/output", step: 15-stacks-and-deployments, status: 200}
@@ -563,6 +581,7 @@ operations:
   update-me: {method: PATCH, path: "/api/v1/me", step: 03-account, status: 200}
   update-my-alert-silence: {method: PATCH, path: "/api/v1/me/alert-silences/{silence_id}", step: 30-silences, status: 200}
   update-namespace: {method: PATCH, path: "/api/v1/projects/{project_id}/namespaces/{namespace_id}", step: 25-kubernetes-cluster, status: 200}
+  update-oidc-provider: {method: PATCH, path: "/api/v1/settings/oidc-providers/{provider_id}", step: 47-single-sign-on, status: 200}
   update-platform-note: {method: PATCH, path: "/api/v1/platform-notes/{note_id}", step: 33-notes, status: 200}
   update-platform-playbook: {method: PATCH, path: "/api/v1/platform-playbooks/{platform_playbook_id}", step: 13-platform-playbooks, status: 200}
   update-platform-variable: {method: PATCH, path: "/api/v1/platform-variables/{name}", step: 11-variables, status: 200}

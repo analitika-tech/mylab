@@ -471,7 +471,7 @@ func (m *MFA) Complete(ctx context.Context, tok secret.Value, code, recovery sec
 		if err != nil {
 			return err
 		}
-		sessionTok, session, err := m.s.createSession(ctx, q, u.ID, Method(ch.Method), nil, true)
+		sessionTok, session, err := m.s.createSession(ctx, q, u.ID, Method(ch.Method), sessionOptions{mfa: true})
 		if err != nil {
 			return err
 		}
