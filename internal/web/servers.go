@@ -45,6 +45,27 @@ const (
 const deleteServerWarning = "The master forgets the server and its pinned host key, and no longer manages it. " +
 	"Its node stays in the project's cluster until a playbook removes it. It can't be undone."
 
+// deleteWarning is deleteServerWarning, or, in a project without a cluster
+// (P44), what deleting a server does there.
+func (p apiProject) deleteWarning() string {
+	if p.hasCluster() {
+		return deleteServerWarning
+	}
+	return "The master forgets the server and its pinned host key, and no longer manages it. What runs on it " +
+		"stays as it is. It can't be undone."
+}
+
+// roleTerm labels a server's cluster role: "Role" in a project without a
+// cluster.
+func (p apiProject) roleTerm() string { return roleTerm(p.ClusterType) }
+
+func roleTerm(clusterType string) string {
+	if (apiProject{ClusterType: clusterType}).hasCluster() {
+		return "Cluster role"
+	}
+	return "Role"
+}
+
 // The limits of a server's fields that the UI checks or explains itself.
 const (
 	// defaultSSHPort is the port of a server whose form's Port is empty.
@@ -262,7 +283,8 @@ func (c *apiClient) acceptHostKey(projectID, serverID, fingerprint string) error
 // clusterRoleLabel names a cluster role in a cluster of the type, such as
 // worker: "Worker" in a Docker Swarm, and "Agent" in a Kubernetes cluster,
 // whose manager is a "Control plane" node (K8S-01); and a database server's,
-// in either, "Database" (RES-09).
+// in either, "Database" (RES-09). In a bare-metal project (P44), whose
+// servers are in no cluster, a worker is "Standard".
 func clusterRoleLabel(clusterType, role string) string {
 	switch {
 	case role == clusterRoleDatabase:
@@ -271,6 +293,8 @@ func clusterRoleLabel(clusterType, role string) string {
 		return "Control plane"
 	case role == clusterRoleWorker && clusterType == clusterKubernetes:
 		return "Agent"
+	case role == clusterRoleWorker && clusterType == typeBareMetal:
+		return "Standard"
 	case role == clusterRoleManager:
 		return "Manager"
 	case role == clusterRoleWorker:
@@ -388,9 +412,26 @@ func newServerForm(clusterType, action string, c connection, keys []apiSSHKey, n
 			"applies the next time the cluster playbook runs; or Database, a database server, in no cluster, which " +
 			"the cluster playbook never targets."
 	}
-	if clusterType == typeBareMetal || clusterType == typeDatabase {
-		clusterHint = "The project has no cluster, so Manager and Worker change nothing. Database is a database " +
-			"server, which postgres-server runs on."
+	roles := []selectOption{
+		{value: clusterRoleWorker, label: clusterRoleLabel(clusterType, clusterRoleWorker)},
+		{value: clusterRoleManager, label: clusterRoleLabel(clusterType, clusterRoleManager)},
+		{value: clusterRoleDatabase, label: "Database: a database server, in no cluster"},
+	}
+	switch clusterType {
+	case typeBareMetal:
+		clusterHint = "A standard server runs containers, or anything else. postgres-server runs on a database server alone."
+		roles = []selectOption{
+			{value: clusterRoleWorker, label: clusterRoleLabel(clusterType, clusterRoleWorker)},
+			{value: clusterRoleDatabase, label: "Database: a database server"},
+		}
+		if role == clusterRoleManager {
+			// The API's alone: it means nothing here, but is what it is.
+			roles = append(roles, selectOption{value: clusterRoleManager, label: clusterRoleLabel(clusterType, clusterRoleManager)})
+		}
+	case typeDatabase:
+		// The API takes no other role there.
+		clusterHint = "A database project holds database servers alone."
+		roles, role = nil, clusterRoleDatabase
 	}
 	f := serverForm{
 		action: action,
@@ -421,12 +462,7 @@ func newServerForm(clusterType, action string, c connection, keys []apiSSHKey, n
 		},
 		description: newProjectForm("", description).description,
 		clusterRole: selectField{
-			id: "cluster-role", name: "cluster_role", label: "Cluster role", value: role,
-			options: []selectOption{
-				{value: clusterRoleWorker, label: clusterRoleLabel(clusterType, clusterRoleWorker)},
-				{value: clusterRoleManager, label: clusterRoleLabel(clusterType, clusterRoleManager)},
-				{value: clusterRoleDatabase, label: "Database: a database server, in no cluster"},
-			},
+			id: "cluster-role", name: "cluster_role", label: roleTerm(clusterType), value: role, options: roles,
 			hint: clusterHint,
 		},
 	}

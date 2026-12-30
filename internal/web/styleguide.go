@@ -177,7 +177,7 @@ var (
 // error and none checked.
 var (
 	sampleCluster      = sampleClusterChoice(clusterKubernetes, "")
-	sampleClusterError = sampleClusterChoice("", "Choose the project's cluster.")
+	sampleClusterError = sampleClusterChoice("", "Choose a project type.")
 )
 
 // sampleClusterChoice returns Create project's radio group of the cluster

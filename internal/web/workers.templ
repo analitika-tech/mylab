@@ -226,6 +226,9 @@ templ workerPage(p page, v workerView) {
 							}
 						case dockerUnreachable:
 							<dd class="text-body-compact-01">Not answering</dd>
+							if !v.project.hasCluster() {
+								<dd class="helper">Docker is installed, but the worker can't use it: it isn't running, or the worker's user isn't in the docker group. Nothing in the project needs it.</dd>
+							}
 							<dd class="helper font-mono wrap-anywhere">{ "CLI " + f.DockerCLIVersion }</dd>
 						default:
 							<dd class="font-mono text-code-02 wrap-anywhere">{ "Engine " + f.EngineVersion }</dd>

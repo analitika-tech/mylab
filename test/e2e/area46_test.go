@@ -5,6 +5,7 @@ package e2e
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +15,8 @@ import (
 // database (P44): each is created formed, never connected, and never changes
 // its type; what belongs to a cluster refuses it, and so do the built-ins
 // that form one, before a run starts; and its inventory expects no cluster.
-// In the bare-metal project, worker-install runs on vm-7, whose worker
+// A database project's server is a database server, whatever creates it. In
+// the bare-metal project, worker-install runs on vm-7, whose worker
 // connects; area 45 runs it, and postgres-server, in a database project.
 func areaProjectTypes(t *testing.T, s *suite) {
 	admin := s.user(t, "admin")
@@ -57,9 +59,9 @@ func areaProjectTypes(t *testing.T, s *suite) {
 			body: map[string]string{"cluster_type": typ}, want: http.StatusUnprocessableEntity, code: "cluster_type_immutable"})
 	}
 
-	// The bare-metal project's server gets its worker, and is expected in no
-	// cluster.
-	in := []string{"--project", "e2e-bare-metal"}
+	// A database project's server gets the role database without one, and no
+	// other, on create or later.
+	db := []string{"--project", "e2e-database"}
 	// Read on vm-7 itself: area 45's firewall there lets SSH in from the
 	// master alone, so vm-1 can't ask for the key.
 	key := strings.Fields(s.vm(t, 7, "ssh-keygen", "-lf", "/etc/ssh/ssh_host_ed25519_key.pub"))
@@ -68,6 +70,20 @@ func areaProjectTypes(t *testing.T, s *suite) {
 	}
 	fingerprint := key[1]
 	s.trustSuiteCA(t, 7)
+	s.authorize(t, 7, s.labObj(t, admin, append([]string{"ssh-key", "create", "e2e-database", "--generate"}, db...)...).str("public_key"))
+	create := append([]string{"server", "create", "vm-7", "--address", s.vmAddress(t, 7), "--ssh-user", "root",
+		"--ssh-key", "e2e-database", "--expected-host-key-fingerprint", fingerprint}, db...)
+	for _, role := range []string{"manager", "worker"} {
+		r := s.labRefused(t, admin, "validation_failed", append(slices.Clip(create), "--cluster-role", role)...)
+		mustContain(t, "server create --cluster-role "+role+" in e2e-database", r.stderr, "database")
+	}
+	mustEqual(t, "a database project's server's role", s.labObj(t, admin, create...).str("cluster_role"), "database")
+	s.labRefused(t, admin, "validation_failed", append([]string{"server", "update", "vm-7", "--cluster-role", "worker"}, db...)...)
+	s.lab(t, admin, append([]string{"server", "delete", "vm-7"}, db...)...)
+
+	// The bare-metal project's server gets its worker, and is expected in no
+	// cluster.
+	in := []string{"--project", "e2e-bare-metal"}
 	s.authorize(t, 7, s.labObj(t, admin, append([]string{"ssh-key", "create", "e2e-bare-metal", "--generate"}, in...)...).str("public_key"))
 	s.labObj(t, admin, append([]string{"server", "create", "vm-7", "--address", s.vmAddress(t, 7), "--ssh-user", "root",
 		"--ssh-key", "e2e-bare-metal", "--expected-host-key-fingerprint", fingerprint}, in...)...)

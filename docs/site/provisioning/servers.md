@@ -29,7 +29,7 @@ cluster, or that it's in none:
 | Cluster role | In a Docker Swarm | In a Kubernetes cluster | What the cluster's built-in does with it |
 |---|---|---|---|
 | `manager` | **Manager**: a manager of the swarm | **Control plane**: a k3s server, with embedded etcd | forms it as one |
-| `worker`, the default | **Worker**: a worker node | **Agent**: a k3s agent | forms it as one |
+| `worker`, the default but in a database project | **Worker**: a worker node | **Agent**: a k3s agent | forms it as one |
 | `database` | **Database**: a database server, in no cluster | the same | never targets it |
 
 A role applies the next time the cluster's built-in playbook runs,
@@ -37,9 +37,15 @@ A role applies the next time the cluster's built-in playbook runs,
 [`k3s-cluster`](../guides/k3s-cluster.md): changing it doesn't touch the
 cluster by itself.
 
-A bare-metal or a database project has no cluster, so `manager` and `worker`
-say nothing there: only `database` matters, for
-[`postgres-server`](../guides/postgres-server.md).
+A bare-metal or a database
+[project](../administration/projects.md) has no cluster:
+
+- **In a database project,** a new server gets the role `database`, and no
+  other is accepted: another is refused with `validation_failed`.
+- **In a bare-metal project,** the web UI calls `worker`, the default,
+  **Standard**: a server that stands on its own. `database` makes it one
+  that [`postgres-server`](../guides/postgres-server.md) runs on. `manager`
+  means nothing there.
 
 ## Database servers
 
@@ -85,7 +91,9 @@ the server's host key fingerprint on the server, with
    server**. The master connects, and shows the host key that it saw.
 3. Check that its fingerprint is the one that the server printed, then give
    the server's name, a description, and its **Cluster role**: **Worker**,
-   **Manager**, or **Database: a database server, in no cluster**.
+   **Manager**, or **Database: a database server, in no cluster**. In a
+   bare-metal project, its **Role** is **Standard** or **Database**; in a
+   database project, it's **Database**, without a choice.
 4. Select **Add server**. The master pins the host key, and the server's
    page shows it.
 
@@ -100,7 +108,7 @@ labctl server list --cluster-role database --project shop
 
 Without `--expected-host-key-fingerprint`, the master trusts the host key
 that it sees, on first use. Without `--cluster-role`, the server is a
-`worker`.
+`worker`, or, in a database project, a `database` server.
 
 ---
 
@@ -109,7 +117,9 @@ that it sees, on first use. Without `--cluster-role`, the server is a
 #### [Web UI](#tab/ui)
 
 1. Open the server's page, from the project's **Servers**.
-2. Under **Edit server**, choose its **Cluster role**, then select **Save**.
+2. Under **Edit server**, choose its **Cluster role**, or its **Role** in a
+   bare-metal project, then select **Save**. A database project's servers
+   keep theirs.
 
 #### [labctl](#tab/cli)
 

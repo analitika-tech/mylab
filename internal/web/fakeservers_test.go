@@ -208,6 +208,17 @@ func (f *fakeAPI) serveServers(w http.ResponseWriter, r *http.Request, email, pr
 	}
 }
 
+// checkProjectRole answers a 422, should in's role be another than a
+// database project's (P44).
+func checkProjectRole(w http.ResponseWriter, p *fakeProject, in fakeServerRequest) bool {
+	if p.clusterType == typeDatabase && in.ClusterRole != nil && *in.ClusterRole != clusterRoleDatabase {
+		writeProblem(w, http.StatusUnprocessableEntity, "validation_failed", "a database project holds database servers alone",
+			fieldProblem{Location: "body.cluster_role", Message: "must be database in a database project"})
+		return false
+	}
+	return true
+}
+
 // checkServerFields answers a 422 validation_failed, with the messages of
 // the API's schema, should a field of in that's set be invalid, and then
 // one with the API's own, should the address be neither an IP address nor
@@ -384,7 +395,7 @@ func (f *fakeAPI) createServer(w http.ResponseWriter, p *fakeProject, in fakeSer
 		writeProblem(w, http.StatusInternalServerError, "internal", "internal server error")
 		return
 	}
-	if !checkServerFields(w, in) || !checkServerKey(w, p, deref(in.SSHKeyID)) {
+	if !checkServerFields(w, in) || !checkProjectRole(w, p, in) || !checkServerKey(w, p, deref(in.SSHKeyID)) {
 		return
 	}
 	s := &fakeServer{
@@ -431,7 +442,7 @@ func (f *fakeAPI) updateServer(w http.ResponseWriter, p *fakeProject, s *fakeSer
 		writeProblem(w, http.StatusInternalServerError, "internal", "internal server error")
 		return
 	}
-	if !checkServerFields(w, in) {
+	if !checkServerFields(w, in) || !checkProjectRole(w, p, in) {
 		return
 	}
 	next := *s

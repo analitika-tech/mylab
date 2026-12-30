@@ -1,7 +1,5 @@
 package web
 
-import "strings"
-
 // projectListPage is the home page, /: the projects that the viewer sees,
 // in a table, with Create project for those who may create one, under the
 // bar of their alerts that fire or are pending (UI-45), which links to
@@ -28,7 +26,7 @@ templ projectListPage(p page, v projectListView) {
 					<thead>
 						<tr>
 							<th scope="col" class="min-w-48">Name</th>
-							<th scope="col">Cluster</th>
+							<th scope="col">Project type</th>
 							<th scope="col">Created (UTC)</th>
 						</tr>
 					</thead>
@@ -58,7 +56,7 @@ templ newProjectPage(p page, f projectForm) {
 		<div class="space-y-4">
 			<h1 class="text-heading-04">Create project</h1>
 			<p class="max-w-2xl text-muted">
-				A project holds one cluster, with its servers, SSH keys, registries and variables, and only its members see it. You become its owner.
+				A project holds servers and what runs on them, with its SSH keys, registries and variables, and only its members see it. Its type says what it's for. You become its owner.
 			</p>
 		</div>
 		<div class="max-w-md space-y-4">
@@ -80,7 +78,7 @@ templ newProjectPage(p page, f projectForm) {
 
 // clusterField shows a project's type in a form, where it can't change.
 templ clusterField(proj apiProject) {
-	@staticField(proj.typeTerm(), clusterLabel(proj.ClusterType), "The "+strings.ToLower(proj.typeTerm())+" can't change once the project exists.")
+	@staticField("Project type", clusterLabel(proj.ClusterType), "The project type can't change once the project exists.")
 }
 
 // projectOverviewPage is a project's overview: its description, its
@@ -98,7 +96,7 @@ templ projectOverviewPage(p page, v overviewView) {
 				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.project.Description) }</dd>
 			</div>
 			<div>
-				<dt class="label">{ v.project.typeTerm() }</dt>
+				<dt class="label">Project type</dt>
 				<dd class="text-body-compact-01">{ v.project.clusterName() }</dd>
 			</div>
 			<div>
@@ -138,7 +136,55 @@ templ projectOverviewPage(p page, v overviewView) {
 		if v.connection != nil {
 			@connectionSection(v.project, *v.connection)
 		}
+		if v.firstSteps != nil {
+			@firstStepsSection(*v.firstSteps)
+		}
 		@notesBox(v.notes)
+	}
+}
+
+// firstStepsSection is the overview's part of a project without a cluster that
+// has no server yet (P44): what to do first, in order.
+templ firstStepsSection(v firstStepsView) {
+	<section aria-labelledby="setup" class="max-w-2xl space-y-4">
+		<h2 id="setup" class="text-heading-03">Set up the project</h2>
+		<p class="text-muted">
+			if v.database {
+				The project has no servers yet. Each one is a database server, in no cluster.
+			} else {
+				The project has no servers yet. Each one stands on its own, in no cluster, and myLab doesn't show or deploy its containers.
+			}
+		</p>
+		<ol class="list-decimal space-y-2 pl-6">
+			<li>
+				@stepLink(v.keys, "Add an SSH key")
+				and put its public key on the server.
+			</li>
+			<li>
+				@stepLink(v.server, "Add the server")
+				that the master signs in to with that key.
+			</li>
+			<li>
+				@stepLink(v.install, "Install the worker")
+				to get the server's vitals and alerts.
+			</li>
+			if v.database {
+				<li>
+					@stepLink(v.runs, "Run postgres-server")
+					to make the server a PostgreSQL server, with its backups.
+				</li>
+			}
+		</ol>
+	</section>
+}
+
+// stepLink is a step's page, or its text alone for those who may not open
+// it.
+templ stepLink(href, text string) {
+	if href != "" {
+		<a href={ templ.SafeURL(href) } class="link">{ text }</a>
+	} else {
+		{ text }
 	}
 }
 

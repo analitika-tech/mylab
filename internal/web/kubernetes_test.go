@@ -26,7 +26,7 @@ func TestKubernetesProject(t *testing.T) {
 	}
 	base := "/projects/" + shop.id
 	rec = b.get(base)
-	checkPage(t, "GET the Kubernetes project", rec, http.StatusOK, "Kubernetes", "Cluster")
+	checkPage(t, "GET the Kubernetes project", rec, http.StatusOK, "Kubernetes", "Project type")
 	if strings.Contains(rec.Body.String(), "k3s") {
 		t.Error("GET the Kubernetes project: its overview names k3s, which only k3s-cluster is about")
 	}
@@ -101,29 +101,43 @@ func TestKubernetesWorkers(t *testing.T) {
 		"Unsupported Kubernetes version", "The cluster's Kubernetes v1.34.2 is outside the versions that the worker supports.")
 }
 
-// A project of a type without a cluster (P44), made through the API: Create
-// project doesn't offer the type yet, but the project's pages work. Its side
-// navigation has nothing of a cluster's, whose pages are the 404 page; the
+// A project of a type without a cluster (P44), made with Create project,
+// whose failed post keeps the type. Its overview says what comes first, until
+// it has a server. Its side navigation has nothing of a cluster's, whose pages are the 404 page; the
 // list, its overview and its settings name its type; and nothing calls it a
 // Swarm.
 func TestProjectWithoutCluster(t *testing.T) {
 	for clusterType, label := range map[string]string{typeBareMetal: "Bare metal", typeDatabase: "Database"} {
 		api := newFakeAPI().withAdmin()
 		b := signedInAs(t, api, adminEmail)
-		if strings.Contains(b.get("/projects/new").Body.String(), `value="`+clusterType+`"`) {
-			t.Errorf("Create project offers %s", clusterType)
+		checked := `name="cluster_type" value="` + clusterType + `" type="radio" class="peer radio" checked`
+		rec := b.post("/projects/new", map[string]string{"name": " ", "cluster_type": clusterType})
+		checkPage(t, "POST /projects/new without a name", rec, http.StatusUnprocessableEntity, "Name is empty.")
+		checkHTML(t, "POST /projects/new without a name", rec, checked)
+		rec = b.post("/projects/new", map[string]string{"name": "Runners", "cluster_type": clusterType})
+		if len(api.projects) != 1 || api.projects[0].clusterType != clusterType || api.projects[0].clusterSource != "" {
+			t.Fatalf("POST /projects/new of a %s project: %+v", clusterType, api.projects)
 		}
-		proj := api.addProject("Runners", map[string][]string{adminEmail: {"owner"}})
-		proj.clusterType = clusterType
+		proj := api.projects[0]
 		base := "/projects/" + proj.id
+		checkRedirect(t, "POST /projects/new of a "+clusterType+" project", rec, base)
+		steps := []string{`<a href="` + base + `/ssh-keys" class="link">Add an SSH key</a>`,
+			`<a href="` + base + `/servers" class="link">Add the server</a>`, `<a href="` + base + `/workers/install" class="link">Install the worker</a>`}
+		checkHTML(t, "GET the new "+clusterType+" project", b.get(base), steps...)
+		if got := strings.Contains(b.get(base).Body.String(), "Run postgres-server"); got != (clusterType == typeDatabase) {
+			t.Errorf("the overview of the %s project says to run postgres-server: %v", clusterType, got)
+		}
 		key := api.addSSHKey(proj, "deploy", "ssh-ed25519")
 		api.addHost("192.0.2.31", "vm-5", "ssh-ed25519")
 		srv := api.addServer(proj, "vm-5", "192.0.2.31", key)
 		wk := api.addWorker(proj, srv, nil)
 
 		checkPage(t, "GET the projects", b.get("/"), http.StatusOK, label)
-		rec := b.get(base)
+		rec = b.get(base)
 		checkPage(t, "GET the "+clusterType+" project", rec, http.StatusOK, "Project type", label)
+		if strings.Contains(rec.Body.String(), "Set up the project") {
+			t.Errorf("the overview of the %s project with a server says how to set it up", clusterType)
+		}
 		for _, path := range []string{"/stacks", "/namespaces", "/resources", "/cluster", "/container-sessions", "/webhooks"} {
 			if strings.Contains(rec.Body.String(), `href="`+base+path+`"`) {
 				t.Errorf("the side navigation of the %s project has %s", clusterType, path)
@@ -135,7 +149,7 @@ func TestProjectWithoutCluster(t *testing.T) {
 		}
 		for path, want := range map[string]string{
 			"/settings": "The project type can't change once the project exists.", "/servers": "vm-5",
-			"/servers/" + srv.id: "The project has no cluster", "/servers/new": "Add server", "/workers": "Docker",
+			"/servers/" + srv.id: "What runs on it stays as it is.", "/servers/new": "Add server", "/workers": "Docker",
 			"/workers/" + wk.id: "Docker", "/playbooks": "Playbooks", "/runs": "Runs", "/variables": "Variables",
 			"/registries": "Registries", "/jobs": "Jobs", "/alerts": "Alerts", "/notes": "Notes",
 		} {
@@ -146,4 +160,55 @@ func TestProjectWithoutCluster(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Create project refuses a type that it doesn't offer, rather than creating
+// a project of another.
+func TestCreateProjectOfUnknownType(t *testing.T) {
+	api := newFakeAPI().withAdmin()
+	rec := signedInAs(t, api, adminEmail).post("/projects/new", map[string]string{"name": "Lab", "cluster_type": "nomad"})
+	checkPage(t, "POST /projects/new of an unknown type", rec, http.StatusUnprocessableEntity, "Project not created.", "Choose a project type.")
+	if len(api.projects) != 0 {
+		t.Errorf("a project was created: %+v", api.projects)
+	}
+}
+
+// The role of a server without a cluster (P44): a database project's is
+// database, which its forms post without a choice; a bare-metal project
+// offers what means something there, and keeps another that the API gave.
+func TestServerRolesWithoutCluster(t *testing.T) {
+	api := newFakeAPI().withAdmin()
+	b := signedInAs(t, api, adminEmail)
+	owner := map[string][]string{adminEmail: {"owner"}}
+	db, bare := api.addProject("Databases", owner), api.addProject("Runners", owner)
+	db.clusterType, bare.clusterType = typeDatabase, typeBareMetal
+	dbKey, bareKey := api.addSSHKey(db, "deploy", "ssh-ed25519"), api.addSSHKey(bare, "deploy", "ssh-ed25519")
+	api.addHost("192.0.2.31", "pg-1", "ssh-ed25519")
+	api.addHost("192.0.2.32", "runner-1", "ssh-ed25519")
+
+	rec := b.post("/projects/"+db.id+"/servers/probe", map[string]string{"address": "192.0.2.31", "port": "22", "ssh_user": "root", "ssh_key_id": dbKey.id})
+	checkPage(t, "step 2 in a database project", rec, http.StatusOK, "A database project holds database servers alone.")
+	checkHTML(t, "step 2 in a database project", rec, `<input type="hidden" name="cluster_role" value="database">`)
+	if strings.Contains(rec.Body.String(), `<select id="cluster-role"`) {
+		t.Error("step 2 in a database project offers roles")
+	}
+	// Whatever the post says, the role is database.
+	for i, role := range []string{"", clusterRoleManager} {
+		b.post("/projects/"+db.id+"/servers", map[string]string{"address": "192.0.2.31", "port": "22", "ssh_user": "root", "ssh_key_id": dbKey.id,
+			"name": "pg-1", "cluster_role": role, "host_key_type": "ssh-ed25519", "host_key_fingerprint": fakeFingerprint("pg-1")})
+		if len(db.servers) != 1 || db.servers[0].clusterRole != clusterRoleDatabase {
+			t.Fatalf("post %d of the server: %+v", i, db.servers)
+		}
+		db.servers = nil
+	}
+
+	rec = b.post("/projects/"+bare.id+"/servers/probe", map[string]string{"address": "192.0.2.32", "port": "22", "ssh_user": "root", "ssh_key_id": bareKey.id})
+	checkPage(t, "step 2 in a bare-metal project", rec, http.StatusOK, "A standard server runs containers, or anything else.", "Database: a database server")
+	if strings.Contains(rec.Body.String(), `value="manager"`) {
+		t.Error("step 2 in a bare-metal project offers manager")
+	}
+	srv := api.addServer(bare, "runner-1", "192.0.2.32", bareKey)
+	checkPage(t, "GET the bare-metal project's servers", b.get("/projects/"+bare.id+"/servers"), http.StatusOK, "Role", "Standard")
+	srv.clusterRole = clusterRoleManager
+	checkHTML(t, "GET a bare-metal project's manager", b.get("/projects/"+bare.id+"/servers/"+srv.id), `<option value="manager" selected>`)
 }

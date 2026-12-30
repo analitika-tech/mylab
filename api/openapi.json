@@ -4002,8 +4002,7 @@
             "type": "string"
           },
           "cluster_role": {
-            "default": "worker",
-            "description": "The server's role in the project's cluster, which the cluster's built-in playbook reads: manager or worker, or database for a database server, in no cluster, which the cluster's built-ins never target.",
+            "description": "The server's role in the project's cluster, which the cluster's built-in playbook reads: manager or worker, or database for a database server, in no cluster, which the cluster's built-ins never target. By default worker, and database in a database project, where any other is a 422 validation_failed.",
             "enum": [
               "manager",
               "worker",
@@ -20959,7 +20958,7 @@
             "type": "string"
           },
           "cluster_role": {
-            "description": "The server's new role in the project's cluster: manager, worker, or database for a database server, in no cluster. It doesn't touch the cluster: it applies the next time the cluster's built-in playbook runs, which never targets a database server, nor takes a node out of the cluster.",
+            "description": "The server's new role in the project's cluster: manager, worker, or database for a database server, in no cluster. It doesn't touch the cluster: it applies the next time the cluster's built-in playbook runs, which never targets a database server, nor takes a node out of the cluster. In a database project, any but database is a 422 validation_failed.",
             "enum": [
               "manager",
               "worker",

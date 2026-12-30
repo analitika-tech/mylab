@@ -836,7 +836,9 @@ func TestOpenAPI(t *testing.T) {
 			t.Errorf("the address of %s has the maximum length %v, want %d", name, got, servers.MaxAddressLength)
 		}
 	}
-	if got := schemas["CreateServerRequest"].Properties["cluster_role"].Default; got != servers.ClusterRoleWorker {
-		t.Errorf("the default cluster role is %v, want %s", got, servers.ClusterRoleWorker)
+	// The default role depends on the project's type (P44), which the schema
+	// can't say: a default there would send a database project a worker.
+	if got := schemas["CreateServerRequest"].Properties["cluster_role"].Default; got != nil {
+		t.Errorf("the default cluster role is %v in the schema, want none", got)
 	}
 }

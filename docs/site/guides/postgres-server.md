@@ -37,7 +37,8 @@ the CA's certificate, and the versions.
   published ports would bypass the firewall. Its SSH user is root, or may use `sudo` without a password.
   Install its worker first, with [`worker-install`](worker-install.md): the
   master then knows that it has no Docker. A project can have its cluster
-  beside it.
+  beside it, or be a **Database** project, of database servers alone
+  ([Projects](../administration/projects.md)).
 - **The secrets, as secret variables** of the project or of the platform:
   each database's owner's password, printable ASCII without spaces, such as
   `openssl rand -hex 32`; the backups' encryption key, 20 characters at
