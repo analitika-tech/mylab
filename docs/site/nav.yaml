@@ -25,6 +25,7 @@ sections:
       - guides/docker-host.md
       - guides/server-commands.md
       - guides/gitops.md
+      - guides/connect-ci-jobs.md
       - guides/notes.md
   - title: Provisioning
     pages:
@@ -45,6 +46,7 @@ sections:
       - monitoring/logs-and-terminals.md
       - monitoring/inventory.md
       - monitoring/alerts.md
+      - monitoring/ci-jobs.md
   - title: Administration
     pages:
       - administration/projects.md

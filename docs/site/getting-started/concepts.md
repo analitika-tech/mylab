@@ -93,7 +93,7 @@ and which. It's chosen when the project is created, and never changes
 |---|---|---|
 | **Docker Swarm** (`swarm`) | **stacks**: Compose files | Stacks |
 | **Kubernetes** (`kubernetes`) | **resources**: files of Kubernetes objects, into the project's **namespaces** | Namespaces and Resources |
-| **Bare metal** (`bare-metal`) | nothing: its servers run containers with plain Docker, each on its own, in no cluster | not shown |
+| **Bare metal** (`bare-metal`) | nothing: its servers run containers with plain Docker, or host CI runners, each on its own, in no cluster | not shown |
 | **Database** (`database`) | nothing: it holds database servers alone, in no cluster | not shown |
 
 A project of one type has none of another's: a Kubernetes project has no
@@ -101,7 +101,8 @@ stacks, services or tasks, a bare-metal or a database project has nothing of
 a cluster's, and their commands and endpoints refuse it with
 `cluster_type_mismatch`. A bare-metal project's servers have **containers**
 instead, which mylab lists, restarts, and reads the logs of, but never
-creates ([A bare-metal project's containers](../monitoring/containers.md)).
+creates ([A bare-metal project's containers](../monitoring/containers.md)),
+and the project has the [CI jobs](../monitoring/ci-jobs.md) of its forges.
 
 A Swarm is formed from the project's servers by the built-in playbook
 `swarm-cluster`: the servers whose cluster role is `manager` become the

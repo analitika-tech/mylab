@@ -54,6 +54,10 @@ The project type decides what the project has and deploys:
   servers](../provisioning/servers.md#database-servers) alone, in no cluster.
   [`postgres-server`](../guides/postgres-server.md) runs on them.
 
+A bare-metal project's servers may host CI runners too. Its [CI
+jobs](../monitoring/ci-jobs.md), under **Monitoring → CI jobs**, show what the
+runners of GitHub and Forgejo do. No other type has them.
+
 A bare-metal and a database project have no Cluster page, stacks,
 namespaces, resources or webhooks: they aren't in the side navigation, and
 their endpoints answer `422 cluster_type_mismatch`, or an empty list. A
@@ -172,7 +176,7 @@ labctl project delete shop --confirm shop
 | `cluster_type_unsupported` | the project type isn't `swarm`, `kubernetes`, `bare-metal` or `database` |
 | `validation_failed` on `cluster_source` | `connected` is for Kubernetes alone: a Swarm is always formed, and a bare-metal or a database project has no cluster |
 | `cluster_type_immutable` | a change to the project type |
-| `cluster_type_mismatch` | an endpoint of another project type, such as the stacks' in a Kubernetes project, a cluster's, such as its nodes', in a project without one, or the servers' containers in a project that isn't bare metal |
+| `cluster_type_mismatch` | an endpoint of another project type, such as the stacks' in a Kubernetes project, a cluster's, such as its nodes', in a project without one, or the servers' containers or the CI jobs in a project that isn't bare metal |
 | `confirmation_mismatch` | the confirmation isn't the project's name |
 | `permission_denied` on `cluster_kinds` | a change of the cluster kinds by anyone but an admin |
 | `validation_failed` on `cluster_kinds` | a kind that isn't one, a Namespace, or kinds for a project that isn't Kubernetes |
@@ -180,6 +184,7 @@ labctl project delete shop --confirm shop
 
 ## Related
 
+- [CI jobs](../monitoring/ci-jobs.md) of a bare-metal project.
 - [Concepts](../getting-started/concepts.md): projects, clusters and what
   each type has.
 - [A bare-metal project's containers](../monitoring/containers.md).

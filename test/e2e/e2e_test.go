@@ -92,6 +92,7 @@ func scenario() []area {
 		{"45-postgres-server", areaPostgresServer},
 		{"46-project-types", areaProjectTypes},
 		{"47-single-sign-on", areaSSO},
+		{"49-ci-jobs", areaCIJobs},
 		{"20-isolation", areaIsolation},
 		{"21-restart", areaRestart},
 		{"22-secrets", areaSecrets},

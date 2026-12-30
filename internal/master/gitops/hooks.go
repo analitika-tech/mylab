@@ -3,18 +3,13 @@ package gitops
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"mime"
 	"net/http"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/forge"
 	"github.com/analitika-tech/mylab/internal/master/ids"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 	"github.com/analitika-tech/mylab/internal/master/request"
@@ -22,13 +17,13 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/store/queries"
 )
 
-// The forges whose deliveries the webhook reads.
+// The forges whose deliveries the webhook reads (package forge).
 const (
-	ForgeGitHub  = "github"
-	ForgeGitLab  = "gitlab"
-	ForgeGitea   = "gitea"
-	ForgeForgejo = "forgejo"
-	ForgeUnknown = "unknown"
+	ForgeGitHub  = forge.GitHub
+	ForgeGitLab  = forge.GitLab
+	ForgeGitea   = forge.Gitea
+	ForgeForgejo = forge.Forgejo
+	ForgeUnknown = forge.Unknown
 )
 
 // The outcomes of a delivery.
@@ -44,34 +39,10 @@ const (
 	ReasonPing             = "ping"
 	ReasonNotAPush         = "not_a_push"
 	ReasonOtherBranch      = "other_branch"
-	ReasonMissingSignature = "missing_signature"
-	ReasonBadSignature     = "bad_signature"
+	ReasonMissingSignature = forge.MissingSignature
+	ReasonBadSignature     = forge.BadSignature
 	ReasonRateLimited      = "rate_limited"
 )
-
-// The headers that the webhook reads, as each forge names them.
-const (
-	HeaderGitHubEvent     = "X-GitHub-Event"
-	HeaderGitHubDelivery  = "X-GitHub-Delivery"
-	HeaderHubSignature    = "X-Hub-Signature-256"
-	HeaderGiteaEvent      = "X-Gitea-Event"
-	HeaderGiteaDelivery   = "X-Gitea-Delivery"
-	HeaderGiteaSignature  = "X-Gitea-Signature"
-	HeaderForgejoEvent    = "X-Forgejo-Event"
-	HeaderForgejoDelivery = "X-Forgejo-Delivery"
-	HeaderForgejoSig      = "X-Forgejo-Signature"
-	HeaderGitLabEvent     = "X-Gitlab-Event"
-	HeaderGitLabToken     = "X-Gitlab-Token" //nolint:gosec // G101: a header's name, not a credential.
-	HeaderGitLabUUID      = "X-Gitlab-Event-UUID"
-)
-
-// Delivery is a webhook's request: its headers, by the names above, and
-// its body, as it came.
-type Delivery struct {
-	Headers     map[string]string
-	ContentType string
-	Body        []byte
-}
 
 // DeliveryResult is what the webhook did with a delivery.
 type DeliveryResult struct {
@@ -89,71 +60,10 @@ var (
 		"the delivery's signature isn't the webhook secret's")
 )
 
-// forgeOf tells the forge from the delivery's headers. Forgejo and Gitea
-// send GitHub's headers too, so theirs come first.
-func forgeOf(h map[string]string) (forge, event, delivery string) {
-	switch {
-	case h[HeaderForgejoEvent] != "":
-		return ForgeForgejo, h[HeaderForgejoEvent], h[HeaderForgejoDelivery]
-	case h[HeaderGiteaEvent] != "":
-		return ForgeGitea, h[HeaderGiteaEvent], h[HeaderGiteaDelivery]
-	case h[HeaderGitLabEvent] != "":
-		return ForgeGitLab, h[HeaderGitLabEvent], h[HeaderGitLabUUID]
-	case h[HeaderGitHubEvent] != "":
-		return ForgeGitHub, h[HeaderGitHubEvent], h[HeaderGitHubDelivery]
-	}
-	return ForgeUnknown, "", ""
-}
-
-// verify checks the delivery's signature with the secret, as its forge
-// signs: GitLab sends the secret itself, and the others an HMAC-SHA256 of
-// the body, in hexadecimal, GitHub's after "sha256=". It returns the reason
-// of a refusal, or "".
-func verify(forge string, h map[string]string, body, secret []byte) string {
-	if forge == ForgeGitLab {
-		tok := h[HeaderGitLabToken]
-		switch {
-		case tok == "":
-			return ReasonMissingSignature
-		case !hmac.Equal([]byte(tok), secret):
-			return ReasonBadSignature
-		}
-		return ""
-	}
-	var names []string
-	switch forge {
-	case ForgeForgejo:
-		names = []string{HeaderForgejoSig, HeaderGiteaSignature, HeaderHubSignature}
-	case ForgeGitea:
-		names = []string{HeaderGiteaSignature, HeaderHubSignature}
-	default:
-		names = []string{HeaderHubSignature}
-	}
-	var sig string
-	for _, n := range names {
-		if sig = h[n]; sig != "" {
-			break
-		}
-	}
-	if sig == "" {
-		return ReasonMissingSignature
-	}
-	got, err := hex.DecodeString(strings.TrimPrefix(sig, "sha256="))
-	if err != nil {
-		return ReasonBadSignature
-	}
-	mac := hmac.New(sha256.New, secret)
-	mac.Write(body)
-	if !hmac.Equal(got, mac.Sum(nil)) {
-		return ReasonBadSignature
-	}
-	return ""
-}
-
 // isPush reports whether the event is a push of branches, and whether it's
 // a ping.
-func isPush(forge, event string) (push, ping bool) {
-	switch forge {
+func isPush(from, event string) (push, ping bool) {
+	switch from {
 	case ForgeGitLab:
 		return event == "Push Hook", false
 	case ForgeUnknown:
@@ -171,12 +81,9 @@ type pushPayload struct {
 // parsePush reads a push's payload: JSON, or a form with the JSON in
 // payload, as GitHub and Gitea may send it.
 func parsePush(contentType string, body []byte) (pushPayload, bool) {
-	if mt, _, _ := mime.ParseMediaType(contentType); mt == "application/x-www-form-urlencoded" {
-		form, err := url.ParseQuery(string(body))
-		if err != nil {
-			return pushPayload{}, false
-		}
-		body = []byte(form.Get("payload"))
+	body, ok := forge.JSON(contentType, body)
+	if !ok {
+		return pushPayload{}, false
 	}
 	var p pushPayload
 	dec := json.NewDecoder(bytes.NewReader(body))
@@ -190,14 +97,14 @@ func parsePush(contentType string, body []byte) (pushPayload, bool) {
 // branch, signed with its secret, asks for a sync. Each delivery is
 // recorded with what it got, but one to a repository that doesn't exist,
 // which is 404 git_repository_not_found.
-func (s *Service) Receive(ctx context.Context, id string, d Delivery) (DeliveryResult, error) {
+func (s *Service) Receive(ctx context.Context, id string, d forge.Delivery) (DeliveryResult, error) {
 	row, err := s.DB.Read().GetGitRepository(ctx, id)
 	if err != nil {
 		return DeliveryResult{}, repositoryErrors.Translate(err)
 	}
-	forge, event, delivery := forgeOf(d.Headers)
+	from, event, delivery := forge.Of(d.Headers)
 	rec := queries.CreateGitDeliveryParams{
-		ID: ids.New(), RepositoryID: id, ReceivedAt: store.TimeToDB(s.now()), Forge: forge,
+		ID: ids.New(), RepositoryID: id, ReceivedAt: store.TimeToDB(s.now()), Forge: from,
 		Event: truncate(event, 64), Delivery: truncate(delivery, 128), Ip: request.FromContext(ctx).ClientIP.String(),
 	}
 	finish := func(res DeliveryResult) (DeliveryResult, error) {
@@ -234,7 +141,7 @@ func (s *Service) Receive(ctx context.Context, id string, d Delivery) (DeliveryR
 	if err != nil {
 		return DeliveryResult{}, fmt.Errorf("gitops: open the webhook's secret of %s: %w", id, err)
 	}
-	reason := verify(forge, d.Headers, d.Body, secret.Reveal())
+	reason := forge.Verify(from, d.Headers, d.Body, secret.Reveal())
 	secret.Wipe()
 	if reason != "" {
 		if _, err := finish(DeliveryResult{Outcome: OutcomeRejected, Reason: reason, Status: http.StatusUnauthorized}); err != nil {
@@ -245,7 +152,7 @@ func (s *Service) Receive(ctx context.Context, id string, d Delivery) (DeliveryR
 		}
 		return DeliveryResult{}, ErrBadSignature
 	}
-	push, ping := isPush(forge, event)
+	push, ping := isPush(from, event)
 	switch {
 	case ping:
 		return finish(DeliveryResult{Outcome: OutcomeIgnored, Reason: ReasonPing, Status: http.StatusOK})

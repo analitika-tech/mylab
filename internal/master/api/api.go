@@ -160,8 +160,8 @@ projects, only in those. The operations that manage the caller's account,
 such as its sessions, tokens and personal settings, are marked
 x-session-only: a token gets 403 session_required from them. A project's
 endpoint that belongs to one
-cluster type declares it in x-cluster-type, swarm or kubernetes: in a
-project of the other type, it answers 422 cluster_type_mismatch.
+cluster type declares it in x-cluster-type, swarm, kubernetes or bare-metal: in a
+project of another type, it answers 422 cluster_type_mismatch.
 
 Errors are RFC 9457 problem details (application/problem+json), with a
 stable snake_case code, and in errors the fields at fault. Every response

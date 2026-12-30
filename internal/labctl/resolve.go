@@ -37,6 +37,7 @@ var refs = map[string]ref{
 	"registry":          {what: "registry", op: "list-registries", id: "id", names: []string{"name", "host"}},
 	"playbook":          {what: "playbook", op: "list-playbooks", id: "id", names: []string{"name"}},
 	"platform-playbook": {what: "platform playbook", op: "list-platform-playbooks", id: "id", names: []string{"name"}},
+	"ci-connection":     {what: "CI connection", op: "list-ci-connections", id: "id", names: []string{"name"}},
 	"git-repository":    {what: "git repository", op: "list-git-repositories", id: "id", names: []string{"name"}},
 	"stack":             {what: "stack", op: "list-stacks", id: "id", names: []string{"name"}},
 	"check":             {what: "check", op: "list-alert-checks", id: "id", names: []string{"name"}},

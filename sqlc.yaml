@@ -21,6 +21,7 @@ sql:
           - instance_metadata
         # Upper-cased in names, as Go does: SSHKey and its ID, not SshKey.
         initialisms:
+          - ci
           - id
           - oidc
           - ssh

@@ -36,6 +36,7 @@ var withoutCommand = map[string]string{ //nolint:gosec // G101: reasons, not cre
 	"ping":                          "it's for checks of the API itself",
 	"trigger-service-webhook":       "registries call it, with the webhook's URL",
 	"trigger-workload-webhook":      "registries call it, with the webhook's URL",
+	"receive-ci-webhook":            "forges call it, signed with the connection's webhook secret",
 	"receive-git-webhook":           "forges call it, signed with the repository's webhook secret",
 	"download-cli":                  "it's how labctl is installed, before there is one: curl and the web UI call it",
 	"download-cli-checksum":         "it's how labctl is installed, before there is one: curl and the web UI call it",

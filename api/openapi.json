@@ -1386,6 +1386,658 @@
         ],
         "type": "object"
       },
+      "CIConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "forge": {
+            "enum": [
+              "github",
+              "forgejo"
+            ],
+            "type": "string"
+          },
+          "forge_url": {
+            "description": "The forge's address: myLab shows no link to another.",
+            "examples": [
+              "https://github.com"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_delivery_at": {
+            "description": "When the last delivery with a valid signature came.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_event": {
+            "description": "That delivery's event.",
+            "examples": [
+              "workflow_job"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_job_at": {
+            "description": "When the last delivery that told of a job or a run came.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_problem": {
+            "description": "Why a delivery was last refused, since the secret was made; null when none was.",
+            "enum": [
+              "missing_signature",
+              "bad_signature",
+              "wrong_forge",
+              "invalid_payload",
+              "rate_limited"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_problem_at": {
+            "description": "When that was, to within a minute.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "examples": [
+              "GitHub"
+            ],
+            "type": "string"
+          },
+          "secret_changed_at": {
+            "description": "When the secret was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "description": "waiting until the first delivery with a valid signature; connected once one has told of a job or a run, or was GitHub's ping; no_jobs when deliveries come, but none of a job: the webhook's events are the wrong ones.",
+            "enum": [
+              "waiting",
+              "connected",
+              "no_jobs"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "webhook_url": {
+            "description": "The URL to give the forge's webhook, with the secret.",
+            "examples": [
+              "https://mylab.example.com/api/v1/ci-jobs/hooks/01951c2e-7a8b-7c3d-9e4f-5a6b7c8d9e0f"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "forge",
+          "forge_url",
+          "webhook_url",
+          "status",
+          "last_delivery_at",
+          "last_event",
+          "last_job_at",
+          "last_problem",
+          "last_problem_at",
+          "secret_changed_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "CIConnectionWithSecret": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "forge": {
+            "enum": [
+              "github",
+              "forgejo"
+            ],
+            "type": "string"
+          },
+          "forge_url": {
+            "description": "The forge's address: myLab shows no link to another.",
+            "examples": [
+              "https://github.com"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_delivery_at": {
+            "description": "When the last delivery with a valid signature came.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_event": {
+            "description": "That delivery's event.",
+            "examples": [
+              "workflow_job"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_job_at": {
+            "description": "When the last delivery that told of a job or a run came.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_problem": {
+            "description": "Why a delivery was last refused, since the secret was made; null when none was.",
+            "enum": [
+              "missing_signature",
+              "bad_signature",
+              "wrong_forge",
+              "invalid_payload",
+              "rate_limited"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_problem_at": {
+            "description": "When that was, to within a minute.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "examples": [
+              "GitHub"
+            ],
+            "type": "string"
+          },
+          "secret_changed_at": {
+            "description": "When the secret was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "description": "waiting until the first delivery with a valid signature; connected once one has told of a job or a run, or was GitHub's ping; no_jobs when deliveries come, but none of a job: the webhook's events are the wrong ones.",
+            "enum": [
+              "waiting",
+              "connected",
+              "no_jobs"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "webhook_secret": {
+            "description": "The secret to give the forge's webhook, shown once: the master stores it encrypted, and never returns it again.",
+            "type": "string"
+          },
+          "webhook_url": {
+            "description": "The URL to give the forge's webhook, with the secret.",
+            "examples": [
+              "https://mylab.example.com/api/v1/ci-jobs/hooks/01951c2e-7a8b-7c3d-9e4f-5a6b7c8d9e0f"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhook_secret",
+          "id",
+          "name",
+          "forge",
+          "forge_url",
+          "webhook_url",
+          "status",
+          "last_delivery_at",
+          "last_event",
+          "last_job_at",
+          "last_problem",
+          "last_problem_at",
+          "secret_changed_at",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "CIHookResult": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "description": "accepted told of a job or a run; ignored is a ping, or an event that tells of neither.",
+            "enum": [
+              "accepted",
+              "ignored"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "CIJob": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "duration_seconds": {
+            "description": "From started_at to ended_at; null without either.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "description": "The labels of the runner that it asked for.",
+            "examples": [
+              [
+                "self-hosted",
+                "linux"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "examples": [
+              "test (1.27)"
+            ],
+            "type": "string"
+          },
+          "queued_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "description": "A completed job's result: other is one that's none of these, such as GitHub's neutral.",
+            "enum": [
+              "success",
+              "failure",
+              "cancelled",
+              "skipped",
+              "timed_out",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runner": {
+            "description": "The runner's name; null while it has none, and where the forge doesn't say, as Forgejo.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "Null for a job that never started, and for one whose start myLab didn't hear of.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "blocked waits for other jobs, or for an approval; waiting waits for a runner; unknown never told its end.",
+            "enum": [
+              "blocked",
+              "waiting",
+              "running",
+              "completed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "description": "Its steps, up to 200, where the forge sends them: GitHub's. Empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/CIStep"
+            },
+            "type": "array"
+          },
+          "superseded": {
+            "description": "Whether a later attempt of the job replaced this one: the run doesn't count it.",
+            "type": "boolean"
+          },
+          "times_approximate": {
+            "description": "Whether the times are when the forge's deliveries came, since it sends none.",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The job on the forge, where its log is; null for a link that isn't one to the connection's forge_url.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "attempt",
+          "superseded",
+          "labels",
+          "runner",
+          "url",
+          "status",
+          "result",
+          "queued_at",
+          "started_at",
+          "ended_at",
+          "duration_seconds",
+          "times_approximate",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "CIRun": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "description": "The latest attempt: 2 after the first rerun, of all of its jobs or of some.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "branch": {
+            "description": "The branch, or what the forge names in its place, such as a tag, or #12 for a pull request in Forgejo; null when it says none.",
+            "examples": [
+              "main"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connection": {
+            "$ref": "#/components/schemas/CIRunConnection"
+          },
+          "created_at": {
+            "description": "When the first delivery about it came. The list is in this order.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "description": "From started_at to ended_at; null without either.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "description": "When its last job ended; null until the run is completed.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event": {
+            "description": "What started it, as the forge names it, such as push, pull_request or schedule; null when the forge didn't say: GitHub says it in the event workflow_run alone.",
+            "examples": [
+              "push"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "forge": {
+            "enum": [
+              "github",
+              "forgejo"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "The run's ID in myLab.",
+            "type": "string"
+          },
+          "jobs_done": {
+            "description": "Those that have ended.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobs_total": {
+            "description": "Its jobs that the forge has told of, each counted once, whatever its attempts.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "repository": {
+            "description": "The repository's full name.",
+            "examples": [
+              "acme/shop"
+            ],
+            "type": "string"
+          },
+          "result": {
+            "description": "A completed run's result, null before: the forge's own where it sends one, or its jobs' worst.",
+            "enum": [
+              "success",
+              "failure",
+              "cancelled",
+              "skipped",
+              "timed_out",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "When the first job of the latest attempt started; null when that's unknown, or it hasn't.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "waiting until one of its jobs starts; running until the last has ended; completed; or unknown, when it hasn't ended and no delivery has told of it for 24 hours: a delivery was lost, and a later one brings it back.",
+            "enum": [
+              "waiting",
+              "running",
+              "completed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "times_approximate": {
+            "description": "Whether the times are when the forge's deliveries came, a few seconds late, since the forge sends none: Forgejo's.",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "description": "When the last delivery about it came. The run is deleted 30 days later.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "description": "The run on the forge; null for a link that isn't one to the connection's forge_url.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow": {
+            "description": "The workflow's name, or its file's, which is what Forgejo sends; null until the forge tells.",
+            "examples": [
+              "CI"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "connection",
+          "forge",
+          "repository",
+          "workflow",
+          "branch",
+          "event",
+          "url",
+          "attempt",
+          "status",
+          "result",
+          "jobs_total",
+          "jobs_done",
+          "started_at",
+          "ended_at",
+          "duration_seconds",
+          "times_approximate",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "CIRunConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "GitHub"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CIStep": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_seconds": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "examples": [
+              "Run tests"
+            ],
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "result": {
+            "enum": [
+              "success",
+              "failure",
+              "cancelled",
+              "skipped",
+              "timed_out",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "blocked",
+              "waiting",
+              "running",
+              "completed",
+              "unknown"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "status",
+          "result",
+          "started_at",
+          "ended_at",
+          "duration_seconds"
+        ],
+        "type": "object"
+      },
       "CPU": {
         "additionalProperties": false,
         "properties": {
@@ -3548,6 +4200,39 @@
           "email",
           "display_name",
           "password"
+        ],
+        "type": "object"
+      },
+      "CreateInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "forge": {
+            "description": "The forge that sends the jobs. Forgejo needs version 17 or newer.",
+            "enum": [
+              "github",
+              "forgejo"
+            ],
+            "type": "string"
+          },
+          "forge_url": {
+            "description": "The address at which people open the forge, http:// or https://, as its links have it: for Forgejo, its ROOT_URL. Without it, GitHub's is https://github.com; Forgejo's is required.",
+            "examples": [
+              "https://forgejo.example.com"
+            ],
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name in the project (409 ci_connection_name_taken for one that another has). Without it, the forge's name.",
+            "examples": [
+              "GitHub"
+            ],
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "forge"
         ],
         "type": "object"
       },
@@ -14311,6 +14996,78 @@
         ],
         "type": "object"
       },
+      "PageCIConnection": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/CIConnection"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The cursor of the next page, or null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "PageCIJob": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/CIJob"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The cursor of the next page, or null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "PageCIRun": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/CIRun"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The cursor of the next page, or null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
       "PageContainerSession": {
         "additionalProperties": false,
         "properties": {
@@ -21353,6 +22110,22 @@
         ],
         "type": "object"
       },
+      "UpdateInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "forge_url": {
+            "description": "The forge's new address, which counts for the links of the deliveries from now on.",
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "name": {
+            "description": "Its new name.",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UpdateMeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -22965,7 +23738,7 @@
     }
   },
   "info": {
-    "description": "The HTTP API of the myLab master.\n\nRequests authenticate with a bearer token. Every operation declares, in\nx-permission, the permission that it requires: one of the catalog, or\npublic, authenticated (any signed-in user), worker, join_token or\njoin_token_or_authenticated. A personal access token (mlp_) may do only\nwhat its user may do now, what its permissions name, and, with a list of\nprojects, only in those. The operations that manage the caller's account,\nsuch as its sessions, tokens and personal settings, are marked\nx-session-only: a token gets 403 session_required from them. A project's\nendpoint that belongs to one\ncluster type declares it in x-cluster-type, swarm or kubernetes: in a\nproject of the other type, it answers 422 cluster_type_mismatch.\n\nErrors are RFC 9457 problem details (application/problem+json), with a\nstable snake_case code, and in errors the fields at fault. Every response\nhas an X-Request-ID header, which errors give as their instance.",
+    "description": "The HTTP API of the myLab master.\n\nRequests authenticate with a bearer token. Every operation declares, in\nx-permission, the permission that it requires: one of the catalog, or\npublic, authenticated (any signed-in user), worker, join_token or\njoin_token_or_authenticated. A personal access token (mlp_) may do only\nwhat its user may do now, what its permissions name, and, with a list of\nprojects, only in those. The operations that manage the caller's account,\nsuch as its sessions, tokens and personal settings, are marked\nx-session-only: a token gets 403 session_required from them. A project's\nendpoint that belongs to one\ncluster type declares it in x-cluster-type, swarm, kubernetes or bare-metal: in a\nproject of another type, it answers 422 cluster_type_mismatch.\n\nErrors are RFC 9457 problem details (application/problem+json), with a\nstable snake_case code, and in errors the fields at fault. Every response\nhas an X-Request-ID header, which errors give as their instance.",
     "title": "myLab API",
     "version": "0.0.0-dev"
   },
@@ -24970,6 +25743,215 @@
         "x-permission": "authenticated"
       }
     },
+    "/api/v1/ci-jobs/hooks/{connection_id}": {
+      "post": {
+        "description": "The webhook of a CI connection, for GitHub's events workflow_job and workflow_run, and Forgejo's workflow_job_<status>. The URL is public, and no session or token is needed: the signature is the credential, the HMAC-SHA256 of the body with the connection's secret, in GitHub's X-Hub-Signature-256 or Forgejo's X-Forgejo-Signature. Without a valid one, or for a connection that doesn't exist, the answer is the same 401 bad_signature. A ping, or an event that tells of no job, is a 200 ignored. Another forge's delivery than the connection's is a 422 wrong_forge, and one that can't be read a 422 invalid_payload. Deliveries may come twice, late, or out of order: a finished job never runs again, and a rerun is an attempt of its own. A connection takes 3000 a minute, and each client IP address 6000, else a 429. The body, of up to 4 MiB, is JSON, or a form whose payload holds it. Only the fields that the API shows are kept.",
+        "operationId": "receive-ci-webhook",
+        "parameters": [
+          {
+            "description": "The connection's ID: the URL is public, and the signature is the credential.",
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "description": "The connection's ID: the URL is public, and the signature is the credential.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The body's type: a form-encoded delivery holds its JSON in payload.",
+            "in": "header",
+            "name": "Content-Type",
+            "schema": {
+              "description": "The body's type: a form-encoded delivery holds its JSON in payload.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "GitHub's event.",
+            "in": "header",
+            "name": "X-GitHub-Event",
+            "schema": {
+              "description": "GitHub's event.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "GitHub's delivery ID.",
+            "in": "header",
+            "name": "X-GitHub-Delivery",
+            "schema": {
+              "description": "GitHub's delivery ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "GitHub's signature: sha256=, then the HMAC-SHA256 of the body with the secret, in hexadecimal.",
+            "in": "header",
+            "name": "X-Hub-Signature-256",
+            "schema": {
+              "description": "GitHub's signature: sha256=, then the HMAC-SHA256 of the body with the secret, in hexadecimal.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Gitea's event.",
+            "in": "header",
+            "name": "X-Gitea-Event",
+            "schema": {
+              "description": "Gitea's event.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Gitea's delivery ID.",
+            "in": "header",
+            "name": "X-Gitea-Delivery",
+            "schema": {
+              "description": "Gitea's delivery ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Gitea's signature: the HMAC-SHA256 of the body with the secret, in hexadecimal.",
+            "in": "header",
+            "name": "X-Gitea-Signature",
+            "schema": {
+              "description": "Gitea's signature: the HMAC-SHA256 of the body with the secret, in hexadecimal.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Forgejo's event.",
+            "in": "header",
+            "name": "X-Forgejo-Event",
+            "schema": {
+              "description": "Forgejo's event.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Forgejo's delivery ID.",
+            "in": "header",
+            "name": "X-Forgejo-Delivery",
+            "schema": {
+              "description": "Forgejo's delivery ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Forgejo's signature, as Gitea's.",
+            "in": "header",
+            "name": "X-Forgejo-Signature",
+            "schema": {
+              "description": "Forgejo's signature, as Gitea's.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "GitLab's event, such as Push Hook.",
+            "in": "header",
+            "name": "X-Gitlab-Event",
+            "schema": {
+              "description": "GitLab's event, such as Push Hook.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "GitLab's secret token: the webhook's secret itself.",
+            "in": "header",
+            "name": "X-Gitlab-Token",
+            "schema": {
+              "description": "GitLab's secret token: the webhook's secret itself.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "GitLab's delivery ID.",
+            "in": "header",
+            "name": "X-Gitlab-Event-UUID",
+            "schema": {
+              "description": "GitLab's delivery ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {},
+            "application/x-www-form-urlencoded": {}
+          },
+          "description": "The forge's delivery, as it sent it."
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CIHookResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Receive a forge's CI jobs",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-permission": "public"
+      }
+    },
     "/api/v1/cli/downloads/{os}/{arch}": {
       "get": {
         "description": "Returns the command-line client, labctl, for the platform: linux, darwin (macOS) or windows, on amd64 or arm64. It's of the master's own version, which its image carries, so it fits this master. Another platform is a 404 platform_unsupported, which lists them.\n\nIt's public: whoever installs labctl has no credential in their terminal yet, and the binary holds no secret. ETag and X-Checksum-Sha256 carry its SHA-256, which `…/sha256` gives too, and If-None-Match gets a 304 when the copy is current. A master that can't trust its binaries answers 503 cli_binaries_unavailable, and its log says why. Each client IP address can download 20 times a minute; downloads aren't audited.",
@@ -26154,7 +27136,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "Streams, as server-sent events, the events of the projects in which you hold the events' permissions: an event goes to you only if you hold its permission in its project when it's sent, so a permission that you lose applies from the next event. project_id and type, which may each be given more than once, narrow the stream to the events of those projects, and to those whose type starts with one of the prefixes. Your session is checked every 60 seconds, which counts as its activity.\n\nTo resume, send the ID of the last event that you got as Last-Event-ID, as browsers do when they reconnect: the stream sends the events after it that you may see first, and then the live ones. The master keeps the latest 2048 events until it restarts: when the ID isn't one of them, or of the one just before, the stream starts with a reset. A stream from a page whose Origin is neither the master's own nor one of MYLAB_ALLOWED_ORIGINS is a 403 origin_not_allowed, and one beyond the 20 that you may have open at once a 429 stream_limit_reached.\n\nreset, with the data {\"reason\": \"lagged\" | \"unknown_id\"}: the stream missed events, because you didn't read them as fast as they came (lagged), or because it can't resume from Last-Event-ID (unknown_id). Fetch the state again: the events after the reset are live. Its ID is the one from which a later stream resumes.\n\nclosed, with the data {\"reason\": \"session_ended\" | \"shutting_down\"}, and no ID: the stream ends, because your session ended, or you're no longer active (session_ended), or because the master shuts down (shutting_down), after which you may reconnect.\n\nThe other events are changes in projects, each with the data {\"project_id\": …, \"resource\": …}, the resource that changed, as the API shows it, and each goes to those who hold its permission in the project.\n\nalert.changed, which needs alerts.read: the resource is a AlertChange (#/components/schemas/AlertChange).\n\ncontainer_session.updated, which needs container_sessions.manage: the resource is a ContainerSession (#/components/schemas/ContainerSession).\n\ndeployment.updated, which needs deployments.read: the resource is a Deployment (#/components/schemas/Deployment).\n\nnamespace.updated, which needs namespaces.read: the resource is a NamespaceEvent (#/components/schemas/NamespaceEvent).\n\nplaybook_run.updated, which needs playbook_runs.read: the resource is a PlaybookRun (#/components/schemas/PlaybookRun).\n\nresource.updated, which needs resources.read: the resource is a ResourceEvent (#/components/schemas/ResourceEvent).\n\nworker.updated, which needs workers.read: the resource is a Worker (#/components/schemas/Worker).",
+        "description": "Streams, as server-sent events, the events of the projects in which you hold the events' permissions: an event goes to you only if you hold its permission in its project when it's sent, so a permission that you lose applies from the next event. project_id and type, which may each be given more than once, narrow the stream to the events of those projects, and to those whose type starts with one of the prefixes. Your session is checked every 60 seconds, which counts as its activity.\n\nTo resume, send the ID of the last event that you got as Last-Event-ID, as browsers do when they reconnect: the stream sends the events after it that you may see first, and then the live ones. The master keeps the latest 2048 events until it restarts: when the ID isn't one of them, or of the one just before, the stream starts with a reset. A stream from a page whose Origin is neither the master's own nor one of MYLAB_ALLOWED_ORIGINS is a 403 origin_not_allowed, and one beyond the 20 that you may have open at once a 429 stream_limit_reached.\n\nreset, with the data {\"reason\": \"lagged\" | \"unknown_id\"}: the stream missed events, because you didn't read them as fast as they came (lagged), or because it can't resume from Last-Event-ID (unknown_id). Fetch the state again: the events after the reset are live. Its ID is the one from which a later stream resumes.\n\nclosed, with the data {\"reason\": \"session_ended\" | \"shutting_down\"}, and no ID: the stream ends, because your session ended, or you're no longer active (session_ended), or because the master shuts down (shutting_down), after which you may reconnect.\n\nThe other events are changes in projects, each with the data {\"project_id\": …, \"resource\": …}, the resource that changed, as the API shows it, and each goes to those who hold its permission in the project.\n\nalert.changed, which needs alerts.read: the resource is a AlertChange (#/components/schemas/AlertChange).\n\nci_run.updated, which needs project.read: the resource is a CIRun (#/components/schemas/CIRun).\n\ncontainer_session.updated, which needs container_sessions.manage: the resource is a ContainerSession (#/components/schemas/ContainerSession).\n\ndeployment.updated, which needs deployments.read: the resource is a Deployment (#/components/schemas/Deployment).\n\nnamespace.updated, which needs namespaces.read: the resource is a NamespaceEvent (#/components/schemas/NamespaceEvent).\n\nplaybook_run.updated, which needs playbook_runs.read: the resource is a PlaybookRun (#/components/schemas/PlaybookRun).\n\nresource.updated, which needs resources.read: the resource is a ResourceEvent (#/components/schemas/ResourceEvent).\n\nworker.updated, which needs workers.read: the resource is a Worker (#/components/schemas/Worker).",
         "operationId": "stream-events",
         "parameters": [
           {
@@ -26228,6 +27210,9 @@
                   "x-event-data": [
                     {
                       "$ref": "#/components/schemas/AlertChange"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CIRun"
                     },
                     {
                       "$ref": "#/components/schemas/ContainerSession"
@@ -35578,6 +36563,1078 @@
           "Audit"
         ],
         "x-permission": "audit.read"
+      }
+    },
+    "/api/v1/projects/{project_id}/ci-jobs/connections": {
+      "get": {
+        "description": "Lists the connections in the order that they were made, with whether deliveries come, and why the last one that was refused was. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "list-ci-connections",
+        "parameters": [
+          {
+            "description": "The number of items to return, at most.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "The number of items to return, at most.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageCIConnection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a project's CI connections",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "project.read"
+      },
+      "post": {
+        "description": "Makes a webhook for the project, and returns its webhook_url and, once, its webhook_secret. Add both to the webhooks of a repository or an organization on the forge, with JSON as the content type: for GitHub with the events Workflow jobs and Workflow runs, for Forgejo with every one of Workflow job events. An organization's sends the jobs of all its repositories, whose names every member of the project then sees. The forge must reach the URL, GitHub from the internet. The secret is stored encrypted, and no other operation returns it. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "create-ci-connection",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CIConnectionWithSecret"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Connect a forge's CI jobs",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "git_bindings.manage"
+      }
+    },
+    "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}": {
+      "delete": {
+        "description": "Deletes the connection, with every run that came through it. Delete its webhook on the forge too: the URL refuses what it still sends. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "delete-ci-connection",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The connection's ID.",
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "description": "The connection's ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete a CI connection",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "git_bindings.manage"
+      },
+      "get": {
+        "description": "Returns the connection, without its secret. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "get-ci-connection",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The connection's ID.",
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "description": "The connection's ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CIConnection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a CI connection",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "project.read"
+      },
+      "patch": {
+        "description": "Changes the connection's name, or its forge's address: the fields that are given. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "update-ci-connection",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The connection's ID.",
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "description": "The connection's ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CIConnection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change a CI connection",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "git_bindings.manage"
+      }
+    },
+    "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}/secret": {
+      "post": {
+        "description": "Makes a new secret, which the answer shows once. Deliveries signed with the old one are refused from now on, so give the forge's webhook the new one at once: a forge sends a refused delivery again only when someone asks it to. The secret is stored encrypted, and no other operation returns it. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "replace-ci-connection-secret",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The connection's ID.",
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "description": "The connection's ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CIConnectionWithSecret"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Replace a CI connection's secret",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "git_bindings.manage"
+      }
+    },
+    "/api/v1/projects/{project_id}/ci-jobs/runs": {
+      "get": {
+        "description": "Lists the runs of every connection of the project, the one first heard of last first: a rerun keeps its run's place. Each is kept for 30 days after the last delivery about it. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "list-ci-runs",
+        "parameters": [
+          {
+            "description": "The number of items to return, at most.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "The number of items to return, at most.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the runs with the status.",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only the runs with the status.",
+              "enum": [
+                "waiting",
+                "running",
+                "completed",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the completed runs with the result.",
+            "explode": false,
+            "in": "query",
+            "name": "result",
+            "schema": {
+              "description": "Only the completed runs with the result.",
+              "enum": [
+                "success",
+                "failure",
+                "cancelled",
+                "skipped",
+                "timed_out",
+                "other"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the runs of the forge.",
+            "explode": false,
+            "in": "query",
+            "name": "forge",
+            "schema": {
+              "description": "Only the runs of the forge.",
+              "enum": [
+                "github",
+                "forgejo"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the runs that came through the connection.",
+            "explode": false,
+            "in": "query",
+            "name": "connection_id",
+            "schema": {
+              "description": "Only the runs that came through the connection.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the runs of the repositories whose full names contain this, in any case.",
+            "explode": false,
+            "in": "query",
+            "name": "repository",
+            "schema": {
+              "description": "Only the runs of the repositories whose full names contain this, in any case.",
+              "examples": [
+                "acme/shop"
+              ],
+              "maxLength": 255,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the runs first heard of at this time or later.",
+            "explode": false,
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "description": "Only the runs first heard of at this time or later.",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the runs first heard of before this time.",
+            "explode": false,
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "description": "Only the runs first heard of before this time.",
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageCIRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a project's CI runs",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "project.read"
+      }
+    },
+    "/api/v1/projects/{project_id}/ci-jobs/runs/{run_id}": {
+      "get": {
+        "description": "Returns the run, without its jobs, which GET …/jobs lists. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "get-ci-run",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The run's ID in myLab.",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run's ID in myLab.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CIRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a CI run",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "project.read"
+      }
+    },
+    "/api/v1/projects/{project_id}/ci-jobs/runs/{run_id}/jobs": {
+      "get": {
+        "description": "Lists the run's jobs in the order that they came, with their steps where the forge sends them, then the attempts that later ones replaced, whose superseded is true. The CI jobs are a bare-metal project's: the workflow runs that GitHub and Forgejo 17 or newer told the project's connections of, by their webhooks. myLab asks a forge for nothing, so what a forge doesn't send is null, and nothing from before the connection is there. They have nothing to do with the project's jobs, its playbooks on a schedule.",
+        "operationId": "list-ci-jobs",
+        "parameters": [
+          {
+            "description": "The number of items to return, at most.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "The number of items to return, at most.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The run's ID in myLab.",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run's ID in myLab.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageCIJob"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List a CI run's jobs",
+        "tags": [
+          "CI jobs"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "project.read"
       }
     },
     "/api/v1/projects/{project_id}/cluster": {

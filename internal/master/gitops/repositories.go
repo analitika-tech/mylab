@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/pem"
 	"fmt"
 	"regexp"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/forge"
 	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
 	"github.com/analitika-tech/mylab/internal/master/ids"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
@@ -258,13 +258,6 @@ func newDeployKey(id string) (deployKey, error) {
 	return deployKey{private: secret.New(private), public: publicKeyLine(pk) + " " + comment}, nil
 }
 
-// newWebhookSecret returns a random secret of 32 bytes, as hexadecimal.
-func newWebhookSecret() string {
-	b := make([]byte, 32)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
-}
-
 // WebhookURL returns the URL of the repository's webhook.
 func (s *Service) WebhookURL(id string) string {
 	if s.PublicURL == nil {
@@ -372,7 +365,7 @@ func (s *Service) Create(ctx context.Context, nr NewRepository) (CreatedReposito
 		}
 		params.HttpsUsername = &nr.HTTPSUsername
 	}
-	webhookSecret := newWebhookSecret()
+	webhookSecret := forge.NewSecret()
 	var err error
 	if params.WebhookSecret, err = s.Keyring.Seal(ctx, field(columnWebhookToken, id), []byte(webhookSecret)); err != nil {
 		return CreatedRepository{}, fmt.Errorf("gitops: seal the webhook's secret: %w", err)
@@ -604,7 +597,7 @@ func (s *Service) RotateWebhookSecret(ctx context.Context, id string) (Repositor
 	if err := s.RBAC.CheckPlatform(ctx, rbac.GitRepositoriesManage); err != nil {
 		return Repository{}, "", err
 	}
-	webhookSecret := newWebhookSecret()
+	webhookSecret := forge.NewSecret()
 	sealed, err := s.Keyring.Seal(ctx, field(columnWebhookToken, id), []byte(webhookSecret))
 	if err != nil {
 		return Repository{}, "", fmt.Errorf("gitops: seal the webhook's secret: %w", err)

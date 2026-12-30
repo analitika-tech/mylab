@@ -157,3 +157,5 @@ their own permissions.
   action, the permissions, and the errors.
 - [Projects](../administration/projects.md): what each project type has.
 - [Alerts](../monitoring/alerts.md): what mylab tells you about the server.
+- [Connect GitHub and Forgejo](connect-ci-jobs.md): when the server hosts CI
+  runners too, their jobs in the same project.

@@ -191,6 +191,8 @@ type fakeProject struct {
 	// jobs are its jobs (RUN-10, UI-52), in the order that they were
 	// created.
 	jobs []*fakeJob
+	// ci is a bare-metal project's CI jobs (P46).
+	ci fakeCI
 }
 
 // fakeProjectPermissions are the project permissions that the fake's
@@ -596,6 +598,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if id, rest, ok := strings.Cut(id, "/git/binding"); ok && !strings.Contains(id, "/") && (rest == "" || strings.HasPrefix(rest, "/")) {
 			f.serveProjectGit(w, r, session, id, strings.TrimPrefix(rest, "/"), b)
+			return
+		}
+		if id, rest, ok := strings.Cut(id, "/ci-jobs/"); ok && !strings.Contains(id, "/") {
+			f.serveCI(w, r, session, id, rest, b)
 			return
 		}
 		if id, rest, ok := strings.Cut(id, "/notes"); ok && !strings.Contains(id, "/") && (rest == "" || strings.HasPrefix(rest, "/")) {

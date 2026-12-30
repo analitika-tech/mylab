@@ -140,7 +140,7 @@ was cancelled. A mistake, a refusal or a master that can't be reached is 3.`,
 		stackCommands(), revisionCommands(), deploymentCommands(),
 		clusterCommands(), nodeCommands(), serviceCommands(), workloadCommands(), webhookCommands(), containerCommands(), containerSessionCommands(),
 		namespaceCommands(), resourceCommands(), podCommands(), objectCommands(),
-		alertCommands(), noteCommands(), gitCommands(), sessionCommands(), tokenCommands(), accountCommands(), eventsCommand(), docsCommand(),
+		alertCommands(), noteCommands(), gitCommands(), ciJobCommands(), sessionCommands(), tokenCommands(), accountCommands(), eventsCommand(), docsCommand(),
 		versionCommand(),
 	}
 	return root

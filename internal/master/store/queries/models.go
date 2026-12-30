@@ -158,6 +158,73 @@ type AuditEvent struct {
 	ActorTokenID *string
 }
 
+type CIConnection struct {
+	ID                string
+	ProjectID         string
+	Name              string
+	Forge             string
+	ForgeUrl          string
+	WebhookSecret     []byte
+	SecretSetAt       int64
+	LastDeliveryAt    *int64
+	LastDeliveryEvent *string
+	LastJobAt         *int64
+	LastProblemAt     *int64
+	LastProblem       *string
+	CreatedAt         int64
+	CreatedBy         string
+	UpdatedAt         int64
+	UpdatedBy         string
+}
+
+type CIJob struct {
+	ID               string
+	ProjectID        string
+	RunID            string
+	ForgeJobID       string
+	JobKey           string
+	Attempt          int64
+	Superseded       int64
+	Name             string
+	Labels           string
+	Runner           *string
+	Url              string
+	Status           string
+	Result           *string
+	QueuedAt         *int64
+	StartedAt        *int64
+	EndedAt          *int64
+	TimesApproximate int64
+	Steps            string
+	CreatedAt        int64
+	UpdatedAt        int64
+}
+
+type CIRun struct {
+	ID               string
+	ProjectID        string
+	ConnectionID     string
+	ForgeRunID       string
+	Repository       string
+	Workflow         string
+	Branch           string
+	Event            string
+	Url              string
+	Attempt          int64
+	ForgeStatus      *string
+	ForgeResult      *string
+	ForgeEndedAt     *int64
+	Status           string
+	Result           *string
+	JobsTotal        int64
+	JobsDone         int64
+	StartedAt        *int64
+	EndedAt          *int64
+	TimesApproximate int64
+	CreatedAt        int64
+	UpdatedAt        int64
+}
+
 type CompanyDoc struct {
 	BindingID   string
 	CommitID    string

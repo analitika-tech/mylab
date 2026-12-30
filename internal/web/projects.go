@@ -90,10 +90,14 @@ func (p apiProject) isKubernetes() bool { return p.ClusterType == clusterKuberne
 // hasCluster reports whether the project's type has a cluster: a Swarm's or
 // a Kubernetes one's. A bare-metal or a database project (P44) has none,
 // nor its pages: Cluster, what's deployed to it and webhooks. A bare-metal
-// project has its servers' containers instead (P45).
+// project has its servers' containers (P45) and its CI jobs (P46) instead.
 func (p apiProject) hasCluster() bool {
 	return p.ClusterType != typeBareMetal && p.ClusterType != typeDatabase
 }
+
+// isBareMetal reports whether the project is of servers in no cluster, whose
+// containers (P45) and CI jobs (P46) it shows.
+func (p apiProject) isBareMetal() bool { return p.ClusterType == typeBareMetal }
 
 // isSwarm reports whether the project's cluster is a Docker Swarm, which
 // alone has stacks, services and tasks.
@@ -239,6 +243,19 @@ func (s *server) inClusterProject(h projectHandler) http.HandlerFunc {
 	})
 }
 
+// inBareMetalProject is inProject for the pages that only a bare-metal
+// project has, its servers' containers (P45) and its CI jobs (P46): they're
+// the 404 page in a project of another type.
+func (s *server) inBareMetalProject(h projectHandler) http.HandlerFunc {
+	return s.inProject(func(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
+		if !proj.isBareMetal() {
+			s.notFound(w, r, v)
+			return
+		}
+		h(w, r, v, proj)
+	})
+}
+
 // inKubernetesProject is inProject for the pages of a Kubernetes project's
 // namespaces and resources: a project of another type has none, and they're
 // the 404 page there (UI-37).
@@ -341,7 +358,7 @@ func platformNav(perms myPermissions, count *navCount) []navSection {
 // delete it. Deployments has its stacks, in a Swarm project (K8S-01), or
 // its namespaces and resources, in a Kubernetes project (UI-37), and
 // Monitoring the cluster, whose page has its services' drawers, then the
-// container sessions.
+// container sessions, and a bare-metal project's CI jobs (P46).
 func projectNav(proj apiProject, perms myPermissions) []navSection {
 	var provisioning, deployments, monitoring, admin []navItem
 	if perms.canInProject("ssh_keys.read") {
@@ -406,6 +423,10 @@ func projectNav(proj apiProject, perms myPermissions) []navSection {
 		// sessions leads there as well; a service's is below Cluster's.
 		monitoring = append(monitoring, navItem{label: "Container sessions", href: proj.containerSessionsPath(), icon: iconTerminal,
 			below: projectPath(proj.ID) + "/tasks"})
+	}
+	if proj.isBareMetal() {
+		// What the project's CI runners do (P46), which every member reads.
+		monitoring = append(monitoring, navItem{label: "CI jobs", href: proj.ciJobsPath(), icon: iconBranch})
 	}
 	if perms.canInProject("members.read") {
 		admin = append(admin, navItem{label: "Members", href: proj.membersPath(), icon: iconUserMultiple})
@@ -528,9 +549,9 @@ func (f projectForm) withCluster(clusterType string) projectForm {
 					"VKS's or a cloud's: its admin runs labctl cluster connect, and myLab's workers run inside it. The " +
 					"project needs no server, and myLab never touches the cluster's nodes."},
 			{value: typeBareMetal, label: clusterLabel(typeBareMetal),
-				hint: "For servers that run containers with plain Docker, each on its own, in no cluster. myLab manages " +
+				hint: "For servers that run containers with plain Docker, or host CI runners, each on its own, in no cluster. myLab manages " +
 					"the servers, with playbooks, commands, vitals and alerts. It shows their containers, with logs, a terminal and a " +
-					"restart, but never creates, starts, stops or deletes one."},
+					"restart, but never creates, starts, stops or deletes one. It also shows the CI jobs that GitHub and Forgejo send it."},
 			{value: typeDatabase, label: clusterLabel(typeDatabase),
 				hint: "For database servers alone, in no cluster. postgres-server makes one of them a PostgreSQL server, " +
 					"with its backups."},

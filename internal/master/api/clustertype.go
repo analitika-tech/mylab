@@ -12,8 +12,8 @@ import (
 // The cluster types that an operation may declare in x-cluster-type (K8S-01,
 // DESIGN §5): the project endpoints that belong to one cluster type, which a
 // project of any other type refuses. A bare-metal project's are its servers'
-// containers (P45); a database project has none of its own (P44), so an
-// operation can't declare it. An operation
+// containers (P45) and its CI jobs (P46); a database project has none of its
+// own (P44), so an operation can't declare it. An operation
 // that declares none is for every type, unless its service refuses a
 // project without a cluster, as the cluster's health does.
 const (
