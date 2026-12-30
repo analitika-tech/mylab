@@ -734,7 +734,7 @@ func TestAPIError(t *testing.T) {
 		want string
 	}{
 		{apierrors.NewForbidden(gr, "x", errors.New(`User "system:serviceaccount:mylab-system:mylab-worker" cannot list resource "pods"`)),
-			protocol.CodeClusterForbidden, "Re-run k3s-cluster"},
+			protocol.CodeClusterForbidden, "Re-run k3s-cluster, or labctl cluster connect in a connected cluster"},
 		{apierrors.NewUnauthorized("bad token"), protocol.CodeClusterForbidden, "rotate_worker_credentials"},
 		{apierrors.NewNotFound(gr, "x"), protocol.CodeNotFound, "the cluster has no pod web/x"},
 		{apierrors.NewBadRequest("container y is not valid"), protocol.CodeBadRequest, "container y"},

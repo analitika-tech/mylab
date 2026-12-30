@@ -569,5 +569,5 @@ func TestKubernetesBuiltins(t *testing.T) {
 	api := newFakeAPI().withAdmin()
 	shop, _, _ := withKubeLab(api)
 	rec := signedInAs(t, api, adminEmail).get("/projects/" + shop.id + "/playbooks/builtin")
-	checkPage(t, "GET the built-ins of a Kubernetes project", rec, http.StatusOK, "k3s cluster", "Kubernetes (k3s)")
+	checkPage(t, "GET the built-ins of a Kubernetes project", rec, http.StatusOK, "k3s cluster", "Kubernetes")
 }

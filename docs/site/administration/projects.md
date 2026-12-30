@@ -26,7 +26,7 @@ Whoever creates a project becomes its owner.
 |---|---|---|
 | Name | what the project is called | 1 to 100 characters. Two projects may share a name |
 | Description | what it's for, in Markdown | optional, up to 10,000 characters |
-| Cluster type | `swarm`, Docker Swarm, the default, or `kubernetes`, Kubernetes with k3s | set at creation, and never changed |
+| Cluster type | `swarm`, Docker Swarm, the default, or `kubernetes`, Kubernetes | set at creation, and never changed |
 | Cluster source | `formed`, the default: mylab forms the cluster on the project's servers; or `connected`, a Kubernetes cluster that exists already, whose admin connects it ([Connect an existing cluster](../guides/connect-a-cluster.md)) | set at creation, and never changed |
 | Server commands, `server_exec` | whether its members with `servers.exec` run commands on its servers: `on`, the default; `reads`, only as the SSH user; `off`, none ([Run commands on servers](../guides/server-commands.md#the-projects-setting)) | changed with `members.manage` too |
 | Cluster kinds, `cluster_kinds` | the cluster-scoped kinds that a Kubernetes project's resources may hold, such as `apiextensions.k8s.io/CustomResourceDefinition`, as an Argo CD AppProject's `clusterResourceWhitelist` ([Cluster-scoped objects and CRDs](../deployments/resources.md#cluster-scoped-objects-and-crds)) | none by default; changed by an admin alone |
@@ -60,9 +60,9 @@ and their pages are "Page not found" there.
 
 1. On **Projects**, choose **Create project**.
 2. Give it a **Name**, and a **Description** if you like.
-3. Under **Cluster**, choose **Docker Swarm**, **Kubernetes (k3s)**, or
-   **Connect an existing Kubernetes cluster**, each with a line on what the
-   project deploys. It can't change afterwards.
+3. Under **Cluster**, choose **Docker Swarm**, **Kubernetes**, whose cluster
+   `k3s-cluster` forms with k3s, or **Connect an existing Kubernetes
+   cluster**, each with a line on what the project deploys. It can't change afterwards.
 4. Choose **Create project**. The browser goes to the new project's
    overview, which shows its cluster type. A connected cluster's overview
    shows the command that connects it, with **Copy**, until a worker inside

@@ -273,7 +273,7 @@ func TestCreateProject(t *testing.T) {
 
 	rec := b.get("/projects/new")
 	checkPage(t, "GET //new", rec, http.StatusOK,
-		"Docker Swarm", "Kubernetes (k3s)", "The cluster can't change once the project exists.", "Optional. Up to 10,000 characters.")
+		"Docker Swarm", "Kubernetes", "The cluster can't change once the project exists.", "Optional. Up to 10,000 characters.")
 	checkHTML(t, "GET //new", rec,
 		`<title>Create project · myLab</title>`,
 		`<form method="post" action="/projects/new"`,
@@ -285,10 +285,15 @@ func TestCreateProject(t *testing.T) {
 		`<fieldset id="cluster_type" class="min-w-0" aria-describedby="cluster_type-hint"><legend class="label mb-0">Cluster</legend>`,
 		`<input id="cluster_type-swarm" name="cluster_type" value="swarm" type="radio" class="peer radio" checked aria-describedby="cluster_type-swarm-hint">`,
 		`<input id="cluster_type-kubernetes" name="cluster_type" value="kubernetes" type="radio" class="peer radio" aria-describedby="cluster_type-kubernetes-hint">`,
-		`<label for="cluster_type-kubernetes" class="flex min-h-5 cursor-pointer items-center text-body-compact-01">Kubernetes (k3s)</label>`,
-		`Deploys resources, files of Kubernetes objects, into the project&#39;s namespaces`,
+		`<label for="cluster_type-kubernetes" class="flex min-h-5 cursor-pointer items-center text-body-compact-01">Kubernetes</label>`,
+		`Deploys resources, files of Kubernetes objects, into the project&#39;s namespaces, on a cluster that k3s-cluster `+
+			`forms with k3s on the project&#39;s servers.`,
 		// Projects stays current in the side navigation.
 		`<a href="/" class="sidenav-link" aria-current="page">`)
+	// k3s is how k3s-cluster forms a cluster, not the type's name.
+	if strings.Contains(rec.Body.String(), "(k3s)") {
+		t.Error("GET //new: a cluster type's label names k3s")
+	}
 
 	// The project is a Docker Swarm one, whose description has the line
 	// breaks of the browser's post as LF. The API trims its name, and
