@@ -1467,3 +1467,44 @@ func TestProjectTargets(t *testing.T) {
 		t.Errorf("ProjectTargets = %s, %v; want %s", show(got), err, show(want))
 	}
 }
+
+// A database project's servers are database servers alone (P44): that's the
+// role of one that's given none, and any other is refused, on create, before
+// the probe, and on update. A bare-metal project takes every role, as a
+// Swarm's does.
+func TestRolesByProjectType(t *testing.T) {
+	e := newEnv(t)
+	refused := func(what string, err error) {
+		t.Helper()
+		ae, ok := errors.AsType[*apperr.Error](err)
+		if !ok || ae.Code != "validation_failed" || len(ae.Details) != 1 || ae.Details[0].Location != "body.cluster_role" {
+			t.Errorf("%s = %v, want validation_failed about body.cluster_role", what, err)
+		}
+	}
+	e.p = e.w.ProjectOf(t, e.owner, "database")
+	e.key, e.pub = e.newKey(e.p, "deploy")
+	c := e.conn(e.host())
+	for _, role := range []string{servers.ClusterRoleWorker, servers.ClusterRoleManager} {
+		_, err := e.s.Create(e.ctx, e.p, servers.NewServer{Name: "pg", Connection: c, ClusterRole: role})
+		refused("Create of a "+role, err)
+	}
+	srv, err := e.s.Create(e.ctx, e.p, servers.NewServer{Name: "pg", Connection: c})
+	if err != nil || srv.ClusterRole != servers.ClusterRoleDatabase {
+		t.Fatalf("Create without a role = %s, %v, want database", srv.ClusterRole, err)
+	}
+	_, err = e.s.Update(e.ctx, e.p, srv.ID, servers.Update{ClusterRole: ptr("worker")})
+	refused("Update to a worker", err)
+	if _, err := e.s.Update(e.ctx, e.p, srv.ID, servers.Update{Description: ptr("Main."), ClusterRole: ptr("database")}); err != nil {
+		t.Errorf("Update to database = %v", err)
+	}
+
+	e.p = e.w.ProjectOf(t, e.owner, "bare-metal")
+	e.key, e.pub = e.newKey(e.p, "deploy")
+	if srv, err := e.s.Create(e.ctx, e.p, servers.NewServer{Name: "big", Connection: e.conn(e.host())}); err != nil ||
+		srv.ClusterRole != servers.ClusterRoleWorker {
+		t.Errorf("Create in a bare-metal project = %s, %v, want worker", srv.ClusterRole, err)
+	}
+	if _, err := e.s.Create(e.ctx, e.p, servers.NewServer{Name: "pg-2", Connection: e.conn(e.host()), ClusterRole: "database"}); err != nil {
+		t.Errorf("Create of a database server in a bare-metal project = %v", err)
+	}
+}

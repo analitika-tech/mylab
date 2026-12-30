@@ -10,8 +10,7 @@ import (
 
 // The types of a project: Docker Swarm, whose project deploys stacks, and
 // Kubernetes, whose project deploys Kubernetes resources (K8S-01); and bare
-// metal and database, whose projects have no cluster (P44). Create project
-// doesn't offer the last two yet: the API and labctl create them.
+// metal and database, whose projects have no cluster (P44).
 const (
 	clusterSwarm      = "swarm"
 	clusterKubernetes = "kubernetes"
@@ -100,15 +99,6 @@ func (p apiProject) hasCluster() bool {
 // alone has stacks, services and tasks.
 func (p apiProject) isSwarm() bool { return p.hasCluster() && !p.isKubernetes() }
 
-// typeTerm labels the project's type on its own pages: "Cluster" for one
-// that has a cluster, and "Project type" for one that has none.
-func (p apiProject) typeTerm() string {
-	if p.hasCluster() {
-		return "Cluster"
-	}
-	return "Project type"
-}
-
 // isConnected reports whether the project's cluster is a Kubernetes cluster
 // that exists already, with the workers inside it, and no server needed
 // (K8S-11).
@@ -116,8 +106,8 @@ func (p apiProject) isConnected() bool {
 	return p.isKubernetes() && p.ClusterSource == sourceConnected
 }
 
-// clusterName names the project's cluster: its kind's label, or that of a
-// connected one.
+// clusterName names the project's type: its label, or that of a connected
+// Kubernetes cluster.
 func (p apiProject) clusterName() string {
 	if p.isConnected() {
 		return "Kubernetes, connected"
@@ -511,15 +501,16 @@ func newProjectForm(name, description string) projectForm {
 	}
 }
 
-// withCluster returns f with the radio buttons of the cluster's type, at
-// clusterType, or Docker Swarm when it's "": each says what the project
-// deploys, and the group that the type can't change.
+// withCluster returns f with the radio buttons of the project's type, at
+// clusterType, or Docker Swarm when it's "": each says what the project is
+// for, and the group that the type can't change. A value that isn't one of
+// theirs checks none, and is the group's error, rather than another type.
 func (f projectForm) withCluster(clusterType string) projectForm {
-	if clusterType != clusterKubernetes && clusterType != clusterConnected {
+	if clusterType == "" {
 		clusterType = clusterSwarm
 	}
 	f.cluster = radioField{
-		id: "cluster_type", name: "cluster_type", label: "Cluster", value: clusterType,
+		id: "cluster_type", name: "cluster_type", label: "Project type", value: clusterType,
 		choices: []radioChoice{
 			{value: clusterSwarm, label: clusterLabel(clusterSwarm),
 				hint: "Deploys stacks, each a Compose file, to a Docker Swarm that swarm-cluster forms on the project's servers."},
@@ -530,8 +521,17 @@ func (f projectForm) withCluster(clusterType string) projectForm {
 				hint: "Deploys resources too, on a cluster that exists already, kubeadm's, RKE2's, " +
 					"VKS's or a cloud's: its admin runs labctl cluster connect, and myLab's workers run inside it. The " +
 					"project needs no server, and myLab never touches the cluster's nodes."},
+			{value: typeBareMetal, label: clusterLabel(typeBareMetal),
+				hint: "For servers that run containers with plain Docker, each on its own, in no cluster. myLab manages " +
+					"the servers, with playbooks, commands, vitals and alerts. It doesn't show or deploy their containers."},
+			{value: typeDatabase, label: clusterLabel(typeDatabase),
+				hint: "For database servers alone, in no cluster. postgres-server makes one of them a PostgreSQL server, " +
+					"with its backups."},
 		},
-		hint: "The cluster can't change once the project exists.",
+		hint: "The project type can't change once the project exists.",
+	}
+	if !slices.ContainsFunc(f.cluster.choices, func(c radioChoice) bool { return c.value == clusterType }) {
+		f.cluster.err = "Choose a project type."
 	}
 	return f
 }
@@ -549,8 +549,47 @@ type overviewView struct {
 	// A connected cluster's (K8S-11): the workers inside it, for those who
 	// may see them, and whether the viewer may connect it.
 	connection *connectionView
+	// firstSteps is how to set up a project without a cluster (P44) that has no
+	// server yet, or nil.
+	firstSteps *firstStepsView
 	// notes are the notes about it (UI-41), or nil.
 	notes *notesBoxView
+}
+
+// firstStepsView is the overview's part of a project without a cluster that has
+// no server yet: what comes first, each step with its page for those who
+// may open it.
+type firstStepsView struct {
+	database                    bool
+	keys, server, install, runs string
+}
+
+// firstSteps returns the overview's first steps, or nil when the project has a
+// server, or the viewer can't see whether it does.
+func (s *server) firstSteps(v *viewer, proj apiProject) *firstStepsView {
+	if !v.perms.canInProject("servers.read") {
+		return nil
+	}
+	list, err := v.api.servers(proj.ID)
+	if err != nil {
+		s.log.Warn("can't list the servers for the project's overview", "error", err.Error())
+		return nil
+	}
+	if len(list) > 0 {
+		return nil
+	}
+	sv := &firstStepsView{database: proj.ClusterType == typeDatabase}
+	if v.perms.canInProject("ssh_keys.read") {
+		sv.keys = proj.sshKeysPath()
+	}
+	sv.server = proj.serversPath()
+	if canInstallWorkers(v.perms) {
+		sv.install = proj.installWorkersPath()
+	}
+	if v.perms.canInProject("playbooks.read") {
+		sv.runs = proj.builtinPath("postgres-server")
+	}
+	return sv
 }
 
 // connectionView is a connected cluster's part of the overview: the active
@@ -693,15 +732,20 @@ func (s *server) newProject(w http.ResponseWriter, r *http.Request, v *viewer) {
 	s.render(w, r, http.StatusOK, newProjectPage(s.newPage(r, v, "Create project"), newProjectForm("", "").withCluster("")))
 }
 
-// createProject serves POST /projects/new: it creates a project of the
-// cluster type that the form chose, Docker Swarm or Kubernetes, whose owner
-// the viewer becomes, and sends the browser to it.
+// createProject serves POST /projects/new: it creates a project of the type
+// that the form chose, whose owner the viewer becomes, and sends the
+// browser to it.
 func (s *server) createProject(w http.ResponseWriter, r *http.Request, v *viewer) {
 	form, ok := readForm(w, r)
 	if !ok {
 		return
 	}
 	f := newProjectForm(form.Get("name"), lineFeeds(form.Get("description"))).withCluster(form.Get("cluster_type"))
+	if f.cluster.err != "" {
+		f.failed = &alert{kind: noticeError, title: "Project not created.", message: fixBelow(1)}
+		s.render(w, r, http.StatusUnprocessableEntity, newProjectPage(s.newPage(r, v, "Create project"), f))
+		return
+	}
 	req := projectRequest{Name: f.name.value, Description: f.description.value, ClusterType: f.cluster.value}
 	if f.cluster.value == clusterConnected {
 		req.ClusterType, req.ClusterSource = clusterKubernetes, sourceConnected
@@ -736,6 +780,9 @@ func (s *server) projectOverview(w http.ResponseWriter, r *http.Request, v *view
 	}
 	if proj.isConnected() {
 		ov.connection = s.connection(v, proj)
+	}
+	if !proj.hasCluster() {
+		ov.firstSteps = s.firstSteps(v, proj)
 	}
 	// The platform's notes about the project, for those who read them (UI-41).
 	if ov.notes = notesAbout(v, noteScope{}, "project", proj.ID, "this project", proj.Notes); ov.notes != nil {

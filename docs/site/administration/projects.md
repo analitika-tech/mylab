@@ -67,10 +67,11 @@ and their pages are "Page not found" there.
 > [cluster](../monitoring/cluster.md) is its **Cluster** page.
 
 > [!NOTE]
-> Create a bare-metal or a database project with `labctl` or the API: the
-> web UI's **Create project** doesn't offer them yet, but shows them once
-> they exist. A server's cluster role isn't restricted by the project type:
-> in a database project, give each server the role `database` yourself.
+> A database project holds database servers alone: a new server gets the role
+> `database`, and no other is accepted. In a bare-metal project, mylab
+> manages the servers, with playbooks, server commands, vitals and alerts,
+> but doesn't show, deploy, or open a terminal in, their containers
+> ([Servers](../provisioning/servers.md)).
 
 ## Create a project
 
@@ -78,11 +79,13 @@ and their pages are "Page not found" there.
 
 1. On **Projects**, choose **Create project**.
 2. Give it a **Name**, and a **Description** if you like.
-3. Under **Cluster**, choose **Docker Swarm**, **Kubernetes**, whose cluster
-   `k3s-cluster` forms with k3s, or **Connect an existing Kubernetes
-   cluster**, each with a line on what the project deploys. It can't change afterwards.
+3. Under **Project type**, choose **Docker Swarm**, **Kubernetes**, whose
+   cluster `k3s-cluster` forms with k3s, **Connect an existing Kubernetes
+   cluster**, **Bare metal** or **Database**, each with a line on what the
+   project is for. It can't change afterwards.
 4. Choose **Create project**. The browser goes to the new project's
-   overview, which shows its type. A connected cluster's overview
+   overview, which shows its type. A bare-metal or a database project's
+   overview lists the first steps until it has a server. A connected cluster's overview
    shows the command that connects it, with **Copy**, until a worker inside
    it connects ([Connect an existing cluster](../guides/connect-a-cluster.md)).
 
@@ -115,8 +118,7 @@ request that tries is refused with `cluster_type_immutable`.
 #### [Web UI](#tab/ui)
 
 Open **Administration → Settings**, change **Name** or **Description**, and
-choose **Save**. **Cluster**, or **Project type** in a
-project without a cluster, shows the type, which can't change.
+choose **Save**. **Project type** shows the type, which can't change.
 **Server commands** is radio buttons for a holder of `members.manage`: **On**,
 **Only as the SSH user** or **Off**. Others see it as it is. A Kubernetes
 project's **Cluster-scoped kinds** are a field for an admin, one kind a line,

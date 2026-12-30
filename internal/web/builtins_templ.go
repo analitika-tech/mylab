@@ -110,7 +110,7 @@ func builtinListPage(p page, v builtinListView) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</dd></div><div><dt class=\"text-muted\">Cluster</dt><dd class=\"text-body-compact-01\">")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</dd></div><div><dt class=\"text-muted\">Project type</dt><dd class=\"text-body-compact-01\">")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -287,7 +287,7 @@ func builtinPage(p page, v builtinView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</dd></div><div><dt class=\"label\">Cluster</dt><dd class=\"text-body-compact-01\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</dd></div><div><dt class=\"label\">Project type</dt><dd class=\"text-body-compact-01\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -300,7 +300,7 @@ func builtinPage(p page, v builtinView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</dd><dd class=\"helper\">The cluster type of the projects that may run it.</dd></div><div class=\"sm:col-span-2\"><dt class=\"label\">Content hash (SHA-256)</dt><dd id=\"builtin-hash\" class=\"font-mono text-code-02 wrap-anywhere\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 23, "</dd><dd class=\"helper\">The type of the projects that may run it.</dd></div><div class=\"sm:col-span-2\"><dt class=\"label\">Content hash (SHA-256)</dt><dd id=\"builtin-hash\" class=\"font-mono text-code-02 wrap-anywhere\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

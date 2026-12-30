@@ -29,7 +29,7 @@ templ builtinListPage(p page, v builtinListView) {
 								<dd class="font-mono text-code-02">{ b.Key }</dd>
 							</div>
 							<div>
-								<dt class="text-muted">Cluster</dt>
+								<dt class="text-muted">Project type</dt>
 								<dd class="text-body-compact-01">{ b.clusterLabel() }</dd>
 							</div>
 							<div class="min-w-0">
@@ -76,9 +76,9 @@ templ builtinPage(p page, v builtinView) {
 				<dd class="font-mono text-code-02">{ v.builtin.Key }</dd>
 			</div>
 			<div>
-				<dt class="label">Cluster</dt>
+				<dt class="label">Project type</dt>
 				<dd class="text-body-compact-01">{ v.builtin.clusterLabel() }</dd>
-				<dd class="helper">The cluster type of the projects that may run it.</dd>
+				<dd class="helper">The type of the projects that may run it.</dd>
 			</div>
 			<div class="sm:col-span-2">
 				<dt class="label">Content hash (SHA-256)</dt>

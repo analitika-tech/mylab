@@ -17,7 +17,7 @@ through k3s's Traefik.
 The whole path, from servers with nothing on them to whoami answering, each
 step on its own page:
 
-1. Create a project with the cluster type **Kubernetes**
+1. Create a project with the project type **Kubernetes**
    ([Projects](../administration/projects.md)).
 2. Give it an SSH key, and add its servers, with the cluster role `manager`
    for the control plane and `worker` for an agent

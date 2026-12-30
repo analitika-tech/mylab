@@ -273,7 +273,7 @@ func TestCreateProject(t *testing.T) {
 
 	rec := b.get("/projects/new")
 	checkPage(t, "GET //new", rec, http.StatusOK,
-		"Docker Swarm", "Kubernetes", "The cluster can't change once the project exists.", "Optional. Up to 10,000 characters.")
+		"Docker Swarm", "Kubernetes", "The project type can't change once the project exists.", "Optional. Up to 10,000 characters.")
 	checkHTML(t, "GET //new", rec,
 		`<title>Create project · myLab</title>`,
 		`<form method="post" action="/projects/new"`,
@@ -282,7 +282,7 @@ func TestCreateProject(t *testing.T) {
 		`<a href="/" class="btn btn-secondary">Cancel</a>`,
 		// The cluster type is radio buttons (UI-37), each with a line on
 		// what it means, Docker Swarm checked.
-		`<fieldset id="cluster_type" class="min-w-0" aria-describedby="cluster_type-hint"><legend class="label mb-0">Cluster</legend>`,
+		`<fieldset id="cluster_type" class="min-w-0" aria-describedby="cluster_type-hint"><legend class="label mb-0">Project type</legend>`,
 		`<input id="cluster_type-swarm" name="cluster_type" value="swarm" type="radio" class="peer radio" checked aria-describedby="cluster_type-swarm-hint">`,
 		`<input id="cluster_type-kubernetes" name="cluster_type" value="kubernetes" type="radio" class="peer radio" aria-describedby="cluster_type-kubernetes-hint">`,
 		`<label for="cluster_type-kubernetes" class="flex min-h-5 cursor-pointer items-center text-body-compact-01">Kubernetes</label>`,
@@ -290,6 +290,9 @@ func TestCreateProject(t *testing.T) {
 			`forms with k3s on the project&#39;s servers.`,
 		// Projects stays current in the side navigation.
 		`<a href="/" class="sidenav-link" aria-current="page">`)
+	checkHTML(t, "GET //new, the types without a cluster (P44)", rec,
+		`<input id="cluster_type-bare-metal" name="cluster_type" value="bare-metal" type="radio" class="peer radio" aria-describedby="cluster_type-bare-metal-hint">`,
+		`<input id="cluster_type-database" name="cluster_type" value="database" type="radio" class="peer radio" aria-describedby="cluster_type-database-hint">`)
 	// k3s is how k3s-cluster forms a cluster, not the type's name.
 	if strings.Contains(rec.Body.String(), "(k3s)") {
 		t.Error("GET //new: a cluster type's label names k3s")
@@ -438,7 +441,7 @@ func TestProjectSettings(t *testing.T) {
 	b := signedInAs(t, api, adminEmail)
 
 	rec := b.get(settings)
-	checkPage(t, "GET settings", rec, http.StatusOK, "The cluster can't change once the project exists.")
+	checkPage(t, "GET settings", rec, http.StatusOK, "The project type can't change once the project exists.")
 	checkHTML(t, "GET settings", rec,
 		`<title>Settings · Lab · myLab</title>`,
 		`<form method="post" action="`+settings+`"`,

@@ -201,7 +201,8 @@ type NewServer struct {
 	Name        string
 	Description string
 	Connection
-	// ClusterRole is ClusterRoleWorker when it's "".
+	// ClusterRole, when it's "", is ClusterRoleDatabase in a database
+	// project, and ClusterRoleWorker in any other.
 	ClusterRole string
 	// ExpectedHostKeyFingerprint is the fingerprint that the server's host
 	// key must have, or "" to trust the key on first use.
@@ -394,7 +395,9 @@ func (s *Service) Probe(ctx context.Context, projectID string, c Connection) (Re
 //
 // A name that another server of the project has is ErrNameTaken, a host
 // key that another server has pinned ErrHostAlreadyRegistered, and an SSH
-// key that isn't the project's sshkeys.ErrNotFound.
+// key that isn't the project's sshkeys.ErrNotFound. A database project's
+// servers are database servers alone (P44): another role is a validation
+// error.
 func (s *Service) Create(ctx context.Context, projectID string, ns NewServer) (Server, error) {
 	if err := s.rbac.CheckProject(ctx, rbac.ServersCreate, projectID); err != nil {
 		return Server{}, err
@@ -402,8 +405,12 @@ func (s *Service) Create(ctx context.Context, projectID string, ns NewServer) (S
 	if ns.Port == 0 {
 		ns.Port = DefaultPort
 	}
+	projectType, err := s.projectType(ctx, projectID)
+	if err != nil {
+		return Server{}, err
+	}
 	if ns.ClusterRole == "" {
-		ns.ClusterRole = ClusterRoleWorker
+		ns.ClusterRole = defaultClusterRole(projectType)
 	}
 	c, err := normalizeConnection(ns.Connection)
 	err = apperr.JoinValidation(
@@ -411,6 +418,7 @@ func (s *Service) Create(ctx context.Context, projectID string, ns NewServer) (S
 		projects.CheckDescription(ns.Description),
 		err,
 		checkClusterRole(ns.ClusterRole, "body.cluster_role"),
+		checkRoleOf(projectType, ns.ClusterRole),
 		checkFingerprint(ns.ExpectedHostKeyFingerprint),
 	)
 	if err != nil {
@@ -524,6 +532,15 @@ func (s *Service) Update(ctx context.Context, projectID, id string, upd Update) 
 	}
 	if err := checkUpdate(&upd); err != nil {
 		return Server{}, err
+	}
+	if upd.ClusterRole != nil {
+		projectType, err := s.projectType(ctx, projectID)
+		if err != nil {
+			return Server{}, err
+		}
+		if err := checkRoleOf(projectType, *upd.ClusterRole); err != nil {
+			return Server{}, err
+		}
 	}
 	row, err := s.db.Read().GetServer(ctx, queries.GetServerParams{ProjectID: projectID, ID: id})
 	if err != nil {
@@ -1225,6 +1242,36 @@ func checkClusterRole(role, location string) error {
 			"isn't manager, worker or database")
 	}
 	return nil
+}
+
+// projectType returns the type of the project with the ID, which never
+// changes, so that it needn't be read in the transaction that relies on it.
+func (s *Service) projectType(ctx context.Context, projectID string) (projects.ClusterType, error) {
+	row, err := s.db.Read().GetProject(ctx, projectID)
+	if err != nil {
+		return "", fmt.Errorf("servers: read the type of the project %s: %w", projectID, err)
+	}
+	return projects.ClusterType(row.ClusterType), nil
+}
+
+// defaultClusterRole is the cluster role of a new server that's given none,
+// in a project of the type.
+func defaultClusterRole(t projects.ClusterType) string {
+	if t == projects.Database {
+		return ClusterRoleDatabase
+	}
+	return ClusterRoleWorker
+}
+
+// checkRoleOf checks a known cluster role against the project's type: a
+// database project holds database servers alone (P44), and any other takes
+// every role. An unknown role is checkClusterRole's to refuse.
+func checkRoleOf(t projects.ClusterType, role string) error {
+	if t != projects.Database || role == ClusterRoleDatabase || !slices.Contains(ClusterRoles, role) {
+		return nil
+	}
+	return invalid("a database project holds database servers alone: the cluster role is database", "body.cluster_role",
+		"must be database in a database project")
 }
 
 // checkFingerprint checks an expected host key fingerprint, which may be

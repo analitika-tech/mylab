@@ -29,7 +29,7 @@ templ serverListPage(p page, v serverListView) {
 							<th scope="col" class="min-w-48">Name</th>
 							<th scope="col" class="min-w-48">Address</th>
 							<th scope="col">User</th>
-							<th scope="col">Cluster role</th>
+							<th scope="col">{ v.project.roleTerm() }</th>
 							<th scope="col">Host key</th>
 							if v.canExec {
 								<th scope="col"><span class="sr-only">Actions</span></th>
@@ -203,7 +203,7 @@ templ confirmServerPage(p page, v confirmServerView) {
 					@hiddenInput("latency_ms", strconv.FormatInt(v.found.latencyMS, 10))
 					@textField(v.form.name)
 					@textArea(v.form.description)
-					@selectBox(v.form.clusterRole)
+					@roleField(v.form.clusterRole)
 					<div class="flex gap-px">
 						<a href={ templ.SafeURL(v.back()) } class="btn btn-secondary">Back</a>
 						<button type="submit" class="btn btn-primary" data-busy="Adding…">Add server</button>
@@ -211,6 +211,17 @@ templ confirmServerPage(p page, v confirmServerView) {
 				</form>
 			}
 		</div>
+	}
+}
+
+// roleField is a server's role: a select, or, where the project takes one
+// role alone, that role as it is, which the form posts.
+templ roleField(f selectField) {
+	if len(f.options) > 0 {
+		@selectBox(f)
+	} else {
+		@hiddenInput(f.name, f.value)
+		@staticField(f.label, clusterRoleLabel("", f.value), f.hint)
 	}
 }
 
@@ -267,7 +278,7 @@ templ serverPage(p page, v serverView) {
 					<form method="post" action={ templ.SafeURL(v.form.action) } class="panel space-y-8 p-4">
 						@textField(v.form.name)
 						@textArea(v.form.description)
-						@selectBox(v.form.clusterRole)
+						@roleField(v.form.clusterRole)
 						@connectionInputs(*v.form)
 						<div class="flex gap-px">
 							<button type="submit" class="btn btn-primary" data-busy="Saving…">Save</button>
@@ -279,7 +290,7 @@ templ serverPage(p page, v serverView) {
 		if v.canDelete {
 			<section class="max-w-md space-y-4">
 				<h2 class="text-heading-03">Delete server</h2>
-				<p class="text-muted">{ deleteServerWarning }</p>
+				<p class="text-muted">{ v.server.project.deleteWarning() }</p>
 				<a href={ templ.SafeURL(v.server.deletePath()) } class="btn btn-danger-ghost">Delete server</a>
 			</section>
 		}
@@ -365,7 +376,7 @@ templ serverDetails(v serverView) {
 			}
 		</div>
 		<div>
-			<dt class="label">Cluster role</dt>
+			<dt class="label">{ v.server.project.roleTerm() }</dt>
 			<dd class="text-body-compact-01">{ clusterRoleLabel(v.server.project.ClusterType, v.server.ClusterRole) }</dd>
 		</div>
 		<div class="sm:col-span-2">
@@ -407,7 +418,7 @@ templ deleteServerPage(p page, v deleteServerView) {
 	@layout(p) {
 		<div class="space-y-4">
 			<h1 class="text-heading-04">Delete server</h1>
-			<p class="max-w-2xl text-muted">{ deleteServerWarning }</p>
+			<p class="max-w-2xl text-muted">{ v.server.project.deleteWarning() }</p>
 		</div>
 		<div class="max-w-md space-y-4">
 			if v.failed != nil {
