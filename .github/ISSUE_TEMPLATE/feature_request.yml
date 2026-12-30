@@ -1,6 +1,6 @@
 name: Feature request
 description: Something that myLab doesn't do yet, or should do differently.
-labels: [enhancement]
+labels: [feature]
 body:
   - type: markdown
     attributes:
