@@ -690,3 +690,19 @@ func TestResourcesFromGit(t *testing.T) {
 		t.Errorf("whoami without its file = %+v, revision %d", whoami.Git, rev.Number)
 	}
 }
+
+// A project of a type without a cluster (P44) deploys nothing from git: its
+// folder's compose files and manifests are left alone, without a problem.
+func TestNothingFromGitWithoutCluster(t *testing.T) {
+	e := newEnv(t, projects.BareMetal, "runners", map[string]string{
+		"projects/runners/web/compose.yaml": calmV1,
+		"projects/runners/shop/app.yaml":    "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app\n",
+	})
+	b := e.bind(t, true)
+	if got := paths(b); len(got) != 0 {
+		t.Errorf("the binding's problems are about %v, want none", got)
+	}
+	if list, err := e.stacks.List(e.as(e.maintainer), e.project, "", 100); err != nil || len(list) != 0 {
+		t.Errorf("the project has the stacks %+v, %v", list, err)
+	}
+}

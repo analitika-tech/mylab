@@ -415,7 +415,8 @@ func RegisterMonitoring(a *api.API, s *monitoring.Service) {
 			"cluster's (K8S-07): the API server's version, whether myLab supports it, and whether it's ready, its "+
 			"nodes by Ready's status and pressure, its control-plane nodes with their etcd members' health where k3s "+
 			"gives it, and etcd's; error is the API server's message when it isn't ready. A Kubernetes cluster's "+
-			"answer comes from a worker's watch-based caches.",
+			"answer comes from a worker's watch-based caches. A project of a type without a cluster, bare-metal or "+
+			"database, is a 422 cluster_type_mismatch.",
 		func(ctx context.Context, in *projectInput) (*clusterOutput, error) {
 			if kube, err := isKube(ctx, s, in.ProjectID); err != nil || kube {
 				if err != nil {
@@ -439,7 +440,7 @@ func RegisterMonitoring(a *api.API, s *monitoring.Service) {
 			"server that its labels name, and the server's worker. A Kubernetes cluster's nodes (K8S-07), by name, have "+
 			"their roles, conditions, versions, capacity, allocatable and taints, and metrics-server's CPU and memory, "+
 			"or null, as metrics_error says why; a node that no server names has no_vitals, which says why it has no "+
-			"vitals.",
+			"vitals. A project of a type without a cluster is a 422 cluster_type_mismatch.",
 		func(ctx context.Context, in *projectInput) (*nodesOutput, error) {
 			if kube, err := isKube(ctx, s, in.ProjectID); err != nil || kube {
 				if err != nil {

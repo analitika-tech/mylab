@@ -388,6 +388,10 @@ func newServerForm(clusterType, action string, c connection, keys []apiSSHKey, n
 			"applies the next time the cluster playbook runs; or Database, a database server, in no cluster, which " +
 			"the cluster playbook never targets."
 	}
+	if clusterType == typeBareMetal || clusterType == typeDatabase {
+		clusterHint = "The project has no cluster, so Manager and Worker change nothing. Database is a database " +
+			"server, which postgres-server runs on."
+	}
 	f := serverForm{
 		action: action,
 		address: formField{

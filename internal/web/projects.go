@@ -8,12 +8,15 @@ import (
 	"time"
 )
 
-// The kinds of cluster of a project: Docker Swarm, whose project deploys
-// stacks, and Kubernetes, whose project deploys Kubernetes resources
-// (K8S-01).
+// The types of a project: Docker Swarm, whose project deploys stacks, and
+// Kubernetes, whose project deploys Kubernetes resources (K8S-01); and bare
+// metal and database, whose projects have no cluster (P44). Create project
+// doesn't offer the last two yet: the API and labctl create them.
 const (
 	clusterSwarm      = "swarm"
 	clusterKubernetes = "kubernetes"
+	typeBareMetal     = "bare-metal"
+	typeDatabase      = "database"
 	// clusterConnected is Create project's choice of a Kubernetes cluster
 	// that exists already, whose cluster source is connected (K8S-11).
 	clusterConnected = "kubernetes-connected"
@@ -66,13 +69,17 @@ func projectPath(id string) string {
 func (p apiProject) settingsPath() string { return projectPath(p.ID) + "/settings" }
 func (p apiProject) deletePath() string   { return p.settingsPath() + "/delete" }
 
-// clusterLabel names a kind of cluster, such as swarm: "Docker Swarm".
+// clusterLabel names a project's type, such as swarm: "Docker Swarm".
 func clusterLabel(clusterType string) string {
 	switch clusterType {
 	case clusterSwarm:
 		return "Docker Swarm"
 	case clusterKubernetes:
 		return "Kubernetes"
+	case typeBareMetal:
+		return "Bare metal"
+	case typeDatabase:
+		return "Database"
 	}
 	return clusterType
 }
@@ -80,6 +87,27 @@ func clusterLabel(clusterType string) string {
 // isKubernetes reports whether the project's cluster is a Kubernetes
 // cluster, whose project has no stacks, services or tasks (K8S-01).
 func (p apiProject) isKubernetes() bool { return p.ClusterType == clusterKubernetes }
+
+// hasCluster reports whether the project's type has a cluster: a Swarm's or
+// a Kubernetes one's. A bare-metal or a database project (P44) has none,
+// nor its pages: Cluster, what's deployed to it, container sessions and
+// webhooks.
+func (p apiProject) hasCluster() bool {
+	return p.ClusterType != typeBareMetal && p.ClusterType != typeDatabase
+}
+
+// isSwarm reports whether the project's cluster is a Docker Swarm, which
+// alone has stacks, services and tasks.
+func (p apiProject) isSwarm() bool { return p.hasCluster() && !p.isKubernetes() }
+
+// typeTerm labels the project's type on its own pages: "Cluster" for one
+// that has a cluster, and "Project type" for one that has none.
+func (p apiProject) typeTerm() string {
+	if p.hasCluster() {
+		return "Cluster"
+	}
+	return "Project type"
+}
 
 // isConnected reports whether the project's cluster is a Kubernetes cluster
 // that exists already, with the workers inside it, and no server needed
@@ -196,11 +224,24 @@ func (s *server) inProject(h projectHandler) http.HandlerFunc {
 }
 
 // inSwarmProject is inProject for the pages of a Swarm project's stacks,
-// services and tasks: a Kubernetes project has none, and they're the 404
-// page there (K8S-01).
+// services and tasks: a project of another type has none, and they're the
+// 404 page there (K8S-01).
 func (s *server) inSwarmProject(h projectHandler) http.HandlerFunc {
 	return s.inProject(func(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
-		if proj.isKubernetes() {
+		if !proj.isSwarm() {
+			s.notFound(w, r, v)
+			return
+		}
+		h(w, r, v, proj)
+	})
+}
+
+// inClusterProject is inProject for the pages of a cluster of either type:
+// a project of a type without one (P44) has none of them, and they're the
+// 404 page there.
+func (s *server) inClusterProject(h projectHandler) http.HandlerFunc {
+	return s.inProject(func(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
+		if !proj.hasCluster() {
 			s.notFound(w, r, v)
 			return
 		}
@@ -209,8 +250,8 @@ func (s *server) inSwarmProject(h projectHandler) http.HandlerFunc {
 }
 
 // inKubernetesProject is inProject for the pages of a Kubernetes project's
-// namespaces and resources: a Swarm project has none, and they're the 404
-// page there (UI-37).
+// namespaces and resources: a project of another type has none, and they're
+// the 404 page there (UI-37).
 func (s *server) inKubernetesProject(h projectHandler) http.HandlerFunc {
 	return s.inProject(func(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
 		if !proj.isKubernetes() {
@@ -352,19 +393,19 @@ func projectNav(proj apiProject, perms myPermissions) []navSection {
 			deployments = append(deployments, navItem{label: "Resources", href: proj.resourcesPath(), icon: iconLayers,
 				below: projectPath(proj.ID) + "/deployments"})
 		}
-	case perms.canInProject("stacks.read"):
+	case proj.isSwarm() && perms.canInProject("stacks.read"):
 		// A deployment's page is below the project, not its stack: Stacks
 		// leads there as well.
 		deployments = append(deployments, navItem{label: "Stacks", href: proj.stacksPath(), icon: iconLayers,
 			below: projectPath(proj.ID) + "/deployments"})
 	}
-	if perms.canInProject("monitoring.read") {
+	if proj.hasCluster() && perms.canInProject("monitoring.read") {
 		// The services' drawers aren't below the cluster's page: Cluster
 		// leads there as well.
 		monitoring = append(monitoring,
 			navItem{label: "Cluster", href: proj.clusterPath(), icon: iconNetwork4, below: projectPath(proj.ID) + "/services"})
 	}
-	if perms.canInProject("container_sessions.create") {
+	if proj.hasCluster() && perms.canInProject("container_sessions.create") {
 		// A task's terminal is below the project, not the list: Container
 		// sessions leads there as well; a service's is below Cluster's.
 		monitoring = append(monitoring, navItem{label: "Container sessions", href: proj.containerSessionsPath(), icon: iconTerminal,
@@ -373,7 +414,7 @@ func projectNav(proj apiProject, perms myPermissions) []navSection {
 	if perms.canInProject("members.read") {
 		admin = append(admin, navItem{label: "Members", href: proj.membersPath(), icon: iconUserMultiple})
 	}
-	if perms.canInProject("webhooks.manage") {
+	if proj.hasCluster() && perms.canInProject("webhooks.manage") {
 		admin = append(admin, navItem{label: "Webhooks", href: proj.webhooksPath(), icon: iconWebhook})
 	}
 	if perms.canInProject("audit.read") {

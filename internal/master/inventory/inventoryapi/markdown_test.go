@@ -175,6 +175,19 @@ func empty() inventory.Inventory {
 	}
 }
 
+// withoutCluster returns the inventory of a bare-metal project (P44), whose
+// parts of a cluster don't apply.
+func withoutCluster() inventory.Inventory {
+	inv := empty()
+	inv.Project.Name, inv.Project.ClusterType = "runners", projects.BareMetal
+	na := inventory.Part{Status: inventory.NotApplicable}
+	inv.ServerNodes, inv.Cluster, inv.StackDeployments = na, na, na
+	inv.ClusterHealth = orchestrator.ClusterHealth{}
+	inv.Stacks, inv.Webhooks = inventory.List[inventory.Stack]{Part: na}, inventory.List[webhooks.Listed]{Part: na}
+	inv.ClusterStacks, inv.Services = inventory.List[monitoring.Stack]{Part: na}, inventory.List[inventory.ClusterService]{Part: na}
+	return inv
+}
+
 // unavailable returns the inventory of a project whose cluster doesn't answer.
 func unavailable() inventory.Inventory {
 	inv := full(texts{name: "Genomics", description: "The lab's pipelines.", cluster: "vm-1"})
@@ -256,6 +269,7 @@ func goldens() map[string]inventory.Inventory {
 		"empty.md": empty(), "unavailable.md": unavailable(),
 		"hostile.md":      full(texts{name: hostile, description: hostile, cluster: hostile}),
 		"kube.md":         kube(texts{name: "whoami", description: "The shop.", cluster: "v1.37.3+k3s1"}),
+		"bare-metal.md":   withoutCluster(),
 		"kube-hostile.md": kube(texts{name: hostile, description: hostile, cluster: hostile}),
 	}
 }
@@ -336,7 +350,14 @@ func TestMarkdownStructure(t *testing.T) {
 	}
 	unescaped := func(line string) int { return strings.Count(strings.ReplaceAll(line, `\|`, ""), "|") }
 	for name, md := range docs {
-		if got, want := headings(md), headings(docs[reference(name)]); !slices.Equal(got, want) {
+		want := headings(docs[reference(name)])
+		if name == "bare-metal.md" {
+			// A project without a cluster has one section in place of the
+			// cluster's, its stacks' and its webhooks', and no nodes (P44).
+			want = slices.DeleteFunc(slices.Concat(want[:slices.Index(want, "## Cluster")+1], []string{"## Where to look"}),
+				func(h string) bool { return h == "### Nodes of the servers" })
+		}
+		if got := headings(md); !slices.Equal(got, want) {
 			t.Errorf("%s has the headings %v", name, got)
 		}
 		lines := strings.Split(md, "\n")

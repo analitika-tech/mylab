@@ -7,7 +7,7 @@ What the project has, and its state at 2026-12-10T10:07:08Z: get it again for th
 - Name: `new`
 - ID: `01a241f9-f337-782d-af01-3eb397587b2f`
 - Description: none
-- Cluster type: swarm
+- Project type: swarm
 - Generated at: 2026-12-10T10:07:08Z
 - Your roles: you're an admin, and act as `owner`
 - Your permissions: `project.read`

@@ -1,6 +1,8 @@
 package inventory
 
 import (
+	"slices"
+
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
@@ -40,6 +42,9 @@ func (g *gathering) lookups() []Lookup {
 	}
 	out := make([]Lookup, 0, len(lines)+1)
 	for _, l := range lines {
+		if !g.project.ClusterType.HasCluster() && slices.Contains(clusterTopics, l.topic) {
+			continue
+		}
 		v := Lookup{Topic: l.topic, What: l.what, Part: Part{Status: Forbidden, Permission: l.permission}}
 		if g.holds(l.permission) {
 			v.Part, v.Path, v.Command = Part{Status: Available}, project+l.path, g.command(l.command)
@@ -49,3 +54,7 @@ func (g *gathering) lookups() []Lookup {
 	return append(out, Lookup{Topic: "openapi", What: "Every operation of the API, as an OpenAPI document.",
 		Part: Part{Status: Available}, Path: "/api/v1/openapi.json"})
 }
+
+// clusterTopics are the topics of a cluster and what runs in it, which a
+// project of a type without a cluster has none of (P44).
+var clusterTopics = []string{"cluster_health", "service_detail", "service_tasks", "service_logs", "deployment_output"}

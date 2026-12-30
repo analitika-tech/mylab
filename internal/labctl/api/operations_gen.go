@@ -539,7 +539,7 @@ var Operations = []Operation{
 		Summary: "Create a project",
 		Body: []Field{
 			{Name: "cluster_source", Type: "string", Enum: []string{"formed", "connected"}, Doc: "Where the project's cluster comes from, which never changes: formed, the default, by myLab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs myLab's worker inside it"},
-			{Name: "cluster_type", Type: "string", Doc: "The type of the project's one cluster, which never changes: swarm, the default, whose project deploys stacks, or kubernetes, whose project deploys Kubernetes resources"},
+			{Name: "cluster_type", Type: "string", Doc: "The project's type, which never changes: swarm, the default, which deploys stacks; kubernetes, which deploys Kubernetes resources; bare-metal, servers that run containers with plain Docker, in no cluster; or database, database servers alone, in no cluster"},
 			{Name: "description", Type: "string", Doc: "What the project is for, in markdown, up to 10,000 characters"},
 			{Name: "name", Type: "string", Required: true, Doc: "The project's name: 1 to 100 characters, trimmed of whitespace"},
 		},
@@ -3892,7 +3892,7 @@ var Operations = []Operation{
 		Summary: "Update a project",
 		Body: []Field{
 			{Name: "cluster_kinds", Type: "json", Doc: "The cluster-scoped kinds that the Kubernetes project's resources may hold, replacing the list: [] for none"},
-			{Name: "cluster_type", Type: "string", Doc: "The cluster type never changes: any value is a 422 cluster_type_immutable"},
+			{Name: "cluster_type", Type: "string", Doc: "The project's type never changes: any value is a 422 cluster_type_immutable"},
 			{Name: "description", Type: "string", Doc: "The new description, in markdown, up to 10,000 characters: empty for none"},
 			{Name: "name", Type: "string", Doc: "The new name: 1 to 100 characters, trimmed of whitespace"},
 			{Name: "server_exec", Type: "string", Enum: []string{"on", "reads", "off"}, Doc: "Whether members with servers.exec may run commands on the project's servers: on, the default, as root or as the SSH user; reads, only as the SSH user; off, not at all"},

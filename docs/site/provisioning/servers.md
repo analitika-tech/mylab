@@ -37,6 +37,10 @@ A role applies the next time the cluster's built-in playbook runs,
 [`k3s-cluster`](../guides/k3s-cluster.md): changing it doesn't touch the
 cluster by itself.
 
+A bare-metal or a database project has no cluster, so `manager` and `worker`
+say nothing there: only `database` matters, for
+[`postgres-server`](../guides/postgres-server.md).
+
 ## Database servers
 
 A server whose cluster role is `database` is a server of the project that's

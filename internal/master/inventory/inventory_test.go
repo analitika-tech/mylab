@@ -1207,3 +1207,64 @@ func TestWatch(t *testing.T) {
 		t.Errorf("a cluster never formed: unformed %v, services %v, %v", inv.Unformed, inv.Services.Status, err)
 	}
 }
+
+// A project of a type without a cluster (P44) expects none: no worker is
+// asked for one, its parts don't apply, and nothing that needs attention, nor
+// a lookup, is about a cluster, though its server is no node, and its worker
+// isn't in a swarm. The alerts' watch reads the same.
+func TestWithoutCluster(t *testing.T) {
+	for _, ct := range []projects.ClusterType{projects.BareMetal, projects.Database} {
+		e := newEnv(t)
+		e.exec(`UPDATE projects SET cluster_type = ? WHERE id = ?`, string(ct), e.project)
+		e.exec(`DELETE FROM stacks`)
+		e.conns[e.worker] = gateway.Info{WorkerID: e.worker, ServerID: e.server, Facts: protocol.Facts{
+			Swarm: protocol.SwarmFacts{State: "inactive"}}}
+		e.cluster.err = orchestrator.ErrClusterUnavailable
+		e.cluster.queries = 0
+		inv := e.get(e.ctx)
+		if len(inv.Attention.Items) != 0 || inv.Unformed || inv.Kube != nil {
+			t.Errorf("%s: the items are %+v, unformed %v, Kubernetes %v", ct, inv.Attention.Items, inv.Unformed, inv.Kube)
+		}
+		for name, p := range map[string]inventory.Part{"cluster": inv.Cluster, "server nodes": inv.ServerNodes,
+			"nodes": inv.Nodes.Part, "cluster stacks": inv.ClusterStacks.Part, "services": inv.Services.Part,
+			"stacks": inv.Stacks.Part, "stack deployments": inv.StackDeployments, "webhooks": inv.Webhooks.Part} {
+			if p.Status != inventory.NotApplicable {
+				t.Errorf("%s: the part %s is %s, want not_applicable", ct, name, p.Status)
+			}
+		}
+		if !inv.Servers.OK() || len(inv.Servers.Items) != 1 || !inv.ServerWorkers.OK() || inv.Servers.Items[0].Worker == nil {
+			t.Errorf("%s: the servers are %+v", ct, inv.Servers)
+		}
+		for _, l := range inv.Lookups {
+			if l.Topic == "cluster_health" || strings.HasPrefix(l.Topic, "service_") || l.Topic == "deployment_output" {
+				t.Errorf("%s: a lookup of %s", ct, l.Topic)
+			}
+		}
+
+		p, err := projects.New(e.w.DB, e.w.RBAC, e.w.Keyring, e.w.Audit).Get(e.ctx, e.project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		watched, err := e.s.Watch(t.Context(), p)
+		if err != nil || len(watched.Attention.Items) != 0 || watched.Unformed || !watched.Servers.OK() {
+			t.Errorf("%s: Watch = %+v, %v", ct, watched.Attention.Items, err)
+		}
+		// What isn't a cluster's still needs attention.
+		delete(e.conns, e.worker)
+		if watched, _ = e.s.Watch(t.Context(), p); !slices.Equal(codes(watched.Attention), []inventory.Code{inventory.WorkerDisconnected}) {
+			t.Errorf("%s: without its worker, Watch's items are %v", ct, codes(watched.Attention))
+		}
+		if e.cluster.queries != 0 {
+			t.Errorf("%s: the cluster was asked %d times", ct, e.cluster.queries)
+		}
+
+		// Without a server, the command creates one of the type's.
+		e.exec(`DELETE FROM workers`)
+		e.exec(`DELETE FROM servers`)
+		items := e.get(e.ctx).Attention.Items
+		if len(items) != 1 || items[0].Code != inventory.NoServers || strings.Contains(items[0].Command, "manager") ||
+			strings.Contains(items[0].Command, "--cluster-role database") != (ct == projects.Database) {
+			t.Errorf("%s: without servers, the items are %+v", ct, items)
+		}
+	}
+}

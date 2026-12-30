@@ -1,6 +1,6 @@
 ---
 title: The inventory
-description: A project's inventory, one document of what it has and what needs attention, of a Swarm or a Kubernetes project, for people and agents; what each part shows, and each attention code with what to do about it.
+description: A project's inventory, one document of what it has and what needs attention, of a project of any type, for people and agents; what each part shows, and each attention code with what to do about it.
 ---
 
 A project's **inventory** is one document of everything that the project
@@ -68,11 +68,16 @@ the cluster, with their published ports and networks.
 - **Resources:** each resource with its latest revision, the revision that's
   deployed, and its latest deployment.
 
+**A bare-metal or a database project** has no cluster: the document says so
+in the cluster's place, and it has no stacks and no webhooks. In `-o json`,
+those parts' `status` is `not_applicable`, and `kubernetes` is null. Its
+servers, workers, playbooks, runs and the rest are as in any project.
+
 The servers' table shows each worker's runtimes: Docker, and Kubernetes,
 `ready` once the worker has credentials whose API server answers, which only
 a control-plane node's has. The stacks' parts are a Swarm's, and say so in a
 Kubernetes project; `-o json` has the Kubernetes parts under `kubernetes`,
-which is null in a Swarm project.
+which is null in every other project.
 
 A worker older than the master may leave out what newer workers send: the
 document says where a value is unknown, and why, and `-o json` lists those
@@ -122,9 +127,10 @@ history and your silences; some items never fire one, such as
 | `deployment_in_progress` | a deployment is queued or running, and another is refused until it ends | `labctl deployment output <deployment> --follow` |
 | `reminder_due` | a [note](../guides/notes.md#dates-and-alerts) of the project whose date, with its alert on, is within its lead time, or has passed: its `reminder_due` alert fires too | do what it says, then `labctl note done <note> --comment …` |
 
-A project of one cluster type never has the other's codes: a Kubernetes
-project has no stacks or services, and a Swarm project no resources or
-workloads.
+A project of one type never has another's codes: a Kubernetes project has no
+stacks or services, a Swarm project no resources or workloads, and a
+bare-metal or a database project none of a cluster's, its nodes' or its
+deployments'.
 
 ### After a failed deploy
 

@@ -203,6 +203,23 @@ func TestCreate(t *testing.T) {
 	if ct, src, err := s.Cluster(ctx, ext.ID); err != nil || ct != projects.Kubernetes || src != projects.Connected {
 		t.Errorf("Cluster = %q, %q, %v, want kubernetes and connected", ct, src, err)
 	}
+
+	// The types without a cluster (P44), formed whether the caller says so
+	// or not.
+	for _, ct := range []projects.ClusterType{projects.BareMetal, projects.Database} {
+		for _, src := range []projects.ClusterSource{"", projects.Formed} {
+			got, err := s.Create(ctx, projects.NewProject{Name: "Runners", ClusterType: ct, ClusterSource: src})
+			if err != nil || got.ClusterType != ct || got.ClusterSource != projects.Formed {
+				t.Errorf("Create of a %s project with the source %q = %+v, %v", ct, src, got, err)
+			}
+			if stored, err := s.ClusterType(ctx, got.ID); err != nil || stored != ct || stored.HasCluster() {
+				t.Errorf("ClusterType = %q, %v, want %s, without a cluster", stored, err, ct)
+			}
+		}
+	}
+	if !projects.Swarm.HasCluster() || !projects.Kubernetes.HasCluster() {
+		t.Error("a Swarm or a Kubernetes project has no cluster")
+	}
 }
 
 func TestCreateRefuses(t *testing.T) {
@@ -221,6 +238,10 @@ func TestCreateRefuses(t *testing.T) {
 	}{
 		{"a connected Swarm", ctx, projects.NewProject{Name: "ext", ClusterSource: projects.Connected},
 			apperr.Validation, "validation_failed", "body.cluster_source"},
+		{"a connected bare-metal project", ctx, projects.NewProject{Name: "ext", ClusterType: projects.BareMetal,
+			ClusterSource: projects.Connected}, apperr.Validation, "validation_failed", "body.cluster_source"},
+		{"a connected database project", ctx, projects.NewProject{Name: "ext", ClusterType: projects.Database,
+			ClusterSource: projects.Connected}, apperr.Validation, "validation_failed", "body.cluster_source"},
 		{"another cluster source", ctx, projects.NewProject{Name: "ext", ClusterSource: "imported"},
 			apperr.Validation, "validation_failed", "body.cluster_source"},
 		{"another cluster type", ctx, projects.NewProject{Name: "nomad", ClusterType: "nomad"},

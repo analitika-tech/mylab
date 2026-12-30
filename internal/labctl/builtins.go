@@ -11,7 +11,7 @@ import (
 // does, an object's fields and a list's items indented below it (RUN-11),
 // then its content.
 func printBuiltin(a *app, v any) error {
-	if err := a.details(cols("Key key, Name name, Cluster cluster_type, Description description, "+
+	if err := a.details(cols("Key key, Name name, Project_type cluster_type, Description description, "+
 		"Extra_permissions extra_permissions"), v); err != nil {
 		return err
 	}

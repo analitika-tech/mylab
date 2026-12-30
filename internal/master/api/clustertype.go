@@ -11,7 +11,10 @@ import (
 
 // The cluster types that an operation may declare in x-cluster-type (K8S-01,
 // DESIGN §5): the project endpoints that belong to one cluster type, which a
-// project of the other refuses. Every other operation is for both.
+// project of any other type refuses. No endpoint belongs to the types
+// without a cluster (P44), so an operation can't declare them. An operation
+// that declares none is for every type, unless its service refuses a
+// project without a cluster, as the cluster's health does.
 const (
 	ClusterSwarm      = "swarm"
 	ClusterKubernetes = "kubernetes"
@@ -22,7 +25,7 @@ const (
 const clusterTypeExtension = "x-cluster-type"
 
 // CodeClusterTypeMismatch is the code of a request to an endpoint of one
-// cluster type in a project of the other.
+// cluster type in a project of another.
 const CodeClusterTypeMismatch = "cluster_type_mismatch"
 
 // ClusterTypes tell the API a project's cluster type, for the request's
@@ -56,12 +59,12 @@ func checkClusterType(path, t string) error {
 // want in a project of the cluster type got.
 func errClusterTypeMismatch(want, got string) error {
 	return apperr.New(apperr.Validation, CodeClusterTypeMismatch,
-		fmt.Sprintf("the project's cluster type is %s, and this endpoint is for %s projects", got, want)).
+		fmt.Sprintf("the project's type is %s, and this endpoint is for %s projects", got, want)).
 		WithDetails(apperr.Detail{Location: "path.project_id", Message: "is a " + got + " project, not a " + want + " one"})
 }
 
 // clusterType is the middleware that refuses an operation that declares a
-// cluster type in a project of the other one, with 422
+// cluster type in a project of another one, with 422
 // cluster_type_mismatch, before anything else of the operation runs. It
 // asks only for a signed-in principal who sees the project: for anyone
 // else, the operation's own checks answer, so that the refusal never tells

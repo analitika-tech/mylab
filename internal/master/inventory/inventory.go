@@ -345,8 +345,11 @@ func (s *Service) Watch(ctx context.Context, project projects.Project) (Inventor
 	g.stacksPart, g.deploymentsPart, g.webhooksPart, g.clusterStacksPart = none, none, none, none
 	g.k.resourcesPart, g.k.statesPart, g.k.classRefsPart = none, none, none
 	reads := []func(){g.readHealth, g.readNodes, g.readServices, g.readWatched}
-	if project.ClusterType == projects.Kubernetes {
+	switch {
+	case project.ClusterType == projects.Kubernetes:
 		reads = []func(){g.readKubeHealth, g.readKubeNodes, g.readKubeNamespaces, g.readWatched}
+	case !project.ClusterType.HasCluster():
+		reads = []func(){g.readWatched}
 	}
 	var wg sync.WaitGroup
 	for _, read := range reads {
@@ -356,11 +359,7 @@ func (s *Service) Watch(ctx context.Context, project projects.Project) (Inventor
 	if len(g.errs) > 0 {
 		return Inventory{}, g.errs[0]
 	}
-	if project.ClusterType == projects.Kubernetes {
-		na := Part{Status: NotApplicable}
-		g.healthPart, g.nodesPart, g.clusterStacksPart, g.servicesPart = na, na, na, na
-		g.stacksPart, g.deploymentsPart = na, na
-	}
+	g.markNotApplicable()
 	inv := g.inventory()
 	inv.GeneratedAt = s.now().UTC()
 	return inv, nil
@@ -422,9 +421,13 @@ func (s *Service) Get(ctx context.Context, projectID string) (Inventory, error) 
 	// manager that doesn't answer is waited for once.
 	reads := []func(){g.readHealth, g.readNodes, g.readClusterStacks, g.readServices, g.readWebhooks, g.readStored,
 		g.readReminders}
-	if project.ClusterType == projects.Kubernetes {
+	switch {
+	case project.ClusterType == projects.Kubernetes:
 		// A Kubernetes project's cluster (K8S-10), in place of a Swarm's.
 		reads = append(g.kubeReads(), g.readWebhooks, g.readStored, g.readReminders)
+	case !project.ClusterType.HasCluster():
+		// Nothing of a cluster's is asked, nor expected (P44).
+		reads = []func(){g.readStored, g.readReminders}
 	}
 	var wg sync.WaitGroup
 	for _, read := range reads {
@@ -434,15 +437,26 @@ func (s *Service) Get(ctx context.Context, projectID string) (Inventory, error) 
 	if len(g.errs) > 0 {
 		return Inventory{}, g.errs[0]
 	}
-	if project.ClusterType == projects.Kubernetes {
-		// A Swarm's parts: its health, nodes, stacks and services.
-		na := Part{Status: NotApplicable}
-		g.healthPart, g.nodesPart, g.clusterStacksPart, g.servicesPart = na, na, na, na
-		g.stacksPart, g.deploymentsPart = na, na
-	}
+	g.markNotApplicable()
 	inv := g.inventory()
 	inv.GeneratedAt, inv.Caller = s.now().UTC(), caller
 	return inv, nil
+}
+
+// markNotApplicable marks the parts that the project's type has none of: a
+// Swarm's health, nodes, stacks and services in a project of any other
+// type, and in one without a cluster (P44) the webhooks too, which are
+// services' or workloads'.
+func (g *gathering) markNotApplicable() {
+	if g.project.ClusterType == projects.Swarm {
+		return
+	}
+	na := Part{Status: NotApplicable}
+	g.healthPart, g.nodesPart, g.clusterStacksPart, g.servicesPart = na, na, na, na
+	g.stacksPart, g.deploymentsPart = na, na
+	if !g.project.ClusterType.HasCluster() {
+		g.webhooksPart = na
+	}
 }
 
 // gathering is what an inventory is made of: every item, before MaxItems
@@ -666,7 +680,7 @@ func (g *gathering) readStored() {
 		}, func(v platformvariables.InProject) string { return v.Name })
 		return err
 	})
-	if g.project.ClusterType == projects.Kubernetes {
+	if g.project.ClusterType != projects.Swarm {
 		return
 	}
 	g.stacksPart = g.part(rbac.StacksRead, func() (err error) {
@@ -832,9 +846,9 @@ func (g *gathering) inventory() Inventory {
 // them is in a swarm, or has Kubernetes credentials, as before
 // swarm-cluster or k3s-cluster formed it, whatever their servers' roles. A
 // connected cluster (K8S-11) always exists, and one of which no worker is
-// connected may.
+// connected may. A project of a type without a cluster has none to form.
 func (g *gathering) unformed() bool {
-	if g.connected() || !g.serversPart.OK() || !g.workersPart.OK() {
+	if !g.project.ClusterType.HasCluster() || g.connected() || !g.serversPart.OK() || !g.workersPart.OK() {
 		return false
 	}
 	connected := 0

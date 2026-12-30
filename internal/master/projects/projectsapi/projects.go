@@ -24,8 +24,8 @@ type Project struct {
 	ID            string                 `json:"id" doc:"The project's ID."`
 	Name          string                 `json:"name" doc:"The project's name, 1 to 100 characters. Two projects may share a name."`
 	Description   string                 `json:"description" doc:"What the project is for, in markdown, up to 10,000 characters: empty for none."`
-	ClusterType   projects.ClusterType   `json:"cluster_type" enum:"swarm,kubernetes" doc:"The type of the project's one cluster, set when the project is created: swarm, whose project deploys stacks, or kubernetes, whose project deploys Kubernetes resources."`
-	ClusterSource projects.ClusterSource `json:"cluster_source" enum:"formed,connected" doc:"Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already."`
+	ClusterType   projects.ClusterType   `json:"cluster_type" enum:"swarm,kubernetes,bare-metal,database" doc:"The project's type, set when the project is created: swarm, with a Docker Swarm, which deploys stacks; kubernetes, with a Kubernetes cluster, which deploys Kubernetes resources; bare-metal, servers that run containers with plain Docker, in no cluster; or database, database servers alone, in no cluster."`
+	ClusterSource projects.ClusterSource `json:"cluster_source" enum:"formed,connected" doc:"Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already. A project of a type without a cluster is formed, and has none."`
 	ServerExec    projects.ServerExec    `json:"server_exec" enum:"on,reads,off" doc:"Whether members with servers.exec may run commands on the project's servers (RUN-07): on, as root or as the SSH user; reads, only as the SSH user (--no-root), or as nobody when it's root; off, not at all. Changing it takes members.manage."`
 	ClusterKinds  []ClusterKind          `json:"cluster_kinds" doc:"The cluster-scoped kinds that a Kubernetes project's resources may hold, such as CustomResourceDefinitions, as an Argo CD AppProject's clusterResourceWhitelist (K8S-14): empty, the default, allows none, and only an admin changes them."`
 	CreatedAt     time.Time              `json:"created_at" doc:"When the project was created."`
@@ -66,8 +66,8 @@ func ProjectOf(p projects.Project) Project {
 type CreateProjectRequest struct {
 	Name          string                 `json:"name" doc:"The project's name: 1 to 100 characters, trimmed of whitespace. Two projects may share a name." example:"Payments"`
 	Description   string                 `json:"description,omitempty" required:"false" doc:"What the project is for, in markdown, up to 10,000 characters."`
-	ClusterType   projects.ClusterType   `json:"cluster_type,omitempty" required:"false" doc:"The type of the project's one cluster, which never changes: swarm, the default, whose project deploys stacks, or kubernetes, whose project deploys Kubernetes resources. Another is a 422 cluster_type_unsupported." example:"swarm"`
-	ClusterSource projects.ClusterSource `json:"cluster_source,omitempty" required:"false" enum:"formed,connected" doc:"Where the project's cluster comes from, which never changes: formed, the default, by myLab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs myLab's worker inside it. A swarm project's is formed: connected is a 422 validation_failed."`
+	ClusterType   projects.ClusterType   `json:"cluster_type,omitempty" required:"false" doc:"The project's type, which never changes: swarm, the default, which deploys stacks; kubernetes, which deploys Kubernetes resources; bare-metal, servers that run containers with plain Docker, in no cluster; or database, database servers alone, in no cluster. Another is a 422 cluster_type_unsupported." example:"swarm"`
+	ClusterSource projects.ClusterSource `json:"cluster_source,omitempty" required:"false" enum:"formed,connected" doc:"Where the project's cluster comes from, which never changes: formed, the default, by myLab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs myLab's worker inside it. Only a kubernetes project's is connected: in another, it's a 422 validation_failed."`
 }
 
 // UpdateProjectRequest is the body of PATCH /api/v1/projects/{project_id}:
@@ -75,7 +75,7 @@ type CreateProjectRequest struct {
 type UpdateProjectRequest struct {
 	Name        *string `json:"name,omitempty" required:"false" doc:"The new name: 1 to 100 characters, trimmed of whitespace." example:"Payments"`
 	Description *string `json:"description,omitempty" required:"false" doc:"The new description, in markdown, up to 10,000 characters: empty for none."`
-	ClusterType *string `json:"cluster_type,omitempty" required:"false" doc:"The cluster type never changes: any value is a 422 cluster_type_immutable."`
+	ClusterType *string `json:"cluster_type,omitempty" required:"false" doc:"The project's type never changes: any value is a 422 cluster_type_immutable."`
 	ServerExec  *string `json:"server_exec,omitempty" required:"false" enum:"on,reads,off" doc:"Whether members with servers.exec may run commands on the project's servers: on, the default, as root or as the SSH user; reads, only as the SSH user; off, not at all. A change takes members.manage too, or it's a 403 permission_denied." example:"reads"`
 	// ClusterKinds is a pointer, so that [] clears the list and its
 	// absence leaves it.
@@ -159,9 +159,11 @@ func RegisterProjects(a *api.API, s *projects.Service) {
 			Path:        ProjectsPath,
 			Summary:     "Create a project",
 			Description: "Creates a project, with a data key of its own, in which the signed-in user holds the owner " +
-				"role. Its cluster type, swarm or kubernetes, and its cluster's source never change: a project of each " +
-				"type has only the endpoints of its own, and the others answer 422 cluster_type_mismatch. A connected " +
-				"Kubernetes cluster is one that exists already: no built-in forms its nodes.",
+				"role. Its type, cluster_type, which is swarm, kubernetes, bare-metal or database, and its cluster's " +
+				"source never change: a project of each type has only the endpoints of its own, and the others answer " +
+				"422 cluster_type_mismatch. A bare-metal or a database project has no cluster, and so none of a " +
+				"cluster's endpoints. A connected Kubernetes cluster is one that exists already: no built-in forms its " +
+				"nodes.",
 			Tags:          []string{"Projects"},
 			DefaultStatus: http.StatusCreated,
 		},
@@ -213,7 +215,7 @@ func RegisterProjects(a *api.API, s *projects.Service) {
 			Description: "Renames the project, changes its description, or its server_exec setting, which " +
 				"allows or refuses the commands on its servers (RUN-07) and takes members.manage besides " +
 				"project.update, or a Kubernetes project's cluster_kinds, the cluster-scoped kinds that its " +
-				"resources may hold, which takes the admin role (K8S-14). The cluster type never changes: a " +
+				"resources may hold, which takes the admin role (K8S-14). The project's type never changes: a " +
 				"cluster_type is a 422 cluster_type_immutable.",
 			Tags:   []string{"Projects"},
 			Errors: []int{http.StatusNotFound},

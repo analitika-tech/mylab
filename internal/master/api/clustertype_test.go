@@ -14,7 +14,8 @@ import (
 )
 
 // clusterTypes is a fake of the projects' cluster types: the project p1 is a
-// Swarm project, p2 a Kubernetes one, and the user sees p1 and p2, not p3.
+// Swarm project, p2 a Kubernetes one, and the user sees p1 and p2, not p3. p4 has
+// no cluster (P44).
 type clusterTypes struct {
 	calls int
 }
@@ -29,6 +30,8 @@ func (c *clusterTypes) ProjectClusterType(ctx context.Context, projectID string)
 		return api.ClusterSwarm, true, nil
 	case "p2":
 		return api.ClusterKubernetes, true, nil
+	case "p4":
+		return "bare-metal", true, nil
 	case "p3":
 		return api.ClusterKubernetes, false, nil
 	}
@@ -83,8 +86,11 @@ func TestClusterTypeMismatch(t *testing.T) {
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &p)
 	if rec.Code != http.StatusUnprocessableEntity || p.Code != api.CodeClusterTypeMismatch ||
-		p.Detail != "the project's cluster type is kubernetes, and this endpoint is for swarm projects" || handled != 0 {
+		p.Detail != "the project's type is kubernetes, and this endpoint is for swarm projects" || handled != 0 {
 		t.Errorf("a Swarm endpoint in a Kubernetes project: %d %s, handled %d", rec.Code, rec.Body, handled)
+	}
+	if rec := post("/api/v1/projects/p4/stacks", `{"name": "x"}`); rec.Code != http.StatusUnprocessableEntity || handled != 0 {
+		t.Errorf("a Swarm endpoint in a bare-metal project: %d %s, handled %d", rec.Code, rec.Body, handled)
 	}
 	if rec := post("/api/v1/projects/p1/stacks", `{"name": "web"}`); rec.Code != http.StatusOK || handled != 1 {
 		t.Errorf("a Swarm endpoint in a Swarm project: %d %s", rec.Code, rec.Body)

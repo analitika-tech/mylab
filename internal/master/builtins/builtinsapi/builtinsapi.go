@@ -78,7 +78,7 @@ type BuiltinPlaybook struct {
 	Key              string             `json:"key" doc:"The built-in's key, which a run names as builtin." example:"swarm-cluster"`
 	Name             string             `json:"name" doc:"Its name, for people." example:"Swarm cluster"`
 	Description      string             `json:"description" doc:"What it does, for people."`
-	ClusterType      *string            `json:"cluster_type" enum:"swarm,kubernetes" doc:"The cluster type of the projects that may run it; null for every project."`
+	ClusterType      *string            `json:"cluster_type" enum:"swarm,kubernetes" doc:"The type of the projects that may run it: a project of another, one without a cluster included, refuses it with 422 builtin_cluster_type_mismatch. Null for every project."`
 	FormsCluster     bool               `json:"forms_cluster" doc:"Whether it forms, joins or upgrades the project's cluster's nodes, which a connected cluster's never are: a connected project's run of it is a 422 builtin_cluster_source_mismatch. Its runs target the cluster's servers alone, never a database server: a run that names one, or in a project whose servers are all database servers, is a 422 database_server."`
 	ContentHash      string             `json:"content_hash" doc:"The SHA-256 of its content, in lower-case hex, which its runs record."`
 	Parameters       []BuiltinParameter `json:"parameters" nullable:"false" doc:"Its parameters: the extra vars that a run may set, and nothing else, each of its type, which the master checks before the run starts."`

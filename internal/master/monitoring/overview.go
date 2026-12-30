@@ -136,10 +136,18 @@ type Subscription struct {
 // Subscribe subscribes to the project's overviews: the latest at once,
 // when it's younger than an interval, and the next ones as they're built.
 // The caller needs monitoring.read; it closes the subscription when it's
-// done.
+// done. A project of a type without a cluster has no overview, and no
+// poller: orchestrator.ErrNoCluster.
 func (o *Overviews) Subscribe(ctx context.Context, projectID string) (*Subscription, error) {
 	if err := o.s.RBAC.CheckProject(ctx, rbac.MonitoringRead, projectID); err != nil {
 		return nil, err
+	}
+	ct, err := o.s.Projects.ClusterType(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if !ct.HasCluster() {
+		return nil, orchestrator.ErrNoCluster(ct)
 	}
 	return o.subscribe(projectID), nil
 }

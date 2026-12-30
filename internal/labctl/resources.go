@@ -18,8 +18,8 @@ const gitInfo = "Managed_by_git managed_by_git, Missing_from_git missing_from_gi
 
 // The columns of the resources: of their lists, and of one of them.
 var (
-	projectCols = cols("NAME name, ID id, CLUSTER cluster_type, CREATED created_at")
-	projectInfo = cols("Name name, ID id, Description description, Cluster cluster_type, Source cluster_source, Server_exec server_exec, Cluster_kinds cluster_kinds, Created created_at, Updated updated_at")
+	projectCols = cols("NAME name, ID id, TYPE cluster_type, CREATED created_at")
+	projectInfo = cols("Name name, ID id, Description description, Type cluster_type, Source cluster_source, Server_exec server_exec, Cluster_kinds cluster_kinds, Created created_at, Updated updated_at")
 
 	memberCols = cols("EMAIL email, NAME display_name, STATUS status, ROLES roles, ID user_id")
 
@@ -63,8 +63,8 @@ var (
 	playbookCols         = cols("NAME name, VERSION version, GIT managed_by_git, DESCRIPTION description, UPDATED updated_at, ID id")
 	playbookInfo         = cols("Name name, ID id, Version version, Description description, Updated updated_at, Managed_by_git managed_by_git, Missing_from_git missing_from_git, Git_file git.path, Git_commit git.commit, Git_subject git.subject, Content content")
 	platformPlaybookInfo = cols("Name name, ID id, Version version, Description description, Platform-only_variables platform_only_variables, Updated updated_at, Managed_by_git managed_by_git, Missing_from_git missing_from_git, Git_file git.path, Git_commit git.commit, Git_subject git.subject, Content content")
-	builtinCols          = cols("KEY key, NAME name, CLUSTER cluster_type, DESCRIPTION description")
-	builtinInfo          = cols("Key key, Name name, Cluster cluster_type, Description description, Extra_permissions extra_permissions, Parameters parameters, Content content")
+	builtinCols          = cols("KEY key, NAME name, PROJECT_TYPE cluster_type, DESCRIPTION description")
+	builtinInfo          = cols("Key key, Name name, Project_type cluster_type, Description description, Extra_permissions extra_permissions, Parameters parameters, Content content")
 
 	runCols = cols("ID id, PLAYBOOK playbook.name, JOB job.name, MODE mode, STATUS status, EXIT exit_code, CREATED created_at, FINISHED finished_at")
 	runInfo = cols("ID id, Playbook playbook.name, Job job.name, Mode mode, Status status, Exit_code exit_code, Error error.code, Message error.message, " +

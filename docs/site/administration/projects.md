@@ -1,9 +1,10 @@
 ---
 title: Projects
-description: Create a project, with its cluster type, Docker Swarm or Kubernetes, formed by mylab or connected, which never changes; change its name, its description, whether commands run on its servers and the cluster-scoped kinds that a Kubernetes project may deploy; and delete it.
+description: Create a project, with its project type, Docker Swarm, Kubernetes, bare metal or database, and its cluster, formed by mylab or connected, which never change; change its name, its description, whether commands run on its servers and the cluster-scoped kinds that a Kubernetes project may deploy; and delete it.
 ---
 
-A **project** is a set of servers and what runs on them, with one cluster.
+A **project** is a set of servers and what runs on them, with one cluster, or none: its
+**project type** says which.
 Only its members see it, and admins. A project's settings are under
 **Administration → Settings** in its side navigation.
 
@@ -26,12 +27,12 @@ Whoever creates a project becomes its owner.
 |---|---|---|
 | Name | what the project is called | 1 to 100 characters. Two projects may share a name |
 | Description | what it's for, in Markdown | optional, up to 10,000 characters |
-| Cluster type | `swarm`, Docker Swarm, the default, or `kubernetes`, Kubernetes | set at creation, and never changed |
-| Cluster source | `formed`, the default: mylab forms the cluster on the project's servers; or `connected`, a Kubernetes cluster that exists already, whose admin connects it ([Connect an existing cluster](../guides/connect-a-cluster.md)) | set at creation, and never changed |
+| Project type, `cluster_type` | `swarm`, Docker Swarm, the default; `kubernetes`, Kubernetes; `bare-metal`, bare metal; or `database`, database | set at creation, and never changed |
+| Cluster source | `formed`, the default: mylab forms the cluster on the project's servers; or `connected`, a Kubernetes cluster that exists already, whose admin connects it ([Connect an existing cluster](../guides/connect-a-cluster.md)). A project of a type without a cluster is `formed`, and has nothing to form | set at creation, and never changed |
 | Server commands, `server_exec` | whether its members with `servers.exec` run commands on its servers: `on`, the default; `reads`, only as the SSH user; `off`, none ([Run commands on servers](../guides/server-commands.md#the-projects-setting)) | changed with `members.manage` too |
 | Cluster kinds, `cluster_kinds` | the cluster-scoped kinds that a Kubernetes project's resources may hold, such as `apiextensions.k8s.io/CustomResourceDefinition`, as an Argo CD AppProject's `clusterResourceWhitelist` ([Cluster-scoped objects and CRDs](../deployments/resources.md#cluster-scoped-objects-and-crds)) | none by default; changed by an admin alone |
 
-The cluster type decides what the project deploys:
+The project type decides what the project has and deploys:
 
 - **A Swarm project** has stacks, under **Deployments → Stacks**, and the
   Swarm's services and tasks on its Cluster page.
@@ -43,6 +44,17 @@ The cluster type decides what the project deploys:
   stacks, services or tasks: their endpoints answer `422
   cluster_type_mismatch`, and their pages aren't in its side navigation. Its
   cluster role `manager` is a control-plane node, and `worker` an agent.
+- **A bare-metal project** has servers that run containers with plain
+  Docker, each on its own, in no cluster.
+- **A database project** has [database
+  servers](../provisioning/servers.md#database-servers) alone, in no cluster.
+  [`postgres-server`](../guides/postgres-server.md) runs on them.
+
+A bare-metal and a database project have no Cluster page, stacks,
+namespaces, resources, container sessions or webhooks: they aren't in the
+side navigation, and their endpoints answer `422 cluster_type_mismatch`, or
+an empty list. Servers, workers, playbooks and runs, jobs, variables,
+alerts, notes and the inventory work as in any project.
 
 A Swarm project's side navigation never shows Namespaces or Resources,
 and their pages are "Page not found" there.
@@ -54,6 +66,12 @@ and their pages are "Page not found" there.
 > [inventory](../monitoring/inventory.md) describes it. Its
 > [cluster](../monitoring/cluster.md) is its **Cluster** page.
 
+> [!NOTE]
+> Create a bare-metal or a database project with `labctl` or the API: the
+> web UI's **Create project** doesn't offer them yet, but shows them once
+> they exist. A server's cluster role isn't restricted by the project type:
+> in a database project, give each server the role `database` yourself.
+
 ## Create a project
 
 #### [Web UI](#tab/ui)
@@ -64,20 +82,23 @@ and their pages are "Page not found" there.
    `k3s-cluster` forms with k3s, or **Connect an existing Kubernetes
    cluster**, each with a line on what the project deploys. It can't change afterwards.
 4. Choose **Create project**. The browser goes to the new project's
-   overview, which shows its cluster type. A connected cluster's overview
+   overview, which shows its type. A connected cluster's overview
    shows the command that connects it, with **Copy**, until a worker inside
    it connects ([Connect an existing cluster](../guides/connect-a-cluster.md)).
 
 #### [labctl](#tab/cli)
 
-A Swarm project, a Kubernetes project, and a project for an existing
-Kubernetes cluster. `project get` shows the cluster type and source, such
-as **Cluster: kubernetes** and **Source: formed**:
+A Swarm project, a Kubernetes project, a project for an existing
+Kubernetes cluster, a bare-metal project and a database project. `project
+get` shows the project type and the cluster's source, such as **Type:
+kubernetes** and **Source: formed**:
 
 ```sh
 labctl project create payments --description "The payments team"
 labctl project create shop --cluster-type kubernetes
 labctl project create ext --cluster-type kubernetes --cluster-source connected
+labctl project create runners --cluster-type bare-metal
+labctl project create data --cluster-type database
 labctl project get shop
 ```
 
@@ -88,13 +109,14 @@ next commands use without `--project`.
 
 ## Change a project
 
-The name and the description change; the cluster type and source don't: a
+The name and the description change; the project type and the cluster source don't: a
 request that tries is refused with `cluster_type_immutable`.
 
 #### [Web UI](#tab/ui)
 
 Open **Administration → Settings**, change **Name** or **Description**, and
-choose **Save**. **Cluster** shows the cluster type, which can't change.
+choose **Save**. **Cluster**, or **Project type** in a
+project without a cluster, shows the type, which can't change.
 **Server commands** is radio buttons for a holder of `members.manage`: **On**,
 **Only as the SSH user** or **Off**. Others see it as it is. A Kubernetes
 project's **Cluster-scoped kinds** are a field for an admin, one kind a line,
@@ -139,13 +161,13 @@ labctl project delete shop --confirm shop
 
 | Code | Why |
 |---|---|
-| `cluster_type_unsupported` | the cluster type is neither `swarm` nor `kubernetes` |
-| `validation_failed` on `cluster_source` | a Swarm is always formed: `connected` is for Kubernetes |
-| `cluster_type_immutable` | a change to the cluster type |
-| `cluster_type_mismatch` | an endpoint of the other cluster type, such as the stacks' in a Kubernetes project |
+| `cluster_type_unsupported` | the project type isn't `swarm`, `kubernetes`, `bare-metal` or `database` |
+| `validation_failed` on `cluster_source` | `connected` is for Kubernetes alone: a Swarm is always formed, and a bare-metal or a database project has no cluster |
+| `cluster_type_immutable` | a change to the project type |
+| `cluster_type_mismatch` | an endpoint of another project type, such as the stacks' in a Kubernetes project, or a cluster's, such as its nodes', in a project without one |
 | `confirmation_mismatch` | the confirmation isn't the project's name |
 | `permission_denied` on `cluster_kinds` | a change of the cluster kinds by anyone but an admin |
-| `validation_failed` on `cluster_kinds` | a kind that isn't one, a Namespace, or kinds for a Swarm project |
+| `validation_failed` on `cluster_kinds` | a kind that isn't one, a Namespace, or kinds for a project that isn't Kubernetes |
 | `project_has_namespaces` | a Kubernetes project that has namespaces: delete them first |
 
 ## Related

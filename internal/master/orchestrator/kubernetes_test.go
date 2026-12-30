@@ -163,6 +163,14 @@ func TestOrchestratorsFor(t *testing.T) {
 	if _, err := got.Nodes(t.Context(), "p1"); !errors.Is(err, orchestrator.ErrKubernetesUnsupported) {
 		t.Errorf("a Swarm view of a Kubernetes project = %v", err)
 	}
+	// A type without a cluster (P44) has no orchestrator, which is the
+	// caller's mistake, not the master's.
+	for _, ct := range []projects.ClusterType{projects.BareMetal, projects.Database} {
+		_, err := o.For(ct)
+		if e, ok := errors.AsType[*apperr.Error](err); !ok || e.Kind != apperr.Validation || e.Code != "cluster_type_mismatch" {
+			t.Errorf("For(%s) = %v, want cluster_type_mismatch", ct, err)
+		}
+	}
 }
 
 // A pod's container: the one named, an init container too, native

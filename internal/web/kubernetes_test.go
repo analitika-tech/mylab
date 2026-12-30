@@ -100,3 +100,50 @@ func TestKubernetesWorkers(t *testing.T) {
 	checkPage(t, "GET a worker of an unsupported version", b.get(workerURL(shop, cp)), http.StatusOK,
 		"Unsupported Kubernetes version", "The cluster's Kubernetes v1.34.2 is outside the versions that the worker supports.")
 }
+
+// A project of a type without a cluster (P44), made through the API: Create
+// project doesn't offer the type yet, but the project's pages work. Its side
+// navigation has nothing of a cluster's, whose pages are the 404 page; the
+// list, its overview and its settings name its type; and nothing calls it a
+// Swarm.
+func TestProjectWithoutCluster(t *testing.T) {
+	for clusterType, label := range map[string]string{typeBareMetal: "Bare metal", typeDatabase: "Database"} {
+		api := newFakeAPI().withAdmin()
+		b := signedInAs(t, api, adminEmail)
+		if strings.Contains(b.get("/projects/new").Body.String(), `value="`+clusterType+`"`) {
+			t.Errorf("Create project offers %s", clusterType)
+		}
+		proj := api.addProject("Runners", map[string][]string{adminEmail: {"owner"}})
+		proj.clusterType = clusterType
+		base := "/projects/" + proj.id
+		key := api.addSSHKey(proj, "deploy", "ssh-ed25519")
+		api.addHost("192.0.2.31", "vm-5", "ssh-ed25519")
+		srv := api.addServer(proj, "vm-5", "192.0.2.31", key)
+		wk := api.addWorker(proj, srv, nil)
+
+		checkPage(t, "GET the projects", b.get("/"), http.StatusOK, label)
+		rec := b.get(base)
+		checkPage(t, "GET the "+clusterType+" project", rec, http.StatusOK, "Project type", label)
+		for _, path := range []string{"/stacks", "/namespaces", "/resources", "/cluster", "/container-sessions", "/webhooks"} {
+			if strings.Contains(rec.Body.String(), `href="`+base+path+`"`) {
+				t.Errorf("the side navigation of the %s project has %s", clusterType, path)
+			}
+			checkPage(t, "GET "+path+" of the "+clusterType+" project", b.get(base+path), http.StatusNotFound, "Page not found")
+		}
+		for _, path := range []string{"/services/svc-1", "/tasks/task-1/terminal", "/monitoring"} {
+			checkPage(t, "GET "+path+" of the "+clusterType+" project", b.get(base+path), http.StatusNotFound, "Page not found")
+		}
+		for path, want := range map[string]string{
+			"/settings": "The project type can't change once the project exists.", "/servers": "vm-5",
+			"/servers/" + srv.id: "The project has no cluster", "/servers/new": "Add server", "/workers": "Docker",
+			"/workers/" + wk.id: "Docker", "/playbooks": "Playbooks", "/runs": "Runs", "/variables": "Variables",
+			"/registries": "Registries", "/jobs": "Jobs", "/alerts": "Alerts", "/notes": "Notes",
+		} {
+			rec := b.get(base + path)
+			checkPage(t, "GET "+path+" of the "+clusterType+" project", rec, http.StatusOK, want)
+			if strings.Contains(rec.Body.String(), "Docker Swarm") {
+				t.Errorf("GET %s of the %s project names a Docker Swarm", path, clusterType)
+			}
+		}
+	}
+}

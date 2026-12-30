@@ -347,7 +347,7 @@ Deleting a binding leaves its playbooks as normal ones.
 A project's stacks, in a Swarm project, or its Kubernetes resources, in a
 Kubernetes project, follow its binding's folder: a push creates and changes
 them, as revisions, and, with [auto-deploy](#auto-deploy), deploys them.
-The project's cluster type decides which:
+The project type decides which:
 
 ```text
 projects/web/                    a Swarm project's folder
@@ -378,6 +378,8 @@ projects/shop/                   a Kubernetes project's folder
   error, `namespace_unknown`: mylab never creates a namespace from git, so
   create it first. Two files that give one name, such as `shop/web.yaml`
   and `tools/web.yaml`, are both refused.
+- **A bare-metal or a database project** deploys nothing from git: its
+  folder's `docs/` and `playbooks/` sync, and its other files are ignored.
 - **Never stacks or namespaces:** `docs/`, `playbooks/` and hidden folders,
   such as `.github/`. Files directly in the project's folder, and anything
   deeper than the above, are ignored.
