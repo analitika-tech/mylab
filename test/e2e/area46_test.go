@@ -60,10 +60,17 @@ func areaProjectTypes(t *testing.T, s *suite) {
 	// The bare-metal project's server gets its worker, and is expected in no
 	// cluster.
 	in := []string{"--project", "e2e-bare-metal"}
+	// Read on vm-7 itself: area 45's firewall there lets SSH in from the
+	// master alone, so vm-1 can't ask for the key.
+	key := strings.Fields(s.vm(t, 7, "ssh-keygen", "-lf", "/etc/ssh/ssh_host_ed25519_key.pub"))
+	if len(key) < 2 {
+		t.Fatalf("vm-7's host key: %q", key)
+	}
+	fingerprint := key[1]
 	s.trustSuiteCA(t, 7)
 	s.authorize(t, 7, s.labObj(t, admin, append([]string{"ssh-key", "create", "e2e-bare-metal", "--generate"}, in...)...).str("public_key"))
 	s.labObj(t, admin, append([]string{"server", "create", "vm-7", "--address", s.vmAddress(t, 7), "--ssh-user", "root",
-		"--ssh-key", "e2e-bare-metal", "--expected-host-key-fingerprint", s.hostKeyFingerprint(t, 7)}, in...)...)
+		"--ssh-key", "e2e-bare-metal", "--expected-host-key-fingerprint", fingerprint}, in...)...)
 	mustContain(t, "worker-install's output on vm-7", s.lab(t, admin, append([]string{"run", "worker-install", "--builtin", "--follow"}, in...)...),
 		"vm-7: connected, worker "+s.cfg.version)
 	waitFor(t, time.Minute, "vm-7's worker connected", func() (bool, string) {
