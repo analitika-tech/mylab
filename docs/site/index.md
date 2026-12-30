@@ -24,6 +24,9 @@ UI** or **labctl** above the steps, and the docs remember your choice.
 - **Running plain Docker on a server?** [Run one Docker host as a bare-metal
   project](guides/docker-host.md) shows its containers and their logs,
   without a cluster.
+- **Hosting CI runners?** [Connect GitHub and
+  Forgejo](guides/connect-ci-jobs.md), and a bare-metal project shows their
+  workflow runs and [jobs](monitoring/ci-jobs.md).
 - **Running playbooks?** [Which kind of playbook](guides/playbooks.md) says
   when to write your own, when to use the platform's, and what the built-in
   ones do.

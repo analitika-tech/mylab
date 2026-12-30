@@ -315,6 +315,16 @@ labctl container exec cache -- cat /etc/hosts
 
 [A bare-metal project's containers](../monitoring/containers.md) says the rest, with what each server's error means.
 
+A bare-metal project also has `ci-jobs`, for the jobs of its CI runners: `ci-jobs run` lists the workflow runs that GitHub and Forgejo tell of, `get`s one and lists its `jobs`, and `ci-jobs connection` has the webhooks that they come through: `list`, `get`, `create`, `update`, `replace-secret` and `delete`. They aren't the project's scheduled jobs, which are `labctl job`:
+
+```sh
+labctl ci-jobs run list --status running
+labctl ci-jobs run list --repository acme/shop --result failure
+labctl ci-jobs connection list
+```
+
+[CI jobs](../monitoring/ci-jobs.md) says how to read them, and [Connect GitHub and Forgejo](../guides/connect-ci-jobs.md) how to connect a forge.
+
 ### Service webhooks
 
 `webhook create` prints the URL alone, this once. `webhook rotate` makes a
