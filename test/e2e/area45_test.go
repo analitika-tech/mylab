@@ -41,7 +41,7 @@ backup:
 `
 
 // areaPostgresServer: the built-in postgres-server (RUN-11) on vm-7, a
-// database server without Docker, in a project of its own: its typed
+// database server without Docker, in a database project of its own (P44): its typed
 // parameters, refused before any run when they're wrong, a dry run on the
 // new server, the run, and a second one that changes nothing; PgBouncer's
 // TLS, which a client verifies, and which refuses a connection without TLS,
@@ -58,7 +58,8 @@ func areaPostgresServer(t *testing.T, s *suite) {
 	}
 
 	s.trustSuiteCA(t, 7)
-	p := s.labObj(t, admin, "project", "create", "e2e-pg", "--description", "The end-to-end suite's PostgreSQL server")
+	p := s.labObj(t, admin, "project", "create", "e2e-pg", "--cluster-type", "database",
+		"--description", "The end-to-end suite's PostgreSQL server")
 	s.setID("project", "e2e-pg", p.str("id"))
 	key := s.labObj(t, admin, append([]string{"ssh-key", "create", "e2e-pg", "--generate"}, pg...)...).str("public_key")
 	s.authorize(t, 7, key)

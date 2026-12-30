@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/analitika-tech/mylab/internal/master/monitoring/monitoringapi"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 )
 
 // maxDescription is how many characters of a description the document has.
@@ -38,13 +39,18 @@ func Markdown(inv Inventory) []byte {
 	d.playbooksSection()
 	d.registriesSection()
 	d.variablesSection()
-	if k := inv.Kubernetes.Value; k != nil {
+	switch k := inv.Kubernetes.Value; {
+	case k != nil:
 		d.kubernetesSections(k)
-	} else {
+		d.webhooksSection()
+	case !projects.ClusterType(inv.Project.ClusterType).HasCluster():
+		d.line("## Cluster")
+		d.line("None: a %s project has no cluster, and deploys nothing.", word(inv.Project.ClusterType))
+	default:
 		d.clusterSection()
 		d.stacksSection()
+		d.webhooksSection()
 	}
-	d.webhooksSection()
 	d.lookupsSection()
 	return []byte(strings.TrimSuffix(d.b.String(), "\n"))
 }
@@ -95,7 +101,7 @@ func (d *document) has(p InventoryPart) bool {
 	case p.Status == "available":
 		return true
 	case p.Status == "not_applicable":
-		d.line("Not applicable: it's the other cluster type's.")
+		d.line("Not applicable: it's another project type's.")
 	default:
 		d.line("Unavailable")
 	}
@@ -135,7 +141,7 @@ func (d *document) projectSection() {
 		"Name: "+code(p.Name),
 		"ID: "+code(p.ID),
 		"Description: "+describe(p.Description),
-		"Cluster type: "+word(p.ClusterType),
+		"Project type: "+word(p.ClusterType),
 		"Generated at: "+stamp(p.GeneratedAt),
 		"Your roles: "+roles,
 		"Your permissions: "+codes(p.Permissions),
@@ -212,7 +218,8 @@ func (d *document) serversSection() {
 	}
 
 	if s.Nodes.Status == "not_applicable" {
-		// A Kubernetes project's nodes name their servers below.
+		// A Kubernetes project's nodes name their servers below, and a
+		// project without a cluster has none (P44).
 		return
 	}
 	d.line("### Nodes of the servers")

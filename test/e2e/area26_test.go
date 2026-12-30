@@ -999,7 +999,7 @@ func inventoryAttention(t *testing.T, s *suite, failed string) {
 	project := s.id(t, "project", "e2e-k8s")
 	md := s.lab(t, admin, append([]string{"inventory"}, k8s...)...)
 	mustContain(t, "the Kubernetes inventory's document", md, "## Namespaces", "## Workloads", "### Namespace `shop`",
-		"## Resources", "`whoami`", "Cluster type: kubernetes")
+		"## Resources", "`whoami`", "Project type: kubernetes")
 	if strings.Contains(md, "## Stacks") || strings.Contains(md, "doesn't read a Kubernetes cluster yet") {
 		t.Errorf("the Kubernetes inventory has a Swarm's sections:\n%s", md)
 	}

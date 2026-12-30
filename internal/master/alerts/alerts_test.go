@@ -735,3 +735,19 @@ func TestEngine(t *testing.T) {
 		t.Errorf("after the stop, the changes are %v", got)
 	}
 }
+
+// A project of a type without a cluster (P44) fires what its servers do,
+// and nothing about a cluster.
+func TestWithoutClusterRules(t *testing.T) {
+	e := newEnv(t, 1)
+	na := inventory.Part{Status: inventory.NotApplicable}
+	inv := swarmInventory(1, 1)
+	inv.Cluster, inv.ServerNodes, inv.Nodes.Part, inv.Services = na, na, na, inventory.List[inventory.ClusterService]{Part: na}
+	inv.Nodes.Items = nil
+	inv.Attention.Items = append(inv.Attention.Items, inventory.Item{Code: inventory.WorkerDisconnected,
+		Resource: &inventory.Resource{Type: "server", Named: inventory.Named{ID: "srv-1", Name: "vm-1"}}})
+	bare := swarm
+	bare.ClusterType = projects.BareMetal
+	e.s.ApplyWatch(e.ctx, bare, inv)
+	check(t, "a disconnected worker", e.rec.take(), "pending worker_disconnected server:srv-1 pending critical")
+}

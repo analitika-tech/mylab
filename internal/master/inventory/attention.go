@@ -61,8 +61,8 @@ type CodeInfo struct {
 	Needs []rbac.Permission
 }
 
-// Codes returns the attention codes, in their order, of both cluster
-// types: a project's are those of its own, which CodesOf returns.
+// Codes returns the attention codes, in their order, of every project
+// type: a project's are those of its own, which CodesOf returns.
 func Codes() []CodeInfo {
 	return []CodeInfo{
 		{NoServers, []rbac.Permission{rbac.ServersRead}},
@@ -92,11 +92,13 @@ func Codes() []CodeInfo {
 	}
 }
 
-// swarmCodes are the codes of a Swarm project's alone, and kubeCodes those
-// of a Kubernetes project's alone (K8S-10).
+// swarmCodes are the codes of a Swarm project's alone, kubeCodes those of a
+// Kubernetes project's alone (K8S-10), and clusterCodes those of both, which
+// a project of a type without a cluster has none of (P44).
 var (
-	swarmCodes = []Code{VariablesMissing, StackNotDeployed, StackRunningUnmanaged, StackOutdated, ServiceUnhealthy}
-	kubeCodes  = []Code{WorkerCredentialsMissing, MetricsUnavailable, ResourceNotDeployed, ResourceRunningUnmanaged,
+	clusterCodes = []Code{ClusterUnavailable, NodeMissing, NodeNotReady, DeploymentFailed, DeploymentInProgress}
+	swarmCodes   = []Code{VariablesMissing, StackNotDeployed, StackRunningUnmanaged, StackOutdated, ServiceUnhealthy}
+	kubeCodes    = []Code{WorkerCredentialsMissing, MetricsUnavailable, ResourceNotDeployed, ResourceRunningUnmanaged,
 		IngressClassMissing, StorageClassMissing, WorkloadNotReady}
 )
 
@@ -104,13 +106,18 @@ var (
 // their order, each with what its items are derived from there.
 func CodesOf(ct projects.ClusterType) []CodeInfo {
 	var out []CodeInfo
+	var other []Code
+	switch {
+	case ct == projects.Kubernetes:
+		other = swarmCodes
+	case !ct.HasCluster():
+		other = slices.Concat(swarmCodes, kubeCodes, clusterCodes)
+	default:
+		other = kubeCodes
+	}
 	for _, c := range Codes() {
-		other := kubeCodes
-		if ct == projects.Kubernetes {
-			other = swarmCodes
-			if needs, ok := kubeNeeds[c.Code]; ok {
-				c.Needs = needs
-			}
+		if needs, ok := kubeNeeds[c.Code]; ok && ct == projects.Kubernetes {
+			c.Needs = needs
 		}
 		if !slices.Contains(other, c.Code) {
 			out = append(out, c)
@@ -212,11 +219,17 @@ func (g *gathering) serverItems() []Item {
 		if g.connected() {
 			return nil
 		}
+		create := "server create <name> --address <address> --ssh-user <user> --ssh-key <ssh-key>"
+		switch {
+		case g.project.ClusterType == projects.Database:
+			create += " --cluster-role " + servers.ClusterRoleDatabase
+		case g.project.ClusterType.HasCluster():
+			create += " --cluster-role " + servers.ClusterRoleManager
+		}
 		return []Item{{
-			Code:    NoServers,
-			Message: "The project has no server. Create an SSH key first, and put its public key on the server.",
-			Command: g.command("server create <name> --address <address> --ssh-user <user> --ssh-key <ssh-key> " +
-				"--cluster-role manager"),
+			Code:       NoServers,
+			Message:    "The project has no server. Create an SSH key first, and put its public key on the server.",
+			Command:    g.command(create),
 			Permission: rbac.ServersCreate,
 		}}
 	}
@@ -313,9 +326,10 @@ func andList(words []string) string {
 // clusterItems returns the items about the cluster and its nodes: none for
 // a Kubernetes project, whose cluster isn't supported yet (K8S-01), which
 // the inventory's parts say. A project whose servers are all database
-// servers has no cluster to be unavailable.
+// servers has no cluster to be unavailable, nor has one of a type without a
+// cluster.
 func (g *gathering) clusterItems() []Item {
-	if g.project.ClusterType == projects.Kubernetes {
+	if g.project.ClusterType != projects.Swarm {
 		return nil
 	}
 	var out []Item

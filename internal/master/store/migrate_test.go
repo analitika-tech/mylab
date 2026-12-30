@@ -889,3 +889,74 @@ func TestDatabaseServersMigration(t *testing.T) {
 		t.Errorf("the deleted server's worker has the server %v, %v", serverID, err)
 	}
 }
+
+// 00055_project_types.sql rebuilds projects to change its check: the
+// projects, their settings and what references them stay, the foreign keys
+// are on again, and the new types are stored, always formed.
+func TestProjectTypesMigration(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := db.MigrateTo(ctx, 54); err != nil {
+		t.Fatal(err)
+	}
+	write, _ := db.Conns()
+	project := func(id, clusterType, source string) string {
+		return fmt.Sprintf(`INSERT INTO projects (id, name, description, cluster_type, created_at, created_by, updated_at,
+			updated_by, cluster_source, server_exec, cluster_kinds)
+			VALUES ('%s', 'P', 'D', '%s', 1, 'u1', 2, 'u1', '%s', 'reads', '["x/Y"]')`, id, clusterType, source)
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, email, display_name, status, created_at) VALUES ('u1', 'a@lab.test', 'A', 'active', 1)`,
+		project("p1", "swarm", "formed"), project("p2", "kubernetes", "connected"),
+		`INSERT INTO stacks (id, project_id, name, created_at, created_by, updated_at, updated_by)
+		 VALUES ('s1', 'p1', 'hello', 1, 'u1', 1, 'u1')`,
+	} {
+		if _, err := write.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if _, err := write.ExecContext(ctx, project("p3", "bare-metal", "formed")); err == nil {
+		t.Fatal("before the migration, a bare-metal project is stored")
+	}
+	if err := db.MigrateTo(ctx, 55); err != nil {
+		t.Fatal(err)
+	}
+	var on, violations, stacks int
+	if err := write.QueryRowContext(ctx, `SELECT (SELECT foreign_keys FROM pragma_foreign_keys),
+		(SELECT count(*) FROM pragma_foreign_key_check), (SELECT count(*) FROM stacks)`).Scan(&on, &violations, &stacks); err != nil ||
+		on != 1 || violations != 0 || stacks != 1 {
+		t.Errorf("foreign_keys = %d, %d violations, %d stacks, %v", on, violations, stacks, err)
+	}
+	for id, want := range map[string]string{"p1": "swarm formed", "p2": "kubernetes connected"} {
+		var got string
+		if err := write.QueryRowContext(ctx, `SELECT cluster_type || ' ' || cluster_source FROM projects
+			WHERE id = ? AND name = 'P' AND description = 'D' AND server_exec = 'reads' AND cluster_kinds = '["x/Y"]'
+			AND created_at = 1 AND updated_at = 2`, id).Scan(&got); err != nil || got != want {
+			t.Errorf("%s is %q, %v, want %s", id, got, err, want)
+		}
+	}
+	for _, tc := range []struct {
+		q  string
+		ok bool
+	}{
+		{project("p3", "bare-metal", "formed"), true},
+		{project("p4", "database", "formed"), true},
+		{project("p5", "nomad", "formed"), false},
+		{project("p6", "bare-metal", "connected"), false},
+		{project("p7", "database", "connected"), false},
+		{project("p8", "swarm", "connected"), false},
+		// What a project owns still goes with it.
+		{`DELETE FROM projects WHERE id = 'p1'`, true},
+	} {
+		if _, err := write.ExecContext(ctx, tc.q); (err == nil) != tc.ok {
+			t.Errorf("%s: %v, want it to succeed: %v", tc.q, err, tc.ok)
+		}
+	}
+	if err := write.QueryRowContext(ctx, `SELECT count(*) FROM stacks`).Scan(&stacks); err != nil || stacks != 0 {
+		t.Errorf("the deleted project left %d stacks, %v", stacks, err)
+	}
+}

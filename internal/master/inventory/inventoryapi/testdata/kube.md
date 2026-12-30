@@ -7,7 +7,7 @@ What the project has, and its state at 2026-12-10T10:07:08Z: get it again for th
 - Name: `whoami`
 - ID: `01a241f9-f337-782d-af01-3eb397587b2f`
 - Description: `The shop.`
-- Cluster type: kubernetes
+- Project type: kubernetes
 - Generated at: 2026-12-10T10:07:08Z
 - Your roles: `operator`, `viewer`
 - Your permissions: `project.read`, `deployments.create`, `monitoring.read`

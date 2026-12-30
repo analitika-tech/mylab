@@ -85,16 +85,20 @@ and the cluster never expects it ([Servers](../provisioning/servers.md#database-
 
 ## The cluster
 
-Each project has one **cluster**, of one of two types, which is chosen when
-the project is created, and never changes ([Projects](../administration/projects.md)):
+Each project has a **project type**, which says whether it has a **cluster**,
+and which. It's chosen when the project is created, and never changes
+([Projects](../administration/projects.md)):
 
-| Cluster type | What the project deploys | Under Deployments |
+| Project type | What the project deploys | Under Deployments |
 |---|---|---|
 | **Docker Swarm** (`swarm`) | **stacks**: Compose files | Stacks |
 | **Kubernetes** (`kubernetes`) | **resources**: files of Kubernetes objects, into the project's **namespaces** | Namespaces and Resources |
+| **Bare metal** (`bare-metal`) | nothing: its servers run containers with plain Docker, each on its own, in no cluster | not shown |
+| **Database** (`database`) | nothing: it holds database servers alone, in no cluster | not shown |
 
-A project of one type has none of the other's: a Kubernetes project has no
-stacks, services or tasks, and their commands and endpoints refuse it with
+A project of one type has none of another's: a Kubernetes project has no
+stacks, services or tasks, a bare-metal or a database project has nothing of
+a cluster's, and their commands and endpoints refuse it with
 `cluster_type_mismatch`.
 
 A Swarm is formed from the project's servers by the built-in playbook

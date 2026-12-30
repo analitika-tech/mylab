@@ -238,6 +238,7 @@ var overviewDoc = fmt.Sprintf("Streams the project's overview as server-sent eve
 	"them, each with its worker's vitals, or null; namespaces as GET …/cluster/namespaces answers them, with their "+
 	"counts; nodes, metrics_error and namespaces are null when the cluster is unavailable. It never has a Swarm "+
 	"snapshot's fields, nor a Swarm snapshot a Kubernetes one's. Without workers.read, the nodes' vitals are null too.\n\n"+
+	"A project of a type without a cluster, bare-metal or database, has no overview: a 422 cluster_type_mismatch.\n\n"+
 	"closed, with the data {\"reason\": %q | %q | %q | %q}, and no ID: the stream ends early, because your session "+
 	"ended, or you're no longer active, you no longer hold monitoring.read in the project, the project was deleted, "+
 	"or the master shuts down. A stream from a page whose Origin is neither the master's own nor one of "+

@@ -85,10 +85,10 @@ func (s *Service) kubeType(ctx context.Context, projectID string) error {
 	return nil
 }
 
-// errNotKubernetes is a Kubernetes view of a Swarm project, which the API
+// errNotKubernetes is a Kubernetes view of another type's project, which the API
 // refuses before it asks, as cluster_type_mismatch.
 var errNotKubernetes = apperr.New(apperr.Validation, "cluster_type_mismatch",
-	"the project's cluster is a Swarm: this view is a Kubernetes cluster's")
+	"the project isn't a kubernetes project: this view is a Kubernetes cluster's")
 
 // CheckRead checks that the caller holds monitoring.read in the project.
 func (s *Service) CheckRead(ctx context.Context, projectID string) error {

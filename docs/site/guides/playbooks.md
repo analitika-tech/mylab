@@ -49,8 +49,9 @@ its runs are listed among the project's **Runs**, tagged **Platform** or
   a secret variable, which the run resolves and masks.
 
   You don't write these, and an upgrade of the master brings their new
-  versions. A built-in for the other cluster type is refused with
-  `builtin_cluster_type_mismatch`.
+  versions. A built-in for another project type is refused with
+  `builtin_cluster_type_mismatch`: a bare-metal or a database project runs
+  `worker-install` and `postgres-server`, and neither of the others.
 
 ## What every run has in common
 

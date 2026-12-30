@@ -1012,7 +1012,7 @@ func (s *Service) source(ctx context.Context, projectID string, nr NewRun) (sour
 		}
 		if b.ClusterType != "" && ct != b.ClusterType {
 			return source{}, apperr.New(apperr.Validation, CodeBuiltinClusterTypeMismatch,
-				fmt.Sprintf("%s is for %s projects, and the project's cluster is %s", b.Key, b.ClusterType, ct)).
+				fmt.Sprintf("%s is for %s projects, and the project's type is %s", b.Key, b.ClusterType, ct)).
 				WithDetails(apperr.Detail{Location: "body.builtin", Message: "is for " + string(b.ClusterType) + " projects"})
 		}
 		if b.FormsCluster && src == projects.Connected {

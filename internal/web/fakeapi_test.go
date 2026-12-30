@@ -1145,11 +1145,11 @@ func (f *fakeAPI) createProject(w http.ResponseWriter, email string, in map[stri
 		return
 	}
 	switch in["cluster_type"] {
-	case "", "swarm", "kubernetes":
+	case "", "swarm", "kubernetes", "bare-metal", "database":
 	default:
 		writeProblem(w, http.StatusUnprocessableEntity, "cluster_type_unsupported",
-			"the cluster type isn't supported: create a swarm or a kubernetes project",
-			fieldProblem{Location: "body.cluster_type", Message: "must be swarm or kubernetes"})
+			"the project type isn't supported: it's swarm, kubernetes, bare-metal or database",
+			fieldProblem{Location: "body.cluster_type", Message: "must be swarm, kubernetes, bare-metal or database"})
 		return
 	}
 	p := f.addProjectLocked(name, in["description"], map[string][]string{email: {"owner"}}, time.Now())

@@ -335,9 +335,9 @@ func Handler(cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /projects/{id}/deployments/{deployment_id}/cancel", s.inProject(s.cancelDeployment))
 	// The Cluster page (UI-28) replaced the live overview, and the
 	// cluster's nodes, stacks and services pages, which go to it.
-	mux.HandleFunc("GET /projects/{id}/monitoring", s.inProject(s.toCluster))
+	mux.HandleFunc("GET /projects/{id}/monitoring", s.inClusterProject(s.toCluster))
 	mux.HandleFunc("GET /projects/{id}/monitoring/events", s.streamInProject(s.clusterEvents))
-	mux.HandleFunc("GET /projects/{id}/cluster", s.inProject(s.clusterPage))
+	mux.HandleFunc("GET /projects/{id}/cluster", s.inClusterProject(s.clusterPage))
 	mux.HandleFunc("GET /projects/{id}/cluster/stacks", s.inSwarmProject(s.toCluster))
 	// A Kubernetes project's Cluster page's drawers, logs, terminals and
 	// objects (UI-38), the 404 page in a Swarm project.
@@ -381,12 +381,12 @@ func Handler(cfg Config, log *slog.Logger) http.Handler {
 	// A service's Restart (DEP-12), from its drawer.
 	mux.HandleFunc("GET /projects/{id}/services/{service_id}/restart", s.inSwarmProject(s.restartForm))
 	mux.HandleFunc("POST /projects/{id}/services/{service_id}/restart", s.inSwarmProject(s.restartService))
-	mux.HandleFunc("GET /projects/{id}/webhooks", s.inProject(s.webhookList))
-	mux.HandleFunc("GET /projects/{id}/webhooks/{service_name}/revoke", s.inProject(s.revokeWebhookForm))
-	mux.HandleFunc("POST /projects/{id}/webhooks/{service_name}/revoke", s.inProject(s.revokeWebhook))
+	mux.HandleFunc("GET /projects/{id}/webhooks", s.inClusterProject(s.webhookList))
+	mux.HandleFunc("GET /projects/{id}/webhooks/{service_name}/revoke", s.inClusterProject(s.revokeWebhookForm))
+	mux.HandleFunc("POST /projects/{id}/webhooks/{service_name}/revoke", s.inClusterProject(s.revokeWebhook))
 	mux.HandleFunc("GET /projects/{id}/tasks/{task_id}/terminal", s.inSwarmProject(s.taskTerminal))
 	mux.HandleFunc("GET /projects/{id}/tasks/{task_id}/terminal/session", s.taskSession)
-	mux.HandleFunc("GET /projects/{id}/container-sessions", s.inProject(s.containerSessionList))
+	mux.HandleFunc("GET /projects/{id}/container-sessions", s.inClusterProject(s.containerSessionList))
 	mux.HandleFunc("POST /projects/{id}/container-sessions/{session_id}/end", s.inProject(s.endContainerSession))
 	mux.HandleFunc("GET /projects/{id}/audit-log", s.inProject(s.projectAuditLog))
 	mux.HandleFunc("GET /admin/users", s.signedIn(s.userList))

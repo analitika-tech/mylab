@@ -6,7 +6,9 @@ description: A project's live cluster. A Swarm project's stacks, their services,
 A project's **cluster** is what runs on its servers: a Docker Swarm, or a
 Kubernetes cluster that [`k3s-cluster`](../guides/k3s-cluster.md) formed.
 mylab shows it live, as a worker of the project reads it: nothing is
-stored, and nothing stored is ever shown instead. A
+stored, and nothing stored is ever shown instead. A bare-metal or a database
+project has no cluster, and none of this: its endpoints answer `422
+cluster_type_mismatch`. A
 [database server](../provisioning/servers.md#database-servers) is in no
 cluster: the cluster's views, its nodes and their resources, leave it out.
 In the web UI, it's **Monitoring → Cluster** in the project's side

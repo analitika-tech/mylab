@@ -32,7 +32,7 @@ type InventoryError struct {
 
 // InventoryPart is whether the inventory has a part, and why not.
 type InventoryPart struct {
-	Status     string                       `json:"status" enum:"available,forbidden,unavailable,not_applicable" doc:"available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10)."`
+	Status     string                       `json:"status" enum:"available,forbidden,unavailable,not_applicable" doc:"available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none."`
 	Permission *string                      `json:"permission" doc:"The permission that you lack, when it's forbidden; else null."`
 	Error      api.Nullable[InventoryError] `json:"error" doc:"Why it's unavailable; else null."`
 }
@@ -68,7 +68,7 @@ type InventoryProject struct {
 	ID          string    `json:"id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
-	ClusterType string    `json:"cluster_type" enum:"swarm,kubernetes"`
+	ClusterType string    `json:"cluster_type" enum:"swarm,kubernetes,bare-metal,database" doc:"The project's type."`
 	GeneratedAt time.Time `json:"generated_at" doc:"When the inventory was made."`
 	Admin       bool      `json:"admin" doc:"Whether you're an admin, who acts as owner in every project, without holding the role there."`
 	Roles       []string  `json:"roles" nullable:"false" doc:"The names of the roles that you hold in the project."`
@@ -295,7 +295,7 @@ type Inventory struct {
 	Servers      InventoryServers                 `json:"servers"`
 	SSHKeys      InventorySSHKeys                 `json:"ssh_keys"`
 	PlaybookRuns InventoryList[InventoryRun]      `json:"playbook_runs" doc:"The latest run of each playbook that has run, newest first."`
-	Playbooks    InventoryPlaybooks               `json:"playbooks" doc:"Those that can be run: the project's, the platform's, and the built-in ones for its cluster type."`
+	Playbooks    InventoryPlaybooks               `json:"playbooks" doc:"Those that can be run: the project's, the platform's, and the built-in ones for its type."`
 	Registries   InventoryList[InventoryRegistry] `json:"registries"`
 	Variables    InventoryList[InventoryVariable] `json:"variables" doc:"The project's, then the platform's."`
 	Cluster      InventoryCluster                 `json:"cluster" doc:"The cluster's health, live."`
@@ -303,7 +303,7 @@ type Inventory struct {
 	Webhooks     InventoryList[InventoryWebhook]  `json:"webhooks"`
 	WhereToLook  []InventoryLookup                `json:"where_to_look" nullable:"false"`
 	// Kubernetes is a Kubernetes project's (K8S-10).
-	Kubernetes api.Nullable[InventoryKubernetes] `json:"kubernetes" doc:"A Kubernetes project's cluster and resources; null for a Swarm project, whose cluster and stacks are above."`
+	Kubernetes api.Nullable[InventoryKubernetes] `json:"kubernetes" doc:"A Kubernetes project's cluster and resources; null for a Swarm project, whose cluster and stacks are above, and for a project of a type without a cluster."`
 }
 
 // InventoryKubernetes is a Kubernetes project's cluster, live, from a

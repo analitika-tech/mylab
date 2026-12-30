@@ -212,10 +212,10 @@ var (
 		"the pod has several containers: name one with container")
 	// ErrContainerNotFound is a container that the pod hasn't.
 	ErrContainerNotFound = apperr.New(apperr.NotFound, "container_not_found", "the pod has no such container")
-	// ErrNotKubernetes is a pod's logs or terminal in a Swarm project,
+	// ErrNotKubernetes is a pod's logs or terminal in another type's project,
 	// which the API refuses first, by the operation's x-cluster-type.
 	ErrNotKubernetes = apperr.New(apperr.Validation, "cluster_type_mismatch",
-		"the project's cluster is a Swarm: pods are a Kubernetes cluster's")
+		"the project isn't a kubernetes project: pods are a Kubernetes cluster's")
 )
 
 // PodContainer returns the pod's container: the one named, an app

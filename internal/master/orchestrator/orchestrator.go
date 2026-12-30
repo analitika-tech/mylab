@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/projects"
@@ -156,7 +157,8 @@ func (o *Orchestrators) With(clusterType projects.ClusterType, orc Orchestrator)
 
 // For returns the orchestrator of the cluster type. Without Kubernetes'
 // (K8S-03), a Kubernetes project's is a 503 cluster_unavailable, which says
-// that its cluster isn't supported yet (K8S-01).
+// that its cluster isn't supported yet (K8S-01). A type without a cluster
+// has none: ErrNoCluster.
 func (o *Orchestrators) For(clusterType projects.ClusterType) (Orchestrator, error) {
 	orc, ok := o.byType[clusterType]
 	switch {
@@ -164,8 +166,21 @@ func (o *Orchestrators) For(clusterType projects.ClusterType) (Orchestrator, err
 		return orc, nil
 	case clusterType == projects.Kubernetes:
 		return nil, ErrKubernetesUnsupported
+	case slices.Contains(projects.ClusterTypes, clusterType) && !clusterType.HasCluster():
+		return nil, ErrNoCluster(clusterType)
 	}
 	return nil, fmt.Errorf("orchestrator: no orchestrator for the cluster type %q", clusterType)
+}
+
+// ErrNoCluster is the refusal of a cluster's operation in a project of the
+// type, which has no cluster (P44): 422 cluster_type_mismatch, as an
+// endpoint of another type answers. The operations that serve both types of
+// cluster, such as the cluster's health, declare no x-cluster-type, so that
+// this refuses them.
+func ErrNoCluster(clusterType projects.ClusterType) error {
+	return apperr.New(apperr.Validation, "cluster_type_mismatch",
+		fmt.Sprintf("the project's type is %s, which has no cluster", clusterType)).
+		WithDetails(apperr.Detail{Location: "path.project_id", Message: "is a " + string(clusterType) + " project, without a cluster"})
 }
 
 // ErrKubernetesUnsupported is a Kubernetes project's cluster, asked for an

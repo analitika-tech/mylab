@@ -82,6 +82,18 @@ type installView struct {
 	// one with a placeholder, without servers.read.
 	registers  []registerCommand
 	tokensPath string
+	// hasCluster says that a cluster is formed once the workers are
+	// installed.
+	hasCluster bool
+}
+
+// nextStep ends the page's introduction with what follows the workers'
+// install, in a project that has a cluster to form.
+func (v installView) nextStep() string {
+	if v.hasCluster {
+		return ": install the workers first, then form the cluster"
+	}
+	return ""
 }
 
 // installSteps are the manual way's commands that install the worker, its
@@ -120,7 +132,7 @@ func (s *server) loadInstall(w http.ResponseWriter, r *http.Request, v *viewer, 
 		return sv, in, false
 	}
 	sv.form.action, sv.back, sv.title = proj.installWorkersPath(), proj.workersPath(), "Install workers"
-	iv := installView{tokensPath: proj.joinTokensPath()}
+	iv := installView{tokensPath: proj.joinTokensPath(), hasCluster: proj.hasCluster()}
 	for _, pl := range workerPlatforms {
 		sum, err := v.api.workerChecksum(pl.os, pl.arch)
 		if err != nil {

@@ -36,17 +36,47 @@ import (
 	"github.com/analitika-tech/mylab/protocol"
 )
 
-// ClusterType is the type of a project's cluster.
+// ClusterType is a project's type, which the UI and the docs call the
+// project type: which cluster it has, if any, and so what it deploys. The
+// API's field and the column keep the name cluster_type.
 type ClusterType string
 
-// The cluster types.
+// The project types. Only these constants name the values in the master's
+// code; besides them, the column's check (00055_project_types.sql), the
+// enum tags of the API's types and the UI's constants do.
 const (
-	// Swarm is a Docker Swarm cluster, the default.
+	// Swarm is a project with a Docker Swarm cluster, the default.
 	Swarm ClusterType = "swarm"
-	// Kubernetes is a Kubernetes cluster (K8S-01): a project of it deploys
-	// Kubernetes resources, not stacks (P34).
+	// Kubernetes is a project with a Kubernetes cluster (K8S-01), which
+	// deploys Kubernetes resources, not stacks (P34).
 	Kubernetes ClusterType = "kubernetes"
+	// BareMetal is a project of servers that run containers with plain
+	// Docker, each on its own, in no cluster (P44).
+	BareMetal ClusterType = "bare-metal"
+	// Database is a project of database servers alone, in no cluster (P44).
+	Database ClusterType = "database"
 )
+
+// ClusterTypes are the project types, in the order that messages name them.
+var ClusterTypes = []ClusterType{Swarm, Kubernetes, BareMetal, Database}
+
+// HasCluster reports whether a project of the type has a cluster, which
+// myLab forms or connects: a Swarm or a Kubernetes cluster. A type without
+// one has nothing of a cluster's: no health, nodes, stacks, services,
+// namespaces or resources. Code that needs a cluster asks this, rather than
+// taking a project that isn't Kubernetes for a Swarm.
+func (t ClusterType) HasCluster() bool { return t == Swarm || t == Kubernetes }
+
+// typeNames lists the project types for a message: "swarm, kubernetes,
+// bare-metal or database".
+func typeNames() string {
+	names := make([]string, len(ClusterTypes))
+	for i, t := range ClusterTypes {
+		names[i] = string(t)
+	}
+	last := len(names) - 1
+	return strings.Join(names[:last], ", ") + " or " + names[last]
+}
 
 // ClusterSource is where a project's cluster comes from (K8S-01).
 type ClusterSource string
@@ -55,7 +85,8 @@ type ClusterSource string
 const (
 	// Formed is a cluster that myLab forms on the project's servers, with
 	// swarm-cluster or k3s-cluster: the default, and every Swarm
-	// project's.
+	// project's. A project of a type without a cluster has it too, and
+	// nothing to form.
 	Formed ClusterSource = "formed"
 	// Connected is a Kubernetes cluster that exists already, which the
 	// customer's admin connects with labctl cluster connect, running the
@@ -222,8 +253,8 @@ var (
 	// ErrClusterTypeUnsupported is a cluster type that the master doesn't
 	// know: the codes stays in the catalog for one (K8S-01).
 	ErrClusterTypeUnsupported = apperr.New(apperr.Validation, "cluster_type_unsupported",
-		"the cluster type isn't supported: create a swarm or a kubernetes project").
-		WithDetails(apperr.Detail{Location: "body.cluster_type", Message: "must be swarm or kubernetes"})
+		"the project type isn't supported: it's "+typeNames()).
+		WithDetails(apperr.Detail{Location: "body.cluster_type", Message: "must be " + typeNames()})
 	// ErrClusterTypeImmutable is a change to a project's cluster type,
 	// which is set when the project is created.
 	ErrClusterTypeImmutable = apperr.New(apperr.Validation, "cluster_type_immutable",
@@ -516,7 +547,7 @@ func (s *Service) ProjectClusterType(ctx context.Context, id string) (string, bo
 // run commands on the servers, and the admin role to change the
 // cluster_kinds (K8S-14), as only an admin decides what a project may
 // change outside its namespaces: anyone else's change is a 403
-// permission_denied, recorded as authz.denied. A Swarm project has no
+// permission_denied, recorded as authz.denied. Only a Kubernetes project has
 // cluster_kinds. A change to the cluster type is ErrClusterTypeImmutable.
 // An update that changes nothing writes nothing; another records
 // project.updated, with the fields that changed, and the setting's or the
@@ -590,7 +621,7 @@ func (s *Service) Update(ctx context.Context, id string, upd Update) (Project, e
 		}
 		if kinds != nil && string(kinds) != row.ClusterKinds {
 			if row.ClusterType != string(Kubernetes) && string(kinds) != "[]" {
-				return invalid("a Swarm project deploys no Kubernetes objects", "body.cluster_kinds",
+				return invalid("only a Kubernetes project deploys Kubernetes objects", "body.cluster_kinds",
 					"is for a kubernetes project")
 			}
 			e, err := s.rbac.Caller(ctx)
@@ -740,26 +771,28 @@ func CheckDescription(s string) error {
 
 // checkCluster returns the cluster type and source of a new project whose
 // request gave t and src: Swarm and Formed when they're "". A type that
-// isn't known is ErrClusterTypeUnsupported, and a connected Swarm, which
-// doesn't exist, a validation error. A connected Kubernetes cluster is
-// K8S-11's.
+// isn't known is ErrClusterTypeUnsupported, and a connected cluster of any
+// type but Kubernetes (K8S-11), which doesn't exist, a validation error.
 func checkCluster(t ClusterType, src ClusterSource) (ClusterType, ClusterSource, error) {
-	switch t {
-	case "":
+	if t == "" {
 		t = Swarm
-	case Swarm, Kubernetes:
-	default:
+	}
+	if !slices.Contains(ClusterTypes, t) {
 		return "", "", ErrClusterTypeUnsupported
 	}
 	switch src {
 	case "", Formed:
 		return t, Formed, nil
 	case Connected:
-		if t == Swarm {
+		switch {
+		case t == Kubernetes:
+			return t, Connected, nil
+		case t.HasCluster():
 			return "", "", invalid("a Swarm cluster can't be connected: myLab forms it", "body.cluster_source",
-				"must be formed for a swarm project")
+				"must be formed for a "+string(t)+" project")
 		}
-		return t, Connected, nil
+		return "", "", invalid("a "+string(t)+" project has no cluster to connect", "body.cluster_source",
+			"must be formed for a "+string(t)+" project")
 	}
 	return "", "", invalid("the cluster source is invalid", "body.cluster_source", "must be formed or connected")
 }

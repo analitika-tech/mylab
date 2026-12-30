@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"reflect"
 	"slices"
 	"testing"
@@ -256,5 +257,31 @@ func TestProjects(t *testing.T) {
 	decode(t, "the creator's list", s.send(http.MethodGet, projectsapi.ProjectsPath, asCreator, nil), http.StatusOK, &got)
 	if len(got.Items) != 0 {
 		t.Errorf("the creator lists %v after the deletion", idsOf(got.Items))
+	}
+}
+
+// The document's enum of cluster_type is the project types that the service
+// takes.
+func TestClusterTypeEnum(t *testing.T) {
+	want := make([]any, len(projects.ClusterTypes))
+	for i, ct := range projects.ClusterTypes {
+		want[i] = string(ct)
+	}
+	doc, err := os.ReadFile("../../../../api/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]struct{ Enum []any }
+			}
+		}
+	}
+	if err := json.Unmarshal(doc, &d); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.Components.Schemas["Project"].Properties["cluster_type"].Enum; !slices.Equal(got, want) {
+		t.Errorf("Project's cluster_type is %v, want %v", got, want)
 	}
 }

@@ -1,5 +1,7 @@
 package web
 
+import "strings"
+
 // projectListPage is the home page, /: the projects that the viewer sees,
 // in a table, with Create project for those who may create one, under the
 // bar of their alerts that fire or are pending (UI-45), which links to
@@ -76,10 +78,9 @@ templ newProjectPage(p page, f projectForm) {
 	}
 }
 
-// clusterField shows the kind of a project's cluster in a form, where it
-// can't change, with hint below it.
-templ clusterField(clusterType, hint string) {
-	@staticField("Cluster", clusterLabel(clusterType), hint)
+// clusterField shows a project's type in a form, where it can't change.
+templ clusterField(proj apiProject) {
+	@staticField(proj.typeTerm(), clusterLabel(proj.ClusterType), "The "+strings.ToLower(proj.typeTerm())+" can't change once the project exists.")
 }
 
 // projectOverviewPage is a project's overview: its description, its
@@ -97,7 +98,7 @@ templ projectOverviewPage(p page, v overviewView) {
 				<dd class="text-body-01 whitespace-pre-wrap wrap-anywhere">{ orDash(v.project.Description) }</dd>
 			</div>
 			<div>
-				<dt class="label">Cluster</dt>
+				<dt class="label">{ v.project.typeTerm() }</dt>
 				<dd class="text-body-compact-01">{ v.project.clusterName() }</dd>
 			</div>
 			<div>
@@ -215,7 +216,7 @@ templ projectSettingsPage(p page, v settingsView) {
 				<form method="post" action={ templ.SafeURL(v.project.settingsPath()) } class="panel space-y-8 p-4">
 					@textField(v.form.name)
 					@textArea(v.form.description)
-					@clusterField(v.project.ClusterType, "The cluster can't change once the project exists.")
+					@clusterField(v.project)
 					if v.canManage {
 						@radioGroup(v.form.serverExec)
 					} else {

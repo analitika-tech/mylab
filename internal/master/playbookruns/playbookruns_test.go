@@ -1501,6 +1501,12 @@ func TestBuiltinRefused(t *testing.T) {
 		"validation_failed", "body.builtin: is given with playbook_id: give one of them")
 	checkCode(t, "a built-in of another cluster type", create(e.ctx, playbookruns.NewRun{Builtin: "k8s"}),
 		apperr.Validation, "builtin_cluster_type_mismatch", "body.builtin: is for kubernetes projects")
+	// A type without a cluster (P44) runs no other type's.
+	for _, ct := range []projects.ClusterType{projects.BareMetal, projects.Database} {
+		_, err := e.s.Create(e.ctx, e.w.ProjectOf(t, e.owner, string(ct)), playbookruns.NewRun{Builtin: "k8s"})
+		checkCode(t, "a built-in of a cluster type in a "+string(ct)+" project", err, apperr.Validation,
+			"builtin_cluster_type_mismatch", "body.builtin: is for kubernetes projects")
+	}
 	// A connected cluster's nodes are never formed (K8S-11): the check
 	// comes before the targets', so the project needs no server.
 	ext := e.w.ConnectedProject(t, e.owner)

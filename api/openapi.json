@@ -1241,7 +1241,7 @@
         "additionalProperties": false,
         "properties": {
           "cluster_type": {
-            "description": "The cluster type of the projects that may run it; null for every project.",
+            "description": "The type of the projects that may run it: a project of another, one without a cluster included, refuses it with 422 builtin_cluster_type_mismatch. Null for every project.",
             "enum": [
               "swarm",
               "kubernetes"
@@ -1308,7 +1308,7 @@
         "additionalProperties": false,
         "properties": {
           "cluster_type": {
-            "description": "The cluster type of the projects that may run it; null for every project.",
+            "description": "The type of the projects that may run it: a project of another, one without a cluster included, refuses it with 422 builtin_cluster_type_mismatch. Null for every project.",
             "enum": [
               "swarm",
               "kubernetes"
@@ -3686,7 +3686,7 @@
         "additionalProperties": false,
         "properties": {
           "cluster_source": {
-            "description": "Where the project's cluster comes from, which never changes: formed, the default, by myLab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs myLab's worker inside it. A swarm project's is formed: connected is a 422 validation_failed.",
+            "description": "Where the project's cluster comes from, which never changes: formed, the default, by myLab on the project's servers; or connected, a Kubernetes cluster that exists already, whose admin connects it with labctl cluster connect, which runs myLab's worker inside it. Only a kubernetes project's is connected: in another, it's a 422 validation_failed.",
             "enum": [
               "formed",
               "connected"
@@ -3694,7 +3694,7 @@
             "type": "string"
           },
           "cluster_type": {
-            "description": "The type of the project's one cluster, which never changes: swarm, the default, whose project deploys stacks, or kubernetes, whose project deploys Kubernetes resources. Another is a 422 cluster_type_unsupported.",
+            "description": "The project's type, which never changes: swarm, the default, which deploys stacks; kubernetes, which deploys Kubernetes resources; bare-metal, servers that run containers with plain Docker, in no cluster; or database, database servers alone, in no cluster. Another is a 422 cluster_type_unsupported.",
             "examples": [
               "swarm"
             ],
@@ -7115,7 +7115,7 @@
                 "type": "null"
               }
             ],
-            "description": "A Kubernetes project's cluster and resources; null for a Swarm project, whose cluster and stacks are above."
+            "description": "A Kubernetes project's cluster and resources; null for a Swarm project, whose cluster and stacks are above, and for a project of a type without a cluster."
           },
           "playbook_runs": {
             "$ref": "#/components/schemas/InventoryListInventoryRun",
@@ -7123,7 +7123,7 @@
           },
           "playbooks": {
             "$ref": "#/components/schemas/InventoryPlaybooks",
-            "description": "Those that can be run: the project's, the platform's, and the built-in ones for its cluster type."
+            "description": "Those that can be run: the project's, the platform's, and the built-in ones for its type."
           },
           "project": {
             "$ref": "#/components/schemas/InventoryProject"
@@ -7214,7 +7214,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -7352,7 +7352,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -7528,7 +7528,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -7594,7 +7594,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -7722,7 +7722,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -7837,7 +7837,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -7901,7 +7901,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -7965,7 +7965,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8029,7 +8029,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8093,7 +8093,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8165,7 +8165,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8238,7 +8238,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8311,7 +8311,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8374,7 +8374,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8431,7 +8431,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8516,7 +8516,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8627,7 +8627,7 @@
             "description": "Whether the items have the project's own playbooks."
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -8668,9 +8668,12 @@
             "type": "boolean"
           },
           "cluster_type": {
+            "description": "The project's type.",
             "enum": [
               "swarm",
-              "kubernetes"
+              "kubernetes",
+              "bare-metal",
+              "database"
             ],
             "type": "string"
           },
@@ -8974,7 +8977,7 @@
             "description": "Whether the items have the servers that use them."
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -9116,7 +9119,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -9299,7 +9302,7 @@
             ]
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -9434,7 +9437,7 @@
             "description": "The services in the cluster, live."
           },
           "status": {
-            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's the other cluster type's, such as a Kubernetes project's stacks (K8S-10).",
+            "description": "available: the inventory has it, though it may be empty. forbidden: you lack the permission. unavailable: the cluster didn't answer, and nothing earlier is shown instead. not_applicable: it's another project type's, such as a Kubernetes project's stacks (K8S-10), or the cluster of a bare-metal or a database project, which has none.",
             "enum": [
               "available",
               "forbidden",
@@ -16642,7 +16645,7 @@
             ]
           },
           "cluster_source": {
-            "description": "Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already.",
+            "description": "Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already. A project of a type without a cluster is formed, and has none.",
             "enum": [
               "formed",
               "connected"
@@ -16650,10 +16653,12 @@
             "type": "string"
           },
           "cluster_type": {
-            "description": "The type of the project's one cluster, set when the project is created: swarm, whose project deploys stacks, or kubernetes, whose project deploys Kubernetes resources.",
+            "description": "The project's type, set when the project is created: swarm, with a Docker Swarm, which deploys stacks; kubernetes, with a Kubernetes cluster, which deploys Kubernetes resources; bare-metal, servers that run containers with plain Docker, in no cluster; or database, database servers alone, in no cluster.",
             "enum": [
               "swarm",
-              "kubernetes"
+              "kubernetes",
+              "bare-metal",
+              "database"
             ],
             "type": "string"
           },
@@ -16841,7 +16846,7 @@
             ]
           },
           "cluster_source": {
-            "description": "Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already.",
+            "description": "Where the project's cluster comes from, set when the project is created: formed, by myLab on the project's servers (swarm-cluster or k3s-cluster), or connected, a Kubernetes cluster that exists already. A project of a type without a cluster is formed, and has none.",
             "enum": [
               "formed",
               "connected"
@@ -16849,10 +16854,12 @@
             "type": "string"
           },
           "cluster_type": {
-            "description": "The type of the project's one cluster, set when the project is created: swarm, whose project deploys stacks, or kubernetes, whose project deploys Kubernetes resources.",
+            "description": "The project's type, set when the project is created: swarm, with a Docker Swarm, which deploys stacks; kubernetes, with a Kubernetes cluster, which deploys Kubernetes resources; bare-metal, servers that run containers with plain Docker, in no cluster; or database, database servers alone, in no cluster.",
             "enum": [
               "swarm",
-              "kubernetes"
+              "kubernetes",
+              "bare-metal",
+              "database"
             ],
             "type": "string"
           },
@@ -20844,7 +20851,7 @@
             "type": "array"
           },
           "cluster_type": {
-            "description": "The cluster type never changes: any value is a 422 cluster_type_immutable.",
+            "description": "The project's type never changes: any value is a 422 cluster_type_immutable.",
             "type": "string"
           },
           "description": {
@@ -33398,7 +33405,7 @@
         "x-permission": "authenticated"
       },
       "post": {
-        "description": "Creates a project, with a data key of its own, in which the signed-in user holds the owner role. Its cluster type, swarm or kubernetes, and its cluster's source never change: a project of each type has only the endpoints of its own, and the others answer 422 cluster_type_mismatch. A connected Kubernetes cluster is one that exists already: no built-in forms its nodes.",
+        "description": "Creates a project, with a data key of its own, in which the signed-in user holds the owner role. Its type, cluster_type, which is swarm, kubernetes, bare-metal or database, and its cluster's source never change: a project of each type has only the endpoints of its own, and the others answer 422 cluster_type_mismatch. A bare-metal or a database project has no cluster, and so none of a cluster's endpoints. A connected Kubernetes cluster is one that exists already: no built-in forms its nodes.",
         "operationId": "create-project",
         "requestBody": {
           "content": {
@@ -33666,7 +33673,7 @@
         "x-permission": "project.read"
       },
       "patch": {
-        "description": "Renames the project, changes its description, or its server_exec setting, which allows or refuses the commands on its servers (RUN-07) and takes members.manage besides project.update, or a Kubernetes project's cluster_kinds, the cluster-scoped kinds that its resources may hold, which takes the admin role (K8S-14). The cluster type never changes: a cluster_type is a 422 cluster_type_immutable.",
+        "description": "Renames the project, changes its description, or its server_exec setting, which allows or refuses the commands on its servers (RUN-07) and takes members.manage besides project.update, or a Kubernetes project's cluster_kinds, the cluster-scoped kinds that its resources may hold, which takes the admin role (K8S-14). The project's type never changes: a cluster_type is a 422 cluster_type_immutable.",
         "operationId": "update-project",
         "parameters": [
           {
@@ -34611,7 +34618,7 @@
     },
     "/api/v1/projects/{project_id}/cluster": {
       "get": {
-        "description": "Returns the cluster's health, by the project's cluster type, which cluster_type says. A Swarm cluster's: its nodes, by state, its managers, by reachability, its leader, and whether it has a quorum. A Kubernetes cluster's (K8S-07): the API server's version, whether myLab supports it, and whether it's ready, its nodes by Ready's status and pressure, its control-plane nodes with their etcd members' health where k3s gives it, and etcd's; error is the API server's message when it isn't ready. A Kubernetes cluster's answer comes from a worker's watch-based caches. The answer comes from a manager of the cluster, live: a worker of a server whose cluster role is manager, connected, with control available, which the master asks within 10 seconds, and asks the next one once after not_manager, a dropped connection, busy or an unavailable engine. observed_at says when it answered, and source which worker it was. Identical requests of the project within 2 seconds share one answer. Nothing is stored, and nothing stored is ever served instead: without a manager, the answer is a 503 cluster_unavailable, with the cluster's message in detail when it gave one, such as without a leader; a manager that doesn't answer in time is a 504 worker_timeout.",
+        "description": "Returns the cluster's health, by the project's cluster type, which cluster_type says. A Swarm cluster's: its nodes, by state, its managers, by reachability, its leader, and whether it has a quorum. A Kubernetes cluster's (K8S-07): the API server's version, whether myLab supports it, and whether it's ready, its nodes by Ready's status and pressure, its control-plane nodes with their etcd members' health where k3s gives it, and etcd's; error is the API server's message when it isn't ready. A Kubernetes cluster's answer comes from a worker's watch-based caches. A project of a type without a cluster, bare-metal or database, is a 422 cluster_type_mismatch. The answer comes from a manager of the cluster, live: a worker of a server whose cluster role is manager, connected, with control available, which the master asks within 10 seconds, and asks the next one once after not_manager, a dropped connection, busy or an unavailable engine. observed_at says when it answered, and source which worker it was. Identical requests of the project within 2 seconds share one answer. Nothing is stored, and nothing stored is ever served instead: without a manager, the answer is a 503 cluster_unavailable, with the cluster's message in detail when it gave one, such as without a leader; a manager that doesn't answer in time is a 504 worker_timeout.",
         "operationId": "get-cluster",
         "parameters": [
           {
@@ -37236,7 +37243,7 @@
     },
     "/api/v1/projects/{project_id}/cluster/nodes": {
       "get": {
-        "description": "Lists the cluster's nodes, by the project's cluster type, which cluster_type says: each with the project's server that its labels name, and the server's worker. A Kubernetes cluster's nodes (K8S-07), by name, have their roles, conditions, versions, capacity, allocatable and taints, and metrics-server's CPU and memory, or null, as metrics_error says why; a node that no server names has no_vitals, which says why it has no vitals. The answer comes from a manager of the cluster, live: a worker of a server whose cluster role is manager, connected, with control available, which the master asks within 10 seconds, and asks the next one once after not_manager, a dropped connection, busy or an unavailable engine. observed_at says when it answered, and source which worker it was. Identical requests of the project within 2 seconds share one answer. Nothing is stored, and nothing stored is ever served instead: without a manager, the answer is a 503 cluster_unavailable, with the cluster's message in detail when it gave one, such as without a leader; a manager that doesn't answer in time is a 504 worker_timeout.",
+        "description": "Lists the cluster's nodes, by the project's cluster type, which cluster_type says: each with the project's server that its labels name, and the server's worker. A Kubernetes cluster's nodes (K8S-07), by name, have their roles, conditions, versions, capacity, allocatable and taints, and metrics-server's CPU and memory, or null, as metrics_error says why; a node that no server names has no_vitals, which says why it has no vitals. A project of a type without a cluster is a 422 cluster_type_mismatch. The answer comes from a manager of the cluster, live: a worker of a server whose cluster role is manager, connected, with control available, which the master asks within 10 seconds, and asks the next one once after not_manager, a dropped connection, busy or an unavailable engine. observed_at says when it answered, and source which worker it was. Identical requests of the project within 2 seconds share one answer. Nothing is stored, and nothing stored is ever served instead: without a manager, the answer is a 503 cluster_unavailable, with the cluster's message in detail when it gave one, such as without a leader; a manager that doesn't answer in time is a 504 worker_timeout.",
         "operationId": "list-cluster-nodes",
         "parameters": [
           {
@@ -40945,7 +40952,7 @@
     },
     "/api/v1/projects/{project_id}/monitoring": {
       "get": {
-        "description": "Streams the project's overview as server-sent events: a snapshot every 5 seconds, which one poller per project builds for every subscriber. A new stream gets the latest snapshot at once, when it's younger than an interval, and the next one otherwise.\n\nsnapshot, whose ID is a sequence number, with the data of the project's cluster type, which its cluster_type says. A Swarm project's is {cluster_type: swarm, observed_at, interval_ms, cluster, services, stacks, attention, attention_total, workers, capacity}: cluster is {status: available | unavailable, error: {code, message} | null, health}, health as GET …/cluster answers it, or null; services and stacks count them by health; attention lists up to 20 services that are down or degraded, or whose update is paused or rolled back, of attention_total; workers are the project's, each with its server, whether it's connected, and its latest vitals, or null; capacity sums the cores and the memory of the connected workers that have reported. When the cluster can't answer, as GET …/cluster would answer 503 or 504, the snapshot is unavailable, with the error's code and message, and its cluster's sections null: it never repeats what an earlier snapshot said. workers and capacity, which come from the workers' connections, are still sent, unless you don't hold workers.read in the project: then they're null. Last-Event-ID is ignored: each snapshot replaces the one before.\n\nA Kubernetes project's (K8S-07) is {cluster_type: kubernetes, observed_at, interval_ms, cluster, nodes, metrics_error, namespaces, workers, capacity}, from its workers' watch-based caches, without a list of the cluster: cluster is {status, error, health}, health as GET …/cluster answers it; nodes as GET …/cluster/nodes answers them, each with its worker's vitals, or null; namespaces as GET …/cluster/namespaces answers them, with their counts; nodes, metrics_error and namespaces are null when the cluster is unavailable. It never has a Swarm snapshot's fields, nor a Swarm snapshot a Kubernetes one's. Without workers.read, the nodes' vitals are null too.\n\nclosed, with the data {\"reason\": \"session_ended\" | \"permission_revoked\" | \"project_deleted\" | \"shutting_down\"}, and no ID: the stream ends early, because your session ended, or you're no longer active, you no longer hold monitoring.read in the project, the project was deleted, or the master shuts down. A stream from a page whose Origin is neither the master's own nor one of MYLAB_ALLOWED_ORIGINS is a 403 origin_not_allowed, and one beyond the 20 that you may have open at once a 429 stream_limit_reached.",
+        "description": "Streams the project's overview as server-sent events: a snapshot every 5 seconds, which one poller per project builds for every subscriber. A new stream gets the latest snapshot at once, when it's younger than an interval, and the next one otherwise.\n\nsnapshot, whose ID is a sequence number, with the data of the project's cluster type, which its cluster_type says. A Swarm project's is {cluster_type: swarm, observed_at, interval_ms, cluster, services, stacks, attention, attention_total, workers, capacity}: cluster is {status: available | unavailable, error: {code, message} | null, health}, health as GET …/cluster answers it, or null; services and stacks count them by health; attention lists up to 20 services that are down or degraded, or whose update is paused or rolled back, of attention_total; workers are the project's, each with its server, whether it's connected, and its latest vitals, or null; capacity sums the cores and the memory of the connected workers that have reported. When the cluster can't answer, as GET …/cluster would answer 503 or 504, the snapshot is unavailable, with the error's code and message, and its cluster's sections null: it never repeats what an earlier snapshot said. workers and capacity, which come from the workers' connections, are still sent, unless you don't hold workers.read in the project: then they're null. Last-Event-ID is ignored: each snapshot replaces the one before.\n\nA Kubernetes project's (K8S-07) is {cluster_type: kubernetes, observed_at, interval_ms, cluster, nodes, metrics_error, namespaces, workers, capacity}, from its workers' watch-based caches, without a list of the cluster: cluster is {status, error, health}, health as GET …/cluster answers it; nodes as GET …/cluster/nodes answers them, each with its worker's vitals, or null; namespaces as GET …/cluster/namespaces answers them, with their counts; nodes, metrics_error and namespaces are null when the cluster is unavailable. It never has a Swarm snapshot's fields, nor a Swarm snapshot a Kubernetes one's. Without workers.read, the nodes' vitals are null too.\n\nA project of a type without a cluster, bare-metal or database, has no overview: a 422 cluster_type_mismatch.\n\nclosed, with the data {\"reason\": \"session_ended\" | \"permission_revoked\" | \"project_deleted\" | \"shutting_down\"}, and no ID: the stream ends early, because your session ended, or you're no longer active, you no longer hold monitoring.read in the project, the project was deleted, or the master shuts down. A stream from a page whose Origin is neither the master's own nor one of MYLAB_ALLOWED_ORIGINS is a 403 origin_not_allowed, and one beyond the 20 that you may have open at once a 429 stream_limit_reached.",
         "operationId": "stream-project-overview",
         "parameters": [
           {

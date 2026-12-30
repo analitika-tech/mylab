@@ -70,7 +70,8 @@ func (s *Service) applyWatch(ctx context.Context, p projects.Project, inv invent
 
 // attentionOf returns the observations of the attention rules in what a
 // watch read of the project, and the rules and targets that they're
-// complete for.
+// complete for. A project of a type without a cluster (P44) has no nodes,
+// services or workloads to have alerts of.
 func attentionOf(p projects.Project, inv inventory.Inventory) ([]observation, map[ruleTarget]bool) {
 	kube := p.ClusterType == projects.Kubernetes
 	serversOK := inv.Servers.OK()
@@ -84,7 +85,7 @@ func attentionOf(p projects.Project, inv inventory.Inventory) ([]observation, ma
 		known[ruleTarget{RuleNodeDown, TargetServer}] = serversOK && nodesOK && !inv.Kube.Nodes.Truncated && !inv.Kube.Connected
 		known[ruleTarget{RuleNodeDown, TargetNode}] = nodesOK
 		known[ruleTarget{RuleServiceDown, TargetWorkload}] = inv.Kube.Trees.OK()
-	} else if !kube {
+	} else if p.ClusterType == projects.Swarm {
 		known[ruleTarget{RuleNodeDown, TargetServer}] = serversOK && inv.ServerNodes.OK() && !inv.Nodes.Truncated
 		known[ruleTarget{RuleNodeDown, TargetNode}] = inv.Nodes.OK()
 		known[ruleTarget{RuleServiceDown, TargetService}] = inv.Services.OK()

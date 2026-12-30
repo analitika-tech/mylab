@@ -190,7 +190,9 @@ func ResourceNamer(base string) gitops.Namer {
 
 // Apply writes the stacks or the resources of b's folder, as far as its
 // user may, by the project's cluster type, and deploys the revisions that
-// it writes, with b's auto-deploy.
+// it writes, with b's auto-deploy. A project of a type without a cluster
+// deploys nothing (P44): its folder's files are left alone, as those of the
+// other type's are in a Swarm's or a Kubernetes project's.
 func (s *Service) Apply(ctx context.Context, b gitops.Binding, c gitops.SyncedCommit, ch gitops.Changes) ([]gitops.Problem, error) {
 	if b.ProjectID == "" {
 		return nil, nil
@@ -198,6 +200,9 @@ func (s *Service) Apply(ctx context.Context, b gitops.Binding, c gitops.SyncedCo
 	ct, err := s.Projects.ClusterType(ctx, b.ProjectID)
 	if err != nil {
 		return nil, err
+	}
+	if !ct.HasCluster() {
+		return nil, nil
 	}
 	sy := &pass{s: s, b: b, c: c, kind: stacks.TargetType, create: rbac.StacksCreate, update: rbac.StacksUpdate}
 	namer := StackNamer(b.Path)

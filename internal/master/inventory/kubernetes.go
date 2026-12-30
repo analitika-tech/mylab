@@ -24,8 +24,9 @@ import (
 // Kubernetes credentials, as package monitoring's views have them; and its
 // resources, with what their deployments say of them.
 
-// NotApplicable is a part of the other cluster type's: a Kubernetes
-// project's stacks and services, and a Swarm project's Kubernetes cluster.
+// NotApplicable is a part of another project type's: a Kubernetes
+// project's stacks and services, and everything of a cluster's in a project
+// of a type without one (P44).
 const NotApplicable Status = "not_applicable"
 
 // The attention codes of a Kubernetes project's (K8S-10).

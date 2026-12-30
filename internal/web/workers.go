@@ -139,12 +139,40 @@ func (w apiWorker) revokedWhy() string {
 }
 
 // cluster says what the worker's host is in the project's cluster: its
-// Kubernetes in a Kubernetes project, its swarm in a Swarm one.
+// Kubernetes in a Kubernetes project, its swarm in a Swarm one, and in a
+// project without a cluster, its Docker.
 func (w apiWorker) cluster(p apiProject) string {
-	if p.isKubernetes() {
+	switch {
+	case p.isKubernetes():
 		return w.kubernetes()
+	case !p.hasCluster():
+		return w.docker()
 	}
 	return w.swarm()
+}
+
+// engineTerm heads the workers' column of what cluster says of each host
+// that isn't in a Kubernetes cluster.
+func (p apiProject) engineTerm() string {
+	if p.hasCluster() {
+		return "Swarm"
+	}
+	return "Docker"
+}
+
+// docker says what the worker reaches of its host's Docker, from its facts;
+// "" without facts.
+func (w apiWorker) docker() string {
+	if w.Facts == nil {
+		return ""
+	}
+	switch w.Facts.Docker.State {
+	case dockerAbsent:
+		return "No container runtime"
+	case dockerUnreachable:
+		return "Docker isn't answering"
+	}
+	return "Engine " + w.Facts.EngineVersion
 }
 
 // kubernetes says what the worker reaches of its Kubernetes cluster, from

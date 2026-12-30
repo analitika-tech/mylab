@@ -2,14 +2,17 @@ package monitoring_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/gateway"
 	"github.com/analitika-tech/mylab/internal/master/monitoring"
 	"github.com/analitika-tech/mylab/internal/master/orchestrator"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 	"github.com/analitika-tech/mylab/internal/master/testworld"
 	"github.com/analitika-tech/mylab/protocol"
 )
@@ -251,5 +254,23 @@ func TestAttention(t *testing.T) {
 		ov.Services[monitoring.HealthOK] != 3 || ov.Services[monitoring.HealthDown] != 1 ||
 		ov.Services[monitoring.HealthDegraded] != 2 {
 		t.Errorf("the attention is %v of %d, the services %v", names, ov.AttentionTotal, ov.Services)
+	}
+}
+
+// A project of a type without a cluster (P44) has no overview, and starts
+// no poller.
+func TestOverviewWithoutCluster(t *testing.T) {
+	e := newEnv(t)
+	p := &pollingCluster{fakeCluster: e.cluster}
+	o := e.overviews(p)
+	owner := e.w.User(t)
+	for _, ct := range []projects.ClusterType{projects.BareMetal, projects.Database} {
+		_, err := o.Subscribe(testworld.As(t.Context(), owner), e.w.ProjectOf(t, owner, string(ct)))
+		if ae, ok := errors.AsType[*apperr.Error](err); !ok || ae.Code != "cluster_type_mismatch" {
+			t.Errorf("Subscribe to a %s project = %v, want cluster_type_mismatch", ct, err)
+		}
+	}
+	if n := p.builds.Load(); n != 0 {
+		t.Errorf("%d overviews were built", n)
 	}
 }

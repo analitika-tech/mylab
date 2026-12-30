@@ -25,8 +25,10 @@ type noteRefType struct {
 	read string
 	// cluster limits the type to the projects of that cluster type: the
 	// stacks to a Swarm project's, the resources and namespaces to a
-	// Kubernetes project's.
-	cluster string
+	// Kubernetes project's. inCluster limits it to the projects whose type
+	// has a cluster, of either type.
+	cluster   string
+	inCluster bool
 }
 
 // noteRefTypes are the types of the resources that notes reference, in
@@ -40,8 +42,8 @@ var noteRefTypes = []noteRefType{
 	{name: "resource", label: "Resource", project: true, read: "resources.read", cluster: clusterKubernetes},
 	{name: "namespace", label: "Namespace", project: true, read: "namespaces.read", cluster: clusterKubernetes},
 	{name: "playbook", label: "Playbook", project: true, read: "playbooks.read"},
-	{name: "webhook_token", label: "Webhook", project: true, read: "webhooks.manage"},
-	{name: "deployment", label: "Deployment", project: true, read: "deployments.read"},
+	{name: "webhook_token", label: "Webhook", project: true, read: "webhooks.manage", inCluster: true},
+	{name: "deployment", label: "Deployment", project: true, read: "deployments.read", inCluster: true},
 	{name: "worker", label: "Worker", project: true, platform: true, read: "workers.read"},
 	{name: "join_token", label: "Join token", project: true, platform: true, read: "join_tokens.manage"},
 	{name: "platform_variable", label: "Platform variable", platform: true, read: "platform_variables.manage"},
@@ -72,6 +74,7 @@ func (sc noteScope) refTypes(perms myPermissions) []noteRefType {
 		switch {
 		case sc.project == nil && !t.platform, sc.project != nil && !t.project:
 		case sc.project != nil && t.cluster != "" && t.cluster != cmp.Or(sc.project.ClusterType, clusterSwarm):
+		case sc.project != nil && t.inCluster && !sc.project.hasCluster():
 		case sc.project != nil && t.read != "" && !perms.canInProject(t.read):
 		case sc.project == nil && t.read != "" && !t.project && !perms.can(t.read):
 		default:

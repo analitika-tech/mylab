@@ -58,7 +58,7 @@ templ workerListPage(p page, v workerListView) {
 							if v.project.isKubernetes() {
 								<th scope="col">Kubernetes</th>
 							} else {
-								<th scope="col">Swarm</th>
+								<th scope="col">{ v.project.engineTerm() }</th>
 							}
 						</tr>
 					</thead>
@@ -221,7 +221,9 @@ templ workerPage(p page, v workerView) {
 					switch f.Docker.State {
 						case dockerAbsent:
 							<dd class="text-body-compact-01">No container runtime</dd>
-							<dd class="helper">The worker serves Swarm's commands once Docker is installed, which swarm-cluster does.</dd>
+							if v.project.hasCluster() {
+								<dd class="helper">The worker serves Swarm's commands once Docker is installed, which swarm-cluster does.</dd>
+							}
 						case dockerUnreachable:
 							<dd class="text-body-compact-01">Not answering</dd>
 							<dd class="helper font-mono wrap-anywhere">{ "CLI " + f.DockerCLIVersion }</dd>
@@ -230,13 +232,15 @@ templ workerPage(p page, v workerView) {
 							<dd class="helper font-mono wrap-anywhere">{ "CLI " + f.DockerCLIVersion }</dd>
 					}
 				</div>
-				<div class="sm:col-span-2">
-					<dt class="label">Swarm</dt>
-					<dd class="text-body-compact-01">{ v.worker.swarm() }</dd>
-					if f.Swarm.NodeID != "" {
-						<dd class="helper font-mono wrap-anywhere">{ "Node " + f.Swarm.NodeID }</dd>
-					}
-				</div>
+				if v.project.hasCluster() {
+					<div class="sm:col-span-2">
+						<dt class="label">Swarm</dt>
+						<dd class="text-body-compact-01">{ v.worker.swarm() }</dd>
+						if f.Swarm.NodeID != "" {
+							<dd class="helper font-mono wrap-anywhere">{ "Node " + f.Swarm.NodeID }</dd>
+						}
+					</div>
+				}
 			} else if v.worker.Status == workerActive && v.project.isKubernetes() {
 				<div class="sm:col-span-2">
 					<dt class="label">Kubernetes</dt>
@@ -244,8 +248,13 @@ templ workerPage(p page, v workerView) {
 				</div>
 			} else if v.worker.Status == workerActive {
 				<div class="sm:col-span-2">
-					<dt class="label">Docker and swarm</dt>
-					<dd class="text-body-compact-01 text-muted">Unknown while it isn't connected: the master keeps them only while it is.</dd>
+					if v.project.hasCluster() {
+						<dt class="label">Docker and swarm</dt>
+						<dd class="text-body-compact-01 text-muted">Unknown while it isn't connected: the master keeps them only while it is.</dd>
+					} else {
+						<dt class="label">Docker</dt>
+						<dd class="text-body-compact-01 text-muted">Unknown while it isn't connected: the master keeps it only while it is.</dd>
+					}
 				</div>
 			}
 		</dl>
@@ -308,7 +317,7 @@ templ installWorkersPage(p page, v installView) {
 		<div class="space-y-4">
 			<h1 class="text-heading-04">Install workers</h1>
 			<p class="max-w-2xl text-muted">
-				Runs the built-in playbook worker-install on the project's servers: it downloads the worker of the master's version from the master, installs it with its systemd unit, and registers it with a join token that the run creates, and revokes once it ends. The run succeeds once every server's worker is connected. Running it again changes nothing, and after an upgrade of the master, it upgrades the workers. It needs no container runtime: install the workers first, then form the cluster.
+				Runs the built-in playbook worker-install on the project's servers: it downloads the worker of the master's version from the master, installs it with its systemd unit, and registers it with a join token that the run creates, and revokes once it ends. The run succeeds once every server's worker is connected. Running it again changes nothing, and after an upgrade of the master, it upgrades the workers. It needs no container runtime{ v.nextStep() }.
 			</p>
 			if len(v.run.needs) > 0 {
 				<div class="max-w-2xl space-y-2">
