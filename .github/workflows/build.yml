@@ -307,9 +307,11 @@ jobs:
           # wrote them, each with its VERSION: root's, and read-only.
           docs="$(mktemp -d "${RUNNER_TEMP:-/tmp}/docs.XXXXXX")"
           id="$(docker create "$image")"
-          docker cp "$id:/usr/share/mylab/docs" "$docs/image"
+          # Through tar, which writes a read-only directory's files before it
+          # takes its mode: docker cp can't, as the runner's user.
+          docker cp "$id:/usr/share/mylab/docs" - | tar -x -C "$docs" -f -
           docker rm "$id" >/dev/null
-          if ! diff -r dist/docs "$docs/image"; then
+          if ! diff -r dist/docs "$docs/docs"; then
             echo "::error::the image's /usr/share/mylab/docs isn't dist/docs, which make docs-versions wrote"
             exit 1
           fi
