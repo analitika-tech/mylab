@@ -386,7 +386,18 @@ func Handler(cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /projects/{id}/webhooks/{service_name}/revoke", s.inClusterProject(s.revokeWebhook))
 	mux.HandleFunc("GET /projects/{id}/tasks/{task_id}/terminal", s.inSwarmProject(s.taskTerminal))
 	mux.HandleFunc("GET /projects/{id}/tasks/{task_id}/terminal/session", s.taskSession)
-	mux.HandleFunc("GET /projects/{id}/container-sessions", s.inClusterProject(s.containerSessionList))
+	// The containers of a bare-metal project's servers (P45), the 404 page
+	// in a project of another type.
+	mux.HandleFunc("GET /projects/{id}/containers", s.inBareMetalProject(s.containerList))
+	container := " /projects/{id}/containers/{server_id}/{container_id}"
+	mux.HandleFunc("GET"+container+"/logs", s.inBareMetalProject(s.containerLogs))
+	mux.HandleFunc("GET"+container+"/logs/events", s.streamInProject(s.containerLogsEvents))
+	mux.HandleFunc("GET"+container+"/logs/download", s.inBareMetalProject(s.containerLogsDownload))
+	mux.HandleFunc("GET"+container+"/restart", s.inBareMetalProject(s.restartContainerForm))
+	mux.HandleFunc("POST"+container+"/restart", s.inBareMetalProject(s.restartContainer))
+	mux.HandleFunc("GET"+container+"/terminal", s.inBareMetalProject(s.containerTerminal))
+	mux.HandleFunc("GET"+container+"/terminal/session", s.containerSession)
+	mux.HandleFunc("GET /projects/{id}/container-sessions", s.inContainerProject(s.containerSessionList))
 	mux.HandleFunc("POST /projects/{id}/container-sessions/{session_id}/end", s.inProject(s.endContainerSession))
 	mux.HandleFunc("GET /projects/{id}/audit-log", s.inProject(s.projectAuditLog))
 	mux.HandleFunc("GET /admin/users", s.signedIn(s.userList))

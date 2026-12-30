@@ -699,6 +699,9 @@ type serverView struct {
 	alerts *targetAlertsView
 	// notes are the notes about it (UI-41), or nil.
 	notes *notesBoxView
+	// containers are the containers of a bare-metal project's server
+	// (P45), or nil.
+	containers *containerListView
 }
 
 // newServerPageView returns the page of srv, for v, with the project's SSH
@@ -928,6 +931,7 @@ func (s *server) renderServer(w http.ResponseWriter, r *http.Request, v *viewer,
 	sv.notes = projectNotesAbout(v, "server", sv.server.ID, "this server", sv.server.Notes)
 	p := s.newPage(r, v, sv.server.Name)
 	p.path = sv.server.path()
+	p.wide = sv.containers != nil
 	if sv.alerts = s.targetAlerts(r, v, *v.project, alertTarget{"server", sv.server.ID}); sv.alerts != nil {
 		sv.alerts.next = sv.server.path()
 	}
@@ -1132,7 +1136,9 @@ func (s *server) showServer(w http.ResponseWriter, r *http.Request, v *viewer, p
 	if !ok {
 		return
 	}
-	s.renderServer(w, r, v, http.StatusOK, newServerPageViewOf(v, srv, keys))
+	sv := newServerPageViewOf(v, srv, keys)
+	sv.containers = s.serverContainers(r, v, proj, srv.ID)
+	s.renderServer(w, r, v, http.StatusOK, sv)
 }
 
 // updateServer serves POST /projects/{id}/servers/{server_id}: it changes

@@ -961,6 +961,80 @@ func TestProjectTypesMigration(t *testing.T) {
 	}
 }
 
+// TestServerContainerSessionsMigration checks that
+// 00057_server_container_sessions.sql, which rebuilds container_sessions,
+// keeps every session with its columns and its indexes, and that a session
+// is a task's, a pod's or a server's container's, never two of them.
+func TestServerContainerSessionsMigration(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := db.MigrateTo(ctx, 56); err != nil {
+		t.Fatal(err)
+	}
+	write, _ := db.Conns()
+	exec := func(query string) error {
+		_, err := write.ExecContext(ctx, query)
+		return err
+	}
+	row := func(id, target string) string {
+		return `INSERT INTO container_sessions (id, project_id, user_id, service_id, service_name, task_id, node_id, container_id,
+			namespace, pod, container, program, tty, status, started_at)
+			VALUES ('` + id + `', 'p1', 'u1', ` + target + `, '/bin/sh', 1, 'active', 1)`
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, email, display_name, status, created_at) VALUES ('u1', 'a@lab.test', 'A', 'active', 1)`,
+		`INSERT INTO projects (id, name, cluster_type, created_at, created_by, updated_at, updated_by)
+		 VALUES ('p1', 'P', 'swarm', 1, 'u1', 1, 'u1')`,
+		row("swarm", `'svc', 'web', 't1', 'n1', 'c1', NULL, NULL, NULL`),
+		row("kube", `NULL, NULL, NULL, NULL, NULL, 'shop', 'web-1', 'web'`),
+	} {
+		if err := exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() string {
+		t.Helper()
+		var all string
+		if err := write.QueryRowContext(ctx, `SELECT group_concat(concat_ws('|', id, project_id, user_id, coalesce(service_id, '-'),
+			coalesce(service_name, '-'), coalesce(task_id, '-'), coalesce(node_id, '-'), coalesce(container_id, '-'),
+			coalesce(namespace, '-'), coalesce(pod, '-'), coalesce(container, '-'), program, tty, status, started_at), ';')
+			FROM (SELECT * FROM container_sessions ORDER BY id)`).Scan(&all); err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	before := read()
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if after := read(); after != before {
+		t.Errorf("the sessions are %s after the migration, want %s", after, before)
+	}
+	var n int
+	if err := write.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'index'
+		AND name LIKE 'container_sessions_%'`).Scan(&n); err != nil || n != 6 {
+		t.Errorf("container_sessions has %d indexes, %v, want 6", n, err)
+	}
+	for _, tc := range []struct {
+		id, target string
+		ok         bool
+	}{
+		{"server", `NULL, NULL, NULL, NULL, 'c1', NULL, NULL, 'shop-web-1'`, true},
+		{"nameless", `NULL, NULL, NULL, NULL, 'c1', NULL, NULL, NULL`, false},
+		{"without an ID", `NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'shop-web-1'`, false},
+		{"of a task too", `'svc', 'web', 't1', 'n1', 'c1', NULL, NULL, 'web'`, false},
+		{"of a pod too", `NULL, NULL, NULL, NULL, 'c1', 'shop', 'web-1', 'web'`, false},
+	} {
+		if err := exec(row(tc.id, tc.target)); (err == nil) != tc.ok {
+			t.Errorf("a session %s = %v, want it to succeed: %v", tc.id, err, tc.ok)
+		}
+	}
+}
+
 // TestOIDCMigration checks that 00056_oidc.sql, which rebuilds sessions,
 // keeps every session with its columns, its index and its references, and
 // that a session has a provider only with the method oidc.

@@ -51,7 +51,7 @@ func optionalString(s string) *string {
 }
 
 type silenceBody struct {
-	Rule          string     `json:"rule,omitempty" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"Silences the alerts of the rule."`
+	Rule          string     `json:"rule,omitempty" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,container_restarting,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"Silences the alerts of the rule."`
 	ProjectID     string     `json:"project_id,omitempty" maxLength:"100" doc:"Silences the alerts of the project, whose alerts you may read."`
 	TargetType    string     `json:"target_type,omitempty" enum:"server,node,cluster,service,workload,worker,playbook_run,deployment,check,note,job" doc:"Silences the alerts about the targets of the type."`
 	TargetID      string     `json:"target_id,omitempty" maxLength:"512" doc:"Silences the alerts about the target with the ID."`
@@ -107,7 +107,7 @@ type AlertView struct {
 type viewBody struct {
 	Severity   string `json:"severity,omitempty" enum:"warning,critical" doc:"The severity filter."`
 	ProjectID  string `json:"project_id,omitempty" maxLength:"100" doc:"The project filter."`
-	Rule       string `json:"rule,omitempty" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"The rule filter."`
+	Rule       string `json:"rule,omitempty" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,container_restarting,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"The rule filter."`
 	TargetType string `json:"target_type,omitempty" enum:"server,node,cluster,service,workload,worker,playbook_run,deployment,check,note,job" doc:"The target type filter."`
 	TargetID   string `json:"target_id,omitempty" maxLength:"512" doc:"The target filter."`
 	State      string `json:"state,omitempty" enum:"pending,firing,resolved" doc:"The state filter."`

@@ -22,6 +22,7 @@ sections:
           - guides/worker-install.md
           - guides/platform-playbook-servers.md
           - guides/provision-from-ci.md
+      - guides/docker-host.md
       - guides/server-commands.md
       - guides/gitops.md
       - guides/notes.md
@@ -40,6 +41,7 @@ sections:
   - title: Monitoring
     pages:
       - monitoring/cluster.md
+      - monitoring/containers.md
       - monitoring/logs-and-terminals.md
       - monitoring/inventory.md
       - monitoring/alerts.md

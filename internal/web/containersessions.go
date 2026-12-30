@@ -37,6 +37,12 @@ type apiContainerSession struct {
 		Name      string `json:"name"`
 		Container string `json:"container"`
 	} `json:"pod"`
+	// Container is a bare-metal project's server's container (P45), whose
+	// service, task and node are empty; nil for another session.
+	Container *struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"container"`
 	// Worker is nil once the worker is deleted, and its server's ID and
 	// name once the server is.
 	Worker *struct {
@@ -233,10 +239,14 @@ func (v sessionListView) empty() string {
 	if v.filter.filtered() {
 		return "No sessions match the filters."
 	}
-	if v.canManage {
-		return "No one has opened a session in the project's containers yet. Open one from a service's drawer, with Terminal."
+	from := "a service's drawer"
+	if v.project.isBareMetal() {
+		from = "Containers"
 	}
-	return "You haven't opened a session in the project's containers yet. Open one from a service's drawer, with Terminal."
+	if v.canManage {
+		return "No one has opened a session in the project's containers yet. Open one from " + from + ", with Terminal."
+	}
+	return "You haven't opened a session in the project's containers yet. Open one from " + from + ", with Terminal."
 }
 
 // userName returns the name of the user with id: You, for the viewer, a
@@ -306,11 +316,15 @@ func (v sessionListView) rowName(cs apiContainerSession) string {
 	return " " + who + " in " + cs.containerName()
 }
 
-// containerName names the session's container: its service's name, or a
-// Kubernetes session's pod and container, "shop/whoami-7c9d/whoami".
+// containerName names the session's container: its service's name, a
+// Kubernetes session's pod and container, "shop/whoami-7c9d/whoami", or a
+// server's container's name.
 func (cs apiContainerSession) containerName() string {
 	if cs.Pod != nil {
 		return cs.Pod.Namespace + "/" + cs.Pod.Name + "/" + cs.Pod.Container
+	}
+	if cs.Container != nil {
+		return plainText(cs.Container.Name)
 	}
 	return cs.Service.Name
 }

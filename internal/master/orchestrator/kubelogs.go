@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"time"
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/gateway"
 	"github.com/analitika-tech/mylab/internal/platform/redact"
 	"github.com/analitika-tech/mylab/protocol"
 )
@@ -66,7 +66,7 @@ func (k *Kubernetes) logs(ctx context.Context, projectID, cmd string, payload js
 		if i > 1 {
 			break
 		}
-		totals, began, err := k.logsOn(ctx, t, cmd, payload, set, started, line, each)
+		totals, began, err := streamLogs(ctx, k.gw, t.WorkerID, cmd, payload, set, started, line, each)
 		if err == nil {
 			k.answered(projectID, t.WorkerID)
 			return totals, nil
@@ -79,11 +79,12 @@ func (k *Kubernetes) logs(ctx context.Context, projectID, cmd string, payload js
 	return LogTotals{}, k.logsError(ctx, lastErr)
 }
 
-// logsOn streams a log command from the target. began reports whether its
-// first item came, after which nothing is retried.
-func (k *Kubernetes) logsOn(ctx context.Context, t Target, cmd string, payload json.RawMessage, set *redact.Set,
+// streamLogs streams a log command from the worker, each of its lines as
+// line makes it, masked with set. began reports whether its first item
+// came, after which nothing is retried.
+func streamLogs(ctx context.Context, gw gateway.Dispatcher, workerID, cmd string, payload json.RawMessage, set *redact.Set,
 	started func(), line func(protocol.LogLine) LogLine, each func([]LogLine) error) (LogTotals, bool, error) {
-	m, err := k.gw.Mux(t.WorkerID, cmd)
+	m, err := gw.Mux(workerID, cmd)
 	if err != nil {
 		return LogTotals{}, false, err
 	}
@@ -153,32 +154,11 @@ func (k *Kubernetes) OpenKubeSession(ctx context.Context, projectID string, req 
 		return nil, Target{}, err
 	}
 	errOf := func(err error) error { return k.sessionError(t.WorkerID, err) }
-	type first struct {
-		item protocol.SessionOutput
-		err  error
+	sess, err := startSession(st, t.WorkerID, errOf)
+	if err != nil {
+		return nil, Target{}, err
 	}
-	got := make(chan first, 1)
-	go func() {
-		item, err := st.Recv()
-		got <- first{item, err}
-	}()
-	timer := time.NewTimer(SessionStartTimeout)
-	defer timer.Stop()
-	select {
-	case f := <-got:
-		if f.err == nil && f.item.Started {
-			return &streamSession{st: st, errOf: errOf}, t, nil
-		}
-		st.Close()
-		if f.err == nil || errors.Is(f.err, io.EOF) {
-			return nil, Target{}, fmt.Errorf("orchestrator: the terminal on the worker %s didn't say that it started",
-				t.WorkerID)
-		}
-		return nil, Target{}, errOf(f.err)
-	case <-timer.C:
-		st.Close()
-		return nil, Target{}, ErrWorkerTimeout
-	}
+	return sess, t, nil
 }
 
 // sessionError maps a Kubernetes terminal's error.

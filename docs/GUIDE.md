@@ -207,7 +207,7 @@ The icons are [Carbon's](https://www.carbondesignsystem.com/building-blocks/foun
 | `group` | 32px | Users' link in the side navigation |
 | `information--filled` | 32px | info notices |
 | `launch` | 32px | after a link that opens an app out of mylab in a new tab, such as an Ingress's host ([Links](#links), UI-53) |
-| `layers` | 32px | Stacks' link in a Swarm project's side navigation, and Resources' in a Kubernetes project's, which replace them there |
+| `layers` | 32px | Stacks' link in a Swarm project's side navigation, and, in its place, Resources' in a Kubernetes project's and Containers' in a bare-metal project's |
 | `network--4` | 32px | Cluster's link in a project's side navigation |
 | `notebook` | 32px | Notes' links in the side navigation: the board, Platform notes and a project's Notes (UI-41) |
 | `parameter` | 32px | Variables' link in the side navigation, the platform's and a project's |

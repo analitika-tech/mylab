@@ -89,8 +89,8 @@ func (p apiProject) isKubernetes() bool { return p.ClusterType == clusterKuberne
 
 // hasCluster reports whether the project's type has a cluster: a Swarm's or
 // a Kubernetes one's. A bare-metal or a database project (P44) has none,
-// nor its pages: Cluster, what's deployed to it, container sessions and
-// webhooks.
+// nor its pages: Cluster, what's deployed to it and webhooks. A bare-metal
+// project has its servers' containers instead (P45).
 func (p apiProject) hasCluster() bool {
 	return p.ClusterType != typeBareMetal && p.ClusterType != typeDatabase
 }
@@ -398,7 +398,10 @@ func projectNav(proj apiProject, perms myPermissions) []navSection {
 		monitoring = append(monitoring,
 			navItem{label: "Cluster", href: proj.clusterPath(), icon: iconNetwork4, below: projectPath(proj.ID) + "/services"})
 	}
-	if proj.hasCluster() && perms.canInProject("container_sessions.create") {
+	if proj.isBareMetal() && perms.canInProject("monitoring.read") {
+		monitoring = append(monitoring, navItem{label: "Containers", href: proj.containersPath(), icon: iconLayers})
+	}
+	if (proj.hasCluster() || proj.isBareMetal()) && perms.canInProject("container_sessions.create") {
 		// A task's terminal is below the project, not the list: Container
 		// sessions leads there as well; a service's is below Cluster's.
 		monitoring = append(monitoring, navItem{label: "Container sessions", href: proj.containerSessionsPath(), icon: iconTerminal,
@@ -526,7 +529,8 @@ func (f projectForm) withCluster(clusterType string) projectForm {
 					"project needs no server, and myLab never touches the cluster's nodes."},
 			{value: typeBareMetal, label: clusterLabel(typeBareMetal),
 				hint: "For servers that run containers with plain Docker, each on its own, in no cluster. myLab manages " +
-					"the servers, with playbooks, commands, vitals and alerts. It doesn't show or deploy their containers."},
+					"the servers, with playbooks, commands, vitals and alerts. It shows their containers, with logs, a terminal and a " +
+					"restart, but never creates, starts, stops or deletes one."},
 			{value: typeDatabase, label: clusterLabel(typeDatabase),
 				hint: "For database servers alone, in no cluster. postgres-server makes one of them a PostgreSQL server, " +
 					"with its backups."},

@@ -309,6 +309,15 @@ func vitalsOf(t Target, r protocol.TelemetryReport) ([]observation, map[string]b
 					t.Name, v.Device)})
 		}
 	}
+	// Null in every project but a bare-metal one, and while Docker doesn't
+	// answer.
+	if r.RestartingContainers != nil {
+		known[RuleContainerRestarting] = true
+		for _, c := range r.RestartingContainers {
+			obs = append(obs, observation{rule: RuleContainerRestarting, severity: Warning, target: t, subject: c.ID,
+				summary: fmt.Sprintf("Container %s on %s keeps restarting", c.Name, t.Name)})
+		}
+	}
 	if r.Memory != nil && r.Memory.Total > 0 {
 		known[RuleMemory] = true
 		check(RuleMemory, float64(r.Memory.Used)*100/float64(r.Memory.Total), "", "Memory on "+t.Name+" at %.0f%%")

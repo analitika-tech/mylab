@@ -129,6 +129,18 @@ func (s *Swarm) OpenSession(ctx context.Context, workerID string, req SessionReq
 	if err != nil {
 		return nil, s.sessionError(ctx, workerID, err)
 	}
+	sess, err := startSession(st, workerID, func(err error) error { return s.sessionError(context.Background(), workerID, err) })
+	if err != nil && ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
+	return sess, err
+}
+
+// startSession waits for a session's first item, which says that its
+// process runs, within SessionStartTimeout, or ErrWorkerTimeout, and
+// returns the session, whose errors errOf maps.
+func startSession(st *mux.Stream[protocol.SessionOutput, protocol.SessionEnd], workerID string, errOf func(error) error) (Session,
+	error) {
 	type first struct {
 		item protocol.SessionOutput
 		err  error
@@ -143,15 +155,13 @@ func (s *Swarm) OpenSession(ctx context.Context, workerID string, req SessionReq
 	select {
 	case f := <-got:
 		if f.err == nil && f.item.Started {
-			return &streamSession{st: st, errOf: func(err error) error {
-				return s.sessionError(context.Background(), workerID, err)
-			}}, nil
+			return &streamSession{st: st, errOf: errOf}, nil
 		}
 		st.Close()
 		if f.err == nil || errors.Is(f.err, io.EOF) {
 			return nil, fmt.Errorf("orchestrator: the session on the worker %s didn't say that it started", workerID)
 		}
-		return nil, s.sessionError(ctx, workerID, f.err)
+		return nil, errOf(f.err)
 	case <-timer.C:
 		st.Close()
 		return nil, ErrWorkerTimeout

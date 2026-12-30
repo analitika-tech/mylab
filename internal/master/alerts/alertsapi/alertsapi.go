@@ -141,7 +141,7 @@ func (p publisher) Changed(ctx context.Context, c alerts.Change, a alerts.Alert)
 // structs alone.
 type Filters struct {
 	ProjectID  string `query:"project_id" maxLength:"100" doc:"Only the alerts of the project with the ID: one that you don't see is a 404."`
-	Rule       string `query:"rule" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"Only the alerts of the rule."`
+	Rule       string `query:"rule" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,container_restarting,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"Only the alerts of the rule."`
 	Severity   string `query:"severity" enum:"warning,critical" doc:"Only the alerts of the severity."`
 	State      string `query:"state" enum:"pending,firing,resolved" doc:"Only the alerts in the state."`
 	TargetType string `query:"target_type" enum:"server,node,cluster,service,workload,worker,playbook_run,deployment,check,note,job" doc:"Only the alerts about the targets of the type."`

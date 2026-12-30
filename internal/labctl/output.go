@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -238,6 +239,17 @@ func itemName(v any) string {
 			}
 			return kind
 		}
+	}
+	// A container's port, as docker ps shows it.
+	if port, ok := m["container_port"].(json.Number); ok {
+		p := port.String() + "/" + text("protocol")
+		if host, _ := m["host_port"].(json.Number); host != "" && host != "0" {
+			p = host.String() + "->" + p
+			if ip := text("host_ip"); ip != "" {
+				p = net.JoinHostPort(ip, p)
+			}
+		}
+		return p
 	}
 	n := cmp.Or(text("name"), text("id"))
 	if n == "" {

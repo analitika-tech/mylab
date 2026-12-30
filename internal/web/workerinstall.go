@@ -85,6 +85,17 @@ type installView struct {
 	// hasCluster says that a cluster is formed once the workers are
 	// installed.
 	hasCluster bool
+	// bareMetal says that the workers' access to Docker is optional (P45).
+	bareMetal bool
+}
+
+// installSteps are the commands that install the worker: without its access
+// to Docker in a bare-metal project, which dockerAccessStep gives it.
+func (v installView) installSteps() string {
+	if v.bareMetal {
+		return strings.Replace(installSteps, " --groups docker", "", 1)
+	}
+	return installSteps
 }
 
 // nextStep ends the page's introduction with what follows the workers'
@@ -102,6 +113,10 @@ func (v installView) nextStep() string {
 const installSteps = "install -m 0755 mylab-worker /usr/local/bin/mylab-worker\n" +
 	"useradd --system --no-create-home --shell /usr/sbin/nologin --groups docker mylab-worker\n" +
 	"install -d -m 0700 -o mylab-worker -g mylab-worker /var/lib/mylab-worker"
+
+// dockerAccessStep is the manual way's command that lets the worker of a
+// bare-metal project's server manage its containers.
+const dockerAccessStep = "usermod --append --groups docker mylab-worker"
 
 // registerText returns the command that registers the worker of the server
 // with serverID, against the master at workerURL: with --allow-insecure
@@ -132,7 +147,7 @@ func (s *server) loadInstall(w http.ResponseWriter, r *http.Request, v *viewer, 
 		return sv, in, false
 	}
 	sv.form.action, sv.back, sv.title = proj.installWorkersPath(), proj.workersPath(), "Install workers"
-	iv := installView{tokensPath: proj.joinTokensPath(), hasCluster: proj.hasCluster()}
+	iv := installView{tokensPath: proj.joinTokensPath(), hasCluster: proj.hasCluster(), bareMetal: proj.isBareMetal()}
 	for _, pl := range workerPlatforms {
 		sum, err := v.api.workerChecksum(pl.os, pl.arch)
 		if err != nil {

@@ -30,21 +30,22 @@ type BuiltinParameter struct {
 	Default  any    `json:"default" doc:"Its value when a run doesn't set it, of its type; null when it has none." example:"true"`
 	Required bool   `json:"required" doc:"Whether a run must set it: it has no default, and isn't optional. A field with a condition, when, is required only while the condition holds."`
 	// Description says what it does.
-	Description string             `json:"description" doc:"What it does, for people."`
-	Values      []string           `json:"values,omitempty" doc:"An enum's values."`
-	Fields      []BuiltinParameter `json:"fields,omitempty" doc:"An object's fields, in order."`
-	Items       *BuiltinParameter  `json:"items,omitempty" doc:"The type of a list's or a map's items."`
-	Pattern     string             `json:"pattern,omitempty" doc:"A regular expression that a string matches whole."`
-	Format      string             `json:"format,omitempty" enum:"ipv4_cidr,ipv4_cidr_or_any,dns_name,https_url" doc:"What a string is: ipv4_cidr, an IPv4 address or an IPv4 network with its prefix; ipv4_cidr_or_any, the same or any; dns_name; https_url."`
-	KeyPattern  string             `json:"key_pattern,omitempty" doc:"A regular expression that a map's names match whole."`
-	Minimum     *int               `json:"minimum,omitempty" doc:"An int's least value."`
-	Maximum     *int               `json:"maximum,omitempty" doc:"An int's greatest value."`
-	MinLength   int                `json:"min_length,omitempty" doc:"The fewest characters of a secret variable's value, without the white space around it, which the run checks once it has resolved it."`
-	MaxLength   int                `json:"max_length,omitempty" doc:"A string's longest length, in bytes: 1024 when it's missing."`
-	MaxItems    int                `json:"max_items,omitempty" doc:"A list's or a map's most items."`
-	Charset     string             `json:"charset,omitempty" enum:"line,printable" doc:"What a secret variable's value, without the white space around it, must be of, which the run checks once it has resolved it: line, one line without a control character, as for a value written into a file of settings; printable, printable ASCII without spaces."`
-	Text        bool               `json:"text,omitempty" doc:"Whether a string takes a number or a boolean, as its text."`
-	When        *BuiltinCondition  `json:"when,omitempty" doc:"The condition of an object's field: it applies only while the object's field of the name, an enum, has one of the values, and a run may not set it otherwise."`
+	Description  string             `json:"description" doc:"What it does, for people."`
+	ClusterTypes []string           `json:"cluster_types,omitempty" doc:"The types of the projects whose runs have the parameter: in another type's project, setting it is a 422 unknown_parameter. Every type's when it's missing."`
+	Values       []string           `json:"values,omitempty" doc:"An enum's values."`
+	Fields       []BuiltinParameter `json:"fields,omitempty" doc:"An object's fields, in order."`
+	Items        *BuiltinParameter  `json:"items,omitempty" doc:"The type of a list's or a map's items."`
+	Pattern      string             `json:"pattern,omitempty" doc:"A regular expression that a string matches whole."`
+	Format       string             `json:"format,omitempty" enum:"ipv4_cidr,ipv4_cidr_or_any,dns_name,https_url" doc:"What a string is: ipv4_cidr, an IPv4 address or an IPv4 network with its prefix; ipv4_cidr_or_any, the same or any; dns_name; https_url."`
+	KeyPattern   string             `json:"key_pattern,omitempty" doc:"A regular expression that a map's names match whole."`
+	Minimum      *int               `json:"minimum,omitempty" doc:"An int's least value."`
+	Maximum      *int               `json:"maximum,omitempty" doc:"An int's greatest value."`
+	MinLength    int                `json:"min_length,omitempty" doc:"The fewest characters of a secret variable's value, without the white space around it, which the run checks once it has resolved it."`
+	MaxLength    int                `json:"max_length,omitempty" doc:"A string's longest length, in bytes: 1024 when it's missing."`
+	MaxItems     int                `json:"max_items,omitempty" doc:"A list's or a map's most items."`
+	Charset      string             `json:"charset,omitempty" enum:"line,printable" doc:"What a secret variable's value, without the white space around it, must be of, which the run checks once it has resolved it: line, one line without a control character, as for a value written into a file of settings; printable, printable ASCII without spaces."`
+	Text         bool               `json:"text,omitempty" doc:"Whether a string takes a number or a boolean, as its text."`
+	When         *BuiltinCondition  `json:"when,omitempty" doc:"The condition of an object's field: it applies only while the object's field of the name, an enum, has one of the values, and a run may not set it otherwise."`
 }
 
 // BuiltinCondition is the condition of an object's field.
@@ -59,6 +60,9 @@ func BuiltinParameterOf(p builtins.Parameter) BuiltinParameter {
 		Name: p.Name, Type: p.Type, Default: p.Default, Required: p.Required(), Description: p.Description,
 		Values: p.Values, Pattern: p.Pattern, Format: p.Format, KeyPattern: p.KeyPattern, Minimum: p.Min, Maximum: p.Max,
 		MinLength: p.MinLength, MaxLength: p.MaxLength, MaxItems: p.MaxItems, Text: p.Text, Charset: p.Charset,
+	}
+	for _, t := range p.ClusterTypes {
+		out.ClusterTypes = append(out.ClusterTypes, string(t))
 	}
 	for _, f := range p.Fields {
 		out.Fields = append(out.Fields, BuiltinParameterOf(f))

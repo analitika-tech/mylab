@@ -195,13 +195,28 @@ func TestLargestReport(t *testing.T) {
 	}
 	p.write("net/dev", dev)
 	c := &clock{now: time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)}
-	col := vitals.New(vitals.Options{Proc: p.dir, Now: c.Now, Docker: docker{dataRoot: long("/srv", 99), volumes: volumes},
+	count := 0
+	restarts := func() ([]vitals.ContainerRestarts, error) {
+		var out []vitals.ContainerRestarts
+		for i := range protocol.MaxRestartingContainers + 2 {
+			out = append(out, vitals.ContainerRestarts{ID: fmt.Sprintf("%064x", i), Count: count,
+				Name: fmt.Sprintf("%0*d", protocol.MaxStoragePathBytes, i)})
+		}
+		count += protocol.RestartingCount
+		return out, nil
+	}
+	col := vitals.New(vitals.Options{Proc: p.dir, Now: c.Now,
+		Docker: docker{dataRoot: long("/srv", 99), volumes: volumes, restarts: restarts},
 		Statfs: func(path string) (vitals.Space, error) {
 			return vitals.Space{Total: math.MaxUint64, Used: math.MaxUint64, Free: math.MaxUint64}, nil
 		},
 		Stat:       func(string) error { return fs.ErrNotExist },
 		Interfaces: func() ([]vitals.NetInterface, error) { return list, nil }})
 	col.Prime()
+	col.WatchRestarts(true)
+	if r := col.Collect(t.Context()); r.RestartingContainers == nil || len(r.RestartingContainers) != 0 {
+		t.Errorf("the first report names the containers %+v, want none", r.RestartingContainers)
+	}
 	// The largest counters, over a nanosecond: the longest rates.
 	dev = devHeader
 	for _, ni := range list {
@@ -223,6 +238,9 @@ func TestLargestReport(t *testing.T) {
 	}
 	if len(r.Filesystems) != protocol.MaxFilesystems || len(r.MissingVolumes) != protocol.MaxMissingVolumes {
 		t.Errorf("%d filesystems, %d missing volumes", len(r.Filesystems), len(r.MissingVolumes))
+	}
+	if len(r.RestartingContainers) != protocol.MaxRestartingContainers {
+		t.Errorf("%d restarting containers", len(r.RestartingContainers))
 	}
 	b, err := json.Marshal(r)
 	if err != nil {

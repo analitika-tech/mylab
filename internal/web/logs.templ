@@ -13,9 +13,17 @@ templ logsPage(p page, v logsView) {
 				<span class="font-mono">{ v.name }</span>
 			</h1>
 			<p class="text-muted">
-				The output of the service's tasks, from the cluster, masked: no secret variable or registry password shows in it. Nothing is stored.
+				if v.server != "" {
+					The output of the container, from its server's Docker, masked: no secret variable or registry password shows in it. Nothing is stored.
+				} else {
+					The output of the service's tasks, from the cluster, masked: no secret variable or registry password shows in it. Nothing is stored.
+				}
 			</p>
-			if v.canMonitor {
+			if v.server != "" {
+				if v.canMonitor {
+					<p><a href={ templ.SafeURL(v.project.containersPath()) } class="link">Containers</a></p>
+				}
+			} else if v.canMonitor {
 				<p><a href={ templ.SafeURL(v.project.servicePath(v.id, false)) } class="link">The service</a></p>
 			}
 		</div>
@@ -25,7 +33,7 @@ templ logsPage(p page, v logsView) {
 					@alertNotice(alert{kind: noticeError, title: "Logs not shown.", message: fixBelow(v.fieldErrors())})
 				</div>
 			}
-			<form method="get" action={ templ.SafeURL(v.project.logsPath(v.id)) } class="panel grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-3">
+			<form method="get" action={ templ.SafeURL(v.path()) } class="panel grid gap-6 p-4 sm:grid-cols-2 lg:grid-cols-3">
 				@textField(v.tail)
 				@textField(v.since)
 				@textField(v.until)
@@ -47,10 +55,10 @@ templ logsPage(p page, v logsView) {
 			<section aria-labelledby="logs-title" class="space-y-4">
 				<div class="flex flex-wrap items-baseline justify-between gap-4">
 					<h2 id="logs-title" class="text-heading-03">Lines</h2>
-					<a href={ templ.SafeURL(v.project.logsDownloadPath(v.id, v.filter)) } class="link" download>Download as text</a>
+					<a href={ templ.SafeURL(v.downloadPath()) } class="link" download>Download as text</a>
 				</div>
 				<script type="module" src={ staticPath("log-viewer.js") }></script>
-				@liveRegion(v.project.logsEventsPath(v.id, v.filter), logEndEvent, "", "") {
+				@liveRegion(v.eventsPath(), logEndEvent, "", "") {
 					<log-viewer max-lines="10000" class="block space-y-2">
 						<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 							<button type="button" class="btn btn-secondary btn-sm" data-action="pause" aria-pressed="false" hidden>Pause</button>
@@ -77,7 +85,9 @@ templ logLines(lines []apiLogLine) {
 		<div class="whitespace-pre-wrap wrap-anywhere">
 			<span class="text-muted">{ l.time() }</span>
 			<span class={ l.streamClass() }>{ l.streamLabel() }</span>
-			<span class="text-muted">{ shortID(l.TaskID) }</span>
+			if l.TaskID != "" {
+				<span class="text-muted">{ shortID(l.TaskID) }</span>
+			}
 			{ plainText(l.Text) }
 		</div>
 	}

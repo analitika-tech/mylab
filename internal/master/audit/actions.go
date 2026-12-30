@@ -146,6 +146,7 @@ var (
 	DeploymentFinished         = action("deployment.finished")
 	ContainerSessionOpened     = action("container_session.opened")
 	ContainerSessionClosed     = action("container_session.closed")
+	ContainerRestarted         = action("container.restarted")
 	ServerExecStarted          = action("server_exec.started")
 	ServerExecEnded            = action("server_exec.ended")
 	WebhookTokenCreated        = action("webhook_token.created")

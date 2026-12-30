@@ -264,6 +264,9 @@ templ serverPage(p page, v serverView) {
 			@targetAlertsSection(*v.alerts)
 		}
 		@serverDetails(v)
+		if v.containers != nil {
+			@serverContainersSection(*v.containers)
+		}
 		@notesBox(v.notes)
 		if v.form != nil {
 			<section class="max-w-md space-y-4">

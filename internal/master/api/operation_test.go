@@ -61,7 +61,7 @@ func TestRegisterChecksConventions(t *testing.T) {
 			o := op("/api/v1/projects/{project_id}/stacks", "stacks.read")
 			o.ClusterType = "nomad"
 			return o
-		}(), `the cluster type "nomad" isn't swarm or kubernetes`},
+		}(), `the cluster type "nomad" isn't swarm, kubernetes or bare-metal`},
 		{"a cluster type outside a project", func() api.Operation {
 			o := op("/api/v1/servers", api.Authenticated)
 			o.ClusterType = api.ClusterSwarm

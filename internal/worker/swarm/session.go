@@ -100,17 +100,22 @@ func checkSession(req protocol.SessionRequest) error {
 
 // checkTarget checks that the container is the task's, and runs: a
 // container whose ID or task label differs is not_found, so that only Swarm
-// task containers are reached, and a stopped one conflict.
+// task containers are reached, and a stopped one conflict. A request
+// without a task, docker.container_session's, takes any container.
 func (d *Driver) checkTarget(ctx context.Context, req protocol.SessionRequest) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	res, err := d.docker.ContainerInspect(ctx, req.ContainerID, client.ContainerInspectOptions{})
 	c := res.Container
-	if cerrdefs.IsNotFound(err) || err == nil && (c.ID != req.ContainerID || c.Config == nil ||
-		c.Config.Labels[TaskLabel] != req.TaskID) {
+	switch {
+	case req.TaskID == "" && (cerrdefs.IsNotFound(err) || err == nil && c.ID != req.ContainerID):
+		return noContainer(req.ContainerID)
+	case req.TaskID == "" && err != nil:
+		return d.containerError(err)
+	case cerrdefs.IsNotFound(err) || err == nil && req.TaskID != "" && (c.ID != req.ContainerID || c.Config == nil ||
+		c.Config.Labels[TaskLabel] != req.TaskID):
 		return protocol.Errorf(protocol.CodeNotFound, "no container of the task %s has the ID %s", req.TaskID, req.ContainerID)
-	}
-	if err != nil {
+	case err != nil:
 		return dockerError(err)
 	}
 	if c.State == nil || !c.State.Running {
@@ -129,6 +134,13 @@ func (d *Driver) containerSession(ctx context.Context, req protocol.SessionReque
 	if err := checkSession(req); err != nil {
 		return protocol.SessionEnd{}, err
 	}
+	return d.runSession(ctx, req, items)
+}
+
+// runSession runs a checked session: of a task's container, or, without a
+// task, of any container.
+func (d *Driver) runSession(ctx context.Context, req protocol.SessionRequest,
+	items mux.Items[protocol.SessionOutput]) (protocol.SessionEnd, error) {
 	if n := d.sessions.Add(1); n > MaxSessions {
 		d.sessions.Add(-1)
 		return protocol.SessionEnd{}, protocol.Errorf(protocol.CodeBusy, "the worker runs %d sessions already", MaxSessions)

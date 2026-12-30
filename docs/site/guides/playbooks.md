@@ -51,7 +51,10 @@ its runs are listed among the project's **Runs**, tagged **Platform** or
   You don't write these, and an upgrade of the master brings their new
   versions. A built-in for another project type is refused with
   `builtin_cluster_type_mismatch`: a bare-metal or a database project runs
-  `worker-install` and `postgres-server`, and neither of the others.
+  `worker-install` and `postgres-server`, and neither of the others. A
+  parameter may be one project type's too: `worker-install` has
+  `manage_containers` in a bare-metal project alone
+  ([The server's containers](worker-install.md#the-servers-containers)).
 
 ## What every run has in common
 

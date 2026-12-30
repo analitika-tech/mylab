@@ -3,7 +3,8 @@
 // filesystem, of Docker's data root, and of each local disk mounted under
 // protocol.StorageDirs (#204), the network's traffic, the host's network
 // interfaces (WRK-07), Docker's containers, and the stacks' bind volumes
-// whose directory is missing (#204). Docker's part, its containers, its
+// whose directory is missing (#204), and, in a bare-metal project, the
+// containers that keep restarting. Docker's part, its containers, its
 // data root, its bridges and its volumes, is there only while the host has
 // Docker (WRK-08): without it, the report holds the host's vitals alone,
 // and no docker command runs. Each collector fails on its own: its field
@@ -24,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -46,6 +48,8 @@ const (
 	CollectorContainers  = "containers"
 	// CollectorVolumes is the stacks' missing volumes' (#204).
 	CollectorVolumes = "volumes"
+	// CollectorRestarts is the containers' that keep restarting.
+	CollectorRestarts = "restarts"
 )
 
 // Docker is the engine's part of the vitals: the Swarm driver.
@@ -59,6 +63,9 @@ type Docker interface {
 	// BindVolumes returns the stacks' local volumes of the bind kind on
 	// the host (#204).
 	BindVolumes(ctx context.Context) ([]BindVolume, error)
+	// Restarts returns how often Docker restarted each running container,
+	// by its restart policy: none for a worker without access to Docker.
+	Restarts(ctx context.Context) ([]ContainerRestarts, error)
 }
 
 // Space is a filesystem's space, in bytes: Free is what an unprivileged
@@ -101,6 +108,12 @@ type Collector struct {
 	net    map[string]netBytes
 	at     time.Time
 	primed bool
+	// restarts are the containers' that watchRestarts watches.
+	restarts restarts
+
+	// watchRestarts says whether the reports name the containers that keep
+	// restarting.
+	watchRestarts atomic.Bool
 }
 
 // New returns a Collector of the options.
@@ -140,6 +153,10 @@ func (c *Collector) Prime() {
 		c.net = net
 	}
 }
+
+// WatchRestarts says whether the reports name the containers that keep
+// restarting: a bare-metal project's do.
+func (c *Collector) WatchRestarts(on bool) { c.watchRestarts.Store(on) }
 
 // Collect returns the host's vitals.
 func (c *Collector) Collect(ctx context.Context) protocol.TelemetryReport {
@@ -211,6 +228,20 @@ func (c *Collector) Collect(ctx context.Context) protocol.TelemetryReport {
 			fail(CollectorVolumes, err)
 		} else {
 			r.MissingVolumes = missing
+		}
+	}
+	if c.watchRestarts.Load() {
+		// Without Docker, or access to it, there's none to watch, so that
+		// the alerts of those that were end.
+		var list []ContainerRestarts
+		var err error
+		if docker {
+			list, err = c.opts.Docker.Restarts(ctx)
+		}
+		if err != nil {
+			fail(CollectorRestarts, err)
+		} else {
+			r.RestartingContainers = c.restarts.observe(list, now)
 		}
 	}
 	var errs []error

@@ -175,7 +175,8 @@ func TestFactsAbsent(t *testing.T) {
 		protocol.CmdSwarmListServices, protocol.CmdSwarmListStackServices, protocol.CmdSwarmGetService,
 		protocol.CmdSwarmListServiceTasks, protocol.CmdSwarmDeployStack, protocol.CmdSwarmRemoveStack,
 		protocol.CmdSwarmRefreshService, protocol.CmdSwarmRestartService, protocol.CmdSwarmServiceLogs, protocol.CmdSwarmTaskLogs, protocol.CmdSwarmPreviewStack, protocol.CmdSwarmGetTask,
-		protocol.CmdSwarmContainerSession}; !slices.Equal(names, want) {
+		protocol.CmdSwarmContainerSession, protocol.CmdDockerListContainers, protocol.CmdDockerContainerLogs,
+		protocol.CmdDockerRestartContainer, protocol.CmdDockerContainerSession}; !slices.Equal(names, want) {
 		t.Errorf("the driver serves %v, want %v", names, want)
 	}
 }

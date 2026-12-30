@@ -21,6 +21,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/clibin"
 	"github.com/analitika-tech/mylab/internal/master/companydocs"
 	"github.com/analitika-tech/mylab/internal/master/config"
+	"github.com/analitika-tech/mylab/internal/master/containers"
 	"github.com/analitika-tech/mylab/internal/master/containersessions"
 	"github.com/analitika-tech/mylab/internal/master/containersessions/containersessionsapi"
 	"github.com/analitika-tech/mylab/internal/master/deployments"
@@ -294,6 +295,10 @@ func serve(ctx context.Context, env environment) error {
 	workerGateway := gateway.New(workerStore, workersapi.NewPublisher(broker), log, gateway.Options{
 		Development:   cfg.Development(),
 		MasterVersion: build.Version,
+		ProjectType: func(ctx context.Context, projectID string) (string, error) {
+			t, err := projectStore.ClusterType(ctx, projectID)
+			return string(t), err
+		},
 	})
 	projectStore.AddDeletionHook(workerGateway.CloseProject)
 	// worker-install mints its runs' join tokens, and waits for their
@@ -359,6 +364,9 @@ func serve(ctx context.Context, env environment) error {
 	kubernetes := orchestrator.NewKubernetes(workerGateway, serverStore, log)
 	orchestrators := orchestrator.New(orchestrator.NewSwarm(workerGateway, serverStore, log)).
 		With(projects.Kubernetes, kubernetes)
+	// The containers of a bare-metal project's servers (P45), each reached
+	// through its own server's worker.
+	dockerServers := orchestrator.NewDocker(workerGateway, serverStore, build.Version, log)
 	// A Kubernetes project's namespaces (K8S-04), which a worker creates
 	// and deletes in its cluster. They refuse to delete a project that has
 	// any.
@@ -405,7 +413,7 @@ func serve(ctx context.Context, env environment) error {
 	// serves, and stop before the gateway.
 	containerSessions := containersessions.New(containersessions.Deps{
 		DB: db, RBAC: roles, Projects: projectStore, Orchestrators: orchestrators, NodeWorkers: clusterViews,
-		Kubernetes: kubernetes, Namespaces: projectNamespaces,
+		Kubernetes: kubernetes, Namespaces: projectNamespaces, Docker: dockerServers,
 		Streams: guards, Audit: auditLog, Publisher: containersessionsapi.NewPublisher(broker), Log: log,
 	}, containersessions.Config{
 		IdleTimeout: cfg.ContainerSessionIdleTimeout, MaxDuration: cfg.ContainerSessionMaxDuration,
@@ -429,7 +437,12 @@ func serve(ctx context.Context, env environment) error {
 	// A service's logs (LOG-02), from a manager's worker: never stored.
 	serviceLogs := servicelogs.New(servicelogs.Deps{
 		RBAC: roles, Projects: projectStore, Orchestrators: orchestrators, MaskSets: variableStore, Streams: guards,
-		DownloadMaxBytes: cfg.LogDownloadMaxBytes, Kubernetes: kubernetes, NodeWorkers: clusterViews, Log: log,
+		DownloadMaxBytes: cfg.LogDownloadMaxBytes, Kubernetes: kubernetes, NodeWorkers: clusterViews, Docker: dockerServers, Log: log,
+	})
+	// The containers of a bare-metal project's servers: their list, and
+	// their restart.
+	serverContainers := containers.New(containers.Deps{
+		DB: db, RBAC: roles, Projects: projectStore, Docker: dockerServers, Audit: auditLog, Log: log,
 	})
 	// The services' webhooks (DEP-07), whose refreshes are deployments.
 	serviceWebhooks := webhooks.New(webhooks.Deps{
@@ -548,6 +561,7 @@ func serve(ctx context.Context, env environment) error {
 		monitoring:  clusterViews,
 		overviews:   overviews,
 		logs:        serviceLogs,
+		containers:  serverContainers,
 		sessions:    containerSessions,
 		serverExecs: serverExecs,
 		webhooks:    serviceWebhooks,

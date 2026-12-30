@@ -1117,6 +1117,16 @@
             ],
             "type": "string"
           },
+          "cluster_types": {
+            "description": "The types of the projects whose runs have the parameter: in another type's project, setting it is a 422 unknown_parameter. Every type's when it's missing.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "default": {
             "description": "Its value when a run doesn't set it, of its type; null when it has none.",
             "examples": [
@@ -3183,6 +3193,22 @@
         ],
         "type": "object"
       },
+      "Compose": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "service"
+        ],
+        "type": "object"
+      },
       "ConnectRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3235,6 +3261,114 @@
         ],
         "type": "object"
       },
+      "Container": {
+        "additionalProperties": false,
+        "properties": {
+          "compose": {
+            "$ref": "#/components/schemas/Compose",
+            "description": "The Compose project and service that docker compose labelled it with; null for another container."
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "exit_code": {
+            "description": "Its last process's; null while it runs, or before it ever did.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "description": "When it last ended; null before it ever did.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "health": {
+            "description": "Its health check's: starting, healthy or unhealthy; null without one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Its full ID, 64 hex digits, which the other operations take.",
+            "type": "string"
+          },
+          "image": {
+            "description": "The image's reference that it was created with.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/Port"
+            },
+            "type": "array"
+          },
+          "restart_count": {
+            "description": "How often Docker restarted it by its restart policy, not counting the restarts that someone asked for; null when Docker didn't say.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "server": {
+            "$ref": "#/components/schemas/ContainerServer"
+          },
+          "started_at": {
+            "description": "When it last started; null before it ever did.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "Docker's: created, running, paused, restarting, removing, exited or dead.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "image",
+          "server",
+          "compose",
+          "state",
+          "health",
+          "exit_code",
+          "ports",
+          "restart_count",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "ContainerServer": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "ContainerSession": {
         "additionalProperties": false,
         "properties": {
@@ -3245,6 +3379,10 @@
           "bytes_out": {
             "format": "int64",
             "type": "integer"
+          },
+          "container": {
+            "$ref": "#/components/schemas/SessionContainer",
+            "description": "The container of a bare-metal project's server, which worker names; null for another's."
           },
           "end_reason": {
             "enum": [
@@ -3291,7 +3429,7 @@
             "type": "string"
           },
           "node_id": {
-            "description": "A Swarm session's task's node; null for a Kubernetes pod's.",
+            "description": "A Swarm session's task's node; null for another's.",
             "type": [
               "string",
               "null"
@@ -3299,7 +3437,7 @@
           },
           "pod": {
             "$ref": "#/components/schemas/SessionPod",
-            "description": "A Kubernetes session's namespace, pod and container; null for a Swarm task's."
+            "description": "A Kubernetes session's namespace, pod and container; null for another's."
           },
           "program": {
             "description": "The command's first element: never its arguments, which can hold credentials.",
@@ -3307,7 +3445,7 @@
           },
           "service": {
             "$ref": "#/components/schemas/SessionService",
-            "description": "A Swarm session's service; null for a Kubernetes pod's."
+            "description": "A Swarm session's service; null for another's."
           },
           "started_at": {
             "format": "date-time",
@@ -3321,7 +3459,7 @@
             "type": "string"
           },
           "task_id": {
-            "description": "A Swarm session's task; null for a Kubernetes pod's.",
+            "description": "A Swarm session's task; null for another's.",
             "type": [
               "string",
               "null"
@@ -3346,6 +3484,7 @@
           "task_id",
           "node_id",
           "pod",
+          "container",
           "worker",
           "program",
           "tty",
@@ -5265,6 +5404,9 @@
       "DockerFacts": {
         "additionalProperties": false,
         "properties": {
+          "access_denied": {
+            "type": "boolean"
+          },
           "state": {
             "type": "string"
           }
@@ -12186,6 +12328,84 @@
         ],
         "type": "object"
       },
+      "List": {
+        "additionalProperties": false,
+        "properties": {
+          "compose_projects": {
+            "description": "The names of the servers' Compose projects, before the filters.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "items": {
+            "description": "The items of the page.",
+            "items": {
+              "$ref": "#/components/schemas/Container"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "The cursor of the next page, or null on the last page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_at": {
+            "description": "When the servers were asked.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "servers": {
+            "description": "The servers that were asked, by name. One with an error isn't one without containers.",
+            "items": {
+              "$ref": "#/components/schemas/ListServer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "servers",
+          "compose_projects",
+          "observed_at",
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "ListServer": {
+        "additionalProperties": false,
+        "properties": {
+          "containers": {
+            "description": "How many containers it has, before the filters; 0 with an error.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "$ref": "#/components/schemas/ServerError",
+            "description": "Why the server can't say what it runs; null when it answered."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "truncated": {
+            "description": "It has more containers than its worker's answer holds: the list leaves some out.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "containers",
+          "truncated",
+          "error"
+        ],
+        "type": "object"
+      },
       "ListedWebhook": {
         "additionalProperties": false,
         "properties": {
@@ -13638,6 +13858,7 @@
               "memory",
               "cpu",
               "volume_missing",
+              "container_restarting",
               "run_failed",
               "job_not_started",
               "deployment_failed",
@@ -16411,6 +16632,34 @@
         ],
         "type": "object"
       },
+      "Port": {
+        "additionalProperties": false,
+        "properties": {
+          "container_port": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "host_ip": {
+            "description": "The server's address that it's published on; empty for a port that's only exposed.",
+            "type": "string"
+          },
+          "host_port": {
+            "description": "The server's port; 0 for a port that's only exposed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "protocol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "host_ip",
+          "host_port",
+          "container_port",
+          "protocol"
+        ],
+        "type": "object"
+      },
       "Preview": {
         "additionalProperties": false,
         "properties": {
@@ -18659,6 +18908,22 @@
         ],
         "type": "object"
       },
+      "RestartingContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "RestoreRequest": {
         "additionalProperties": false,
         "properties": {
@@ -19592,6 +19857,24 @@
         ],
         "type": "object"
       },
+      "ServerError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "worker_missing, worker_disconnected, worker_outdated, worker_busy, worker_timeout, docker_missing, docker_access_off, docker_unavailable or docker_error.",
+            "type": "string"
+          },
+          "message": {
+            "description": "What it means, and what to do about it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
       "ServerExec": {
         "additionalProperties": false,
         "properties": {
@@ -19927,6 +20210,23 @@
         ],
         "type": "object"
       },
+      "SessionContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name when the session opened.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "SessionPod": {
         "additionalProperties": false,
         "properties": {
@@ -20224,6 +20524,7 @@
               "memory",
               "cpu",
               "volume_missing",
+              "container_restarting",
               "run_failed",
               "job_not_started",
               "deployment_failed",
@@ -22027,6 +22328,7 @@
               "memory",
               "cpu",
               "volume_missing",
+              "container_restarting",
               "run_failed",
               "job_not_started",
               "deployment_failed",
@@ -22157,6 +22459,15 @@
             "description": "When the master got the report.",
             "format": "date-time",
             "type": "string"
+          },
+          "restarting_containers": {
+            "items": {
+              "$ref": "#/components/schemas/RestartingContainer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "swap": {
             "$ref": "#/components/schemas/Swap"
@@ -22775,6 +23086,7 @@
                 "memory",
                 "cpu",
                 "volume_missing",
+                "container_restarting",
                 "run_failed",
                 "job_not_started",
                 "deployment_failed",
@@ -23013,6 +23325,7 @@
                 "memory",
                 "cpu",
                 "volume_missing",
+                "container_restarting",
                 "run_failed",
                 "job_not_started",
                 "deployment_failed",
@@ -38416,7 +38729,7 @@
     },
     "/api/v1/projects/{project_id}/container-sessions": {
       "get": {
-        "description": "Lists the project's container sessions, newest first: everyone's with container_sessions.manage, and otherwise your own, with container_sessions.create. A session holds who opened it, in which container, when, how it ended, and how many bytes went in and out: never its input or output. A Swarm session names its service, task and node; a Kubernetes one its pod, with its namespace and container, and the filters work for both.",
+        "description": "Lists the project's container sessions, newest first: everyone's with container_sessions.manage, and otherwise your own, with container_sessions.create. A session holds who opened it, in which container, when, how it ended, and how many bytes went in and out: never its input or output. A Swarm session names its service, task and node; a Kubernetes one its pod, with its namespace and container; and a bare-metal project's its container, with its worker's server. The filters work for all.",
         "operationId": "list-container-sessions",
         "parameters": [
           {
@@ -38643,6 +38956,161 @@
           "Container sessions"
         ],
         "x-permission": "container_sessions.create"
+      }
+    },
+    "/api/v1/projects/{project_id}/containers": {
+      "get": {
+        "description": "Lists the containers of a bare-metal project's servers, stopped ones included, as each server's Docker has them now: by server, Compose project, those of none last, Compose service and name. Every server is asked at once, through its own worker, and servers says how each answered: a server that can't say what it runs has an error, with why and what to do, so that it's never taken for one without containers, and the others' containers are listed all the same. A container's names, image and labels are its author's text. Its environment, command and mounts are never answered. myLab doesn't create, start, stop, change or delete containers: there's no operation that does.",
+        "operationId": "list-containers",
+        "parameters": [
+          {
+            "description": "The number of items to return, at most.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "The number of items to return, at most.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The next_cursor of the previous page, to get the next page. Without it, the list starts at its first item.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the server's containers, and only that server is asked.",
+            "explode": false,
+            "in": "query",
+            "name": "server_id",
+            "schema": {
+              "description": "Only the server's containers, and only that server is asked.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the Compose project's containers, or, with -, those of no Compose project.",
+            "explode": false,
+            "in": "query",
+            "name": "compose_project",
+            "schema": {
+              "description": "Only the Compose project's containers, or, with -, those of no Compose project.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the containers in the state.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "Only the containers in the state.",
+              "enum": [
+                "created",
+                "running",
+                "paused",
+                "restarting",
+                "removing",
+                "exited",
+                "dead"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List the containers of the servers",
+        "tags": [
+          "Containers"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "monitoring.read"
       }
     },
     "/api/v1/projects/{project_id}/deployments/{deployment_id}": {
@@ -48787,6 +49255,918 @@
           "Servers"
         ],
         "x-permission": "servers.update"
+      }
+    },
+    "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}": {
+      "get": {
+        "description": "Returns a container of a bare-metal project's server, as its Docker has it now, as the list has it. A server that can't answer is a 503: worker_missing, worker_disconnected, worker_outdated, a worker older than the containers, docker_missing, docker_access_off, a worker that may not use the server's Docker, or docker_unavailable, each with what to do about it, or a 504 worker_timeout.",
+        "operationId": "get-container",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the container's server, of the project.",
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of the container's server, of the project.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Container"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get a container",
+        "tags": [
+          "Containers"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "monitoring.read"
+      }
+    },
+    "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/logs": {
+      "get": {
+        "description": "Streams the logs that Docker keeps of a container of a bare-metal project's server, running or not, as server-sent events, from the server's own worker: the latest lines, and, unless follow is false, the new ones as they come. The events, the masking and the limits are a Swarm service's logs', as stream-service-logs describes them, but each line's task_id and node_id are empty, and there's no warning but tail_truncated. Before the stream starts, the errors are problems: a 404 server_not_found or container_not_found, a 409 docker_error, as for a logging driver that Docker can't read, a 503 that says why the server can't answer, worker_missing, worker_disconnected, worker_outdated, worker_busy, docker_missing, docker_access_off or docker_unavailable, or a 504 worker_timeout.",
+        "operationId": "stream-container-logs",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the container's server, of the project.",
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of the container's server, of the project.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many of the latest lines: with until, the latest before then.",
+            "explode": false,
+            "in": "query",
+            "name": "tail",
+            "schema": {
+              "default": 200,
+              "description": "How many of the latest lines: with until, the latest before then.",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only the lines from then: an RFC 3339 time, or a duration, such as 1h, for that long ago.",
+            "explode": false,
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "description": "Only the lines from then: an RFC 3339 time, or a duration, such as 1h, for that long ago.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the lines until then, as since: not earlier than since. Once it has passed, the stream doesn't follow.",
+            "explode": false,
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "description": "Only the lines until then, as since: not earlier than since. Once it has passed, the stream doesn't follow.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Streams the new lines too.",
+            "explode": false,
+            "in": "query",
+            "name": "follow",
+            "schema": {
+              "default": true,
+              "description": "Streams the new lines too.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The streams, which may repeat; both when none is given.",
+            "explode": true,
+            "in": "query",
+            "name": "stream",
+            "schema": {
+              "description": "The streams, which may repeat; both when none is given.",
+              "items": {
+                "enum": [
+                  "stdout",
+                  "stderr"
+                ],
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The origin of the page that opens the stream, which browsers send. A stream opened from a page of another origin than the master's own, or one of MYLAB_ALLOWED_ORIGINS, is a 403 origin_not_allowed.",
+            "in": "header",
+            "name": "Origin",
+            "schema": {
+              "description": "The origin of the page that opens the stream, which browsers send. A stream opened from a page of another origin than the master's own, or one of MYLAB_ALLOWED_ORIGINS, is a 403 origin_not_allowed.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the last event that a reconnecting client got, a line's time: the stream resumes with the lines from then, of every tail. Lines of exactly that time may repeat; none is skipped.",
+            "in": "header",
+            "name": "Last-Event-ID",
+            "schema": {
+              "description": "The ID of the last event that a reconnecting client got, a line's time: the stream resumes with the lines from then, of every tail. Lines of exactly that time may repeat; none is skipped.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A stream of server-sent events, which the operation's description lists. It starts with retry: 3000, and has a : ping comment every 15s."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stream a container's logs",
+        "tags": [
+          "Containers"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "logs.read"
+      }
+    },
+    "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/logs/download": {
+      "get": {
+        "description": "Downloads the logs that Docker keeps of a container of a bare-metal project's server as text, a line each: `<ts> <stream> <text>`, masked as the stream's are. As a service's download, it never follows, lasts 10 minutes at most, stops at MYLAB_LOG_DOWNLOAD_MAX_BYTES with the line `[output truncated: <limit> byte limit]`, and an error after the start ends it with the line `[mylab] failed: <code>: <message>`. Before the start, the errors are a 404 server_not_found or container_not_found, a 409 docker_error, as for a logging driver that Docker can't read, a 503 that says why the server can't answer, worker_missing, worker_disconnected, worker_outdated, worker_busy, docker_missing, docker_access_off or docker_unavailable, or a 504 worker_timeout.",
+        "operationId": "download-container-logs",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the container's server, of the project.",
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of the container's server, of the project.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many of the latest lines, with until the latest before then; all when it's not given.",
+            "explode": false,
+            "in": "query",
+            "name": "tail",
+            "schema": {
+              "description": "How many of the latest lines, with until the latest before then; all when it's not given.",
+              "pattern": "^[0-9]{1,9}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the lines from then: an RFC 3339 time, or a duration, such as 1h, for that long ago.",
+            "explode": false,
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "description": "Only the lines from then: an RFC 3339 time, or a duration, such as 1h, for that long ago.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the lines until then, as since: not earlier than since.",
+            "explode": false,
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "description": "Only the lines until then, as since: not earlier than since.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The streams, which may repeat; both when none is given.",
+            "explode": true,
+            "in": "query",
+            "name": "stream",
+            "schema": {
+              "description": "The streams, which may repeat; both when none is given.",
+              "items": {
+                "enum": [
+                  "stdout",
+                  "stderr"
+                ],
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The logs, as an attachment named `<the ID's first 12 digits>-<time>.log`.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Accel-Buffering": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Download a container's logs",
+        "tags": [
+          "Containers"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "logs.read"
+      }
+    },
+    "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/restart": {
+      "post": {
+        "description": "Restarts a running container of a bare-metal project's server, as docker restart does, and answers it once it runs again: Docker asks its process to end, waits as long as the container's stop timeout says, 10 seconds by default, and starts it again. Nothing about the container changes. One that doesn't run is a 409 container_not_running: myLab doesn't start a stopped container. Docker's own refusal is a 409 docker_error. The restart is audited as container.restarted. A restart that takes over a minute is a 504 worker_timeout, and may still end. A server that can't answer is a 503: worker_missing, worker_disconnected, worker_outdated, a worker older than the containers, docker_missing, docker_access_off, a worker that may not use the server's Docker, or docker_unavailable, each with what to do about it, or a 504 worker_timeout.",
+        "operationId": "restart-container",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the container's server, of the project.",
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of the container's server, of the project.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Container"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Restart a container",
+        "tags": [
+          "Containers"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "deployments.create"
+      }
+    },
+    "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/session": {
+      "get": {
+        "description": "In a container of a bare-metal project's server, which must run (409 container_not_running), by its full ID: one that the server hasn't is a 404 container_not_found, and a server of another project a 404 server_not_found. The command runs as Docker's exec, through the server's own worker. A server that can't answer is a 503 that says why: worker_missing, worker_disconnected, worker_outdated, docker_missing, docker_access_off or docker_unavailable. Otherwise, the WebSocket, its checks, messages, limits, timeouts and record are a Swarm container's session's, as open-task-session describes them.",
+        "operationId": "open-container-session",
+        "parameters": [
+          {
+            "description": "The project's ID.",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project's ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of the container's server, of the project.",
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "description": "The ID of the container's server, of the project.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+            "in": "path",
+            "name": "container_id",
+            "required": true,
+            "schema": {
+              "description": "The container's full ID, 64 hex digits: never its name, or a prefix of its ID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The origin of the page that opens the session, which browsers send: the master's own, or one of MYLAB_ALLOWED_ORIGINS, or a 403 origin_not_allowed.",
+            "in": "header",
+            "name": "Origin",
+            "schema": {
+              "description": "The origin of the page that opens the session, which browsers send: the master's own, or one of MYLAB_ALLOWED_ORIGINS, or a 403 origin_not_allowed.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must offer mylab.session.v1, or a 400 subprotocol_required.",
+            "in": "header",
+            "name": "Sec-WebSocket-Protocol",
+            "schema": {
+              "description": "Must offer mylab.session.v1, or a 400 subprotocol_required.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching Protocols: the connection is a WebSocket of the subprotocol that the operation's description names, from now on."
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Open a session in a server's container",
+        "tags": [
+          "Container sessions"
+        ],
+        "x-cluster-type": "bare-metal",
+        "x-permission": "container_sessions.create"
       }
     },
     "/api/v1/projects/{project_id}/servers/{server_id}/host-key/accept": {

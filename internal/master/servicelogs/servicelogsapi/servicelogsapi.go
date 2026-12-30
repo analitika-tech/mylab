@@ -47,8 +47,8 @@ const writeTimeout = 30 * time.Second
 type LogLine struct {
 	TS      time.Time `json:"ts"`
 	Stream  string    `json:"stream"`
-	TaskID  string    `json:"task_id"`
-	NodeID  string    `json:"node_id"`
+	TaskID  string    `json:"task_id" doc:"Empty for a server's container, of no task."`
+	NodeID  string    `json:"node_id" doc:"Empty for a server's container, of no node."`
 	Text    string    `json:"text"`
 	Partial bool      `json:"partial"`
 	// Pod and Container are a Kubernetes line's (K8S-08).
@@ -481,9 +481,13 @@ func utf8Cut(p []byte, n int) int {
 
 // prefixOf is a text line's start: a Swarm service's `<ts> <stream>
 // <task_id> `, and a Kubernetes pod's `<pod>/<container> `, after its time
-// with timestamps (K8S-08).
+// with timestamps (K8S-08). A server's container's has no task: `<ts>
+// <stream> `.
 func prefixOf(l orchestrator.LogLine, timestamps bool) string {
-	if l.Pod == "" {
+	switch {
+	case l.Pod == "" && l.TaskID == "":
+		return l.TS.UTC().Format(time.RFC3339Nano) + " " + l.Stream + " "
+	case l.Pod == "":
 		return l.TS.UTC().Format(time.RFC3339Nano) + " " + l.Stream + " " + l.TaskID + " "
 	}
 	p := l.Pod + "/" + l.Container + " "

@@ -53,6 +53,10 @@ type DockerFacts struct {
 	// State is DockerAbsent, DockerUnreachable or DockerReady; empty from
 	// a worker older than WRK-08.
 	State string `json:"state"`
+	// AccessDenied reports an unreachable engine whose socket refuses the
+	// worker's user, which isn't in the group docker: the engine may well
+	// answer others. False from an older worker, which doesn't say.
+	AccessDenied bool `json:"access_denied,omitempty"`
 }
 
 // SwarmFacts are what the host's Docker engine says about its swarm.
@@ -79,6 +83,10 @@ type Welcome struct {
 	WorkerID        string `json:"worker_id"`
 	ServerID        string `json:"server_id"`
 	ProjectID       string `json:"project_id"`
+	// ClusterType is the project's type, such as bare-metal, which decides
+	// the commands that the worker serves (ServesProject); empty from an
+	// older master.
+	ClusterType string `json:"cluster_type,omitempty"`
 	// TelemetryIntervalMS is how often the worker reports the host's
 	// vitals, in milliseconds.
 	TelemetryIntervalMS int64  `json:"telemetry_interval_ms"`

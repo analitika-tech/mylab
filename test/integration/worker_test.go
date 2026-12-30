@@ -23,6 +23,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/idempotency"
 	"github.com/analitika-tech/mylab/internal/master/ids"
 	"github.com/analitika-tech/mylab/internal/master/password"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 	"github.com/analitika-tech/mylab/internal/master/servers"
 	"github.com/analitika-tech/mylab/internal/master/sshkeys"
 	"github.com/analitika-tech/mylab/internal/master/store"
@@ -86,6 +87,12 @@ func newLab(t *testing.T) *lab {
 // register registers too.
 func newLabWith(t *testing.T, register func(l *lab, a *api.API)) *lab {
 	t.Helper()
+	return newLabOf(t, "swarm", register)
+}
+
+// newLabOf is newLabWith, whose project is of the type.
+func newLabOf(t *testing.T, clusterType string, register func(l *lab, a *api.API)) *lab {
+	t.Helper()
 	w := testworld.New(t)
 	keys := sshkeys.New(w.DB, w.RBAC, w.Keyring, w.Audit)
 	log := slog.New(slog.DiscardHandler)
@@ -98,7 +105,7 @@ func newLabWith(t *testing.T, register func(l *lab, a *api.API)) *lab {
 	}
 	owner := w.User(t)
 	l.owner = owner
-	l.project = w.Project(t, owner)
+	l.project = w.ProjectOf(t, owner, clusterType)
 	k, err := keys.Create(testworld.As(t.Context(), owner), l.project, sshkeys.NewKey{Name: "deploy", Generate: true})
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +155,13 @@ func failingCLI(t *testing.T) string {
 func (l *lab) startMaster(addr string) {
 	l.t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	l.gw = gateway.New(l.ws, workersapi.NewPublisher(l.broker), log, gateway.Options{TelemetryInterval: 200 * time.Millisecond})
+	l.gw = gateway.New(l.ws, workersapi.NewPublisher(l.broker), log, gateway.Options{
+		TelemetryInterval: 200 * time.Millisecond,
+		ProjectType: func(ctx context.Context, projectID string) (string, error) {
+			ct, err := projects.New(l.w.DB, l.w.RBAC, l.w.Keyring, l.w.Audit).ClusterType(ctx, projectID)
+			return string(ct), err
+		},
+	})
 	a := api.New(api.Config{Idempotency: idempotency.NewStore(l.w.DB), Authenticators: map[string]api.Authenticator{
 		string(token.Session): l.sessions,
 		string(token.Worker):  api.AuthenticatorFunc(l.ws.AuthenticateWorker),

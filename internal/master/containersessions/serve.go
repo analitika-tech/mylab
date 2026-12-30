@@ -278,9 +278,12 @@ func (ss *session) store(ctx context.Context) error {
 			ID: ss.id, ProjectID: p.projectID, UserID: p.userID, WorkerID: &p.worker.WorkerID,
 			ServerID: serverOf(p.worker.ServerID), Program: ss.req.Command[0], Tty: tty, StartedAt: store.TimeToDB(ss.start),
 		}
-		if p.pod != nil {
+		switch {
+		case p.container != nil:
+			params.ContainerID, params.Container = &p.container.id, &p.container.name
+		case p.pod != nil:
 			params.Namespace, params.Pod, params.Container = &p.pod.namespace, &p.pod.pod, &p.pod.container
-		} else {
+		default:
 			params.ServiceID, params.ServiceName, params.TaskID = &p.task.ServiceID, &p.task.ServiceName, &p.task.ID
 			params.NodeID, params.ContainerID = &p.task.NodeID, &p.task.ContainerID
 		}

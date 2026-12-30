@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +27,62 @@ type Container struct {
 	TTY      bool
 	Logs     []byte
 	HoldLogs bool
+	// The rest is what docker.list_containers reads (serveContainers): the
+	// state is running or exited, by Running, unless State says another.
+	Name, Image, State, Health string
+	Labels                     map[string]string
+	Env                        []string
+	RestartCount, ExitCode     int
+	StartedAt, FinishedAt      string
+	Ports                      []map[string]any
+	// Restarted counts the restarts that the engine was asked for.
+	Restarted int
+}
+
+// state is the container's state, as Docker names it.
+func (c Container) state() string {
+	switch {
+	case c.State != "":
+		return c.State
+	case c.Running:
+		return "running"
+	}
+	return "exited"
+}
+
+// labels are the container's labels, its task's included.
+func (c Container) labels() map[string]string {
+	labels := map[string]string{}
+	maps.Copy(labels, c.Labels)
+	if c.TaskID != "" {
+		labels["com.docker.swarm.task.id"] = c.TaskID
+	}
+	return labels
+}
+
+// Container returns the engine's container with the ID, as it is now.
+func (e *Engine) Container(id string) Container {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.ex.containers[id]
+}
+
+// serveContainers serves the list of the containers, all of them, as
+// docker ps -a asks for it, or the running ones.
+func (e *Engine) serveContainers(w http.ResponseWriter, r *http.Request) {
+	all := r.URL.Query().Get("all") == "1"
+	e.mu.Lock()
+	out := []map[string]any{}
+	for _, id := range slices.Sorted(maps.Keys(e.ex.containers)) {
+		c := e.ex.containers[id]
+		if !all && !c.Running {
+			continue
+		}
+		out = append(out, map[string]any{"Id": c.ID, "Names": []string{"/" + c.Name}, "Image": c.Image, "State": c.state(),
+			"Command": "sh -c " + strings.Join(c.Env, " "), "Created": 1765188000, "Labels": c.labels(), "Ports": c.Ports})
+	}
+	e.mu.Unlock()
+	writeJSON(w, out)
 }
 
 // ExecCreate is an exec's create request, as Docker's API has it.
@@ -144,7 +202,7 @@ func (e *Engine) OpenExecs() int {
 }
 
 var (
-	containerPath = regexp.MustCompile(`^/containers/([^/]+)/(json|exec|logs)$`)
+	containerPath = regexp.MustCompile(`^/containers/([^/]+)/(json|exec|logs|restart)$`)
 	execPath      = regexp.MustCompile(`^/exec/([^/]+)/(start|resize|json)$`)
 	taskPath      = regexp.MustCompile(`^/tasks/([^/]+)$`)
 )
@@ -152,6 +210,10 @@ var (
 // serveExecs serves the containers', the execs' and the tasks' paths, and
 // reports whether it did.
 func (e *Engine) serveExecs(w http.ResponseWriter, r *http.Request, path string) bool {
+	if path == "/containers/json" && r.Method == http.MethodGet {
+		e.serveContainers(w, r)
+		return true
+	}
 	if m := containerPath.FindStringSubmatch(path); m != nil {
 		e.serveContainer(w, r, m[1], m[2])
 		return true
@@ -196,16 +258,21 @@ func (e *Engine) serveContainer(w http.ResponseWriter, r *http.Request, ref, wha
 	}
 	switch {
 	case what == "json" && r.Method == http.MethodGet:
-		labels := map[string]string{}
-		if c.TaskID != "" {
-			labels["com.docker.swarm.task.id"] = c.TaskID
+		state := map[string]any{"Running": c.Running, "Status": c.state(), "ExitCode": c.ExitCode,
+			"StartedAt": c.StartedAt, "FinishedAt": c.FinishedAt}
+		if c.Health != "" {
+			state["Health"] = map[string]any{"Status": c.Health}
 		}
-		status := "exited"
-		if c.Running {
-			status = "running"
-		}
-		writeJSON(w, map[string]any{"Id": c.ID, "Config": map[string]any{"Labels": labels, "Tty": c.TTY},
-			"State": map[string]any{"Running": c.Running, "Status": status}})
+		writeJSON(w, map[string]any{"Id": c.ID, "Name": "/" + c.Name, "Created": "2025-12-08T10:00:00Z",
+			"RestartCount": c.RestartCount, "State": state,
+			"Config": map[string]any{"Labels": c.labels(), "Tty": c.TTY, "Image": c.Image, "Env": c.Env}})
+	case what == "restart" && r.Method == http.MethodPost:
+		e.mu.Lock()
+		c.Restarted++
+		c.Running, c.State, c.StartedAt = true, "running", "2025-12-08T12:00:00Z"
+		e.ex.containers[c.ID] = c
+		e.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
 	case what == "logs" && r.Method == http.MethodGet:
 		e.mu.Lock()
 		e.logQueries = append(e.logQueries, r.URL.Query())

@@ -1745,6 +1745,13 @@ func TestWorkerInstall(t *testing.T) {
 		!regexp.MustCompile(`"reregister": +!!bool "false"`).MatchString(vars) {
 		t.Fatalf("the extra-vars file is %s", vars)
 	}
+	// The access to Docker is a bare-metal project's alone: a Swarm one's
+	// run neither gets it nor may set it.
+	if strings.Contains(vars, builtins.ManageContainersParameter) {
+		t.Errorf("a Swarm project's run has manage_containers: %s", vars)
+	}
+	_, err := e.s.Create(e.ctx, e.p, playbookruns.NewRun{Builtin: builtins.WorkerInstallKey, ExtraVars: []byte(`{"manage_containers": false}`)})
+	checkCode(t, "manage_containers in a Swarm project", err, apperr.Validation, builtins.CodeUnknownParameter)
 	list := tokens()
 	if len(list) != 1 || list[0].PlaybookRunID != r.ID || list[0].MaxUses != 2 || list[0].Status != workers.TokenActive ||
 		list[0].Description != "worker-install run "+r.ID {
@@ -1796,7 +1803,7 @@ func TestWorkerInstall(t *testing.T) {
 	// An operator runs playbooks, but doesn't hold join_tokens.manage.
 	operator := e.w.User(t)
 	e.w.Bind(t, e.p, operator, rbac.OperatorRole)
-	_, err := e.s.Create(testworld.As(t.Context(), operator), e.p, playbookruns.NewRun{Builtin: builtins.WorkerInstallKey})
+	_, err = e.s.Create(testworld.As(t.Context(), operator), e.p, playbookruns.NewRun{Builtin: builtins.WorkerInstallKey})
 	checkCode(t, "an operator's run of worker-install", err, apperr.Forbidden, "permission_denied")
 }
 

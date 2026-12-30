@@ -17,7 +17,7 @@ templ paramInput(pf paramField) {
 		switch {
 			case pf.check != nil:
 				@checkbox(*pf.check) {
-					<span class="font-mono text-code-02">{ pf.label }</span>
+					<span class={ templ.KV("font-mono text-code-02", !pf.titled) }>{ pf.label }</span>
 				}
 			case pf.radio != nil:
 				@radioGroup(*pf.radio)

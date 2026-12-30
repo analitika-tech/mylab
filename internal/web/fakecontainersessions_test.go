@@ -37,6 +37,9 @@ type fakeContainerSession struct {
 	// pod is a Kubernetes session's pod: its namespace, name and container
 	// (K8S-08); nil for a Swarm session's.
 	pod map[string]any
+	// container is a server's container's ID and name (P45); nil for
+	// another session's.
+	container map[string]any
 }
 
 // json returns s as the API lists it.
@@ -54,7 +57,10 @@ func (s *fakeContainerSession) json() map[string]any {
 	if s.endedBy != "" {
 		j["ended_by"] = fakeUserID(s.endedBy)
 	}
-	j["pod"] = nil
+	j["pod"], j["container"] = nil, nil
+	if s.container != nil {
+		j["service"], j["task_id"], j["node_id"], j["container"] = nil, nil, nil, s.container
+	}
 	if s.pod != nil {
 		j["service"], j["task_id"], j["node_id"], j["pod"] = nil, nil, nil, s.pod
 	}
@@ -161,6 +167,14 @@ func (f *fakeAPI) sessionTargetLocked(w http.ResponseWriter, r *http.Request, pr
 	case kind == "pods":
 		namespace, pod, _ := strings.Cut(id, "/")
 		return p.kube.podSessionTarget(w, email, namespace, pod, r.URL.Query().Get("container"))
+	case kind == "containers":
+		serverID, containerID, _ := strings.Cut(id, "/")
+		if c := p.containerOf(w, serverID, containerID); c != nil {
+			if c.state == "running" {
+				return &fakeContainerSession{email: email, container: map[string]any{"id": c.id, "name": c.name}}, true
+			}
+			writeProblem(w, http.StatusConflict, "container_not_running", "the container isn't running")
+		}
 	case p.cluster == nil:
 		writeProblem(w, http.StatusServiceUnavailable, "cluster_unavailable",
 			"no worker of a manager of the project's cluster is connected, with control available")

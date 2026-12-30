@@ -73,7 +73,7 @@ func APIAlert(a alerts.Alert) any {
 type notificationBody struct {
 	Channel    string     `json:"channel" enum:"email,webhook" doc:"How it sends: email, to your address as it is when a message goes, or webhook, a POST of JSON to webhook_url."`
 	WebhookURL api.Secret `json:"webhook_url,omitempty" required:"false" maxLength:"2048" doc:"A webhook's URL, http:// or https://, such as a Slack or Mattermost incoming webhook's: it gets a POST of {\"change\", \"alert\", \"text\"} for each change. The master stores it encrypted, since it can hold a token, and shows only its host. It connects to no loopback, link-local, multicast or unspecified address, none of 0.0.0.0/8, and no cloud's metadata service, and follows no redirect."`
-	Rule       string     `json:"rule,omitempty" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"Sends the alerts of the rule."`
+	Rule       string     `json:"rule,omitempty" enum:"worker_disconnected,node_down,cluster_unavailable,service_down,host_key_changed,disk,memory,cpu,volume_missing,container_restarting,run_failed,job_not_started,deployment_failed,custom_check,reminder_due" doc:"Sends the alerts of the rule."`
 	ProjectID  string     `json:"project_id,omitempty" maxLength:"100" doc:"Sends the alerts of the project, whose alerts you may read."`
 	TargetType string     `json:"target_type,omitempty" enum:"server,node,cluster,service,workload,worker,playbook_run,deployment,check,note,job" doc:"Sends the alerts about the targets of the type."`
 	TargetID   string     `json:"target_id,omitempty" maxLength:"512" doc:"Sends the alerts about the target with the ID."`

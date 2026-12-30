@@ -311,12 +311,10 @@ func (d *Driver) taskLogs(ctx context.Context, req protocol.TaskLogsRequest,
 		return protocol.LogsEnd{}, protocol.Errorf(protocol.CodeBadRequest,
 			"the container ID %q isn't a full ID, 64 hex digits", req.ContainerID)
 	}
-	stdout, stderr, err := logStreamsOf(req.Streams)
-	if err != nil {
+	q := containerRead{id: req.ContainerID, task: req.TaskID, tail: req.Tail, since: req.Since, until: req.Until,
+		follow: req.Follow, streams: req.Streams}
+	if err := q.check(); err != nil {
 		return protocol.LogsEnd{}, err
-	}
-	if req.Tail != nil && *req.Tail < 0 {
-		return protocol.LogsEnd{}, protocol.Errorf(protocol.CodeBadRequest, "the tail is negative")
 	}
 	ictx, cancel := context.WithTimeout(ctx, timeout)
 	info, err := d.docker.Info(ictx, client.InfoOptions{})
@@ -335,24 +333,60 @@ func (d *Driver) taskLogs(ctx context.Context, req protocol.TaskLogsRequest,
 	if err != nil {
 		return protocol.LogsEnd{}, dockerError(err)
 	}
+	q.node, q.tty = info.Info.Swarm.NodeID, c.Config.Tty
+	return d.readContainer(ctx, q, items)
+}
+
+// containerRead is a read of a container's logs, from the host's engine: a
+// task's container's, whose lines name the task and the node, or any one's
+// of a server without an orchestrator.
+type containerRead struct {
+	id, task, node string
+	// tty is a container's with a TTY, whose stream is raw.
+	tty          bool
+	tail         *int
+	since, until *time.Time
+	follow       bool
+	streams      []string
+}
+
+// check checks the read's options, before anything reaches Docker.
+func (q containerRead) check() error {
+	if _, _, err := logStreamsOf(q.streams); err != nil {
+		return err
+	}
+	if q.tail != nil && *q.tail < 0 {
+		return protocol.Errorf(protocol.CodeBadRequest, "the tail is negative")
+	}
+	return nil
+}
+
+// readContainer streams the lines of the container's logs, which the
+// caller has inspected, to items: first an item without lines, which says
+// that the checks passed, then the lines, batched.
+func (d *Driver) readContainer(ctx context.Context, q containerRead, items mux.Items[protocol.LogBatch]) (protocol.LogsEnd, error) {
+	stdout, stderr, err := logStreamsOf(q.streams)
+	if err != nil {
+		return protocol.LogsEnd{}, err
+	}
 	if n := d.logStreams.Add(1); n > MaxLogStreams {
 		d.logStreams.Add(-1)
 		return protocol.LogsEnd{}, protocol.Errorf(protocol.CodeBusy, "the worker streams %d logs already", MaxLogStreams)
 	}
 	defer d.logStreams.Add(-1)
 
-	read := logReadOf(req.Tail, req.Until, req.Follow, time.Now())
+	read := logReadOf(q.tail, q.until, q.follow, time.Now())
 	opts := client.ContainerLogsOptions{ShowStdout: stdout, ShowStderr: stderr, Timestamps: true, Follow: read.follow,
 		Tail: read.dockerTail}
-	if req.Since != nil {
-		opts.Since = req.Since.UTC().Format(time.RFC3339Nano)
+	if q.since != nil {
+		opts.Since = q.since.UTC().Format(time.RFC3339Nano)
 	}
 	rctx, rcancel := context.WithCancel(ctx)
 	defer rcancel()
 	// An engine answers with its headers at once: one that doesn't, as a
 	// frozen one, ends the read too.
 	answered := time.AfterFunc(d.partTimeout(), rcancel)
-	rc, err := d.docker.ContainerLogs(rctx, req.ContainerID, opts)
+	rc, err := d.docker.ContainerLogs(rctx, q.id, opts)
 	if !answered.Stop() && err != nil && ctx.Err() == nil {
 		return protocol.LogsEnd{}, protocol.Errorf(protocol.CodeDeadlineExceeded,
 			"the engine didn't answer the read of the container's logs within %s", d.partTimeout())
@@ -371,8 +405,8 @@ func (d *Driver) taskLogs(ctx context.Context, req protocol.TaskLogsRequest,
 	defer b.Stop()
 	// A container's lines come in the order of their times: a later one
 	// ends the stream.
-	p := &logParser{carry: map[string][]byte{}, emit: b.Add, until: req.Until, untilEnds: true, task: req.TaskID,
-		node: info.Info.Swarm.NodeID}
+	p := &logParser{carry: map[string][]byte{}, emit: b.Add, until: q.until, untilEnds: true, plain: true,
+		task: q.task, node: q.node}
 	var tail *lineTail
 	if read.keep >= 0 {
 		tail = newLineTail(read.keep, d.tailBytes())
@@ -389,7 +423,7 @@ func (d *Driver) taskLogs(ctx context.Context, req protocol.TaskLogsRequest,
 			rcancel()
 		}}
 	}
-	if c.Config.Tty {
+	if q.tty {
 		err = p.readRaw(r)
 	} else {
 		err = p.readFrames(r)

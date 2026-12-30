@@ -500,6 +500,29 @@ func TestVolumeMissing(t *testing.T) {
 	check(t, "the disk back", e.rec.take(), "resolved volume_missing server:srv-1 resolved critical")
 }
 
+// A container that keeps restarting, in a bare-metal project's report,
+// fires container_restarting, a warning, at once. A report without the
+// field, as another type's, or while Docker doesn't answer, leaves it, and
+// one that no longer names the container resolves it.
+func TestContainerRestarting(t *testing.T) {
+	e := newEnv(t, 1)
+	info, v := vitals(10, 10)
+	v.Report.RestartingContainers = []protocol.RestartingContainer{{ID: "c1", Name: "shop-web-1"}}
+	e.s.ApplyVitals(e.ctx, info, v)
+	check(t, "a container restarting", e.rec.take(), "firing container_restarting server:srv-1 firing warning")
+	admin := e.w.User(t, rbac.AdminRole)
+	list, _ := e.s.List(testworld.As(e.ctx, admin), alerts.Filter{Rule: alerts.RuleContainerRestarting}, "", 10)
+	if len(list) != 1 || list[0].Summary != "Container shop-web-1 on vm-1 keeps restarting" {
+		t.Errorf("the alert is %+v", list)
+	}
+	v.Report.RestartingContainers = nil
+	e.s.ApplyVitals(e.ctx, info, v)
+	check(t, "a report without them", e.rec.take())
+	v.Report.RestartingContainers = []protocol.RestartingContainer{}
+	e.s.ApplyVitals(e.ctx, info, v)
+	check(t, "none restarting", e.rec.take(), "resolved container_restarting server:srv-1 resolved warning")
+}
+
 // A run that failed fires run_failed at once, and the next successful run
 // of the same playbook resolves it, while another playbook's doesn't.
 func TestRunFailed(t *testing.T) {

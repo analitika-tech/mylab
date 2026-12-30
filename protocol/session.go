@@ -57,9 +57,10 @@ type TermSize struct {
 // SessionRequest asks for a session in the container of the task: the
 // container's full ID, an argv that Docker runs as it is, never through a
 // shell, with a TTY or without, as the user and in the directory, or the
-// container's own when they're empty, and, with a TTY, its size.
+// container's own when they're empty, and, with a TTY, its size. A
+// docker.container_session names no task: its TaskID is empty.
 type SessionRequest struct {
-	TaskID      string    `json:"task_id"`
+	TaskID      string    `json:"task_id,omitempty"`
 	ContainerID string    `json:"container_id"`
 	Command     []string  `json:"command"`
 	TTY         bool      `json:"tty"`

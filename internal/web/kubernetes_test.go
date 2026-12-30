@@ -138,7 +138,14 @@ func TestProjectWithoutCluster(t *testing.T) {
 		if strings.Contains(rec.Body.String(), "Set up the project") {
 			t.Errorf("the overview of the %s project with a server says how to set it up", clusterType)
 		}
-		for _, path := range []string{"/stacks", "/namespaces", "/resources", "/cluster", "/container-sessions", "/webhooks"} {
+		without := []string{"/stacks", "/namespaces", "/resources", "/cluster", "/webhooks"}
+		if clusterType == typeBareMetal {
+			// Its servers' containers, and their sessions (P45).
+			checkHTML(t, "GET the bare-metal project", rec, `href="`+base+`/containers"`, `href="`+base+`/container-sessions"`)
+		} else {
+			without = append(without, "/containers", "/container-sessions")
+		}
+		for _, path := range without {
 			if strings.Contains(rec.Body.String(), `href="`+base+path+`"`) {
 				t.Errorf("the side navigation of the %s project has %s", clusterType, path)
 			}

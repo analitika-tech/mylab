@@ -1,0 +1,1 @@
+{"collected_at":"2026-12-08T16:01:09.637773264Z","uptime_seconds":null,"cpu":null,"memory":null,"swap":null,"filesystems":null,"missing_volumes":null,"network":null,"interfaces":null,"interfaces_omitted":null,"containers":null,"restarting_containers":[{"id":"c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0","name":"shop-web-1"}],"errors":[]}

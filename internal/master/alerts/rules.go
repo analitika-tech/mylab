@@ -45,20 +45,21 @@ const (
 
 // The names of the built-in rules.
 const (
-	RuleWorkerDisconnected = "worker_disconnected"
-	RuleNodeDown           = "node_down"
-	RuleClusterUnavailable = "cluster_unavailable"
-	RuleServiceDown        = "service_down"
-	RuleHostKeyChanged     = "host_key_changed"
-	RuleDisk               = "disk"
-	RuleMemory             = "memory"
-	RuleCPU                = "cpu"
-	RuleVolumeMissing      = "volume_missing"
-	RuleRunFailed          = "run_failed"
-	RuleJobNotStarted      = "job_not_started"
-	RuleDeploymentFailed   = "deployment_failed"
-	RuleCustomCheck        = "custom_check"
-	RuleReminderDue        = "reminder_due"
+	RuleWorkerDisconnected  = "worker_disconnected"
+	RuleNodeDown            = "node_down"
+	RuleClusterUnavailable  = "cluster_unavailable"
+	RuleServiceDown         = "service_down"
+	RuleHostKeyChanged      = "host_key_changed"
+	RuleDisk                = "disk"
+	RuleMemory              = "memory"
+	RuleCPU                 = "cpu"
+	RuleVolumeMissing       = "volume_missing"
+	RuleContainerRestarting = "container_restarting"
+	RuleRunFailed           = "run_failed"
+	RuleJobNotStarted       = "job_not_started"
+	RuleDeploymentFailed    = "deployment_failed"
+	RuleCustomCheck         = "custom_check"
+	RuleReminderDue         = "reminder_due"
 )
 
 // Threshold is a vitals rule's level: the percent above which it holds,
@@ -113,6 +114,10 @@ var builtins = []Rule{
 	{Name: RuleVolumeMissing, Source: Vitals, For: time.Minute, Severity: Critical,
 		Condition: "The directory of a stack's local bind volume, under /mnt, /media or /srv, doesn't exist on a " +
 			"server: the disk that held it may be gone."},
+	// The worker holds the condition's time: the alert fires at once.
+	{Name: RuleContainerRestarting, Source: Vitals, Severity: Warning,
+		Condition: "Docker restarted a container of a bare-metal project's server, by its restart policy, 3 times or " +
+			"more within 10 minutes: its process keeps ending."},
 	{Name: RuleRunFailed, Source: Event, Severity: Warning,
 		Condition: "A playbook run failed, or timed out. The next successful run of the same playbook resolves it."},
 	// A job's fire that started no run (RUN-10): a waiting one raises

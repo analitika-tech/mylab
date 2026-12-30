@@ -23,10 +23,13 @@ type paramField struct {
 	// path is where it is in the parameters, such as databases.0.name, and
 	// label what the form calls it.
 	path, label string
-	check       *checkField
-	text        *formField
-	choice      *selectField
-	radio       *radioField
+	// titled says that label is a sentence, rather than the parameter's
+	// name.
+	titled bool
+	check  *checkField
+	text   *formField
+	choice *selectField
+	radio  *radioField
 	// fields are an object's, and rows a list's of objects, each an
 	// object.
 	fields, rows []paramField
@@ -36,6 +39,10 @@ type paramField struct {
 	// the field to show: its condition's (docs/GUIDE.md).
 	shownWhen []string
 }
+
+// paramTitles are the labels of the parameters that a form asks for as a
+// question, in place of their names.
+var paramTitles = map[string]string{"manage_containers": "Let myLab manage this server's containers"}
 
 // paramPrefix starts the names of the fields of a built-in's parameters,
 // so that they never clash with the form's own.
@@ -89,6 +96,9 @@ func singular(name string) string {
 func (pf paramForm) field(p apiBuiltinParameter, path, label string, def any, top bool) paramField {
 	name := paramName(path)
 	f := paramField{param: p, path: path, label: label}
+	if title, ok := paramTitles[p.Name]; ok && top && p.Type == "bool" {
+		f.label, f.titled = title, true
+	}
 	hint := p.Description
 	if p.Required && top && (p.Type == "string" || p.Type == "int") {
 		hint = "Required. " + hint

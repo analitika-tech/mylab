@@ -70,7 +70,9 @@ the cluster, with their published ports and networks.
 
 **A bare-metal or a database project** has no cluster: the document says so
 in the cluster's place, and it has no stacks and no webhooks. In `-o json`,
-those parts' `status` is `not_applicable`, and `kubernetes` is null. Its
+those parts' `status` is `not_applicable`, and `kubernetes` is null. The
+document doesn't list a bare-metal project's
+[containers](containers.md): `labctl container list` does. Its
 servers, workers, playbooks, runs and the rest are as in any project.
 
 The servers' table shows each worker's runtimes: Docker, and Kubernetes,

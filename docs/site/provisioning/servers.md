@@ -45,7 +45,8 @@ A bare-metal or a database
 - **In a bare-metal project,** the web UI calls `worker`, the default,
   **Standard**: a server that stands on its own. `database` makes it one
   that [`postgres-server`](../guides/postgres-server.md) runs on. `manager`
-  means nothing there.
+  means nothing there. A server's page lists [its
+  containers](../monitoring/containers.md), once `worker-install` ran on it.
 
 ## Database servers
 

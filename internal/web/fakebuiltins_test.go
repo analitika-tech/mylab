@@ -32,6 +32,9 @@ type fakeBuiltin struct {
 type fakeParam struct {
 	name, typ, description string
 	def                    any
+	// clusters are the types of the projects that have it, or none for
+	// every type.
+	clusters []string
 }
 
 // fakeBuiltins are the fake's built-in playbooks, in the order of their
@@ -83,8 +86,12 @@ var fakeBuiltins = []fakeBuiltin{
 	{
 		key: "worker-install", name: "Worker install", description: "Installs or upgrades the myLab worker on the project's servers.",
 		content: "- hosts: all\n  tasks: []\n",
-		params:  []fakeParam{{name: "reregister", typ: "bool", def: false, description: "Whether to register every server's worker again."}},
-		extra:   []string{"join_tokens.manage"},
+		params: []fakeParam{
+			{name: "reregister", typ: "bool", def: false, description: "Whether to register every server's worker again."},
+			{name: "manage_containers", typ: "bool", def: true, clusters: []string{typeBareMetal},
+				description: "It adds the worker's user to the group docker, which amounts to root on the server."},
+		},
+		extra: []string{"join_tokens.manage"},
 	},
 }
 
@@ -93,7 +100,7 @@ func (b fakeBuiltin) json(detail bool) map[string]any {
 	params := []any{}
 	for _, p := range b.params {
 		params = append(params, map[string]any{"name": p.name, "type": p.typ, "default": p.def, "required": p.def == nil,
-			"description": p.description})
+			"description": p.description, "cluster_types": append([]string{}, p.clusters...)})
 	}
 	if b.typed != "" {
 		_ = json.Unmarshal([]byte(b.typed), &params)

@@ -891,7 +891,7 @@ func (s *server) newJobForm(v *viewer, proj apiProject, action string, choices p
 			if b.FormsCluster && srvs != nil {
 				srvs = slices.DeleteFunc(srvs, func(srv apiServer) bool { return srv.ClusterRole == clusterRoleDatabase })
 			}
-			f.builtinParams, clusterOnly = paramsText(b.Parameters), b.FormsCluster
+			f.builtinParams, clusterOnly = paramsText(b.parametersIn(proj)), b.FormsCluster
 		}
 	case jobKindPlatform:
 		p, err := v.api.platformPlaybook(ref.id)

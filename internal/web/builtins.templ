@@ -97,7 +97,7 @@ templ builtinPage(p page, v builtinView) {
 		</dl>
 		<section class="space-y-4" aria-labelledby="builtin-parameters">
 			<h2 id="builtin-parameters" class="text-heading-03">Parameters</h2>
-			if len(v.builtin.Parameters) == 0 {
+			if len(v.builtin.parametersIn(v.project)) == 0 {
 				<p class="text-muted">It has none.</p>
 			} else {
 				<div class="panel overflow-x-auto">
@@ -111,7 +111,7 @@ templ builtinPage(p page, v builtinView) {
 							</tr>
 						</thead>
 						<tbody>
-							for _, row := range parameterRows(v.builtin.Parameters, "") {
+							for _, row := range parameterRows(v.builtin.parametersIn(v.project), "") {
 								<tr>
 									<td class="font-mono text-code-02 wrap-anywhere">{ row.name }</td>
 									<td class="font-mono text-code-02 wrap-anywhere">{ row.param.typeLabel() }</td>

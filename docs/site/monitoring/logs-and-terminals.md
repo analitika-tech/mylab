@@ -1,6 +1,6 @@
 ---
 title: Logs and terminals
-description: Both kinds of project's logs and terminals. A Swarm service's logs, live, from a given time, of its crashed tasks and as a download, and terminals in its containers; a Kubernetes pod's logs, also of a previous container, a workload's across its pods, and terminals in a pod's container, only in the namespaces that mylab manages; each terminal recorded as a container session.
+description: Both kinds of cluster's logs and terminals. A Swarm service's logs, live, from a given time, of its crashed tasks and as a download, and terminals in its containers; a Kubernetes pod's logs, also of a previous container, a workload's across its pods, and terminals in a pod's container, only in the namespaces that mylab manages; each terminal recorded as a container session.
 ---
 
 A project's containers write logs, and run commands, and mylab reads both
@@ -14,6 +14,11 @@ drawer; a pod's from its drawer, and a Kubernetes workload's logs from
 **Logs** in its row there, or from its drawer. The first sections below are
 a Swarm project's, from [A service's logs](#a-services-logs); then a
 Kubernetes project's, from [A pod's logs](#a-pods-logs).
+
+A bare-metal project has no cluster: its containers' logs and terminals open
+from its Containers page, and [A bare-metal project's
+containers](containers.md) says how. Their [container
+sessions](#container-sessions) are as the others.
 
 ## Before you start
 
@@ -385,19 +390,21 @@ project's workloads, not for that.
 
 ## Container sessions
 
-A terminal, in a service's container or in a pod's, is a **container
+A terminal, in a service's container, in a pod's, or in a [bare-metal
+server's](containers.md#a-terminal-in-a-container), is a **container
 session**, with limits: 5 open per user, across projects, an idle timeout,
 `MYLAB_CONTAINER_SESSION_IDLE_TIMEOUT`, 15 minutes by default, and a longest
 duration, `MYLAB_CONTAINER_SESSION_MAX_DURATION`, 4 hours. Its record has who
-opened it, in which service and task, or in which namespace, pod and
-container, when, its program, how it ended, and how many bytes went in and
+opened it, in which service and task, in which namespace, pod and
+container, or in which container of which server, when, its program, how it ended, and how many bytes went in and
 out, never what was typed or shown:
 
 #### [Web UI](#tab/ui)
 
 **Monitoring → Container sessions** lists them: a Swarm session shows its
 service, which links to its drawer, with its task; a Kubernetes session its
-pod, which links to its drawer, with its namespace and container. **End**
+pod, which links to its drawer, with its namespace and container; a
+bare-metal session its container, with its short ID, and its server. **End**
 ends an active one.
 
 #### [labctl](#tab/cli)
@@ -410,14 +417,17 @@ labctl container-session end <session>
 
 ---
 
-The list shows a Swarm session's service, or a Kubernetes session's
-namespace, pod and container, and the same filters work for both. The audit
+The list shows a Swarm session's service, a Kubernetes session's namespace,
+pod and container, or a bare-metal session's container, under `SERVER
+CONTAINER`, and the same filters work for all. The audit
 log records each session's opening and end.
 
 ## Related
 
 - [The cluster](cluster.md): the services and their tasks, the pods, and
   their containers' state.
+- [A bare-metal project's containers](containers.md): the logs and
+  terminals of a project without a cluster.
 - [Stacks](../deployments/stacks.md): what deploys the services.
 - [Resources](../deployments/resources.md): what deploys the pods, and
   where a secret variable may go.

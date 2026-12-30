@@ -227,7 +227,14 @@ templ workerPage(p page, v workerView) {
 						case dockerUnreachable:
 							<dd class="text-body-compact-01">Not answering</dd>
 							if !v.project.hasCluster() {
-								<dd class="helper">Docker is installed, but the worker can't use it: it isn't running, or the worker's user isn't in the docker group. Nothing in the project needs it.</dd>
+								<dd class="helper">
+									Docker is installed, but the worker can't use it: it isn't running, or the worker's user isn't in the docker group.
+									if v.project.isBareMetal() {
+										{ " Containers says which, and what to do." }
+									} else {
+										{ " Nothing in the project needs it." }
+									}
+								</dd>
 							}
 							<dd class="helper font-mono wrap-anywhere">{ "CLI " + f.DockerCLIVersion }</dd>
 						default:
@@ -378,8 +385,13 @@ templ installWorkersPage(p page, v installView) {
 			</div>
 			<div class="space-y-2">
 				<h3 class="text-heading-compact-01">2. Install it, with its user and its state directory</h3>
-				<pre id="install-steps" class="panel overflow-x-auto p-4 font-mono text-code-01">{ installSteps }</pre>
+				<pre id="install-steps" class="panel overflow-x-auto p-4 font-mono text-code-01">{ v.installSteps() }</pre>
 				@copyButton("install-steps", "the commands that install the worker")
+				if v.bareMetal {
+					<p class="text-muted">To let myLab manage the server's containers, add the worker's user to the group docker, once Docker is installed. The group amounts to root on the server.</p>
+					<pre id="docker-access" class="panel overflow-x-auto p-4 font-mono text-code-01">{ dockerAccessStep }</pre>
+					@copyButton("docker-access", "the command that gives the worker access to Docker")
+				}
 			</div>
 			<div class="space-y-2">
 				<h3 class="text-heading-compact-01">3. Register it, pasting the join token when it waits</h3>
