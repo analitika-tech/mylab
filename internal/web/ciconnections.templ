@@ -1,0 +1,281 @@
+package web
+
+// ciConnectionsPage is the list of the project's connections to the forges'
+// CI jobs (P46), each with whether its deliveries come.
+templ ciConnectionsPage(p page, v ciConnectionsView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">CI connections</h1>
+			<p class="text-muted">
+				The webhooks through which GitHub and Forgejo tell this project of their jobs.{ " " }
+				@docsLink("guides/connect-ci-jobs", "How to connect a forge")
+			</p>
+		</div>
+		if len(v.connections) == 0 {
+			@ciFirstConnection(v.project, v.canManage)
+		} else {
+			if v.canManage {
+				@ciConnectButtons(v.project)
+			}
+			<div class="panel">
+				<div class="ci-connection-cols hidden min-h-10 items-center bg-line py-2.5 text-heading-compact-01 lg:grid" aria-hidden="true">
+					<span>Connection</span>
+					<span>State</span>
+					<span>Last delivery</span>
+				</div>
+				<ul aria-label="Connections">
+					for _, c := range v.connections {
+						<li class="ci-connection-cols grid border-t border-line py-3 text-muted first:border-t-0 lg:items-center lg:py-2">
+							<span class="min-w-0">
+								<a href={ templ.SafeURL(v.project.ciConnectionPath(c.ID)) } class="link block wrap-anywhere">{ c.Name }</a>
+								<span class="block font-mono text-code-01 wrap-anywhere">{ c.ForgeURL }</span>
+							</span>
+							<span>
+								@ciConnectionStatus(c)
+							</span>
+							<span>
+								<span class="text-label-01 lg:sr-only">{ "Last delivery " }</span>
+								@ciLastDelivery(c)
+							</span>
+						</li>
+					}
+				</ul>
+			</div>
+		}
+	}
+}
+
+templ ciConnectionStatus(c apiCIConnection) {
+	{{ st, label := c.statusOf() }}
+	@statusLabel(st, label)
+}
+
+templ ciLastDelivery(c apiCIConnection) {
+	if c.LastDeliveryAt != nil {
+		@relativeTime(*c.LastDeliveryAt)
+	} else {
+		Never
+	}
+}
+
+// newCIConnectionPage is Connect GitHub, or Connect Forgejo.
+templ newCIConnectionPage(p page, proj apiProject, f ciConnectionForm) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Connect { forgeLabel(f.forge) }</h1>
+			<p class="text-muted">
+				Makes a webhook URL and a secret, which the next page shows with what to set on { forgeLabel(f.forge) }.
+				if f.forge == forgeForgejo {
+					Forgejo must be version 17 or newer: the ones before send no jobs.
+				} else {
+					GitHub must reach myLab from the internet, over HTTPS.
+				}
+			</p>
+			@notice(noticeInfo, "Every member of the project sees what comes.") {
+				An organization's webhook sends the jobs of all of its repositories, the private ones' too: the names of the repositories, branches, workflows and jobs show to everyone who can open this project.
+			}
+		</div>
+		<div class="max-w-md space-y-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<form method="post" action={ templ.SafeURL(proj.ciConnectionsPath() + "/new") } class="panel space-y-8 p-4">
+				<input type="hidden" name="forge" value={ f.forge }/>
+				@textField(f.forgeURL)
+				@textField(f.name)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(proj.ciConnectionsPath()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Connect { forgeLabel(f.forge) }</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// ciConnectionPage is a connection's page: its secret, once, after its
+// creation or a replacement; why a delivery was refused; what it is; what to
+// set on the forge; and, for those who may, the form that changes it, and
+// the ways to replace its secret and to delete it.
+templ ciConnectionPage(p page, v ciConnectionView) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04 wrap-anywhere">{ v.connection.Name }</h1>
+			<p class="text-muted wrap-anywhere">{ forgeLabel(v.connection.Forge) } at { v.connection.ForgeURL }</p>
+		</div>
+		if v.secret != nil {
+			<section class="max-w-2xl space-y-4">
+				<h2 class="sr-only">Secret</h2>
+				if v.secret.Replaced {
+					@notice(noticeWarning, "Copy the new secret now.") {
+						The old one stopped working: give the forge's webhook this one. No page shows it again, not even this one once you leave it.
+					}
+				} else {
+					@notice(noticeWarning, "Copy the secret now.") {
+						No page shows it again, not even this one once you leave it. Replace secret makes a new one.
+					}
+				}
+				<div class="panel p-4">
+					<p class="label">Secret</p>
+					<p id="ci-secret" class="font-mono text-code-02 break-all">{ v.secret.Secret }</p>
+					<p class="mt-2">
+						@copyButton("ci-secret", "secret")
+					</p>
+				</div>
+			</section>
+		}
+		if v.connection.LastProblem != nil {
+			<div class="max-w-2xl">
+				if v.connection.failing() {
+					@notice(noticeError, "The last delivery was refused.") {
+						{ v.connection.problem() }
+					}
+				} else {
+					@notice(noticeInfo, "An earlier delivery was refused.") {
+						{ v.connection.problem() + " Deliveries have come since." }
+					}
+				}
+			</div>
+		}
+		if v.connection.Status == "no_jobs" {
+			<div class="max-w-2xl">
+				@notice(noticeWarning, "Deliveries come, but none tells of a job.") {
+					{ "The last one's event was " + orDash(str(v.connection.LastEvent)) + ". Check the events that the forge's webhook sends, below, unless no workflow has run since you added it." }
+				}
+			</div>
+		}
+		<dl class="panel grid max-w-2xl gap-4 p-4 sm:grid-cols-2">
+			@ciDetail("State") {
+				@ciConnectionStatus(v.connection)
+			}
+			@ciDetail("Last delivery") {
+				@ciLastDelivery(v.connection)
+			}
+			@ciDetail("Last delivery of a job") {
+				if v.connection.LastJobAt != nil {
+					@relativeTime(*v.connection.LastJobAt)
+				} else {
+					Never
+				}
+			}
+			@ciDetail("Secret made") {
+				@relativeTime(v.connection.SecretChangedAt)
+			}
+		</dl>
+		@ciForgeSettings(v.connection)
+		if v.canManage {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Edit connection</h2>
+				if v.form.failed != nil {
+					@alertNotice(*v.form.failed)
+				}
+				<form method="post" action={ templ.SafeURL(v.path()) } class="panel space-y-8 p-4">
+					@textField(v.form.forgeURL)
+					@textField(v.form.name)
+					<button type="submit" class="btn btn-primary">Save</button>
+				</form>
+			</section>
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Replace secret</h2>
+				<p class="text-muted">Makes a new secret, which this page shows once. Deliveries signed with the old one are refused from then on.</p>
+				<a href={ templ.SafeURL(v.path() + "/secret") } class="btn btn-secondary">Replace secret</a>
+			</section>
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete connection</h2>
+				<p class="text-muted">Deletes the connection, with every run that came through it.</p>
+				<a href={ templ.SafeURL(v.path() + "/delete") } class="btn btn-danger-ghost">Delete connection</a>
+			</section>
+		}
+	}
+}
+
+// ciForgeSettings is what to set on the forge, by the names that its
+// webhook's form has.
+templ ciForgeSettings(c apiCIConnection) {
+	<section class="max-w-2xl space-y-4">
+		<h2 class="text-heading-03">Set on { forgeLabel(c.Forge) }</h2>
+		<div class="panel space-y-6 p-4">
+			if c.Forge == forgeForgejo {
+				<p class="text-body-compact-01">In the repository's or the organization's Settings → Webhooks, choose Add webhook → Forgejo.</p>
+			} else {
+				<p class="text-body-compact-01">In the repository's or the organization's Settings → Webhooks, choose Add webhook.</p>
+			}
+			<dl class="space-y-4">
+				<div>
+					<dt class="label">
+						if c.Forge == forgeForgejo {
+							Target URL
+						} else {
+							Payload URL
+						}
+					</dt>
+					<dd id="ci-webhook-url" class="font-mono text-code-02 break-all">{ c.WebhookURL }</dd>
+					<dd class="mt-2">
+						@copyButton("ci-webhook-url", "webhook URL")
+					</dd>
+				</div>
+				<div>
+					<dt class="label">
+						if c.Forge == forgeForgejo {
+							HTTP method, and POST content type
+						} else {
+							Content type
+						}
+					</dt>
+					<dd class="text-body-compact-01">
+						if c.Forge == forgeForgejo {
+							POST, and application/json
+						} else {
+							application/json
+						}
+					</dd>
+				</div>
+				<div>
+					<dt class="label">Secret</dt>
+					<dd class="text-body-compact-01">The one that this page showed when the connection, or its last secret, was made.</dd>
+				</div>
+				<div>
+					<dt class="label">Events</dt>
+					<dd class="text-body-compact-01">
+						if c.Forge == forgeForgejo {
+							Custom events…, then every box under Workflow job events: Blocked, Cancelled, Failure, Running, Skipped, Success and Waiting.
+						} else {
+							Let me select individual events, then Workflow jobs and Workflow runs. Clear Pushes.
+						}
+					</dd>
+				</div>
+			</dl>
+			<p>
+				@docsLink("guides/connect-ci-jobs", "What must be reachable, and what to do when nothing comes")
+			</p>
+		</div>
+	</section>
+}
+
+// ciConfirmPage asks before a connection's secret is replaced, or the
+// connection deleted.
+templ ciConfirmPage(p page, v ciConfirm) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">{ v.title }</h1>
+			<p class="text-muted">
+				if v.danger {
+					Deletes the connection, with every run and job that came through it. Its URL refuses what the forge still sends, so delete the forge's webhook too. It can't be undone.
+				} else {
+					Makes a new secret, which the connection's page shows once. Deliveries signed with the old one are refused from then on, until the forge's webhook has the new one: what they tell of is lost, unless you send them again on the forge.
+				}
+			</p>
+		</div>
+		<div class="max-w-md space-y-4">
+			if v.failed != nil {
+				@alertNotice(*v.failed)
+			}
+			<form method="post" action={ templ.SafeURL(v.path) } class="panel space-y-8 p-4">
+				@staticField("Connection", v.connection.Name, v.connection.ForgeURL)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(v.project.ciConnectionPath(v.connection.ID)) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class={ "btn", templ.KV("btn-danger-ghost", v.danger), templ.KV("btn-primary", !v.danger) }>{ v.action }</button>
+				</div>
+			</form>
+		</div>
+	}
+}

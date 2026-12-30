@@ -191,7 +191,7 @@ var catalog = []Definition{
 	{Name: ResourcesUndeploy, Scope: ScopeProject, Description: "Remove a Kubernetes project's resources' objects from the cluster.", Sensitive: true},
 	{Name: AlertsRead, Scope: ScopeProject, Description: "See the project's alerts and their history, as a list and as a live stream."},
 	{Name: AlertsChecksManage, Scope: ScopeProject, Description: "Create and delete the project's custom checks, which raise alerts: a command check needs servers.exec too."},
-	{Name: GitBindingsManage, Scope: ScopeProject, Description: "Bind the project's folder of a git repository to the project, turn the binding's auto-deploy on or off, and pause, resume and delete the binding."},
+	{Name: GitBindingsManage, Scope: ScopeProject, Description: "Bind the project's folder of a git repository to the project, turn the binding's auto-deploy on or off, and pause, resume and delete the binding; and connect a bare-metal project to forges whose CI jobs it shows."},
 	{Name: NotesRead, Scope: ScopeProject, Description: "Read the project's notes, with the names of the resources that they reference which you may read too, and their timelines."},
 	{Name: NotesManage, Scope: ScopeProject, Description: "Create, change, mark done, archive, reopen and delete the project's notes."},
 }

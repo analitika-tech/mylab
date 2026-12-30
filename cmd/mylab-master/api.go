@@ -15,6 +15,8 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/auth/authapi"
 	"github.com/analitika-tech/mylab/internal/master/builtins"
 	"github.com/analitika-tech/mylab/internal/master/builtins/builtinsapi"
+	"github.com/analitika-tech/mylab/internal/master/cijobs"
+	"github.com/analitika-tech/mylab/internal/master/cijobs/cijobsapi"
 	"github.com/analitika-tech/mylab/internal/master/clibin"
 	"github.com/analitika-tech/mylab/internal/master/clibin/clibinapi"
 	"github.com/analitika-tech/mylab/internal/master/companydocs"
@@ -119,6 +121,7 @@ type services struct {
 	platformVariables *platformvariables.Service
 	runs              *playbookruns.Service
 	jobs              *jobs.Service
+	ciJobs            *cijobs.Service
 	builtins          *builtins.Registry
 	workers           *workers.Service
 	gateway           *gateway.Gateway
@@ -183,6 +186,7 @@ func newAPI(cfg api.Config, log *slog.Logger, svc services) *api.API {
 	platformplaybooksapi.RegisterPlatformPlaybooks(a, svc.platformPlaybooks)
 	playbookrunsapi.RegisterPlaybookRuns(a, svc.runs, svc.streams)
 	jobsapi.RegisterJobs(a, svc.jobs)
+	cijobsapi.RegisterCIJobs(a, svc.ciJobs)
 	builtinsapi.RegisterBuiltins(a, svc.builtins)
 	// A nil gateway mustn't become a non-nil Connections.
 	var conns workersapi.Connections

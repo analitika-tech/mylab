@@ -254,6 +254,22 @@ var Operations = []Operation{
 		},
 	},
 	{
+		ID: "create-ci-connection", Method: "POST", Path: "/api/v1/projects/{project_id}/ci-jobs/connections",
+		Summary: "Connect a forge's CI jobs",
+		Body: []Field{
+			{Name: "forge", Type: "string", Required: true, Enum: []string{"github", "forgejo"}, Doc: "The forge that sends the jobs"},
+			{Name: "forge_url", Type: "string", Doc: "The address at which people open the forge, http:// or https://, as its links have it: for Forgejo, its ROOT_URL"},
+			{Name: "name", Type: "string", Doc: "Its name in the project (409 ci_connection_name_taken for one that another has)"},
+		},
+		Answer: "json",
+		Response: []string{
+			"created_at", "forge", "forge_url", "id",
+			"last_delivery_at", "last_event", "last_job_at", "last_problem",
+			"last_problem_at", "name", "secret_changed_at", "status",
+			"updated_at", "webhook_secret", "webhook_url",
+		},
+	},
+	{
 		ID: "create-git-binding", Method: "POST", Path: "/api/v1/projects/{project_id}/git/binding",
 		Summary: "Bind a git repository's folder to a project",
 		Body: []Field{
@@ -836,6 +852,11 @@ var Operations = []Operation{
 		Answer:  "none",
 	},
 	{
+		ID: "delete-ci-connection", Method: "DELETE", Path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}",
+		Summary: "Delete a CI connection",
+		Answer:  "none",
+	},
+	{
 		ID: "delete-git-binding", Method: "DELETE", Path: "/api/v1/projects/{project_id}/git/binding",
 		Summary: "Delete a project's git binding",
 		Answer:  "none",
@@ -1187,6 +1208,30 @@ var Operations = []Operation{
 			"cluster_type", "content", "content_hash", "description",
 			"extra_permissions", "forms_cluster", "key", "name",
 			"parameters",
+		},
+	},
+	{
+		ID: "get-ci-connection", Method: "GET", Path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}",
+		Summary: "Get a CI connection",
+		Answer:  "json",
+		Response: []string{
+			"created_at", "forge", "forge_url", "id",
+			"last_delivery_at", "last_event", "last_job_at", "last_problem",
+			"last_problem_at", "name", "secret_changed_at", "status",
+			"updated_at", "webhook_url",
+		},
+	},
+	{
+		ID: "get-ci-run", Method: "GET", Path: "/api/v1/projects/{project_id}/ci-jobs/runs/{run_id}",
+		Summary: "Get a CI run",
+		Answer:  "json",
+		Response: []string{
+			"attempt", "branch", "connection", "connection.id",
+			"connection.name", "created_at", "duration_seconds", "ended_at",
+			"event", "forge", "id", "jobs_done",
+			"jobs_total", "repository", "result", "started_at",
+			"status", "times_approximate", "updated_at", "url",
+			"workflow",
 		},
 	},
 	{
@@ -1961,6 +2006,60 @@ var Operations = []Operation{
 		Response: []string{
 			"cluster_type", "content_hash", "description", "extra_permissions",
 			"forms_cluster", "key", "name", "parameters",
+		},
+	},
+	{
+		ID: "list-ci-connections", Method: "GET", Path: "/api/v1/projects/{project_id}/ci-jobs/connections",
+		Summary: "List a project's CI connections",
+		Query: []Field{
+			{Name: "limit", Type: "integer", Doc: "The number of items to return, at most"},
+			{Name: "cursor", Type: "string", Doc: "The next_cursor of the previous page, to get the next page"},
+		},
+		Answer: "json", List: true, Paged: true,
+		Response: []string{
+			"created_at", "forge", "forge_url", "id",
+			"last_delivery_at", "last_event", "last_job_at", "last_problem",
+			"last_problem_at", "name", "secret_changed_at", "status",
+			"updated_at", "webhook_url",
+		},
+	},
+	{
+		ID: "list-ci-jobs", Method: "GET", Path: "/api/v1/projects/{project_id}/ci-jobs/runs/{run_id}/jobs",
+		Summary: "List a CI run's jobs",
+		Query: []Field{
+			{Name: "limit", Type: "integer", Doc: "The number of items to return, at most"},
+			{Name: "cursor", Type: "string", Doc: "The next_cursor of the previous page, to get the next page"},
+		},
+		Answer: "json", List: true, Paged: true,
+		Response: []string{
+			"attempt", "duration_seconds", "ended_at", "id",
+			"labels", "name", "queued_at", "result",
+			"runner", "started_at", "status", "steps",
+			"superseded", "times_approximate", "url",
+		},
+	},
+	{
+		ID: "list-ci-runs", Method: "GET", Path: "/api/v1/projects/{project_id}/ci-jobs/runs",
+		Summary: "List a project's CI runs",
+		Query: []Field{
+			{Name: "limit", Type: "integer", Doc: "The number of items to return, at most"},
+			{Name: "cursor", Type: "string", Doc: "The next_cursor of the previous page, to get the next page"},
+			{Name: "status", Type: "string", Enum: []string{"waiting", "running", "completed", "unknown"}, Doc: "Only the runs with the status"},
+			{Name: "result", Type: "string", Enum: []string{"success", "failure", "cancelled", "skipped", "timed_out", "other"}, Doc: "Only the completed runs with the result"},
+			{Name: "forge", Type: "string", Enum: []string{"github", "forgejo"}, Doc: "Only the runs of the forge"},
+			{Name: "connection_id", Type: "string", Doc: "Only the runs that came through the connection"},
+			{Name: "repository", Type: "string", Doc: "Only the runs of the repositories whose full names contain this, in any case"},
+			{Name: "since", Type: "string", Doc: "Only the runs first heard of at this time or later"},
+			{Name: "until", Type: "string", Doc: "Only the runs first heard of before this time"},
+		},
+		Answer: "json", List: true, Paged: true,
+		Response: []string{
+			"attempt", "branch", "connection", "connection.id",
+			"connection.name", "created_at", "duration_seconds", "ended_at",
+			"event", "forge", "id", "jobs_done",
+			"jobs_total", "repository", "result", "started_at",
+			"status", "times_approximate", "updated_at", "url",
+			"workflow",
 		},
 	},
 	{
@@ -3060,6 +3159,14 @@ var Operations = []Operation{
 		},
 	},
 	{
+		ID: "receive-ci-webhook", Method: "POST", Path: "/api/v1/ci-jobs/hooks/{connection_id}",
+		Summary: "Receive a forge's CI jobs",
+		Answer:  "json",
+		Response: []string{
+			"outcome",
+		},
+	},
+	{
 		ID: "receive-git-webhook", Method: "POST", Path: "/api/v1/git/hooks/{repository_id}",
 		Summary: "Receive a forge's push",
 		Answer:  "json",
@@ -3188,6 +3295,17 @@ var Operations = []Operation{
 			"refs", "repeat", "scope", "state",
 			"suggest_archive", "suggest_done", "title", "updated_at",
 			"updated_by",
+		},
+	},
+	{
+		ID: "replace-ci-connection-secret", Method: "POST", Path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}/secret",
+		Summary: "Replace a CI connection's secret",
+		Answer:  "json",
+		Response: []string{
+			"created_at", "forge", "forge_url", "id",
+			"last_delivery_at", "last_event", "last_job_at", "last_problem",
+			"last_problem_at", "name", "secret_changed_at", "status",
+			"updated_at", "webhook_secret", "webhook_url",
 		},
 	},
 	{
@@ -3872,6 +3990,21 @@ var Operations = []Operation{
 			"last_summary", "method", "name", "next_run_at",
 			"no_root", "project_id", "server_ids", "severity",
 			"skipped_at", "skipped_reason", "timeout_seconds", "url",
+		},
+	},
+	{
+		ID: "update-ci-connection", Method: "PATCH", Path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}",
+		Summary: "Change a CI connection",
+		Body: []Field{
+			{Name: "forge_url", Type: "string", Doc: "The forge's new address, which counts for the links of the deliveries from now on"},
+			{Name: "name", Type: "string", Doc: "Its new name"},
+		},
+		Answer: "json",
+		Response: []string{
+			"created_at", "forge", "forge_url", "id",
+			"last_delivery_at", "last_event", "last_job_at", "last_problem",
+			"last_problem_at", "name", "secret_changed_at", "status",
+			"updated_at", "webhook_url",
 		},
 	},
 	{

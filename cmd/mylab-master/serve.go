@@ -18,6 +18,8 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/auditlog"
 	"github.com/analitika-tech/mylab/internal/master/auth"
 	"github.com/analitika-tech/mylab/internal/master/builtins"
+	"github.com/analitika-tech/mylab/internal/master/cijobs"
+	"github.com/analitika-tech/mylab/internal/master/cijobs/cijobsapi"
 	"github.com/analitika-tech/mylab/internal/master/clibin"
 	"github.com/analitika-tech/mylab/internal/master/companydocs"
 	"github.com/analitika-tech/mylab/internal/master/config"
@@ -505,6 +507,14 @@ func serve(ctx context.Context, env environment) error {
 		Deployments: deploys, Log: log,
 	}).Follow()
 	app.Add("git syncs", gitOps.Syncer())
+	// The CI jobs of the bare-metal projects (P46), which the forges'
+	// webhooks tell of.
+	ciJobs := cijobs.New(cijobs.Deps{
+		DB: db, RBAC: roles, Keyring: keyring, Audit: auditLog, Publisher: cijobsapi.NewPublisher(broker),
+		PublicURL: cfg.PublicURL, Log: log,
+	})
+	app.Add("CI job retention", ciJobs.RetentionJob())
+	app.Add("lost CI jobs", ciJobs.LostJob())
 	app.Add("mail outbox", outbox.SendJob())
 	// The runner cleans up the workspaces that a crash left before the API
 	// serves, and stops after the HTTP server: it cancels the runs in
@@ -546,6 +556,7 @@ func serve(ctx context.Context, env environment) error {
 		platformVariables: platformVariableStore,
 		runs:              runs,
 		jobs:              projectJobs,
+		ciJobs:            ciJobs,
 		builtins:          builtinPlaybooks,
 		workers:           workerStore,
 		connect: workersapi.ConnectConfig{

@@ -505,7 +505,7 @@ func firstStepsSection(v firstStepsView) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		} else {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "The project has no servers yet. Each one stands on its own, in no cluster, and myLab doesn't show or deploy its containers.")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 39, "The project has no servers yet. Each one stands on its own, in no cluster: myLab shows its containers, but never creates one.")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

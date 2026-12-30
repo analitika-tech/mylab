@@ -18,6 +18,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/forge"
 	"github.com/analitika-tech/mylab/internal/master/gitops"
 	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
 	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch/gitfetchtest"
@@ -351,14 +352,14 @@ func TestWebhook(t *testing.T) {
 	ctx := context.Background()
 	push := []byte(`{"ref":"refs/heads/main","after":"` + strings.Repeat("a", 40) + `"}`)
 	other := []byte(`{"ref":"refs/heads/dev","after":"` + strings.Repeat("b", 40) + `"}`)
-	forgejo := func(body []byte, sig string) gitops.Delivery {
-		return gitops.Delivery{ContentType: "application/json", Body: body, Headers: map[string]string{
-			gitops.HeaderForgejoEvent: "push", gitops.HeaderForgejoDelivery: "d-1", gitops.HeaderForgejoSig: sig,
+	forgejo := func(body []byte, sig string) forge.Delivery {
+		return forge.Delivery{ContentType: "application/json", Body: body, Headers: map[string]string{
+			forge.HeaderForgejoEvent: "push", forge.HeaderForgejoDelivery: "d-1", forge.HeaderForgejoSig: sig,
 		}}
 	}
 	tests := []struct {
 		name    string
-		d       gitops.Delivery
+		d       forge.Delivery
 		code    string
 		outcome string
 		reason  string
@@ -366,11 +367,11 @@ func TestWebhook(t *testing.T) {
 		{"unsigned", forgejo(push, ""), gitops.ReasonMissingSignature, gitops.OutcomeRejected, gitops.ReasonMissingSignature},
 		{"wrong secret", forgejo(push, sign("nope", push)), gitops.ReasonBadSignature, gitops.OutcomeRejected, gitops.ReasonBadSignature},
 		{"other branch", forgejo(other, sign(repo.WebhookSecret, other)), "", gitops.OutcomeIgnored, gitops.ReasonOtherBranch},
-		{"github ping", gitops.Delivery{Body: []byte(`{}`), Headers: map[string]string{
-			gitops.HeaderGitHubEvent: "ping", gitops.HeaderHubSignature: "sha256=" + sign(repo.WebhookSecret, []byte(`{}`)),
+		{"github ping", forge.Delivery{Body: []byte(`{}`), Headers: map[string]string{
+			forge.HeaderGitHubEvent: "ping", forge.HeaderHubSignature: "sha256=" + sign(repo.WebhookSecret, []byte(`{}`)),
 		}}, "", gitops.OutcomeIgnored, gitops.ReasonPing},
-		{"gitlab", gitops.Delivery{Body: push, Headers: map[string]string{
-			gitops.HeaderGitLabEvent: "Push Hook", gitops.HeaderGitLabToken: repo.WebhookSecret,
+		{"gitlab", forge.Delivery{Body: push, Headers: map[string]string{
+			forge.HeaderGitLabEvent: "Push Hook", forge.HeaderGitLabToken: repo.WebhookSecret,
 		}}, "", gitops.OutcomeAccepted, gitops.ReasonSyncRequested},
 		{"forgejo", forgejo(push, sign(repo.WebhookSecret, push)), "", gitops.OutcomeAccepted, gitops.ReasonSyncRequested},
 	}

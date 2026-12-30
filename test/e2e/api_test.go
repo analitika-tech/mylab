@@ -25,6 +25,8 @@ type apiCall struct {
 	method string
 	path   string
 	body   any
+	// header are more of the request's, such as a forge's signature.
+	header map[string]string
 	// want is the status that the step expects, and code the API's error
 	// code of a refusal.
 	want int
@@ -65,6 +67,9 @@ func (s *suite) api(t *testing.T, c apiCall) apiResult {
 	req, err := http.NewRequestWithContext(ctx, c.method, masterURL+c.path, body)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for name, value := range c.header {
+		req.Header.Set(name, value)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")

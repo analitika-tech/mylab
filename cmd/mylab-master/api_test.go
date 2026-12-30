@@ -212,6 +212,7 @@ func TestClusterTypes(t *testing.T) {
 	typed := map[string]string{
 		"/stacks": api.ClusterSwarm, "/services": api.ClusterSwarm, "/tasks": api.ClusterSwarm,
 		"/cluster/stacks": api.ClusterSwarm, "/resources": api.ClusterKubernetes,
+		"/ci-jobs": api.ClusterBareMetal,
 	}
 	checked := 0
 	for path, item := range a.OpenAPI().Paths {

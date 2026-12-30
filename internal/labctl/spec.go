@@ -72,6 +72,7 @@ var fieldFlags = map[string]fieldFlag{
 	"platform_playbook_id": {flag: "platform-playbook", ref: "platform-playbook"},
 	"job_id":               {flag: "job", ref: "job"},
 	"project_id":           {flag: "of-project", ref: "project"},
+	"connection_id":        {flag: "connection", ref: "ci-connection"},
 	"repository_id":        {flag: "repo", ref: "git-repository"},
 	"https_token":          {flag: "https-token-file", secret: "token"},
 	"permissions":          {flag: "permission"},

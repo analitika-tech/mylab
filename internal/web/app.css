@@ -414,7 +414,10 @@
    */
   .git-repo-cols,
   .git-binding-cols,
-  .git-delivery-cols {
+  .git-delivery-cols,
+  .ci-run-cols,
+  .ci-job-cols,
+  .ci-connection-cols {
     @apply gap-x-4 gap-y-1 px-4;
   }
   @media (width >= 64rem) {
@@ -426,6 +429,16 @@
     }
     .git-delivery-cols {
       grid-template-columns: 8.5rem 7rem minmax(0, 1fr) minmax(0, 1.4fr) 7rem;
+    }
+    /* The CI jobs' (P46). */
+    .ci-run-cols {
+      grid-template-columns: minmax(0, 1fr) 7.5rem 5.5rem 8.5rem 7.5rem;
+    }
+    .ci-job-cols {
+      grid-template-columns: minmax(0, 1fr) 7.5rem minmax(0, 0.7fr) 8.5rem 7.5rem;
+    }
+    .ci-connection-cols {
+      grid-template-columns: minmax(0, 1fr) 15rem 9rem;
     }
   }
   /*

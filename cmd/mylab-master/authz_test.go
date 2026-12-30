@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -32,6 +33,8 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/auditlog"
 	"github.com/analitika-tech/mylab/internal/master/auth"
 	"github.com/analitika-tech/mylab/internal/master/builtins"
+	"github.com/analitika-tech/mylab/internal/master/cijobs"
+	"github.com/analitika-tech/mylab/internal/master/cijobs/cijobsapi"
 	"github.com/analitika-tech/mylab/internal/master/clibin"
 	"github.com/analitika-tech/mylab/internal/master/clibin/clibintest"
 	"github.com/analitika-tech/mylab/internal/master/companydocs"
@@ -42,6 +45,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/deployments/deploymentsapi"
 	"github.com/analitika-tech/mylab/internal/master/encryption"
 	"github.com/analitika-tech/mylab/internal/master/events"
+	"github.com/analitika-tech/mylab/internal/master/forge"
 	"github.com/analitika-tech/mylab/internal/master/gateway"
 	"github.com/analitika-tech/mylab/internal/master/gitops"
 	"github.com/analitika-tech/mylab/internal/master/gitops/gitfetch"
@@ -1139,6 +1143,27 @@ var authzFixtures = map[string]fixture{
 		global: "the matrix doesn't open WebSockets: every allowed call gets the subprotocol's 400 before the server is looked up",
 	},
 
+	// The CI jobs of a bare-metal project (P46), in BA and BB. The hook is
+	// public, and refuses a delivery without a signature.
+	"GET /api/v1/projects/{project_id}/ci-jobs/runs":               {},
+	"GET /api/v1/projects/{project_id}/ci-jobs/runs/{run_id}":      ciRunFixture,
+	"GET /api/v1/projects/{project_id}/ci-jobs/runs/{run_id}/jobs": ciRunFixture,
+	"GET /api/v1/projects/{project_id}/ci-jobs/connections":        {},
+	"POST /api/v1/projects/{project_id}/ci-jobs/connections": {build: func(c *authzCall) authzRequest {
+		return authzRequest{body: map[string]any{"forge": "github", "name": fmt.Sprintf("ci-%d", c.m.next())}}
+	}},
+	"GET /api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}":         ciConnectionFixture,
+	"PATCH /api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}":       ciConnectionUpdateFixture,
+	"POST /api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}/secret": ciConnectionFixture,
+	"DELETE /api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}":      ciConnectionFixture,
+	"POST /api/v1/ci-jobs/hooks/{connection_id}": {
+		build: func(c *authzCall) authzRequest {
+			id, _ := c.ciConnection(c.m.ba)
+			return authzRequest{params: map[string]string{"connection_id": id}, body: map[string]any{}}
+		},
+		status: http.StatusUnauthorized, code: "bad_signature",
+	},
+
 	// Namespaces (K8S-04), in KA and KB: each call's own.
 	"GET /api/v1/projects/{project_id}/namespaces": {},
 	"POST /api/v1/projects/{project_id}/namespaces": {build: func(c *authzCall) authzRequest {
@@ -1784,6 +1809,37 @@ var serverContainerFixture = fixture{
 	},
 }
 
+// The fixtures of the operations on a CI connection and on a CI run (P46):
+// ones of the call's project, and those of BB, which are a 404 in BA.
+var (
+	ciConnectionFixture = fixture{
+		build: func(c *authzCall) authzRequest {
+			id, _ := c.ciConnection(c.project)
+			return authzRequest{params: map[string]string{"connection_id": id}}
+		},
+		foreign: func(c *authzCall) (map[string]string, string) {
+			id, _ := c.ciConnection(c.m.bb)
+			return map[string]string{"connection_id": id}, "ci_connection_not_found"
+		},
+	}
+	ciConnectionUpdateFixture = fixture{
+		build: func(c *authzCall) authzRequest {
+			r := ciConnectionFixture.build(c)
+			r.body = map[string]any{"forge_url": "https://github.example.com"}
+			return r
+		},
+		foreign: ciConnectionFixture.foreign,
+	}
+	ciRunFixture = fixture{
+		build: func(c *authzCall) authzRequest {
+			return authzRequest{params: map[string]string{"run_id": c.ciRun(c.project)}}
+		},
+		foreign: func(c *authzCall) (map[string]string, string) {
+			return map[string]string{"run_id": c.ciRun(c.m.bb)}, "ci_run_not_found"
+		},
+	}
+)
+
 // foreignRegistry is the foreign of the operations on a registry: a
 // registry of B.
 func foreignRegistry(c *authzCall) (map[string]string, string) {
@@ -2188,6 +2244,7 @@ type matrix struct {
 	namespaces        *namespaces.Service
 	resources         *resources.Service
 	gitops            *gitops.Service
+	ciJobs            *cijobs.Service
 	companyDocs       *companydocs.Service
 	notes             *notes.Service
 	// authenticators are the API's.
@@ -2200,7 +2257,8 @@ type matrix struct {
 	// Kubernetes projects with A's and B's members: the operations of
 	// Kubernetes are called in them, those of Swarm refused in KA, and those
 	// of Kubernetes refused in A (K8S-01, K8S-04). ba and bb are the
-	// bare-metal ones, for the operations of a server's containers (P45).
+	// bare-metal ones, for the operations of a server's containers (P45)
+	// and of the CI jobs (P46).
 	a, b, ka, kb, ba, bb *matrixProject
 	// bystander is a user who isn't a principal: the one who signs in,
 	// with the password or with a link.
@@ -2387,6 +2445,8 @@ func newMatrix(t *testing.T) *matrix {
 		Audit: w.Audit, Log: log})
 	m.playbooks.AddDeleteGuard(jobs.PlaybookGuard)
 	m.platformPlaybooks.AddDeleteGuard(jobs.PlatformPlaybookGuard)
+	m.ciJobs = cijobs.New(cijobs.Deps{DB: w.DB, RBAC: w.RBAC, Keyring: w.Keyring, Audit: w.Audit,
+		PublicURL: &url.URL{Scheme: "https", Host: "mylab.example.com"}, Publisher: cijobsapi.NewPublisher(broker), Log: log})
 	m.api = newAPI(api.Config{
 		Version:        "matrix",
 		Idempotency:    idempotency.NewStore(w.DB),
@@ -2452,6 +2512,7 @@ func newMatrix(t *testing.T) *matrix {
 		alerts: alerts.New(alerts.Deps{DB: w.DB, RBAC: w.RBAC, Keyring: w.Keyring, Renderer: renderer, Outbox: outbox,
 			Audit: w.Audit, Log: log}, alerts.Config{}),
 		gitops:      m.gitops,
+		ciJobs:      m.ciJobs,
 		companyDocs: m.companyDocs,
 		notes:       m.notes,
 		broker:      broker,
@@ -3441,6 +3502,39 @@ func (c *authzCall) note(p *matrixProject, done bool) string {
 		c.t.Fatal(err)
 	}
 	return n.ID
+}
+
+// ciConnection returns the ID of a new CI connection of the project, and its
+// secret (P46).
+func (c *authzCall) ciConnection(p *matrixProject) (id, secret string) {
+	c.t.Helper()
+	conn, secret, err := c.m.ciJobs.Connect(testworld.As(c.t.Context(), p.bindings[0].user), p.id,
+		cijobs.NewConnection{Forge: forge.GitHub, Name: fmt.Sprintf("ci-%d", c.m.next())})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return conn.ID, secret
+}
+
+// ciRun returns the ID of a new CI run of the project, with a job, which a
+// signed delivery told of.
+func (c *authzCall) ciRun(p *matrixProject) string {
+	c.t.Helper()
+	id, secret := c.ciConnection(p)
+	body := []byte(`{"workflow_job": {"id": 1, "run_id": 1, "run_attempt": 1, "name": "test", "status": "queued"},
+		"repository": {"full_name": "acme/shop"}}`)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	if _, err := c.m.ciJobs.Receive(c.t.Context(), id, forge.Delivery{ContentType: "application/json", Body: body, Headers: map[string]string{
+		forge.HeaderGitHubEvent: "workflow_job", forge.HeaderHubSignature: "sha256=" + hex.EncodeToString(mac.Sum(nil)),
+	}}); err != nil {
+		c.t.Fatal(err)
+	}
+	runs, err := c.m.ciJobs.Runs(testworld.As(c.t.Context(), p.bindings[0].user), p.id, cijobs.Filter{ConnectionID: id}, "", 1)
+	if err != nil || len(runs) != 1 {
+		c.t.Fatalf("the CI run: %v, %v", runs, err)
+	}
+	return runs[0].ID
 }
 
 // gitRepository returns the ID of a new git repository, an admin's, which

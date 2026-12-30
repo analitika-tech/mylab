@@ -6,8 +6,6 @@ package gitopsapi
 
 import (
 	"context"
-	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -16,6 +14,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/analitika-tech/mylab/internal/master/api"
+	"github.com/analitika-tech/mylab/internal/master/forge/forgeapi"
 	"github.com/analitika-tech/mylab/internal/master/gitops"
 	"github.com/analitika-tech/mylab/internal/master/ids"
 	"github.com/analitika-tech/mylab/internal/master/ratelimit"
@@ -47,7 +46,7 @@ const (
 
 // MaxHookBytes bounds a webhook's delivery: a push of many commits is
 // larger than the API's 1 MiB.
-const MaxHookBytes = 4 << 20
+const MaxHookBytes = forgeapi.MaxBytes
 
 // HookIPLimit is how often each client IP address may deliver to the
 // webhooks; each repository takes 60 a minute besides.
@@ -356,49 +355,10 @@ type (
 	}
 	platformCreateInput struct{ Body GitCreateBindingRequest }
 	hookInput           struct {
-		RepositoryID    string `path:"repository_id" doc:"The repository's ID: the URL is public, and the signature is the credential."`
-		ContentType     string `header:"Content-Type" doc:"The body's type: a form-encoded delivery holds its JSON in payload."`
-		GitHubEvent     string `header:"X-GitHub-Event" doc:"GitHub's event."`
-		GitHubDelivery  string `header:"X-GitHub-Delivery" doc:"GitHub's delivery ID."`
-		HubSignature    string `header:"X-Hub-Signature-256" doc:"GitHub's signature: sha256=, then the HMAC-SHA256 of the body with the secret, in hexadecimal."`
-		GiteaEvent      string `header:"X-Gitea-Event" doc:"Gitea's event."`
-		GiteaDelivery   string `header:"X-Gitea-Delivery" doc:"Gitea's delivery ID."`
-		GiteaSignature  string `header:"X-Gitea-Signature" doc:"Gitea's signature: the HMAC-SHA256 of the body with the secret, in hexadecimal."`
-		ForgejoEvent    string `header:"X-Forgejo-Event" doc:"Forgejo's event."`
-		ForgejoDelivery string `header:"X-Forgejo-Delivery" doc:"Forgejo's delivery ID."`
-		ForgejoSig      string `header:"X-Forgejo-Signature" doc:"Forgejo's signature, as Gitea's."`
-		GitLabEvent     string `header:"X-Gitlab-Event" doc:"GitLab's event, such as Push Hook."`
-		GitLabToken     string `header:"X-Gitlab-Token" doc:"GitLab's secret token: the webhook's secret itself."`
-		GitLabUUID      string `header:"X-Gitlab-Event-UUID" doc:"GitLab's delivery ID."`
-		Payload         rawBody
+		RepositoryID string `path:"repository_id" doc:"The repository's ID: the URL is public, and the signature is the credential."`
+		forgeapi.Delivery
 	}
 )
-
-// rawBody is a delivery's body, as it came, which the signature covers,
-// up to MaxHookBytes.
-type rawBody struct {
-	body []byte
-	err  error
-}
-
-// Resolve reads the request's body: a larger one than MaxHookBytes is a
-// 413.
-func (b *rawBody) Resolve(ctx huma.Context) []error {
-	r := ctx.BodyReader()
-	if r == nil {
-		return nil
-	}
-	body, err := io.ReadAll(io.LimitReader(r, MaxHookBytes+1))
-	switch {
-	case err != nil:
-		b.err = huma.Error400BadRequest("the body can't be read: " + err.Error())
-	case len(body) > MaxHookBytes:
-		b.err = huma.Error413RequestEntityTooLarge(fmt.Sprintf("the body is larger than %d bytes", MaxHookBytes))
-	default:
-		b.body = body
-	}
-	return nil
-}
 
 type (
 	repoOutput       struct{ Body GitRepository }
@@ -662,34 +622,19 @@ func registerHook(a *api.API, s *gitops.Service) {
 				"up to 4 MiB, is JSON, or a form whose payload holds it.",
 			Tags: []string{tag}, Errors: []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusRequestEntityTooLarge},
 			DefaultStatus: http.StatusAccepted, MaxBodyBytes: MaxHookBytes,
-			RequestBody: &huma.RequestBody{
-				Description: "The forge's delivery, as it sent it.",
-				// Without schemas: the resolver reads the body as it came,
-				// which the signature covers.
-				Content: map[string]*huma.MediaType{"application/json": {}, "application/x-www-form-urlencoded": {}},
-			},
+			RequestBody: forgeapi.RequestBody(),
 		},
 		Permission: api.Public,
 		RateLimits: []api.RateLimit{{Limit: HookIPLimit, By: api.PerClientIP}},
 	}, func(ctx context.Context, in *hookInput) (*hookOutput, error) {
-		if in.Payload.err != nil {
-			return nil, in.Payload.err
-		}
 		if !ids.Valid(in.RepositoryID) {
 			return nil, gitops.ErrRepositoryNotFound
 		}
-		res, err := s.Receive(ctx, in.RepositoryID, gitops.Delivery{
-			ContentType: in.ContentType, Body: in.Payload.body,
-			Headers: map[string]string{
-				gitops.HeaderGitHubEvent: in.GitHubEvent, gitops.HeaderGitHubDelivery: in.GitHubDelivery,
-				gitops.HeaderHubSignature: in.HubSignature, gitops.HeaderGiteaEvent: in.GiteaEvent,
-				gitops.HeaderGiteaDelivery: in.GiteaDelivery, gitops.HeaderGiteaSignature: in.GiteaSignature,
-				gitops.HeaderForgejoEvent: in.ForgejoEvent, gitops.HeaderForgejoDelivery: in.ForgejoDelivery,
-				gitops.HeaderForgejoSig: in.ForgejoSig, gitops.HeaderGitLabEvent: in.GitLabEvent,
-				gitops.HeaderGitLabToken: in.GitLabToken, gitops.HeaderGitLabUUID: in.GitLabUUID,
-			},
-		})
-		in.GitLabToken = ""
+		d, err := in.Read()
+		if err != nil {
+			return nil, err
+		}
+		res, err := s.Receive(ctx, in.RepositoryID, d)
 		if err != nil {
 			return nil, err
 		}

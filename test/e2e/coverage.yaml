@@ -54,6 +54,15 @@ commands:
   labctl auth status: {step: 02-setup-and-sign-in}
   labctl builtin-playbook get: {step: 12-playbooks}
   labctl builtin-playbook list: {step: 12-playbooks}
+  labctl ci-jobs connection create: {step: 49-ci-jobs}
+  labctl ci-jobs connection delete: {step: 49-ci-jobs}
+  labctl ci-jobs connection get: {step: 49-ci-jobs}
+  labctl ci-jobs connection list: {step: 49-ci-jobs}
+  labctl ci-jobs connection replace-secret: {step: 49-ci-jobs}
+  labctl ci-jobs connection update: {step: 49-ci-jobs}
+  labctl ci-jobs run get: {step: 49-ci-jobs}
+  labctl ci-jobs run jobs: {step: 49-ci-jobs}
+  labctl ci-jobs run list: {step: 49-ci-jobs}
   labctl cluster connect: {step: 27-connected-cluster}
   labctl cluster disconnect: {step: 27-connected-cluster}
   labctl cluster get: {step: 14-cluster-and-workers}
@@ -307,6 +316,7 @@ operations:
   confirm-mfa-enrollment: {method: POST, path: "/api/v1/me/mfa/totp/confirm", step: 42-mfa, status: 200}
   connect-cluster: {method: POST, path: "/api/v1/projects/{project_id}/cluster/connect", step: 27-connected-cluster, status: 201}
   create-alert-check: {method: POST, path: "/api/v1/projects/{project_id}/alert-checks", step: 32-custom-checks, status: 201}
+  create-ci-connection: {method: POST, path: "/api/v1/projects/{project_id}/ci-jobs/connections", step: 49-ci-jobs, status: 201}
   create-git-binding: {method: POST, path: "/api/v1/projects/{project_id}/git/binding", step: 36-gitops, status: 201}
   create-git-docs-binding: {method: POST, path: "/api/v1/git/platform-bindings/docs", step: 36-gitops, status: 201}
   create-git-playbooks-binding: {method: POST, path: "/api/v1/git/platform-bindings/playbooks", step: 36-gitops, status: 201}
@@ -338,6 +348,7 @@ operations:
   create-variable: {method: POST, path: "/api/v1/projects/{project_id}/variables", step: 11-variables, status: 201}
   create-workload-webhook: {method: POST, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/webhook/token", step: 26-kubernetes-resources, status: 201}
   delete-alert-check: {method: DELETE, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}", step: 32-custom-checks, status: 204}
+  delete-ci-connection: {method: DELETE, path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}", step: 49-ci-jobs, status: 204}
   delete-git-binding: {method: DELETE, path: "/api/v1/projects/{project_id}/git/binding", step: 36-gitops, status: 204}
   delete-git-docs-binding: {method: DELETE, path: "/api/v1/git/platform-bindings/docs", step: 36-gitops, status: 204}
   delete-git-playbooks-binding: {method: DELETE, path: "/api/v1/git/platform-bindings/playbooks", step: 36-gitops, status: 204}
@@ -383,6 +394,8 @@ operations:
   get-alert: {method: GET, path: "/api/v1/alerts/{alert_id}", step: 29-alerts, status: 200}
   get-alert-check: {method: GET, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}", step: 32-custom-checks, status: 200}
   get-builtin-playbook: {method: GET, path: "/api/v1/builtin-playbooks/{key}", step: 12-playbooks, status: 200}
+  get-ci-connection: {method: GET, path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}", step: 49-ci-jobs, status: 200}
+  get-ci-run: {method: GET, path: "/api/v1/projects/{project_id}/ci-jobs/runs/{run_id}", step: 49-ci-jobs, status: 200}
   get-cluster: {method: GET, path: "/api/v1/projects/{project_id}/cluster", step: 14-cluster-and-workers, status: 200}
   get-cluster-namespace: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}", step: 26-kubernetes-resources, status: 200}
   get-cluster-object: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/objects/{kind}/{name}", step: 26-kubernetes-resources, status: 200}
@@ -440,6 +453,9 @@ operations:
   list-alerts: {method: GET, path: "/api/v1/alerts", step: 29-alerts, status: 200}
   list-audit-events: {method: GET, path: "/api/v1/audit-events", step: 18-permissions, status: 200}
   list-builtin-playbooks: {method: GET, path: "/api/v1/builtin-playbooks", step: 12-playbooks, status: 200}
+  list-ci-connections: {method: GET, path: "/api/v1/projects/{project_id}/ci-jobs/connections", step: 49-ci-jobs, status: 200}
+  list-ci-jobs: {method: GET, path: "/api/v1/projects/{project_id}/ci-jobs/runs/{run_id}/jobs", step: 49-ci-jobs, status: 200}
+  list-ci-runs: {method: GET, path: "/api/v1/projects/{project_id}/ci-jobs/runs", step: 49-ci-jobs, status: 200}
   list-cluster-namespaces: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces", step: 26-kubernetes-resources, status: 200}
   list-cluster-nodes: {method: GET, path: "/api/v1/projects/{project_id}/cluster/nodes", step: 14-cluster-and-workers, status: 200}
   list-cluster-service-tasks: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}/tasks", step: 16-services-logs-sessions, status: 200}
@@ -516,6 +532,7 @@ operations:
   preview-resource-deploy: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/preview", step: 26-kubernetes-resources, status: 200}
   preview-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/preview", step: 15-stacks-and-deployments, status: 200}
   probe-server: {method: POST, path: "/api/v1/projects/{project_id}/servers/probe", step: 09-servers, status: 200}
+  receive-ci-webhook: {method: POST, path: "/api/v1/ci-jobs/hooks/{connection_id}", step: 49-ci-jobs, status: 200}
   receive-git-webhook: {method: POST, path: "/api/v1/git/hooks/{repository_id}", step: 36-gitops, status: 202}
   redeem-device-login: {method: POST, path: "/api/v1/auth/device-logins/redeem", step: 02-setup-and-sign-in, status: 200}
   redeem-sign-in-link: {method: POST, path: "/api/v1/auth/sign-in-links/redeem", step: 06-invites-and-users, status: 200}
@@ -527,6 +544,7 @@ operations:
   remove-user: {method: DELETE, path: "/api/v1/users/{user_id}", step: 23-clean-up, status: 204}
   reopen-platform-note: {method: POST, path: "/api/v1/platform-notes/{note_id}/reopen", step: 33-notes, status: 200}
   reopen-project-note: {method: POST, path: "/api/v1/projects/{project_id}/notes/{note_id}/reopen", step: 33-notes, status: 200}
+  replace-ci-connection-secret: {method: POST, path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}/secret", step: 49-ci-jobs, status: 200}
   replace-role: {method: PUT, path: "/api/v1/roles/{role_id}", step: 05-roles, status: 200}
   request-sign-in-link: {method: POST, path: "/api/v1/auth/sign-in-links", step: 06-invites-and-users, status: 202}
   resend-invite: {method: POST, path: "/api/v1/invites/{invite_id}/resend", step: 06-invites-and-users, status: 200}
@@ -586,6 +604,7 @@ operations:
   undeploy-resource: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/undeploy", step: 26-kubernetes-resources, status: 202}
   undeploy-stack: {method: POST, path: "/api/v1/projects/{project_id}/stacks/{stack_id}/undeploy", step: 15-stacks-and-deployments, status: 202}
   update-alert-check: {method: PATCH, path: "/api/v1/projects/{project_id}/alert-checks/{check_id}", step: 32-custom-checks, status: 200}
+  update-ci-connection: {method: PATCH, path: "/api/v1/projects/{project_id}/ci-jobs/connections/{connection_id}", step: 49-ci-jobs, status: 200}
   update-git-binding: {method: PATCH, path: "/api/v1/projects/{project_id}/git/binding", step: 39-stacks-from-git, status: 200}
   update-git-repository: {method: PATCH, path: "/api/v1/git/repositories/{repository_id}", step: 36-gitops, status: 200}
   update-job: {method: PATCH, path: "/api/v1/projects/{project_id}/jobs/{job_id}", step: 44-jobs, status: 200}

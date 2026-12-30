@@ -276,23 +276,6 @@ func (p apiProject) containerPath(serverID, containerID, rest string) string {
 	return p.containersPath() + "/" + url.PathEscape(serverID) + "/" + url.PathEscape(containerID) + rest
 }
 
-// isBareMetal reports whether the project's servers run containers in no
-// cluster, which the project shows (P45).
-func (p apiProject) isBareMetal() bool { return p.ClusterType == typeBareMetal }
-
-// inBareMetalProject is inProject for the pages of the servers'
-// containers: a project of another type has none, and they're the 404 page
-// there.
-func (s *server) inBareMetalProject(h projectHandler) http.HandlerFunc {
-	return s.inProject(func(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
-		if !proj.isBareMetal() {
-			s.notFound(w, r, v)
-			return
-		}
-		h(w, r, v, proj)
-	})
-}
-
 // inContainerProject is inProject for the pages of what has containers: a
 // cluster, or a bare-metal project's servers.
 func (s *server) inContainerProject(h projectHandler) http.HandlerFunc {

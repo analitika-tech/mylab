@@ -513,7 +513,7 @@
   {
     "name": "git_bindings.manage",
     "scope": "project",
-    "description": "Bind the project's folder of a git repository to the project, turn the binding's auto-deploy on or off, and pause, resume and delete the binding.",
+    "description": "Bind the project's folder of a git repository to the project, turn the binding's auto-deploy on or off, and pause, resume and delete the binding; and connect a bare-metal project to forges whose CI jobs it shows.",
     "sensitive": false,
     "restricted": false
   },
