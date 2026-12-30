@@ -43,6 +43,9 @@ type sessionOptions struct {
 	mfa bool
 	// provider is the provider of a sign-in with the method oidc, or nil.
 	provider *Provider
+	// approvedProviderID is the ID of the provider that the session that
+	// approved a device login leaves MFA to, or nil.
+	approvedProviderID *string
 }
 
 // createSession is CreateSession, with the sign-in's options.
@@ -61,6 +64,8 @@ func (s *Service) createSession(ctx context.Context, q *queries.Queries, userID 
 		CreatedAt:  store.TimeToDB(now),
 		LastSeenAt: store.TimeToDB(now),
 		ExpiresAt:  store.TimeToDB(now.Add(s.cfg.MaxAge)),
+
+		ApprovedProviderID: o.approvedProviderID,
 	}
 	if o.provider != nil {
 		params.ProviderID, params.ProviderName = &o.provider.ID, &o.provider.Name
@@ -120,6 +125,9 @@ func (s *Service) Authenticate(ctx context.Context, tok secret.Value) (request.P
 		Method:     request.MethodSession,
 		SessionID:  row.ID,
 		MFAEnabled: row.UserMfa != 0,
+		// By the session, never by the user: their other sessions are
+		// asked for MFA as anyone's are.
+		MFADelegated: Method(row.Method) == MethodOIDC || row.ApprovedProviderID != nil,
 	}, nil
 }
 
@@ -312,6 +320,36 @@ func (s *Service) revokeSessions(ctx context.Context, q *queries.Queries, userID
 		}
 	}
 	return revoked, nil
+}
+
+// EndProviderSessions revokes the sessions that sign-ins through the OpenID
+// Connect provider with the ID started (LATER-06), those of the user with the
+// ID userID, or everyone's when it's "", for the reason, in the caller's
+// write transaction q, and records session.revoked for each. It returns how
+// many it revoked. The users' sessions of other methods go on, those of
+// device logins and personal access tokens included, as when a user revokes
+// one session. As RevokeSessions does, it ends the device logins that aren't
+// redeemed yet, here those that the provider's sessions approved: they'd
+// become sessions.
+func (s *Service) EndProviderSessions(ctx context.Context, q *queries.Queries, providerID, userID string, reason Reason) (int, error) {
+	revoked, err := q.RevokeProviderSessions(ctx, queries.RevokeProviderSessionsParams{
+		ProviderID: providerID,
+		UserID:     userID,
+		Now:        store.TimeToDB(s.now()),
+		Reason:     string(reason),
+	})
+	if err != nil {
+		return 0, fmt.Errorf("auth: revoke the sessions of the provider %s: %w", providerID, err)
+	}
+	if _, err := q.RevokeProviderDeviceLogins(ctx, queries.RevokeProviderDeviceLoginsParams{ProviderID: providerID, UserID: userID}); err != nil {
+		return 0, fmt.Errorf("auth: end the device logins approved through the provider %s: %w", providerID, err)
+	}
+	for _, r := range revoked {
+		if err := s.recordRevoked(ctx, q, r.UserID, r.ID, reason, audit.SessionRevoked, audit.Actor{}); err != nil {
+			return 0, err
+		}
+	}
+	return len(revoked), nil
 }
 
 // recordRevoked records the action of the actor, the zero Actor for the

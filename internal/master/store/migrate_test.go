@@ -1025,6 +1025,8 @@ func TestOIDCMigration(t *testing.T) {
 		{insert("s5", "oidc", "'p1', NULL"), false},
 		{insert("s6", "password", "'p1', 'SSO'"), false},
 		{insert("s7", "saml", "NULL, NULL"), false},
+		{`UPDATE sessions SET approved_provider_id = 'p1' WHERE id = 's2'`, true},
+		{`UPDATE sessions SET approved_provider_id = 'p1' WHERE id = 's1'`, false},
 	} {
 		if err := exec(tc.q); (err == nil) != tc.ok {
 			t.Errorf("%s: %v, want it to succeed: %v", tc.q, err, tc.ok)

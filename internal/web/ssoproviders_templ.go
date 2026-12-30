@@ -310,7 +310,7 @@ func newSSOProviderPage(p page, f ssoForm) templ.Component {
 					}()
 				}
 				ctx = templ.InitializeContext(ctx)
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "Whoever proves an email address there signs in as the user who has it, admins included. Add only a provider that you trust with that.")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "Whoever proves an email address there signs in as the user who has it, admins included. Add only a provider that you trust with that, and have it ask for MFA: myLab doesn't, even with MYLAB_MFA_REQUIRED.")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -717,7 +717,7 @@ func userSSOSection(v userView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" class=\"space-y-4\"><h2 class=\"text-heading-03\">Single sign-on</h2><p class=\"max-w-2xl text-muted\">The accounts at OpenID Connect providers that sign in as the user. After unlinking one, the next account there with the user's verified email address is linked in its place. To keep the user out, disable them.</p><div class=\"panel overflow-x-auto\"><table class=\"table\"><thead><tr><th scope=\"col\" class=\"min-w-48\">Provider</th><th scope=\"col\" class=\"min-w-48\">Account</th><th scope=\"col\">Linked (UTC)</th><th scope=\"col\">Last sign-in (UTC)</th>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 46, "\" class=\"space-y-4\"><h2 class=\"text-heading-03\">Single sign-on</h2><p class=\"max-w-2xl text-muted\">The accounts at OpenID Connect providers that sign in as the user. Unlinking one signs the user out where they signed in through that provider, and the next account there with the user's verified email address is linked in its place. To keep the user out, disable them.</p><div class=\"panel overflow-x-auto\"><table class=\"table\"><thead><tr><th scope=\"col\" class=\"min-w-48\">Provider</th><th scope=\"col\" class=\"min-w-48\">Account</th><th scope=\"col\">Linked (UTC)</th><th scope=\"col\">Last sign-in (UTC)</th>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

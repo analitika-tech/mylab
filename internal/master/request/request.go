@@ -50,6 +50,11 @@ type Principal struct {
 	// MFAEnabled is whether a user has MFA on (LATER-05), as of the request:
 	// with MYLAB_MFA_REQUIRED, a user without it may only enroll.
 	MFAEnabled bool
+	// MFADelegated is whether the user's credential leaves MFA to an OpenID
+	// Connect provider (LATER-06): a session of a sign-in through one, or a
+	// device login or a personal access token that such a session approved
+	// or created. MYLAB_MFA_REQUIRED doesn't have it enroll.
+	MFADelegated bool
 	// ProjectID is the project of a worker or a join token.
 	ProjectID string
 	// ServerID is a worker's server.

@@ -152,6 +152,14 @@ const (
 	// ReasonMFAEnabled revokes the user's other sessions as they turn MFA
 	// on (LATER-05).
 	ReasonMFAEnabled Reason = "mfa_enabled"
+	// These end the sessions that an OpenID Connect provider started
+	// (LATER-06): ReasonProviderDisabled and ReasonProviderDeleted as an
+	// admin disables or deletes it, ReasonProviderIssuerChanged as its new
+	// issuer unlinks its users, and ReasonUnlinked as an admin unlinks one.
+	ReasonProviderDisabled      Reason = "provider_disabled"
+	ReasonProviderDeleted       Reason = "provider_deleted"
+	ReasonProviderIssuerChanged Reason = "provider_issuer_changed"
+	ReasonUnlinked              Reason = "oidc_unlinked"
 )
 
 // Session is a user's session, as they see it.

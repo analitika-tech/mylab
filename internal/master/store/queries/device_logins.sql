@@ -18,14 +18,16 @@ WHERE user_code = @user_code AND status = 'pending' AND expires_at > @now;
 -- name: DecideDeviceLogin :one
 -- DecideDeviceLogin gives the pending login with the user code the status,
 -- approved or denied, as the user decided_by decided at now, with a session
--- that passed MFA or not, and returns it, if it expires after now.
+-- that passed MFA or not, and that leaves MFA to a provider or not, and
+-- returns it, if it expires after now.
 -- Otherwise it changes nothing, and returns no row: so the first decision
 -- stands.
 UPDATE device_logins
 SET status = @status,
     decided_at = CAST(@now AS INTEGER),
     decided_by = CAST(@decided_by AS TEXT),
-    decided_with_mfa = @decided_with_mfa
+    decided_with_mfa = @decided_with_mfa,
+    decided_provider_id = @decided_provider_id
 WHERE user_code = @user_code AND status = 'pending' AND expires_at > @now
 RETURNING *;
 
@@ -50,6 +52,15 @@ WHERE device_code_hash = @device_code_hash;
 UPDATE device_logins
 SET status = 'revoked'
 WHERE decided_by = CAST(@user_id AS TEXT) AND status = 'approved';
+
+-- name: RevokeProviderDeviceLogins :execrows
+-- RevokeProviderDeviceLogins ends the logins that sessions of the provider's
+-- approved, those of the user with the ID, or everyone's when it's '', and
+-- that aren't redeemed yet.
+UPDATE device_logins
+SET status = 'revoked'
+WHERE decided_provider_id = CAST(@provider_id AS TEXT) AND status = 'approved'
+  AND (CAST(@user_id AS TEXT) = '' OR decided_by = CAST(@user_id AS TEXT));
 
 -- name: DeleteOldDeviceLogins :execrows
 -- DeleteOldDeviceLogins deletes up to row_limit of the logins created before

@@ -63,7 +63,7 @@ The master reads its settings from environment variables that start with
 |---|---|---|
 | `MYLAB_SESSION_IDLE_TIMEOUT` | `168h` | a session ends when it wasn't used for this long |
 | `MYLAB_SESSION_MAX_AGE` | `720h` | a session ends this long after the sign-in, however active it is |
-| `MYLAB_MFA_REQUIRED` | `false` | require every user to have [MFA](../account/mfa.md) on: until they do, they may only set it up, read their account and sign out |
+| `MYLAB_MFA_REQUIRED` | `false` | require every user to have [MFA](../account/mfa.md) on: until they do, they may only set it up, read their account and sign out. Sessions of [single sign-on](../admin/single-sign-on.md#mfa-is-the-providers) don't need it: the provider must ask for MFA itself |
 
 ## Playbook runs
 

@@ -884,8 +884,8 @@ func TestLimitAndDelete(t *testing.T) {
 	if len(f.links(t, u.ID)) != 0 || f.count(t, "SELECT count(*) FROM oidc_attempts") != 0 {
 		t.Error("the links and the attempts outlive the provider")
 	}
-	if n := f.count(t, "SELECT count(*) FROM sessions WHERE revoked_at IS NULL AND provider_name = 'Company SSO'"); n != 1 {
-		t.Errorf("%d sessions of the deleted provider, want 1 that goes on", n)
+	if n := f.count(t, "SELECT count(*) FROM sessions WHERE revoked_at IS NULL AND provider_name = 'Company SSO'"); n != 0 {
+		t.Errorf("%d live sessions of the deleted provider, want none", n)
 	}
 	if err := f.s.Delete(f.admin, p.ID); !errors.Is(err, oidc.ErrProviderNotFound) {
 		t.Errorf("a second Delete: %v", err)

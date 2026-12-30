@@ -207,18 +207,19 @@ type DeploymentOutput struct {
 }
 
 type DeviceLogin struct {
-	ID             string
-	DeviceCodeHash string
-	UserCode       string
-	ClientName     *string
-	Ip             *string
-	UserAgent      *string
-	CreatedAt      int64
-	ExpiresAt      int64
-	Status         string
-	DecidedAt      *int64
-	DecidedBy      *string
-	DecidedWithMfa int64
+	ID                string
+	DeviceCodeHash    string
+	UserCode          string
+	ClientName        *string
+	Ip                *string
+	UserAgent         *string
+	CreatedAt         int64
+	ExpiresAt         int64
+	Status            string
+	DecidedAt         *int64
+	DecidedBy         *string
+	DecidedWithMfa    int64
+	DecidedProviderID *string
 }
 
 type EmailOutbox struct {
@@ -523,6 +524,7 @@ type PersonalAccessToken struct {
 	RevokedAt        *int64
 	RevokedReason    *string
 	RevokedBy        *string
+	CreatedWithOIDC  int64
 }
 
 type PlatformPlaybook struct {
@@ -792,21 +794,22 @@ type ServerExecServer struct {
 }
 
 type Session struct {
-	ID            string
-	UserID        string
-	TokenHash     string
-	Method        string
-	ClientName    *string
-	CreatedAt     int64
-	LastSeenAt    int64
-	ExpiresAt     int64
-	RevokedAt     *int64
-	RevokedReason *string
-	Ip            *string
-	UserAgent     *string
-	MfaVerifiedAt *int64
-	ProviderID    *string
-	ProviderName  *string
+	ID                 string
+	UserID             string
+	TokenHash          string
+	Method             string
+	ClientName         *string
+	CreatedAt          int64
+	LastSeenAt         int64
+	ExpiresAt          int64
+	RevokedAt          *int64
+	RevokedReason      *string
+	Ip                 *string
+	UserAgent          *string
+	MfaVerifiedAt      *int64
+	ProviderID         *string
+	ProviderName       *string
+	ApprovedProviderID *string
 }
 
 type SignInToken struct {

@@ -47,10 +47,11 @@ func (s *Service) ListUserLinks(ctx context.Context, q *queries.Queries, userID,
 }
 
 // Unlink deletes the link with the ID of the user with the ID userID, in the
-// caller's write transaction q, and records user.oidc_unlinked. The caller
-// authorizes it. One that isn't the user's is ErrLinkNotFound. The user's
-// sessions go on, and the next identity at the provider with the user's
-// verified email address is linked again.
+// caller's write transaction q, ends the user's sessions that the provider
+// started, and records user.oidc_unlinked. The caller authorizes it. One that
+// isn't the user's is ErrLinkNotFound. The user's other sessions go on, and
+// the next identity at the provider with the user's verified email address is
+// linked again.
 func (s *Service) Unlink(ctx context.Context, q *queries.Queries, userID, id string) error {
 	l, err := q.DeleteUserOIDCLink(ctx, queries.DeleteUserOIDCLinkParams{ID: id, UserID: userID})
 	if err != nil {
@@ -58,6 +59,9 @@ func (s *Service) Unlink(ctx context.Context, q *queries.Queries, userID, id str
 	}
 	p, err := q.GetOIDCProvider(ctx, l.ProviderID)
 	if err != nil {
+		return err
+	}
+	if _, err := s.Sessions.EndProviderSessions(ctx, q, l.ProviderID, userID, auth.ReasonUnlinked); err != nil {
 		return err
 	}
 	return s.recordLink(ctx, q, audit.UserOIDCUnlinked, audit.Actor{}, l, p.Name)

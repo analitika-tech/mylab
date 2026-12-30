@@ -254,6 +254,13 @@ func (s *Service) Create(ctx context.Context, nt NewToken) (secret.Value, Token,
 		return secret.Value{}, Token{}, err
 	}
 
+	// The token inherits whether its session leaves MFA to a provider
+	// (LATER-06).
+	var withOIDC int64
+	if p.MFADelegated {
+		withOIDC = 1
+	}
+
 	tok, hash := token.New(token.PAT)
 	var t Token
 	err = s.db.WriteTx(ctx, func(ctx context.Context, q *queries.Queries) error {
@@ -278,6 +285,7 @@ func (s *Service) Create(ctx context.Context, nt NewToken) (secret.Value, Token,
 		row, err := q.CreatePersonalAccessToken(ctx, queries.CreatePersonalAccessTokenParams{
 			ID: ids.New(), UserID: p.ID, Name: name, TokenHash: hash, Permissions: string(permsJSON),
 			ProjectIDs: string(projectsJSON), ExpiresAt: store.TimeToDB(nt.ExpiresAt), CreatedAt: store.TimeToDB(now),
+			CreatedWithOIDC: withOIDC,
 		})
 		if err != nil {
 			return err
@@ -467,6 +475,8 @@ func (s *Service) Authenticate(ctx context.Context, tok secret.Value) (request.P
 		Method:     request.MethodPAT,
 		Token:      &request.Token{ID: row.ID, Permissions: perms, ProjectIDs: projectIDs, ExpiresAt: expires},
 		MFAEnabled: row.UserMfa != 0,
+		// As the session was that created it.
+		MFADelegated: row.CreatedWithOIDC != 0,
 	}, nil
 }
 

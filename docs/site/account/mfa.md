@@ -150,6 +150,10 @@ UI takes you to set it up, and the API answers 403
 and signing out. That includes your personal access tokens, and approving
 a `labctl login`.
 
+[Single sign-on](../admin/single-sign-on.md#mfa-is-the-providers) is the
+exception: in a session from it, you need no authenticator app here, since
+MFA is the provider's to ask for.
+
 ## When it goes wrong
 
 | What you see | What to do |

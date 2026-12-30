@@ -106,7 +106,7 @@ type UpdateOIDCProviderRequest struct {
 	ClientSecret    api.Secret `json:"client_secret,omitempty" required:"false" doc:"The new client secret. Without it, the provider keeps its stored one."`
 	Scopes          *[]string  `json:"scopes,omitempty" required:"false" doc:"The new scopes, which replace all of them."`
 	EnforcedDomains *[]string  `json:"enforced_domains,omitempty" required:"false" doc:"The new enforced email domains, which replace all of them: [] for none."`
-	Enabled         *bool      `json:"enabled,omitempty" required:"false" doc:"false disables the provider: no one signs in through it, and it enforces no domain. The sessions that it started go on."`
+	Enabled         *bool      `json:"enabled,omitempty" required:"false" doc:"false disables the provider: no one signs in through it, and it enforces no domain. The sessions that it started end."`
 }
 
 type providersOutput struct {
@@ -346,7 +346,9 @@ func RegisterProviders(a *api.API, s *oidc.Service) {
 			Summary:     "Update an OpenID Connect provider",
 			Description: "Changes the fields that the request holds. " + discoveryDoc + "It isn't fetched to rename a " +
 				"provider, to change its enforced domains or to disable it, which work while the provider is down. " +
-				"The sign-ins under way end when the issuer or the client changes. An update that changes nothing " +
+				"The sign-ins under way end when the issuer or the client changes. Disabling the provider, or " +
+				"changing its issuer, ends the sessions that it started, yours included, but not those of the device " +
+				"logins that they approved, nor personal access tokens. An update that changes nothing " +
 				"writes nothing.",
 			Tags:   []string{"Settings"},
 			Errors: []int{http.StatusNotFound, http.StatusConflict},
@@ -372,7 +374,8 @@ func RegisterProviders(a *api.API, s *oidc.Service) {
 			Summary:     "Delete an OpenID Connect provider",
 			Description: "Deletes the provider, with its client secret, and unlinks every user from it. No one signs in " +
 				"through it any more, and the users of its enforced domains get sign-in links again. The sessions " +
-				"that it started go on: revoke those of a user with DELETE /api/v1/users/{user_id}/sessions.",
+				"that it started end, yours included. Sessions of other sign-ins, those of the device logins that they " +
+				"approved and personal access tokens go on.",
 			Tags:   []string{"Settings"},
 			Errors: []int{http.StatusNotFound},
 		},

@@ -12675,7 +12675,7 @@
             ]
           },
           "required": {
-            "description": "Whether the master requires MFA of everyone (MYLAB_MFA_REQUIRED). A user who requires it and doesn't have it may only call GET /api/v1/me, enroll and sign out: everything else answers 403 mfa_enrollment_required.",
+            "description": "Whether this credential needs MFA on, as the master requires (MYLAB_MFA_REQUIRED): false for a session of single sign-on, which leaves MFA to its provider, and for a device login or a personal access token that such a session approved or created. A user of whom it's required and doesn't have it may only call GET /api/v1/me, enroll and sign out: everything else answers 403 mfa_enrollment_required.",
             "type": "boolean"
           }
         },
@@ -21144,7 +21144,7 @@
             "type": "string"
           },
           "enabled": {
-            "description": "false disables the provider: no one signs in through it, and it enforces no domain. The sessions that it started go on.",
+            "description": "false disables the provider: no one signs in through it, and it enforces no domain. The sessions that it started end.",
             "type": "boolean"
           },
           "enforced_domains": {
@@ -55281,7 +55281,7 @@
     },
     "/api/v1/settings/oidc-providers/{provider_id}": {
       "delete": {
-        "description": "Deletes the provider, with its client secret, and unlinks every user from it. No one signs in through it any more, and the users of its enforced domains get sign-in links again. The sessions that it started go on: revoke those of a user with DELETE /api/v1/users/{user_id}/sessions.",
+        "description": "Deletes the provider, with its client secret, and unlinks every user from it. No one signs in through it any more, and the users of its enforced domains get sign-in links again. The sessions that it started end, yours included. Sessions of other sign-ins, those of the device logins that they approved and personal access tokens go on.",
         "operationId": "delete-oidc-provider",
         "parameters": [
           {
@@ -55450,7 +55450,7 @@
         "x-permission": "settings.read"
       },
       "patch": {
-        "description": "Changes the fields that the request holds. The master fetches the issuer's discovery document, over HTTPS and from no loopback, link-local or metadata address: a problem with it is a 422 oidc_discovery_failed, which says what it is. It isn't fetched to rename a provider, to change its enforced domains or to disable it, which work while the provider is down. The sign-ins under way end when the issuer or the client changes. An update that changes nothing writes nothing.",
+        "description": "Changes the fields that the request holds. The master fetches the issuer's discovery document, over HTTPS and from no loopback, link-local or metadata address: a problem with it is a 422 oidc_discovery_failed, which says what it is. It isn't fetched to rename a provider, to change its enforced domains or to disable it, which work while the provider is down. The sign-ins under way end when the issuer or the client changes. Disabling the provider, or changing its issuer, ends the sessions that it started, yours included, but not those of the device logins that they approved, nor personal access tokens. An update that changes nothing writes nothing.",
         "operationId": "update-oidc-provider",
         "parameters": [
           {
@@ -56292,7 +56292,7 @@
     },
     "/api/v1/users/{user_id}/oidc-links/{link_id}": {
       "delete": {
-        "description": "Deletes the link between the user and an account at an OpenID Connect provider. The next account at the provider that signs in with the user's verified email address is linked in its place: to keep the user out, disable them. Their sessions go on. A link that isn't the user's is a 404 oidc_link_not_found. You must hold every platform permission that the user holds, or the change is a 403 escalation_denied, whose errors name the user's roles at fault: so only an admin changes an admin. A user who doesn't exist is a 404 user_not_found.",
+        "description": "Deletes the link between the user and an account at an OpenID Connect provider. The next account at the provider that signs in with the user's verified email address is linked in its place: to keep the user out, disable them. Their sessions through that provider end; the others, those of device logins and personal access tokens go on. A link that isn't the user's is a 404 oidc_link_not_found. You must hold every platform permission that the user holds, or the change is a 403 escalation_denied, whose errors name the user's roles at fault: so only an admin changes an admin. A user who doesn't exist is a 404 user_not_found.",
         "operationId": "delete-user-oidc-link",
         "parameters": [
           {

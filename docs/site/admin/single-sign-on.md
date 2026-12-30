@@ -16,6 +16,10 @@ their account at the provider signs them in once they accepted the invite.
 > address there signs in as the mylab user who has it, admins included. Add
 > only a provider that you trust with that, and that verifies the
 > addresses of its accounts.
+>
+> **Have the provider ask for MFA.** mylab never asks for a code after a
+> single sign-on, not even with `MYLAB_MFA_REQUIRED=true`, and can't tell
+> whether the provider did.
 
 ## Before you start
 
@@ -82,14 +86,40 @@ The sign-in page then has a button, **Continue with Company SSO**.
   have them accept the invite first. A disabled or removed user can't sign
   in either.
 
-A session from single sign-on lasts as long as any other. Disabling a
-provider, or unlinking an account, ends no session: sign the user out, or
-disable them, on their page under **Administration → Users**.
+## MFA is the provider's
 
 Single sign-on asks for no code of mylab's own [MFA](../account/mfa.md):
-your provider's second factor is the one that counts. With
-`MYLAB_MFA_REQUIRED=true`, users must still add an authenticator app to
-their mylab account, which their other sign-ins ask for.
+your provider's second factor is the one that counts, so require it there.
+In Keycloak, for example, make the OTP step of the browser flow required.
+
+With `MYLAB_MFA_REQUIRED=true`, that depends on how someone signed in, not
+on who they are:
+
+- **Through a provider**, they need no authenticator app in mylab. Neither
+  do the `labctl login`s that they approve and the personal access tokens
+  that they create in that session.
+- **With a password, a link or an invite**, the same person must add one.
+  Someone who just accepted their invite can sign out, and sign in through
+  the provider instead.
+
+## When sessions end
+
+A session from single sign-on lasts as long as any other, but these end it
+at once, for everyone who signed in through the provider:
+
+- **disabling** the provider,
+- **deleting** it,
+- **changing its issuer**.
+
+[Unlinking an account](#unlink-an-account) ends that user's sessions
+through the provider. If you signed in through it yourself, you're signed
+out too.
+
+Sessions from a password or a link go on. So do the `labctl login`s that
+were approved in an ended session, and the personal access tokens that were
+created in it, as when you revoke a session of yours. To cut someone off
+altogether, disable them under **Administration → Users**, which ends all
+of these.
 
 ## Require it for an email domain
 
@@ -138,6 +168,8 @@ labctl oidc-provider delete 'Company SSO'
 
 - **A new issuer** needs the client secret again, and unlinks every
   account: the same subject is someone else at another issuer.
+- **A new issuer, disabling and deleting** sign out everyone who signed in
+  through the provider: [When sessions end](#when-sessions-end).
 - **Deleting** a provider deletes its links. Users who sign in through
   another one, or through this one added again, are linked anew.
 
@@ -145,7 +177,8 @@ labctl oidc-provider delete 'Company SSO'
 
 A user has one account at each provider. When someone gets a new account
 there with the same address, their sign-in is refused
-(`sso_identity_mismatch`) until an admin unlinks the old one. Check first
+(`sso_identity_mismatch`) until an admin unlinks the old one, which also
+ends the user's sessions through that provider. Check first
 that the new account is the same person's.
 
 #### [Web UI](#tab/ui)

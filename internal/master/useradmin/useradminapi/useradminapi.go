@@ -418,7 +418,8 @@ func RegisterUsers(a *api.API, s *useradmin.Service) {
 			Summary:     "Unlink a user from a provider",
 			Description: "Deletes the link between the user and an account at an OpenID Connect provider. The next " +
 				"account at the provider that signs in with the user's verified email address is linked in its place: " +
-				"to keep the user out, disable them. Their sessions go on. A link that isn't the user's is a 404 " +
+				"to keep the user out, disable them. Their sessions through that provider end; the others, " +
+				"those of device logins and personal access tokens go on. A link that isn't the user's is a 404 " +
 				"oidc_link_not_found. " + rules,
 			Tags:   []string{"Users"},
 			Errors: []int{http.StatusNotFound},

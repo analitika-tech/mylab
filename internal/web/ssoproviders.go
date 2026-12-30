@@ -26,7 +26,7 @@ const (
 
 // deleteProviderIntro says what deleting a provider does, on its page and on
 // the form that deletes it.
-const deleteProviderIntro = "Nobody can sign in through the provider any more, the links of its users go, and the domains that it enforces get sign-in links again. Sessions that it started go on until they end."
+const deleteProviderIntro = "Nobody can sign in through the provider any more, the links of its users go, and the domains that it enforces get sign-in links again. Everyone who signed in through it is signed out, you included if you did."
 
 func yesNo(b bool) string {
 	if b {
@@ -161,12 +161,12 @@ func newSSOForm(p *apiSSOProvider, values url.Values) ssoForm {
 		},
 		enabled: checkField{
 			id: "enabled", name: "enabled", value: "true", checked: values.Get("enabled") == "true",
-			hint: "Off, nobody signs in through the provider, and it enforces no domain.",
+			hint: "Off, nobody signs in through the provider, it enforces no domain, and everyone who signed in through it is signed out.",
 		},
 	}
 	if p != nil {
 		f.secret.hint = "Leave it empty to keep the stored one. Another issuer needs it again."
-		f.issuer.hint = "The provider's https URL, exactly as its discovery document gives it. Changing it unlinks every user from the provider."
+		f.issuer.hint = "The provider's https URL, exactly as its discovery document gives it. Changing it unlinks every user from the provider, and signs out everyone who signed in through it."
 	}
 	return f
 }
@@ -394,7 +394,7 @@ func (s *server) unlinkUser(w http.ResponseWriter, r *http.Request, v *viewer) {
 	default:
 		s.setFlash(w, alert{
 			kind: noticeSuccess, title: "User unlinked.",
-			message: "The next account at the provider with their verified email address is linked in its place.",
+			message: "They're signed out where they signed in through the provider. The next account there with their verified email address is linked in its place.",
 		})
 	}
 	http.Redirect(w, r, userPath(id)+"#"+ssoLinksAnchor, http.StatusSeeOther) //nolint:gosec // G710: userPath escapes the ID, so the path stays below /admin/users/ on this site.

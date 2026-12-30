@@ -1,16 +1,17 @@
 -- name: CreateSession :one
 -- CreateSession stores a new session, and returns it.
 INSERT INTO sessions (id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, ip, user_agent,
-                      mfa_verified_at, provider_id, provider_name)
+                      mfa_verified_at, provider_id, provider_name, approved_provider_id)
 VALUES (@id, @user_id, @token_hash, @method, @client_name, @created_at, @last_seen_at, @expires_at, @ip, @user_agent,
-        @mfa_verified_at, @provider_id, @provider_name)
+        @mfa_verified_at, @provider_id, @provider_name, @approved_provider_id)
 RETURNING *;
 
 -- name: GetSessionByTokenHash :one
 -- GetSessionByTokenHash returns the session whose token has the hash, with
--- its user's email address and status, and whether the user has MFA on:
--- what the authenticator checks.
+-- its user's email address and status, whether the user has MFA on, and
+-- what says whether a provider did MFA: what the authenticator checks.
 SELECT sessions.id, sessions.user_id, sessions.last_seen_at, sessions.expires_at, sessions.revoked_at,
+       sessions.method, sessions.approved_provider_id,
        users.email AS user_email, users.status AS user_status,
        CAST(EXISTS (SELECT 1 FROM user_mfa
                     WHERE user_mfa.user_id = sessions.user_id AND user_mfa.confirmed_at IS NOT NULL) AS INTEGER) AS user_mfa
@@ -21,8 +22,10 @@ WHERE sessions.token_hash = @token_hash;
 -- name: GetSessionByID :one
 -- GetSessionByID returns the session with the ID, with its user's status:
 -- what the guard of a stream that the session opened checks, and whether
--- the session passed MFA, which a device login that it approves inherits.
+-- the session passed MFA, and the provider that it leaves MFA to, which a
+-- device login that it approves inherits.
 SELECT sessions.id, sessions.last_seen_at, sessions.expires_at, sessions.revoked_at, sessions.mfa_verified_at,
+       sessions.provider_id, sessions.approved_provider_id,
        users.status AS user_status
 FROM sessions
 JOIN users ON users.id = sessions.user_id
@@ -69,6 +72,19 @@ SET revoked_at = CAST(@now AS INTEGER),
     revoked_reason = CAST(@reason AS TEXT)
 WHERE user_id = @user_id AND id <> @except_id AND revoked_at IS NULL AND expires_at > @now
 RETURNING id;
+
+-- name: RevokeProviderSessions :many
+-- RevokeProviderSessions revokes the sessions that sign-ins through the
+-- OpenID Connect provider with the ID started, those of the user with the ID,
+-- or everyone's when it's '', at now, for the reason, as RevokeSession does,
+-- and returns those it revoked.
+UPDATE sessions
+SET revoked_at = CAST(@now AS INTEGER),
+    revoked_reason = CAST(@reason AS TEXT)
+WHERE provider_id = CAST(@provider_id AS TEXT)
+  AND (CAST(@user_id AS TEXT) = '' OR user_id = CAST(@user_id AS TEXT))
+  AND revoked_at IS NULL AND expires_at > @now
+RETURNING id, user_id;
 
 -- name: DeleteEndedSessions :execrows
 -- DeleteEndedSessions deletes up to row_limit of the sessions that ended

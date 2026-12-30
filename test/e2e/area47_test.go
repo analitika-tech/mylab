@@ -165,6 +165,24 @@ func areaSSO(t *testing.T, s *suite) {
 	s.ssoFinish(t, id, s.ssoStart(t, id, user.Email), http.StatusForbidden, "sso_user_not_found")
 	s.lab(t, admin, "user", "enable", user.Email)
 
+	// A session of another method, which nothing below ends.
+	s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links",
+		body: map[string]string{"email": user.Email}, want: http.StatusAccepted})
+	link := linkToken(t, s.waitMails(t, user.Email, "Your myLab sign-in link", 1), "/sign-in")
+	s.secret(user.Name+"'s sign-in link", link)
+	user.Token = s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/sign-in-links/redeem",
+		body: map[string]string{"token": link}, want: http.StatusOK}).obj(t).str("token")
+	s.secret(user.Name+"'s session from a link", user.Token)
+	// signIn signs the user in through Dex, and ended checks that the
+	// session has ended, and that the link's goes on.
+	signIn := func() string {
+		return s.ssoFinish(t, id, s.ssoStart(t, id, user.Email), http.StatusOK, "").str("token")
+	}
+	ended := func(session string) {
+		s.api(t, apiCall{token: session, method: http.MethodGet, path: "/api/v1/me", want: http.StatusUnauthorized})
+		s.get(t, user, "/api/v1/me")
+	}
+
 	// 6. The users of an enforced domain get no sign-in link, but an email
 	// that says to use the provider.
 	before := len(s.mails(t, user.Email, "Your myLab sign-in link"))
@@ -175,22 +193,28 @@ func areaSSO(t *testing.T, s *suite) {
 		"dex", masterURL+"/sign-in")
 	mustEqual(t, "the sign-in links after enforcing", len(s.mails(t, user.Email, "Your myLab sign-in link")), before)
 
-	// 7. A disabled provider starts no sign-in, and enforces nothing.
+	// 7. A disabled provider starts no sign-in, enforces nothing, and its
+	// sessions end.
+	session := signIn()
 	s.lab(t, admin, "oidc-provider", "disable", "dex")
 	s.api(t, apiCall{method: http.MethodPost, path: "/api/v1/auth/oidc/" + id + "/start", want: http.StatusNotFound})
+	ended(session)
 	s.lab(t, admin, "oidc-provider", "enable", "dex")
 
 	// 8. The admin unlinks the user, whose next sign-in links them again,
-	// then deletes the provider.
+	// then deletes the provider. Each ends the provider's sessions.
+	session = signIn()
 	s.lab(t, admin, "user", "oidc-link", "delete", user.Email, links[0].str("id"))
-	s.ssoFinish(t, id, s.ssoStart(t, id, user.Email), http.StatusOK, "")
+	ended(session)
+	session = signIn()
 	s.lab(t, admin, "oidc-provider", "delete", "dex")
+	ended(session)
 	mustEqual(t, "the links after the provider's deletion",
 		len(s.labObj(t, admin, "user", "oidc-link", "list", user.Email).items()), 0)
 
 	// The audit log has the area's events, without the secret.
 	for _, action := range []string{"oidc_provider.created", "oidc_provider.updated", "oidc_provider.deleted",
-		"user.oidc_linked", "user.oidc_unlinked", "auth.sign_in_failed"} {
+		"user.oidc_linked", "user.oidc_unlinked", "session.revoked", "auth.sign_in_failed"} {
 		out := s.lab(t, admin, "audit", "list", "--platform", "--action", action, "--limit", "100", "-o", "json")
 		if !strings.Contains(out, `"`+action+`"`) {
 			t.Errorf("the audit log has no %s", action)

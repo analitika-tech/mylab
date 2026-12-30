@@ -53,20 +53,22 @@ func (q *Queries) CountActivePersonalAccessTokens(ctx context.Context, arg Count
 }
 
 const createPersonalAccessToken = `-- name: CreatePersonalAccessToken :one
-INSERT INTO personal_access_tokens (id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-RETURNING id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at, last_used_at, last_used_ip, expiry_notified_at, revoked_at, revoked_reason, revoked_by
+INSERT INTO personal_access_tokens (id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at,
+                                    created_with_oidc)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+RETURNING id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at, last_used_at, last_used_ip, expiry_notified_at, revoked_at, revoked_reason, revoked_by, created_with_oidc
 `
 
 type CreatePersonalAccessTokenParams struct {
-	ID          string
-	UserID      string
-	Name        string
-	TokenHash   string
-	Permissions string
-	ProjectIDs  string
-	ExpiresAt   int64
-	CreatedAt   int64
+	ID              string
+	UserID          string
+	Name            string
+	TokenHash       string
+	Permissions     string
+	ProjectIDs      string
+	ExpiresAt       int64
+	CreatedAt       int64
+	CreatedWithOIDC int64
 }
 
 // CreatePersonalAccessToken stores a new token, and returns it.
@@ -80,6 +82,7 @@ func (q *Queries) CreatePersonalAccessToken(ctx context.Context, arg CreatePerso
 		arg.ProjectIDs,
 		arg.ExpiresAt,
 		arg.CreatedAt,
+		arg.CreatedWithOIDC,
 	)
 	var i PersonalAccessToken
 	err := row.Scan(
@@ -97,6 +100,7 @@ func (q *Queries) CreatePersonalAccessToken(ctx context.Context, arg CreatePerso
 		&i.RevokedAt,
 		&i.RevokedReason,
 		&i.RevokedBy,
+		&i.CreatedWithOIDC,
 	)
 	return i, err
 }
@@ -128,7 +132,7 @@ func (q *Queries) DeleteEndedPersonalAccessTokens(ctx context.Context, arg Delet
 }
 
 const getPersonalAccessTokenByHash = `-- name: GetPersonalAccessTokenByHash :one
-SELECT personal_access_tokens.id, personal_access_tokens.user_id, personal_access_tokens.name, personal_access_tokens.token_hash, personal_access_tokens.permissions, personal_access_tokens.project_ids, personal_access_tokens.expires_at, personal_access_tokens.created_at, personal_access_tokens.last_used_at, personal_access_tokens.last_used_ip, personal_access_tokens.expiry_notified_at, personal_access_tokens.revoked_at, personal_access_tokens.revoked_reason, personal_access_tokens.revoked_by, users.email AS user_email, users.status AS user_status,
+SELECT personal_access_tokens.id, personal_access_tokens.user_id, personal_access_tokens.name, personal_access_tokens.token_hash, personal_access_tokens.permissions, personal_access_tokens.project_ids, personal_access_tokens.expires_at, personal_access_tokens.created_at, personal_access_tokens.last_used_at, personal_access_tokens.last_used_ip, personal_access_tokens.expiry_notified_at, personal_access_tokens.revoked_at, personal_access_tokens.revoked_reason, personal_access_tokens.revoked_by, personal_access_tokens.created_with_oidc, users.email AS user_email, users.status AS user_status,
        CAST(EXISTS (SELECT 1 FROM user_mfa
                     WHERE user_mfa.user_id = personal_access_tokens.user_id
                       AND user_mfa.confirmed_at IS NOT NULL) AS INTEGER) AS user_mfa
@@ -152,6 +156,7 @@ type GetPersonalAccessTokenByHashRow struct {
 	RevokedAt        *int64
 	RevokedReason    *string
 	RevokedBy        *string
+	CreatedWithOIDC  int64
 	UserEmail        string
 	UserStatus       string
 	UserMfa          int64
@@ -178,6 +183,7 @@ func (q *Queries) GetPersonalAccessTokenByHash(ctx context.Context, tokenHash st
 		&i.RevokedAt,
 		&i.RevokedReason,
 		&i.RevokedBy,
+		&i.CreatedWithOIDC,
 		&i.UserEmail,
 		&i.UserStatus,
 		&i.UserMfa,
@@ -209,7 +215,7 @@ func (q *Queries) GetPersonalAccessTokenState(ctx context.Context, id string) (G
 }
 
 const getUserPersonalAccessToken = `-- name: GetUserPersonalAccessToken :one
-SELECT id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at, last_used_at, last_used_ip, expiry_notified_at, revoked_at, revoked_reason, revoked_by
+SELECT id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at, last_used_at, last_used_ip, expiry_notified_at, revoked_at, revoked_reason, revoked_by, created_with_oidc
 FROM personal_access_tokens
 WHERE id = ?1 AND user_id = ?2
 `
@@ -239,12 +245,13 @@ func (q *Queries) GetUserPersonalAccessToken(ctx context.Context, arg GetUserPer
 		&i.RevokedAt,
 		&i.RevokedReason,
 		&i.RevokedBy,
+		&i.CreatedWithOIDC,
 	)
 	return i, err
 }
 
 const listPersonalAccessTokensToNotify = `-- name: ListPersonalAccessTokensToNotify :many
-SELECT personal_access_tokens.id, personal_access_tokens.user_id, personal_access_tokens.name, personal_access_tokens.token_hash, personal_access_tokens.permissions, personal_access_tokens.project_ids, personal_access_tokens.expires_at, personal_access_tokens.created_at, personal_access_tokens.last_used_at, personal_access_tokens.last_used_ip, personal_access_tokens.expiry_notified_at, personal_access_tokens.revoked_at, personal_access_tokens.revoked_reason, personal_access_tokens.revoked_by, users.email AS user_email
+SELECT personal_access_tokens.id, personal_access_tokens.user_id, personal_access_tokens.name, personal_access_tokens.token_hash, personal_access_tokens.permissions, personal_access_tokens.project_ids, personal_access_tokens.expires_at, personal_access_tokens.created_at, personal_access_tokens.last_used_at, personal_access_tokens.last_used_ip, personal_access_tokens.expiry_notified_at, personal_access_tokens.revoked_at, personal_access_tokens.revoked_reason, personal_access_tokens.revoked_by, personal_access_tokens.created_with_oidc, users.email AS user_email
 FROM personal_access_tokens
 JOIN users ON users.id = personal_access_tokens.user_id
 WHERE personal_access_tokens.revoked_at IS NULL
@@ -279,6 +286,7 @@ type ListPersonalAccessTokensToNotifyRow struct {
 	RevokedAt        *int64
 	RevokedReason    *string
 	RevokedBy        *string
+	CreatedWithOIDC  int64
 	UserEmail        string
 }
 
@@ -317,6 +325,7 @@ func (q *Queries) ListPersonalAccessTokensToNotify(ctx context.Context, arg List
 			&i.RevokedAt,
 			&i.RevokedReason,
 			&i.RevokedBy,
+			&i.CreatedWithOIDC,
 			&i.UserEmail,
 		); err != nil {
 			return nil, err
@@ -365,7 +374,7 @@ func (q *Queries) ListProjectIDs(ctx context.Context) ([]string, error) {
 }
 
 const listUserPersonalAccessTokens = `-- name: ListUserPersonalAccessTokens :many
-SELECT id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at, last_used_at, last_used_ip, expiry_notified_at, revoked_at, revoked_reason, revoked_by
+SELECT id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at, last_used_at, last_used_ip, expiry_notified_at, revoked_at, revoked_reason, revoked_by, created_with_oidc
 FROM personal_access_tokens
 WHERE user_id = ?1
   AND id > ?2
@@ -415,6 +424,7 @@ func (q *Queries) ListUserPersonalAccessTokens(ctx context.Context, arg ListUser
 			&i.RevokedAt,
 			&i.RevokedReason,
 			&i.RevokedBy,
+			&i.CreatedWithOIDC,
 		); err != nil {
 			return nil, err
 		}

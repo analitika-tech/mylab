@@ -30,6 +30,12 @@
 -- sessions gains the method oidc, and the provider of its sign-in:
 --   provider_id       the provider's ID and its name at the sign-in, which
 --   provider_name     outlive the provider; NULL for the other methods
+--   approved_provider_id  for a device login that a session of a provider's
+--                     approved, that provider's ID: MYLAB_MFA_REQUIRED leaves
+--                     MFA to the provider for it too; NULL otherwise
+-- device_logins gains decided_provider_id, the same for the login until it's
+-- redeemed, and personal_access_tokens created_with_oidc: whether a session
+-- that leaves MFA to a provider created the token.
 --
 -- SQLite can't change a table's checks, so the migration rebuilds sessions,
 -- as 00024_device_logins.sql did. No table references it, so the foreign
@@ -99,7 +105,9 @@ CREATE TABLE sessions_new (
     mfa_verified_at INTEGER,
     provider_id     TEXT,
     provider_name   TEXT,
+    approved_provider_id TEXT,
     CHECK (client_name IS NULL OR method = 'device'),
+    CHECK (approved_provider_id IS NULL OR method = 'device'),
     CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL)),
     CHECK ((provider_id IS NOT NULL) = (method = 'oidc')),
     CHECK ((provider_id IS NULL) = (provider_name IS NULL))
@@ -116,3 +124,9 @@ ALTER TABLE sessions_new RENAME TO sessions;
 
 -- The index of 00007_sessions.sql, as it was.
 CREATE INDEX sessions_user ON sessions (user_id);
+-- A provider's sessions, which end with it.
+CREATE INDEX sessions_provider ON sessions (provider_id) WHERE provider_id IS NOT NULL;
+
+ALTER TABLE device_logins ADD COLUMN decided_provider_id TEXT;
+
+ALTER TABLE personal_access_tokens ADD COLUMN created_with_oidc INTEGER NOT NULL DEFAULT 0 CHECK (created_with_oidc IN (0, 1));

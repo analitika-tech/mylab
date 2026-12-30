@@ -668,7 +668,8 @@ func (s *Service) ListOIDCLinks(ctx context.Context, id, after string, limit int
 }
 
 // UnlinkOIDC deletes the link with the ID linkID of the user with the ID,
-// recording user.oidc_unlinked (LATER-06). The caller needs users.manage,
+// ending their sessions through that provider, and recording
+// user.oidc_unlinked (LATER-06). The caller needs users.manage,
 // and every platform permission that the user holds: otherwise the error is
 // escalation_denied. A user who doesn't exist is users.ErrNotFound, and a
 // link that isn't theirs oidc.ErrLinkNotFound.

@@ -236,15 +236,21 @@ func TestSessionOnly(t *testing.T) {
 
 // With MFA required, a user without MFA gets a 403 mfa_enrollment_required
 // from every operation for users but those that are BeforeMFAEnrollment,
-// before the handler runs; a user with MFA, a public operation and a worker
+// before the handler runs; a user with MFA, one whose credential leaves MFA
+// to a provider, a public operation and a worker
 // aren't affected; and without MFA required nothing is (LATER-05).
 func TestMFAEnrollmentRequired(t *testing.T) {
 	withMFA := testUser
 	withMFA.MFAEnabled = true
+	delegated := testUser
+	delegated.MFADelegated = true
 	authenticators := map[string]api.Authenticator{
 		"mls_": api.AuthenticatorFunc(func(_ context.Context, token secret.Value) (request.Principal, error) {
-			if string(token.Reveal()) == "mls_with-mfa" {
+			switch string(token.Reveal()) {
+			case "mls_with-mfa":
 				return withMFA, nil
+			case "mls_delegated":
+				return delegated, nil
 			}
 			return testUser, nil
 		}),
@@ -279,6 +285,7 @@ func TestMFAEnrollmentRequired(t *testing.T) {
 		checkStatus(t, ta.get(t, "/api/v1/for-workers", workerToken), http.StatusOK)
 		for _, path := range []string{"/api/v1/projects-of-mine", "/api/v1/users-read"} {
 			checkStatus(t, ta.get(t, path, "mls_with-mfa"), http.StatusOK)
+			checkStatus(t, ta.get(t, path, "mls_delegated"), http.StatusOK)
 			before := calls
 			res := ta.get(t, path, "mls_without")
 			if required {

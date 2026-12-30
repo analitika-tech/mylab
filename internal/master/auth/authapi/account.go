@@ -150,7 +150,7 @@ type Me struct {
 // MeMFA is the user's MFA, as GET /api/v1/me shows it.
 type MeMFA struct {
 	Enabled   bool       `json:"enabled" doc:"Whether the user has an authenticator app, so that each sign-in with a password or a link needs a code."`
-	Required  bool       `json:"required" doc:"Whether the master requires MFA of everyone (MYLAB_MFA_REQUIRED). A user who requires it and doesn't have it may only call GET /api/v1/me, enroll and sign out: everything else answers 403 mfa_enrollment_required."`
+	Required  bool       `json:"required" doc:"Whether this credential needs MFA on, as the master requires (MYLAB_MFA_REQUIRED): false for a session of single sign-on, which leaves MFA to its provider, and for a device login or a personal access token that such a session approved or created. A user of whom it's required and doesn't have it may only call GET /api/v1/me, enroll and sign out: everything else answers 403 mfa_enrollment_required."`
 	EnabledAt *time.Time `json:"enabled_at" doc:"When the user turned MFA on, or null while it's off."`
 }
 
@@ -273,7 +273,7 @@ func RegisterAccount(a *api.API, s *auth.Service) {
 		if err != nil {
 			return nil, err
 		}
-		mfa := MeMFA{Enabled: since != nil, Required: s.MFARequired()}
+		mfa := MeMFA{Enabled: since != nil, Required: s.MFARequired() && !p.MFADelegated}
 		if since != nil {
 			mfa.EnabledAt = new(since.UTC())
 		}

@@ -390,6 +390,13 @@ func (s *Service) Update(ctx context.Context, id string, upd Update) (Provider, 
 				}
 			}
 		}
+		if reason := endsSessions(before, p); reason != "" {
+			n, err := s.Sessions.EndProviderSessions(ctx, q, id, "", reason)
+			if err != nil {
+				return err
+			}
+			details["sessions_revoked"] = n
+		}
 		return s.record(ctx, q, audit.OIDCProviderUpdated, row, details)
 	})
 	if err != nil {
@@ -398,9 +405,21 @@ func (s *Service) Update(ctx context.Context, id string, upd Update) (Provider, 
 	return providerOf(row)
 }
 
+// endsSessions returns why the provider's change from before to after ends
+// the sessions that it started, or "" when they go on.
+func endsSessions(before, after Provider) auth.Reason {
+	switch {
+	case after.Issuer != before.Issuer:
+		return auth.ReasonProviderIssuerChanged
+	case before.Enabled && !after.Enabled:
+		return auth.ReasonProviderDisabled
+	}
+	return ""
+}
+
 // Delete deletes the provider with the ID, with its client secret, its links
-// and the sign-ins under way. The caller needs settings.manage. The sessions
-// that it started go on, and its enforced domains get sign-in links again.
+// and the sign-ins under way, and ends the sessions that it started. The
+// caller needs settings.manage. Its enforced domains get sign-in links again.
 // It records user.oidc_unlinked for each link, and oidc_provider.deleted.
 func (s *Service) Delete(ctx context.Context, id string) error {
 	if err := s.RBAC.CheckPlatform(ctx, rbac.SettingsManage); err != nil {
@@ -422,7 +441,11 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 				return err
 			}
 		}
-		return s.record(ctx, q, audit.OIDCProviderDeleted, row, nil)
+		n, err := s.Sessions.EndProviderSessions(ctx, q, id, "", auth.ReasonProviderDeleted)
+		if err != nil {
+			return err
+		}
+		return s.record(ctx, q, audit.OIDCProviderDeleted, row, audit.Details{"sessions_revoked": n})
 	})
 	if err != nil {
 		return fmt.Errorf("oidc: delete the provider %s: %w", id, err)

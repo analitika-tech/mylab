@@ -70,7 +70,7 @@ templ newSSOProviderPage(p page, f ssoForm) {
 				Register myLab at the provider first, as a confidential client that uses the authorization code flow. Its redirect URI is the URL that you open myLab at, and <code class="font-mono text-code-02 wrap-anywhere">{ ssoCallbackPath }</code>.
 			</p>
 			@notice(noticeWarning, "The provider decides who signs in as whom.") {
-				Whoever proves an email address there signs in as the user who has it, admins included. Add only a provider that you trust with that.
+				Whoever proves an email address there signs in as the user who has it, admins included. Add only a provider that you trust with that, and have it ask for MFA: myLab doesn't, even with MYLAB_MFA_REQUIRED.
 			}
 		</div>
 		<div class="max-w-md space-y-4">
@@ -179,7 +179,7 @@ templ userSSOSection(v userView) {
 		<section id={ ssoLinksAnchor } class="space-y-4">
 			<h2 class="text-heading-03">Single sign-on</h2>
 			<p class="max-w-2xl text-muted">
-				The accounts at OpenID Connect providers that sign in as the user. After unlinking one, the next account there with the user's verified email address is linked in its place. To keep the user out, disable them.
+				The accounts at OpenID Connect providers that sign in as the user. Unlinking one signs the user out where they signed in through that provider, and the next account there with the user's verified email address is linked in its place. To keep the user out, disable them.
 			</p>
 			<div class="panel overflow-x-auto">
 				<table class="table">

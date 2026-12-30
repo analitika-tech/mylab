@@ -233,7 +233,8 @@ func userCommands() *command {
 			spec{name: "list", op: "list-user-oidc-links", args: user, cols: oidcLinkCols}.command(),
 			spec{name: "delete", op: "delete-user-oidc-link", args: append(slices.Clip(user), arg{"link", "link_id", ""}),
 				done: "User unlinked.", doc: "The link is given by its ID, which labctl user oidc-link list shows. The next " +
-					"account at the provider with the user's verified email address is linked in its place."}.command(),
+					"account at the provider with the user's verified email address is linked in its place. Their sessions " +
+					"through the provider end."}.command(),
 		),
 		spec{name: "remove", op: "remove-user", args: user, done: "User removed."}.command(),
 	)
@@ -256,8 +257,9 @@ func oidcProviderCommands() *command {
 			check: "labctl oidc-provider get"}.command(),
 		spec{name: "disable", op: "update-oidc-provider", summary: "Stop the sign-ins through a provider, and what it enforces",
 			args: provider, fixed: map[string]any{"enabled": false}, hide: oidcProviderFields, cols: oidcProviderInfo,
-			check: "labctl oidc-provider get"}.command(),
-		spec{name: "delete", op: "delete-oidc-provider", args: provider, done: "Provider deleted."}.command(),
+			check: "labctl oidc-provider get", doc: "The sessions that the provider started end, yours included if you signed in through it."}.command(),
+		spec{name: "delete", op: "delete-oidc-provider", args: provider, done: "Provider deleted.",
+			doc: "The sessions that the provider started end, yours included if you signed in through it."}.command(),
 	)
 }
 
