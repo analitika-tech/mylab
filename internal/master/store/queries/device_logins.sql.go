@@ -13,7 +13,7 @@ const claimDeviceLogin = `-- name: ClaimDeviceLogin :one
 UPDATE device_logins
 SET status = 'redeemed'
 WHERE device_code_hash = ?1 AND status = 'approved' AND expires_at > ?2
-RETURNING id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa
+RETURNING id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa, decided_provider_id
 `
 
 type ClaimDeviceLoginParams struct {
@@ -40,6 +40,7 @@ func (q *Queries) ClaimDeviceLogin(ctx context.Context, arg ClaimDeviceLoginPara
 		&i.DecidedAt,
 		&i.DecidedBy,
 		&i.DecidedWithMfa,
+		&i.DecidedProviderID,
 	)
 	return i, err
 }
@@ -80,22 +81,25 @@ UPDATE device_logins
 SET status = ?1,
     decided_at = CAST(?2 AS INTEGER),
     decided_by = CAST(?3 AS TEXT),
-    decided_with_mfa = ?4
-WHERE user_code = ?5 AND status = 'pending' AND expires_at > ?2
-RETURNING id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa
+    decided_with_mfa = ?4,
+    decided_provider_id = ?5
+WHERE user_code = ?6 AND status = 'pending' AND expires_at > ?2
+RETURNING id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa, decided_provider_id
 `
 
 type DecideDeviceLoginParams struct {
-	Status         string
-	Now            int64
-	DecidedBy      string
-	DecidedWithMfa int64
-	UserCode       string
+	Status            string
+	Now               int64
+	DecidedBy         string
+	DecidedWithMfa    int64
+	DecidedProviderID *string
+	UserCode          string
 }
 
 // DecideDeviceLogin gives the pending login with the user code the status,
 // approved or denied, as the user decided_by decided at now, with a session
-// that passed MFA or not, and returns it, if it expires after now.
+// that passed MFA or not, and that leaves MFA to a provider or not, and
+// returns it, if it expires after now.
 // Otherwise it changes nothing, and returns no row: so the first decision
 // stands.
 func (q *Queries) DecideDeviceLogin(ctx context.Context, arg DecideDeviceLoginParams) (DeviceLogin, error) {
@@ -104,6 +108,7 @@ func (q *Queries) DecideDeviceLogin(ctx context.Context, arg DecideDeviceLoginPa
 		arg.Now,
 		arg.DecidedBy,
 		arg.DecidedWithMfa,
+		arg.DecidedProviderID,
 		arg.UserCode,
 	)
 	var i DeviceLogin
@@ -120,6 +125,7 @@ func (q *Queries) DecideDeviceLogin(ctx context.Context, arg DecideDeviceLoginPa
 		&i.DecidedAt,
 		&i.DecidedBy,
 		&i.DecidedWithMfa,
+		&i.DecidedProviderID,
 	)
 	return i, err
 }
@@ -150,7 +156,7 @@ func (q *Queries) DeleteOldDeviceLogins(ctx context.Context, arg DeleteOldDevice
 }
 
 const getDeviceLoginByHash = `-- name: GetDeviceLoginByHash :one
-SELECT id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa
+SELECT id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa, decided_provider_id
 FROM device_logins
 WHERE device_code_hash = ?1
 `
@@ -172,12 +178,13 @@ func (q *Queries) GetDeviceLoginByHash(ctx context.Context, deviceCodeHash strin
 		&i.DecidedAt,
 		&i.DecidedBy,
 		&i.DecidedWithMfa,
+		&i.DecidedProviderID,
 	)
 	return i, err
 }
 
 const getPendingDeviceLogin = `-- name: GetPendingDeviceLogin :one
-SELECT id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa
+SELECT id, device_code_hash, user_code, client_name, ip, user_agent, created_at, expires_at, status, decided_at, decided_by, decided_with_mfa, decided_provider_id
 FROM device_logins
 WHERE user_code = ?1 AND status = 'pending' AND expires_at > ?2
 `
@@ -205,6 +212,7 @@ func (q *Queries) GetPendingDeviceLogin(ctx context.Context, arg GetPendingDevic
 		&i.DecidedAt,
 		&i.DecidedBy,
 		&i.DecidedWithMfa,
+		&i.DecidedProviderID,
 	)
 	return i, err
 }
@@ -232,6 +240,29 @@ WHERE decided_by = CAST(?1 AS TEXT) AND status = 'approved'
 // that aren't redeemed yet.
 func (q *Queries) RevokeApprovedDeviceLogins(ctx context.Context, userID string) (int64, error) {
 	result, err := q.db.ExecContext(ctx, revokeApprovedDeviceLogins, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const revokeProviderDeviceLogins = `-- name: RevokeProviderDeviceLogins :execrows
+UPDATE device_logins
+SET status = 'revoked'
+WHERE decided_provider_id = CAST(?1 AS TEXT) AND status = 'approved'
+  AND (CAST(?2 AS TEXT) = '' OR decided_by = CAST(?2 AS TEXT))
+`
+
+type RevokeProviderDeviceLoginsParams struct {
+	ProviderID string
+	UserID     string
+}
+
+// RevokeProviderDeviceLogins ends the logins that sessions of the provider's
+// approved, those of the user with the ID, or everyone's when it's ”, and
+// that aren't redeemed yet.
+func (q *Queries) RevokeProviderDeviceLogins(ctx context.Context, arg RevokeProviderDeviceLoginsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeProviderDeviceLogins, arg.ProviderID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}

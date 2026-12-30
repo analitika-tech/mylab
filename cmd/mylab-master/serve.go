@@ -43,6 +43,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/namespaces"
 	"github.com/analitika-tech/mylab/internal/master/namespaces/namespacesapi"
 	"github.com/analitika-tech/mylab/internal/master/notes"
+	"github.com/analitika-tech/mylab/internal/master/oidc"
 	"github.com/analitika-tech/mylab/internal/master/orchestrator"
 	"github.com/analitika-tech/mylab/internal/master/password"
 	"github.com/analitika-tech/mylab/internal/master/pats"
@@ -256,6 +257,13 @@ func serve(ctx context.Context, env environment) error {
 	workerStore := workers.New(db, roles, serverStore, auditLog, log)
 	userAdmin := useradmin.New(db, roles, sessions, tokens, auditLog)
 	userAdmin.SetMFA(mfa)
+	// Single sign-on with OpenID Connect (LATER-06): a removed user's links
+	// to the providers go with their account.
+	sso := oidc.New(oidc.Deps{
+		DB: db, RBAC: roles, Keyring: keyring, Sessions: sessions, Audit: auditLog,
+		FrontendURL: cfg.FrontendURL.String(), Log: log,
+	})
+	userAdmin.SetSSO(sso)
 
 	app := lifecycle.New(log, shutdownTimeout)
 	// The cleaner starts by freeing the keys that a crash left in flight,
@@ -268,6 +276,7 @@ func serve(ctx context.Context, env environment) error {
 	app.Add("sign-in link cleanup", links.CleanupJob())
 	app.Add("device login cleanup", devices.CleanupJob())
 	app.Add("MFA challenge cleanup", mfa.CleanupJob())
+	app.Add("single sign-on cleanup", sso.CleanupJob())
 	app.Add("invite expiry", inviteStore.ExpiryJob())
 	playbookRunner := runner.New(runner.Config{
 		RunsDir:     cfg.RunsDir,
@@ -508,6 +517,7 @@ func serve(ctx context.Context, env environment) error {
 		links:             links,
 		devices:           devices,
 		mfa:               mfa,
+		oidc:              sso,
 		rbac:              roles,
 		projects:          projectStore,
 		members:           memberStore,

@@ -18,9 +18,13 @@ type ownSession struct {
 	// Current marks the session of the call that listed the sessions: the
 	// browser's own.
 	Current bool `json:"current"`
-	// Method is how the user signed in: password, sign_in_link, invite or
-	// device.
+	// Method is how the user signed in: password, sign_in_link, invite,
+	// device or oidc.
 	Method string `json:"method"`
+	// Provider is the OpenID Connect provider of a single sign-on, or nil.
+	Provider *struct {
+		Name string `json:"name"`
+	} `json:"provider"`
 	// ClientName is what the client of a device login calls itself, which
 	// nothing checks, or "".
 	ClientName string `json:"client_name"`
@@ -45,6 +49,11 @@ func (o ownSession) methodLabel() string {
 		return "Invite"
 	case "device":
 		return "Device login"
+	case "oidc":
+		if o.Provider != nil {
+			return "Single sign-on, " + o.Provider.Name
+		}
+		return "Single sign-on"
 	}
 	return o.Method
 }

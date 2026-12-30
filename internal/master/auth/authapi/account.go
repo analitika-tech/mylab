@@ -34,21 +34,33 @@ var SignInRateLimit = ratelimit.Limit{Count: 20, Per: time.Minute}
 
 // Session is a session as the API shows it.
 type Session struct {
-	ID            string      `json:"id" doc:"The session's ID."`
-	Method        auth.Method `json:"method" enum:"password,sign_in_link,invite,device" doc:"How the user signed in."`
-	ClientName    *string     `json:"client_name" doc:"What the client of a device login calls itself, or null without a name, and for the other methods. It's only what the client says: nothing checks or trusts it." example:"labctl on build-01"`
-	CreatedAt     time.Time   `json:"created_at" doc:"When the user signed in."`
-	LastSeenAt    time.Time   `json:"last_seen_at" doc:"When a request last used the session. It's written at most once a minute."`
-	ExpiresAt     time.Time   `json:"expires_at" doc:"When the session ends, however active it is."`
-	IdleExpiresAt time.Time   `json:"idle_expires_at" doc:"When the session ends unless a request uses it before: last_seen_at plus the idle timeout. The session ends at the earlier of expires_at and idle_expires_at."`
-	MFA           bool        `json:"mfa" doc:"Whether the session's sign-in passed MFA: a code or a recovery code after the first factor, the enrollment that turned MFA on in it, or a device login that such a session approved."`
+	ID            string           `json:"id" doc:"The session's ID."`
+	Method        auth.Method      `json:"method" enum:"password,sign_in_link,invite,device,oidc" doc:"How the user signed in: oidc is through an OpenID Connect provider."`
+	Provider      *SessionProvider `json:"provider" doc:"The OpenID Connect provider of the sign-in, as it was then, or null for the other methods."`
+	ClientName    *string          `json:"client_name" doc:"What the client of a device login calls itself, or null without a name, and for the other methods. It's only what the client says: nothing checks or trusts it." example:"labctl on build-01"`
+	CreatedAt     time.Time        `json:"created_at" doc:"When the user signed in."`
+	LastSeenAt    time.Time        `json:"last_seen_at" doc:"When a request last used the session. It's written at most once a minute."`
+	ExpiresAt     time.Time        `json:"expires_at" doc:"When the session ends, however active it is."`
+	IdleExpiresAt time.Time        `json:"idle_expires_at" doc:"When the session ends unless a request uses it before: last_seen_at plus the idle timeout. The session ends at the earlier of expires_at and idle_expires_at."`
+	MFA           bool             `json:"mfa" doc:"Whether the session's sign-in passed MFA: a code or a recovery code after the first factor, the enrollment that turned MFA on in it, or a device login that such a session approved."`
+}
+
+// SessionProvider is the OpenID Connect provider of a session's sign-in.
+type SessionProvider struct {
+	ID   string `json:"id" doc:"The provider's ID."`
+	Name string `json:"name" doc:"The provider's name." example:"Company SSO"`
 }
 
 // SessionOf returns s as the API shows it.
 func SessionOf(s auth.Session) Session {
+	var provider *SessionProvider
+	if s.Provider != nil {
+		provider = &SessionProvider{ID: s.Provider.ID, Name: s.Provider.Name}
+	}
 	return Session{
 		ID:            s.ID,
 		Method:        s.Method,
+		Provider:      provider,
 		ClientName:    orNull(s.ClientName),
 		CreatedAt:     s.CreatedAt.UTC(),
 		LastSeenAt:    s.LastSeenAt.UTC(),
@@ -138,7 +150,7 @@ type Me struct {
 // MeMFA is the user's MFA, as GET /api/v1/me shows it.
 type MeMFA struct {
 	Enabled   bool       `json:"enabled" doc:"Whether the user has an authenticator app, so that each sign-in with a password or a link needs a code."`
-	Required  bool       `json:"required" doc:"Whether the master requires MFA of everyone (MYLAB_MFA_REQUIRED). A user who requires it and doesn't have it may only call GET /api/v1/me, enroll and sign out: everything else answers 403 mfa_enrollment_required."`
+	Required  bool       `json:"required" doc:"Whether this credential needs MFA on, as the master requires (MYLAB_MFA_REQUIRED): false for a session of single sign-on, which leaves MFA to its provider, and for a device login or a personal access token that such a session approved or created. A user of whom it's required and doesn't have it may only call GET /api/v1/me, enroll and sign out: everything else answers 403 mfa_enrollment_required."`
 	EnabledAt *time.Time `json:"enabled_at" doc:"When the user turned MFA on, or null while it's off."`
 }
 
@@ -261,7 +273,7 @@ func RegisterAccount(a *api.API, s *auth.Service) {
 		if err != nil {
 			return nil, err
 		}
-		mfa := MeMFA{Enabled: since != nil, Required: s.MFARequired()}
+		mfa := MeMFA{Enabled: since != nil, Required: s.MFARequired() && !p.MFADelegated}
 		if since != nil {
 			mfa.EnabledAt = new(since.UTC())
 		}

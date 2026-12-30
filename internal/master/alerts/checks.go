@@ -16,6 +16,7 @@ import (
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/audit"
+	"github.com/analitika-tech/mylab/internal/master/egress"
 	"github.com/analitika-tech/mylab/internal/master/ids"
 	"github.com/analitika-tech/mylab/internal/master/pats"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
@@ -795,7 +796,7 @@ func (s *Service) runURLCheck(ctx context.Context, c Check) checkOutcome {
 	req.Header.Set("User-Agent", "myLab")
 	resp, err := s.checks.client.Do(req)
 	if err != nil {
-		return checkOutcome{summary: describeRequest(err, c.Timeout)}
+		return checkOutcome{summary: egress.Describe(err, c.Timeout)}
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswerBytes))
 	_ = resp.Body.Close()

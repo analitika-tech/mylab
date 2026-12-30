@@ -1,5 +1,5 @@
 # The dev lab: the master with hot reload, Mailpit, a private registry,
-# Forgejo, four systemd "VMs" with sshd and Docker Engine, and a client
+# Forgejo, Dex, four systemd "VMs" with sshd and Docker Engine, and a client
 # where labctl runs. "make lab-up" starts it, and dev/README.md describes it.
 # Two more VMs without a container runtime, vm-5 and vm-6, start with the
 # profile bare (WRK-08): "make lab-bare".
@@ -96,7 +96,14 @@ services:
       # and a user's alert emails wait 6 s.
       MYLAB_ALERTS_DURATION_SCALE: "0.1"
       MYLAB_ALERTS_INTERVAL: 5s
-    secrets: [kek, setup-token]
+      # Besides the system's roots, the master trusts Dex's certificate
+      # (LATER-06).
+      SSL_CERT_DIR: /run/lab-ca
+    secrets:
+      - kek
+      - setup-token
+      - source: dex-crt
+        target: /run/lab-ca/dex.crt
     volumes:
       # Read-only: air builds outside the repository (dev/air.toml). LAB_SRC
       # is the worktree that make lab-use points the lab at.
@@ -192,6 +199,36 @@ services:
       - forgejo-data:/var/lib/gitea
     healthcheck:
       test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:3000/api/healthz]
+      start_period: 1m
+      start_interval: 1s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # Dex, the OpenID Connect provider of single sign-on (LATER-06), whose users
+  # dev/dex/config.yaml has. Its issuer is https://dex.localhost:5556, for the
+  # master, through the alias, as for the browsers on this machine, which
+  # take *.localhost for this machine. It runs as root to read the secrets
+  # whoever owns them on the host.
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    command: [dex, serve, /etc/dex/config.yaml]
+    user: "0:0"
+    secrets:
+      - source: dex-config
+        target: /etc/dex/config.yaml
+      - source: dex-crt
+        target: /etc/dex/tls.crt
+      - source: dex-key
+        target: /etc/dex/tls.key
+    networks:
+      default:
+        aliases: [dex.localhost]
+    ports:
+      - 127.0.0.1:5556:5556
+    healthcheck:
+      test: [CMD, wget, -q, --no-check-certificate, -O, /dev/null, https://127.0.0.1:5556/healthz]
       start_period: 1m
       start_interval: 1s
       interval: 30s
@@ -467,3 +504,9 @@ secrets:
     file: .secrets/htpasswd
   lab-ssh-pub:
     file: .secrets/lab_ed25519.pub
+  dex-config:
+    file: .secrets/dex.yaml
+  dex-crt:
+    file: .secrets/dex.crt
+  dex-key:
+    file: .secrets/dex.key

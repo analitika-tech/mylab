@@ -41,7 +41,7 @@ var (
 		"alerts.read", "alerts.checks.manage", "git_bindings.manage", "notes.read", "notes.manage",
 	}
 	platformBoxes = []string{"projects.create", "users.read", "users.invite", "users.manage", "roles.read", "audit.read_all",
-		"platform_notes.read", "platform_notes.manage"}
+		"platform_notes.read", "platform_notes.manage", "settings.read"}
 )
 
 // postValues posts values, whose fields may repeat, as a role's
@@ -155,7 +155,7 @@ func TestRoleList(t *testing.T) {
 		t.Errorf("GET /admin/roles: %d calls of the list, want 3, for its 6 roles, 2 a page", n)
 	}
 	want := [][]string{
-		{"admin", "Platform", "Built-in", "12"},
+		{"admin", "Platform", "Built-in", "14"},
 		{"project-creator", "Platform", "Default", "1"},
 		{"owner", "Project", "Built-in", "61"},
 		{"maintainer", "Project", "Default", "7"},
@@ -241,9 +241,10 @@ func TestNewRoleForm(t *testing.T) {
 	}
 
 	// A platform role holds nothing until the form says so, and may hold
-	// none of roles.manage, platform_playbooks.manage and
-	// platform_variables.manage, the last two the only platform permissions
-	// that are sensitive, which the form shows without a checkbox.
+	// none of roles.manage, platform_playbooks.manage,
+	// platform_variables.manage and settings.manage, the last three the
+	// only platform permissions that are sensitive, which the form shows
+	// without a checkbox.
 	rec := b.get("/admin/roles/new?scope=platform")
 	checkPage(t, "GET the platform's form", rec, http.StatusOK,
 		"What the role allows on the whole platform.", "Create, update and delete roles. Only the built-in admin role holds it.")
@@ -254,8 +255,8 @@ func TestNewRoleForm(t *testing.T) {
 		`<span class="font-mono text-code-02 wrap-anywhere">roles.manage</span>`,
 		`<input type="hidden" name="next" value="/admin/roles/new?scope=platform">`)
 	checkCheckboxes(t, "GET the platform's form", rec, platformBoxes, nil)
-	if n := strings.Count(rec.Body.String(), "Sensitive"); n != 2 {
-		t.Errorf("GET the platform's form: %d Sensitive tags, want 2", n)
+	if n := strings.Count(rec.Body.String(), "Sensitive"); n != 3 {
+		t.Errorf("GET the platform's form: %d Sensitive tags, want 3", n)
 	}
 	for _, name := range []string{"platform_playbooks.manage", "platform_variables.manage"} {
 		checkHTML(t, "GET the platform's form", rec,
@@ -437,7 +438,7 @@ func TestShowRole(t *testing.T) {
 		perms []string
 	}{
 		{"owner", []string{"Owns a project: every project permission.", "It holds all 61 project permissions."}, projectBoxes},
-		{"admin", []string{"It holds all 12 platform permissions."}, fakeAdminPermissions},
+		{"admin", []string{"It holds all 14 platform permissions."}, fakeAdminPermissions},
 	} {
 		role := api.roleNamed(tc.name)
 		name := "GET the built-in " + tc.name

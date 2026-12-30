@@ -36,6 +36,8 @@ var fakeCatalog = []fakePermission{
 	{name: "git_repositories.manage", scope: "platform", description: "Connect, change, sync and delete the git repositories that myLab follows, read their webhooks' deliveries, bind their folders to the platform's docs, and see every binding.", restricted: true},
 	{name: "platform_notes.read", scope: "platform", description: "Read the platform's notes."},
 	{name: "platform_notes.manage", scope: "platform", description: "Create, change, mark done, archive, reopen and delete the platform's notes."},
+	{name: "settings.read", scope: "platform", description: "Read the platform's settings."},
+	{name: "settings.manage", scope: "platform", description: "Change the platform's settings.", sensitive: true, restricted: true},
 	{name: "project.read", scope: "project", description: "See the project. Every project role includes it."},
 	{name: "project.update", scope: "project", description: "Rename the project and change its description."},
 	{name: "project.delete", scope: "project", description: "Delete the project.", sensitive: true},

@@ -13,6 +13,9 @@ The codes are TOTP codes (RFC 6238): each lasts 30 seconds, and works once.
 Your **recovery codes** stand in for a code when you don't have your phone:
 10 of them, each working once.
 
+[Single sign-on](../admin/single-sign-on.md) asks for no code of mylab's: your
+organization's provider has its own second step.
+
 ## Before you start
 
 - **Install an authenticator app** on your phone.
@@ -146,6 +149,10 @@ UI takes you to set it up, and the API answers 403
 `mfa_enrollment_required` to everything but your account, setting up MFA,
 and signing out. That includes your personal access tokens, and approving
 a `labctl login`.
+
+[Single sign-on](../admin/single-sign-on.md#mfa-is-the-providers) is the
+exception: in a session from it, you need no authenticator app here, since
+MFA is the provider's to ask for.
 
 ## When it goes wrong
 

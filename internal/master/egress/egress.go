@@ -1,6 +1,7 @@
 // Package egress guards the master's own connections to the URLs that users
 // give it (DESIGN §6.4): a registry's, which its test signs in to (REG-02),
-// and an alert notification's webhook (ALR-03). They connect to no
+// an alert notification's webhook (ALR-03), and an OpenID Connect
+// provider's (LATER-06). They connect to no
 // loopback, link-local, multicast or unspecified address, none of
 // 0.0.0.0/8, and no cloud's metadata service, all of which such a URL never
 // needs but the master's own host and network have; private addresses are
@@ -10,11 +11,16 @@
 package egress
 
 import (
+	"context"
+	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
+	"net/http"
 	"net/netip"
 	"slices"
 	"syscall"
+	"time"
 )
 
 // ErrNotAllowed is a connection to an address that Allowed refuses.
@@ -60,4 +66,28 @@ func Dialer(allowed func(netip.Addr) bool) *net.Dialer {
 			return nil
 		},
 	}
+}
+
+// Describe returns why a request, whose bound was timeout, failed
+// with err, without its text, which may quote what a server sent.
+func Describe(err error, timeout time.Duration) string {
+	var ne net.Error
+	switch {
+	case errors.Is(err, ErrNotAllowed):
+		return "the host is at an address that the master doesn't connect to: " + NotAllowed
+	case errors.As(err, new(*net.DNSError)):
+		return "the host doesn't resolve"
+	case errors.As(err, &ne) && ne.Timeout(), errors.Is(err, context.DeadlineExceeded):
+		return fmt.Sprintf("no answer within %s", timeout)
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "the connection was refused: nothing listens on the port"
+	case errors.As(err, new(*tls.CertificateVerificationError)):
+		return "the certificate isn't valid for the host, or a CA that the master trusts didn't issue it"
+	case errors.As(err, new(tls.RecordHeaderError)), errors.Is(err, http.ErrSchemeMismatch):
+		return "the server didn't answer with TLS"
+	}
+	if oe, ok := errors.AsType[*net.OpError](err); ok && oe.Op == "dial" {
+		return "the master can't connect to the host"
+	}
+	return "the server closed the connection, or didn't answer with HTTP"
 }

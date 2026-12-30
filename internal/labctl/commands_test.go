@@ -21,6 +21,9 @@ var withoutCommand = map[string]string{ //nolint:gosec // G101: reasons, not cre
 	"request-sign-in-link":          "labctl signs in with a device login only (LATER-02)",
 	"redeem-sign-in-link":           "labctl signs in with a device login only (LATER-02)",
 	"change-my-password":            "labctl takes no password: the web UI's account page changes it",
+	"list-sign-in-providers":        "it's for the sign-in page: labctl oidc-provider list lists them for admins",
+	"start-oidc-sign-in":            "single sign-on needs a browser: labctl login opens the web UI, which offers it",
+	"finish-oidc-sign-in":           "single sign-on needs a browser: labctl login opens the web UI, which offers it",
 	"complete-mfa-sign-in":          "labctl signs in with a device login only, which needs no code (LATER-05)",
 	"start-mfa-enrollment":          "the web UI's account page adds an authenticator app: it shows a secret to scan",
 	"confirm-mfa-enrollment":        "the web UI's account page adds an authenticator app, and shows the recovery codes once",
@@ -112,7 +115,7 @@ func TestCommandsAreWellFormed(t *testing.T) {
 // No flag takes a secret: a secret's flag names a file. The fields that the
 // API calls secret are those that no GET returns in a form of their own.
 func TestNoFlagTakesASecret(t *testing.T) {
-	secretFields := []string{"private_key", "password", "value", "current_password", "new_password", "token", "device_code", "setup_token"}
+	secretFields := []string{"private_key", "password", "value", "current_password", "new_password", "token", "device_code", "setup_token", "client_secret"}
 	n := 0
 	walk(rootCommand(), name, func(path string, c *command) {
 		c.flagSet(path, &options{}).VisitAll(func(f *flag.Flag) {

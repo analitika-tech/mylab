@@ -44,6 +44,8 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/namespaces/namespacesapi"
 	"github.com/analitika-tech/mylab/internal/master/notes"
 	"github.com/analitika-tech/mylab/internal/master/notes/notesapi"
+	"github.com/analitika-tech/mylab/internal/master/oidc"
+	"github.com/analitika-tech/mylab/internal/master/oidc/oidcapi"
 	"github.com/analitika-tech/mylab/internal/master/pats"
 	"github.com/analitika-tech/mylab/internal/master/pats/patsapi"
 	"github.com/analitika-tech/mylab/internal/master/platformplaybooks"
@@ -99,6 +101,7 @@ type services struct {
 	links             *auth.SignInLinks
 	devices           *auth.DeviceLogins
 	mfa               *auth.MFA
+	oidc              *oidc.Service
 	rbac              *rbac.Service
 	projects          *projects.Service
 	members           *members.Service
@@ -160,6 +163,8 @@ func newAPI(cfg api.Config, log *slog.Logger, svc services) *api.API {
 	authapi.RegisterSignInLinks(a, svc.links)
 	authapi.RegisterDeviceLogins(a, svc.devices)
 	authapi.RegisterMFA(a, svc.mfa)
+	oidcapi.RegisterSignIns(a, svc.oidc)
+	oidcapi.RegisterProviders(a, svc.oidc)
 	rbacapi.RegisterRBAC(a, svc.rbac)
 	projectsapi.RegisterProjects(a, svc.projects)
 	membersapi.RegisterMembers(a, svc.members)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/analitika-tech/mylab/internal/master/api"
 	"github.com/analitika-tech/mylab/internal/master/auth/authapi"
+	"github.com/analitika-tech/mylab/internal/master/oidc/oidcapi"
 	"github.com/analitika-tech/mylab/internal/master/pats/patsapi"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 	"github.com/analitika-tech/mylab/internal/master/useradmin"
@@ -32,7 +33,20 @@ const (
 	MFAPath = UserPath + "/mfa"
 	// TokenPath is the path of one of them.
 	TokenPath = TokensPath + "/{token_id}"
+	// OIDCLinksPath is the path of a user's links to OpenID Connect
+	// providers (LATER-06), and OIDCLinkPath the path of one of them.
+	OIDCLinksPath = UserPath + "/oidc-links"
+	OIDCLinkPath  = OIDCLinksPath + "/{link_id}"
 )
+
+type userLinksOutput struct {
+	Body api.Page[oidcapi.OIDCLink]
+}
+
+type userLinkInput struct {
+	UserID string `path:"user_id" doc:"The user's ID."`
+	LinkID string `path:"link_id" doc:"The link's ID."`
+}
 
 // ManagedUser is a user as user administration shows them: never their
 // password hash, only whether they have a password.
@@ -363,6 +377,56 @@ func RegisterUsers(a *api.API, s *useradmin.Service) {
 		Permission: string(rbac.UsersManage),
 	}, func(ctx context.Context, in *userTokenInput) (*struct{}, error) {
 		if err := s.RevokeToken(ctx, in.UserID, in.TokenID); err != nil {
+			return nil, err
+		}
+		return &struct{}{}, nil
+	})
+
+	api.Register(a, api.Operation{
+		Operation: huma.Operation{
+			OperationID: "list-user-oidc-links",
+			Method:      http.MethodGet,
+			Path:        OIDCLinksPath,
+			Summary:     "List a user's single sign-on links",
+			Description: "Lists the accounts at OpenID Connect providers that sign the user in, in the order of their " +
+				"creation: at most one at each provider. A user who doesn't exist is a 404 user_not_found.",
+			Tags:   []string{"Users"},
+			Errors: []int{http.StatusNotFound},
+		},
+		Permission: string(rbac.UsersRead),
+	}, func(ctx context.Context, in *userTokensInput) (*userLinksOutput, error) {
+		after, err := in.After()
+		if err != nil {
+			return nil, err
+		}
+		links, err := s.ListOIDCLinks(ctx, in.UserID, after, in.Limit+1)
+		if err != nil {
+			return nil, err
+		}
+		items := make([]oidcapi.OIDCLink, len(links))
+		for i, l := range links {
+			items[i] = oidcapi.LinkOf(l)
+		}
+		return &userLinksOutput{Body: api.NewPage(items, in.Limit, func(l oidcapi.OIDCLink) string { return l.ID })}, nil
+	})
+
+	api.Register(a, api.Operation{
+		Operation: huma.Operation{
+			OperationID: "delete-user-oidc-link",
+			Method:      http.MethodDelete,
+			Path:        OIDCLinkPath,
+			Summary:     "Unlink a user from a provider",
+			Description: "Deletes the link between the user and an account at an OpenID Connect provider. The next " +
+				"account at the provider that signs in with the user's verified email address is linked in its place: " +
+				"to keep the user out, disable them. Their sessions through that provider end; the others, " +
+				"those of device logins and personal access tokens go on. A link that isn't the user's is a 404 " +
+				"oidc_link_not_found. " + rules,
+			Tags:   []string{"Users"},
+			Errors: []int{http.StatusNotFound},
+		},
+		Permission: string(rbac.UsersManage),
+	}, func(ctx context.Context, in *userLinkInput) (*struct{}, error) {
+		if err := s.UnlinkOIDC(ctx, in.UserID, in.LinkID); err != nil {
 			return nil, err
 		}
 		return &struct{}{}, nil

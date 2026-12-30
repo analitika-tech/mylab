@@ -214,6 +214,15 @@ func (u apiManagedUser) signInMethods() string {
 	return "Sign-in link"
 }
 
+// signInMethods says how the page's user signs in, as theirs does, and
+// through single sign-on, for one who's linked to a provider's account.
+func (v userView) signInMethods() string {
+	if len(v.ssoLinks) > 0 && v.user.Status != userRemoved {
+		return v.user.signInMethods() + ", or single sign-on"
+	}
+	return v.user.signInMethods()
+}
+
 // userFilter returns the status that a list of users shows, from status,
 // its ?status=: one of userStatuses, or "" for every user, as for any other
 // value.
@@ -310,6 +319,9 @@ type userView struct {
 	// tokens are the user's personal access tokens (UI-46), with Revoke
 	// when canChange is set.
 	tokens []tokenRow
+	// ssoLinks are the user's accounts at OpenID Connect providers (UI-53),
+	// with Unlink when canChange is set.
+	ssoLinks []userSSOLink
 }
 
 // newUserView returns the page of u for v, whose forms offer roles, the
@@ -601,6 +613,9 @@ func (s *server) renderUser(w http.ResponseWriter, r *http.Request, v *viewer, s
 	var projects []apiProject
 	if err == nil && len(tokens) > 0 {
 		projects, err = v.api.projects()
+	}
+	if err == nil {
+		uv.ssoLinks, err = v.api.userSSOLinks(uv.user.ID)
 	}
 	if err != nil {
 		s.failPage(w, r, v, err)

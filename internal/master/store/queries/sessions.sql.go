@@ -11,24 +11,27 @@ import (
 
 const createSession = `-- name: CreateSession :one
 INSERT INTO sessions (id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, ip, user_agent,
-                      mfa_verified_at)
+                      mfa_verified_at, provider_id, provider_name, approved_provider_id)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
-        ?11)
-RETURNING id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at
+        ?11, ?12, ?13, ?14)
+RETURNING id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at, provider_id, provider_name, approved_provider_id
 `
 
 type CreateSessionParams struct {
-	ID            string
-	UserID        string
-	TokenHash     string
-	Method        string
-	ClientName    *string
-	CreatedAt     int64
-	LastSeenAt    int64
-	ExpiresAt     int64
-	Ip            *string
-	UserAgent     *string
-	MfaVerifiedAt *int64
+	ID                 string
+	UserID             string
+	TokenHash          string
+	Method             string
+	ClientName         *string
+	CreatedAt          int64
+	LastSeenAt         int64
+	ExpiresAt          int64
+	Ip                 *string
+	UserAgent          *string
+	MfaVerifiedAt      *int64
+	ProviderID         *string
+	ProviderName       *string
+	ApprovedProviderID *string
 }
 
 // CreateSession stores a new session, and returns it.
@@ -45,6 +48,9 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		arg.Ip,
 		arg.UserAgent,
 		arg.MfaVerifiedAt,
+		arg.ProviderID,
+		arg.ProviderName,
+		arg.ApprovedProviderID,
 	)
 	var i Session
 	err := row.Scan(
@@ -61,6 +67,9 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.Ip,
 		&i.UserAgent,
 		&i.MfaVerifiedAt,
+		&i.ProviderID,
+		&i.ProviderName,
+		&i.ApprovedProviderID,
 	)
 	return i, err
 }
@@ -96,6 +105,7 @@ func (q *Queries) DeleteEndedSessions(ctx context.Context, arg DeleteEndedSessio
 
 const getSessionByID = `-- name: GetSessionByID :one
 SELECT sessions.id, sessions.last_seen_at, sessions.expires_at, sessions.revoked_at, sessions.mfa_verified_at,
+       sessions.provider_id, sessions.approved_provider_id,
        users.status AS user_status
 FROM sessions
 JOIN users ON users.id = sessions.user_id
@@ -103,17 +113,20 @@ WHERE sessions.id = ?1
 `
 
 type GetSessionByIDRow struct {
-	ID            string
-	LastSeenAt    int64
-	ExpiresAt     int64
-	RevokedAt     *int64
-	MfaVerifiedAt *int64
-	UserStatus    string
+	ID                 string
+	LastSeenAt         int64
+	ExpiresAt          int64
+	RevokedAt          *int64
+	MfaVerifiedAt      *int64
+	ProviderID         *string
+	ApprovedProviderID *string
+	UserStatus         string
 }
 
 // GetSessionByID returns the session with the ID, with its user's status:
 // what the guard of a stream that the session opened checks, and whether
-// the session passed MFA, which a device login that it approves inherits.
+// the session passed MFA, and the provider that it leaves MFA to, which a
+// device login that it approves inherits.
 func (q *Queries) GetSessionByID(ctx context.Context, id string) (GetSessionByIDRow, error) {
 	row := q.db.QueryRowContext(ctx, getSessionByID, id)
 	var i GetSessionByIDRow
@@ -123,6 +136,8 @@ func (q *Queries) GetSessionByID(ctx context.Context, id string) (GetSessionByID
 		&i.ExpiresAt,
 		&i.RevokedAt,
 		&i.MfaVerifiedAt,
+		&i.ProviderID,
+		&i.ApprovedProviderID,
 		&i.UserStatus,
 	)
 	return i, err
@@ -130,6 +145,7 @@ func (q *Queries) GetSessionByID(ctx context.Context, id string) (GetSessionByID
 
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
 SELECT sessions.id, sessions.user_id, sessions.last_seen_at, sessions.expires_at, sessions.revoked_at,
+       sessions.method, sessions.approved_provider_id,
        users.email AS user_email, users.status AS user_status,
        CAST(EXISTS (SELECT 1 FROM user_mfa
                     WHERE user_mfa.user_id = sessions.user_id AND user_mfa.confirmed_at IS NOT NULL) AS INTEGER) AS user_mfa
@@ -139,19 +155,21 @@ WHERE sessions.token_hash = ?1
 `
 
 type GetSessionByTokenHashRow struct {
-	ID         string
-	UserID     string
-	LastSeenAt int64
-	ExpiresAt  int64
-	RevokedAt  *int64
-	UserEmail  string
-	UserStatus string
-	UserMfa    int64
+	ID                 string
+	UserID             string
+	LastSeenAt         int64
+	ExpiresAt          int64
+	RevokedAt          *int64
+	Method             string
+	ApprovedProviderID *string
+	UserEmail          string
+	UserStatus         string
+	UserMfa            int64
 }
 
 // GetSessionByTokenHash returns the session whose token has the hash, with
-// its user's email address and status, and whether the user has MFA on:
-// what the authenticator checks.
+// its user's email address and status, whether the user has MFA on, and
+// what says whether a provider did MFA: what the authenticator checks.
 func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (GetSessionByTokenHashRow, error) {
 	row := q.db.QueryRowContext(ctx, getSessionByTokenHash, tokenHash)
 	var i GetSessionByTokenHashRow
@@ -161,6 +179,8 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (
 		&i.LastSeenAt,
 		&i.ExpiresAt,
 		&i.RevokedAt,
+		&i.Method,
+		&i.ApprovedProviderID,
 		&i.UserEmail,
 		&i.UserStatus,
 		&i.UserMfa,
@@ -169,7 +189,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (
 }
 
 const listLiveUserSessions = `-- name: ListLiveUserSessions :many
-SELECT id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at
+SELECT id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at, revoked_reason, ip, user_agent, mfa_verified_at, provider_id, provider_name, approved_provider_id
 FROM sessions
 WHERE user_id = ?1
   AND id > ?2
@@ -221,6 +241,9 @@ func (q *Queries) ListLiveUserSessions(ctx context.Context, arg ListLiveUserSess
 			&i.Ip,
 			&i.UserAgent,
 			&i.MfaVerifiedAt,
+			&i.ProviderID,
+			&i.ProviderName,
+			&i.ApprovedProviderID,
 		); err != nil {
 			return nil, err
 		}
@@ -249,6 +272,60 @@ type MarkSessionMFAVerifiedParams struct {
 func (q *Queries) MarkSessionMFAVerified(ctx context.Context, arg MarkSessionMFAVerifiedParams) error {
 	_, err := q.db.ExecContext(ctx, markSessionMFAVerified, arg.Now, arg.ID)
 	return err
+}
+
+const revokeProviderSessions = `-- name: RevokeProviderSessions :many
+UPDATE sessions
+SET revoked_at = CAST(?1 AS INTEGER),
+    revoked_reason = CAST(?2 AS TEXT)
+WHERE provider_id = CAST(?3 AS TEXT)
+  AND (CAST(?4 AS TEXT) = '' OR user_id = CAST(?4 AS TEXT))
+  AND revoked_at IS NULL AND expires_at > ?1
+RETURNING id, user_id
+`
+
+type RevokeProviderSessionsParams struct {
+	Now        int64
+	Reason     string
+	ProviderID string
+	UserID     string
+}
+
+type RevokeProviderSessionsRow struct {
+	ID     string
+	UserID string
+}
+
+// RevokeProviderSessions revokes the sessions that sign-ins through the
+// OpenID Connect provider with the ID started, those of the user with the ID,
+// or everyone's when it's ”, at now, for the reason, as RevokeSession does,
+// and returns those it revoked.
+func (q *Queries) RevokeProviderSessions(ctx context.Context, arg RevokeProviderSessionsParams) ([]RevokeProviderSessionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, revokeProviderSessions,
+		arg.Now,
+		arg.Reason,
+		arg.ProviderID,
+		arg.UserID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RevokeProviderSessionsRow{}
+	for rows.Next() {
+		var i RevokeProviderSessionsRow
+		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeSession = `-- name: RevokeSession :execrows

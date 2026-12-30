@@ -1,0 +1,225 @@
+package web
+
+import "strings"
+
+// ssoProviderListPage is the list of the OpenID Connect providers, with Add
+// provider for those who may.
+templ ssoProviderListPage(p page, list []apiSSOProvider, canManage bool) {
+	@layout(p) {
+		<div class="flex flex-wrap items-start justify-between gap-4">
+			<div class="max-w-2xl grow basis-96 space-y-4">
+				<h1 class="text-heading-04">Single sign-on</h1>
+				<p class="text-muted">
+					The OpenID Connect providers that users sign in through. Signing in creates no users: invite them first.{ " " }
+					@docsLink("admin/single-sign-on", "How single sign-on works")
+				</p>
+			</div>
+			if canManage {
+				<a href={ templ.SafeURL(newAdminSSOPath) } class="btn btn-primary">Add provider</a>
+			}
+		</div>
+		if len(list) == 0 {
+			<p class="text-muted">There are no providers yet: users sign in with links by email.</p>
+		} else {
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Name</th>
+							<th scope="col" class="min-w-48">Issuer</th>
+							<th scope="col" class="min-w-48">Enforced email domains</th>
+							<th scope="col">Enabled</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range list {
+							<tr>
+								<td class="wrap-anywhere"><a href={ templ.SafeURL(x.path()) } class="link">{ x.Name }</a></td>
+								<td class="font-mono text-code-02 wrap-anywhere">{ x.Issuer }</td>
+								<td class="wrap-anywhere">{ orDash(strings.Join(x.EnforcedDomains, ", ")) }</td>
+								<td>{ yesNo(x.Enabled) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}
+
+// ssoInputs are the fields of a provider's form.
+templ ssoInputs(f ssoForm) {
+	@textField(f.name)
+	@textField(f.issuer)
+	@textField(f.clientID)
+	@textField(f.secret)
+	@textField(f.scopes)
+	@textField(f.enforced)
+	@checkbox(f.enabled) {
+		Enabled
+	}
+}
+
+// newSSOProviderPage is the form that adds a provider, with what its post
+// failed with, if it did.
+templ newSSOProviderPage(p page, f ssoForm) {
+	@layout(p) {
+		<div class="max-w-2xl space-y-4">
+			<h1 class="text-heading-04">Add provider</h1>
+			<p class="text-muted">
+				Register myLab at the provider first, as a confidential client that uses the authorization code flow. Its redirect URI is the URL that you open myLab at, and <code class="font-mono text-code-02 wrap-anywhere">{ ssoCallbackPath }</code>.
+			</p>
+			@notice(noticeWarning, "The provider decides who signs in as whom.") {
+				Whoever proves an email address there signs in as the user who has it, admins included. Add only a provider that you trust with that, and have it ask for MFA: myLab doesn't, even with MYLAB_MFA_REQUIRED.
+			}
+		</div>
+		<div class="max-w-md space-y-4">
+			if f.failed != nil {
+				@alertNotice(*f.failed)
+			}
+			<form method="post" action={ templ.SafeURL(newAdminSSOPath) } class="panel space-y-8 p-4">
+				@ssoInputs(f)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(adminSSOPath) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-primary">Add provider</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// ssoProviderPage is a provider's page: what it is, without its client
+// secret, and, for those who may, its form and the way to delete it.
+templ ssoProviderPage(p page, x apiSSOProvider, f ssoForm, canManage bool) {
+	@layout(p) {
+		<h1 class="text-heading-04 wrap-anywhere">{ x.Name }</h1>
+		<dl class="panel grid max-w-2xl gap-4 p-4 sm:grid-cols-2">
+			<div class="sm:col-span-2">
+				<dt class="label">Redirect URI, to register at the provider</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ x.RedirectURI }</dd>
+			</div>
+			<div class="sm:col-span-2">
+				<dt class="label">Issuer</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ x.Issuer }</dd>
+			</div>
+			<div>
+				<dt class="label">Client ID</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ x.ClientID }</dd>
+			</div>
+			<div>
+				<dt class="label">Enabled</dt>
+				<dd class="text-body-compact-01">{ yesNo(x.Enabled) }</dd>
+			</div>
+			<div>
+				<dt class="label">Scopes</dt>
+				<dd class="font-mono text-code-02 wrap-anywhere">{ strings.Join(x.Scopes, " ") }</dd>
+			</div>
+			<div>
+				<dt class="label">Enforced email domains</dt>
+				<dd class="text-body-compact-01 wrap-anywhere">{ orDash(strings.Join(x.EnforcedDomains, ", ")) }</dd>
+			</div>
+			<div>
+				<dt class="label">Created (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(x.CreatedAt)
+				</dd>
+			</div>
+			<div>
+				<dt class="label">Changed (UTC)</dt>
+				<dd class="font-mono text-code-02">
+					@timestamp(x.UpdatedAt)
+				</dd>
+			</div>
+		</dl>
+		if canManage {
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Edit provider</h2>
+				if f.failed != nil {
+					@alertNotice(*f.failed)
+				}
+				<form method="post" action={ templ.SafeURL(x.path()) } class="panel space-y-8 p-4">
+					@ssoInputs(f)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-primary">Save</button>
+					</div>
+				</form>
+			</section>
+			<section class="max-w-md space-y-4">
+				<h2 class="text-heading-03">Delete provider</h2>
+				<p class="text-muted">{ deleteProviderIntro }</p>
+				<a href={ templ.SafeURL(x.deletePath()) } class="btn btn-danger-ghost">Delete provider</a>
+			</section>
+		}
+	}
+}
+
+// deleteSSOProviderPage is the form that deletes a provider.
+templ deleteSSOProviderPage(p page, x apiSSOProvider) {
+	@layout(p) {
+		<div class="space-y-4">
+			<h1 class="text-heading-04">Delete provider</h1>
+			<p class="max-w-2xl text-muted">{ deleteProviderIntro }</p>
+		</div>
+		<div class="max-w-md">
+			<form method="post" action={ templ.SafeURL(x.deletePath()) } class="panel space-y-8 p-4">
+				@staticField("Provider", x.Name, x.Issuer)
+				<div class="flex gap-px">
+					<a href={ templ.SafeURL(x.path()) } class="btn btn-secondary">Cancel</a>
+					<button type="submit" class="btn btn-danger-ghost">Delete provider</button>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// userSSOSection is the user's accounts at the providers, on their page, with
+// Unlink for those who may change them; or nothing when they have none.
+templ userSSOSection(v userView) {
+	if len(v.ssoLinks) > 0 {
+		<section id={ ssoLinksAnchor } class="space-y-4">
+			<h2 class="text-heading-03">Single sign-on</h2>
+			<p class="max-w-2xl text-muted">
+				The accounts at OpenID Connect providers that sign in as the user. Unlinking one signs the user out where they signed in through that provider, and the next account there with the user's verified email address is linked in its place. To keep the user out, disable them.
+			</p>
+			<div class="panel overflow-x-auto">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col" class="min-w-48">Provider</th>
+							<th scope="col" class="min-w-48">Account</th>
+							<th scope="col">Linked (UTC)</th>
+							<th scope="col">Last sign-in (UTC)</th>
+							if v.canChange {
+								<th scope="col"><span class="sr-only">Actions</span></th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for _, x := range v.ssoLinks {
+							<tr>
+								<td class="wrap-anywhere">{ x.Provider.Name }</td>
+								<td class="wrap-anywhere">
+									{ x.Email }
+									<span class="block font-mono text-code-01 text-muted">{ x.Subject }</span>
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(x.CreatedAt)
+								</td>
+								<td class="font-mono text-code-02 whitespace-nowrap">
+									@timestamp(x.LastSignInAt)
+								</td>
+								if v.canChange {
+									<td>
+										<form method="post" action={ templ.SafeURL(v.user.ssoLinkPath(x.ID)) }>
+											<button type="submit" class="btn btn-danger-ghost">Unlink<span class="sr-only">{ " " + x.Provider.Name }</span></button>
+										</form>
+									</td>
+								}
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	}
+}

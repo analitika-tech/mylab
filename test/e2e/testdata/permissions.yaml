@@ -119,6 +119,19 @@ permissions:
     after_refusal:
       - labctl: [note, delete, --platform, "{note}"]
 
+  # The platform's settings: the single sign-on providers (LATER-06).
+  settings.read:
+    scope: platform
+    labctl: [oidc-provider, list]
+
+  settings.manage:
+    scope: platform
+    labctl: [oidc-provider, create, "matrix-{principal}", --issuer, "https://dex.localhost:5556", --client-id, matrix,
+      --client-secret-file, "-"]
+    stdin: "not a secret: Dex has no such client"
+    after_success:
+      - labctl: [oidc-provider, delete, "matrix-{principal}"]
+
   # ---- project
 
   project.read:

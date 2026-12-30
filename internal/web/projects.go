@@ -310,6 +310,9 @@ func platformNav(perms myPermissions, count *navCount) []navSection {
 	if perms.can("roles.read") {
 		admin = append(admin, navItem{label: "Roles", href: rolesPath, icon: iconUserRole})
 	}
+	if perms.can("settings.read") {
+		admin = append(admin, navItem{label: "Single sign-on", href: adminSSOPath, icon: iconPassword})
+	}
 	if perms.can("platform_notes.read") {
 		admin = append(admin, navItem{label: "Platform notes", href: adminNotesPath, icon: iconNotebook})
 	}

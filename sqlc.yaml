@@ -22,6 +22,7 @@ sql:
         # Upper-cased in names, as Go does: SSHKey and its ID, not SshKey.
         initialisms:
           - id
+          - oidc
           - ssh
         # The IDs of sqlc.slice('ids'), not Ids.
         rename:

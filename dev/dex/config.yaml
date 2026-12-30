@@ -1,0 +1,47 @@
+# Dex, the OpenID Connect provider of the dev lab (dev/compose.yaml) and of the
+# end-to-end suite (test/e2e/compose.test.yaml), for single sign-on
+# (LATER-06). It's a template: dev/scripts/lab-secrets.sh and test/e2e/env.sh
+# put the @NAMES@'s values in, and Dex reads the result.
+issuer: https://@HOST@:5556
+storage:
+  type: memory
+web:
+  https: 0.0.0.0:5556
+  tlsCert: /etc/dex/tls.crt
+  tlsKey: /etc/dex/tls.key
+oauth2:
+  skipApprovalScreen: true
+  pkce:
+    enforce: true
+    codeChallengeMethodsSupported: [S256]
+staticClients:
+  - id: mylab
+    name: myLab
+    secret: "@CLIENT_SECRET@"
+    redirectURIs:
+      - "@MYLAB_URL@/sign-in/oidc/callback"
+# Each user's password is the same. The seeded maintainer is a user of
+# mylab's, and nobody@lab.test isn't.
+enablePasswordDB: true
+staticPasswords:
+  - email: maintainer@lab.test
+    username: maintainer
+    userID: 6d796c61-6200-4000-8000-000000000001
+    hash: "@PASSWORD_HASH@"
+  - email: viewer@lab.test
+    username: viewer
+    userID: 6d796c61-6200-4000-8000-000000000002
+    hash: "@PASSWORD_HASH@"
+  - email: sso-user@example.test
+    username: sso-user
+    userID: 6d796c61-6200-4000-8000-000000000003
+    hash: "@PASSWORD_HASH@"
+  - email: unverified@example.test
+    username: unverified
+    userID: 6d796c61-6200-4000-8000-000000000004
+    hash: "@PASSWORD_HASH@"
+    emailVerified: false
+  - email: nobody@lab.test
+    username: nobody
+    userID: 6d796c61-6200-4000-8000-000000000005
+    hash: "@PASSWORD_HASH@"

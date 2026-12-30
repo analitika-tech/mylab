@@ -1,6 +1,6 @@
 // Package token issues and checks the master's random tokens (DESIGN §6.1):
 // session tokens, sign-in link tokens, the device codes of device logins,
-// invite tokens, the setup token, join tokens, worker credentials and service
+// the state and the attempt token of single sign-ons, invite tokens, the setup token, join tokens, worker credentials and service
 // webhook tokens.
 //
 // A token is a prefix that names its kind, such as mls_ for a session,
@@ -52,11 +52,17 @@ const (
 	// MFA gets in place of a session, and sends with their code
 	// (LATER-05).
 	Challenge Prefix = "mlc_"
+	// OIDCState is the state of a single sign-on, which goes through the
+	// provider and comes back with its code (LATER-06).
+	OIDCState Prefix = "mlo_"
+	// OIDCAttempt is the token of a single sign-on that only the browser
+	// that started it holds (LATER-06).
+	OIDCAttempt Prefix = "mla_"
 )
 
 // Prefixes returns every prefix.
 func Prefixes() []Prefix {
-	return []Prefix{Session, SignInLink, DeviceCode, Invite, Setup, Join, Worker, Webhook, PAT, Challenge}
+	return []Prefix{Session, SignInLink, DeviceCode, Invite, Setup, Join, Worker, Webhook, PAT, Challenge, OIDCState, OIDCAttempt}
 }
 
 const (

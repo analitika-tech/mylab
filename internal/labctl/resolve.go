@@ -47,6 +47,7 @@ var refs = map[string]ref{
 	"user":              {what: "user", op: "list-users", id: "id", names: []string{"email"}},
 	"token":             {what: "active token", op: "list-my-tokens", id: "id", names: []string{"name"}, where: map[string]string{"status": "active"}},
 	"variable":          {what: "variable", op: "list-variables", id: "id", names: []string{"name"}},
+	"oidc-provider":     {what: "OpenID Connect provider", op: "list-oidc-providers", id: "id", names: []string{"name"}},
 	"platform-variable": {what: "platform variable", op: "list-platform-variables", id: "id", names: []string{"name"}},
 	"join-token":        {what: "join token", op: "list-join-tokens", id: "id", names: []string{"description"}},
 	"webhook":           {what: "webhook", op: "list-webhooks", id: "id", names: []string{"service_name", "workload.name"}},

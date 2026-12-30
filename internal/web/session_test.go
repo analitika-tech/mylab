@@ -512,7 +512,9 @@ func TestNav(t *testing.T) {
 			"/projects/proj-1/audit-log": "/",
 			"/admin/roles":               "",
 		}},
-		{"an admin's platform", func() []navSection { return platformNav(myPermissions{Platform: fakeAdminPermissions}, nil) }, 13, map[string]string{
+		{"an admin's platform", func() []navSection { return platformNav(myPermissions{Platform: fakeAdminPermissions}, nil) }, 14, map[string]string{
+			"/admin/sso":             "/admin/sso",
+			"/admin/sso/new":         "/admin/sso",
 			"/admin/notes":           "/admin/notes",
 			"/admin/notes/note-1":    "/admin/notes",
 			"/notes":                 "/notes",

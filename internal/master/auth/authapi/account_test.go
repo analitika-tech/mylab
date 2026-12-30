@@ -146,7 +146,7 @@ func TestAccountAPI(t *testing.T) {
 	if json.Unmarshal(body["session"], &session) != nil || json.Unmarshal(body["user"], &user) != nil {
 		t.Fatalf("the sign-in's body is %s", rec.Body)
 	}
-	wantSession := []string{"client_name", "created_at", "expires_at", "id", "idle_expires_at", "last_seen_at", "method", "mfa"}
+	wantSession := []string{"client_name", "created_at", "expires_at", "id", "idle_expires_at", "last_seen_at", "method", "mfa", "provider"}
 	if keys := slices.Sorted(maps.Keys(session)); !slices.Equal(keys, wantSession) || session["method"] != "password" {
 		t.Errorf("the session is %s, want the fields %v", body["session"], wantSession)
 	}

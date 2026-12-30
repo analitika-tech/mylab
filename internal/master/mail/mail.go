@@ -76,6 +76,10 @@ const (
 	// admin reset their MFA (LATER-05). Its data are ResetBy, the admin's
 	// email address, and ResetAt.
 	KindMFAReset Kind = "mfa_reset"
+	// KindSSORequired is the kind of the email that a user whose email
+	// domain a provider enforces gets in place of a sign-in link
+	// (LATER-06). Its data is Providers, the providers' names.
+	KindSSORequired Kind = "sso_required"
 )
 
 // valid reports whether k is a well-formed kind.

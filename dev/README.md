@@ -7,6 +7,7 @@ The dev lab runs mylab and the servers it manages on your machine, in containers
 - **mailpit**: catches every email the master sends.
 - **registry**: a private Docker registry with a password.
 - **forgejo**: a forge, Forgejo, which GitOps' syncs fetch from (GIT-01).
+- **dex**: an OpenID Connect provider, for single sign-on (LATER-06).
 - **vm-1** to **vm-4**: Debian "VMs" with systemd, sshd and Docker Engine. They stand in for the servers mylab manages.
 
 It's for development only. Its secrets are generated on your machine, and the VMs accept root logins with a key from `dev/.secrets/`.
@@ -16,7 +17,7 @@ It's for development only. Its secrets are generated on your machine, and the VM
 - Docker Engine 25 or later with Compose v2.24 or later, or Docker Desktop. A Linux host must use cgroup v2, the default on current distributions.
 - GNU Make, curl, OpenSSL and OpenSSH's `ssh-keygen`. The walkthrough also uses jq and OpenSSH's `ssh-keyscan`.
 - Internet access the first time: `make lab-up` pulls the images, installs Docker Engine into the VM image from Docker's apt repository, and downloads the Go modules.
-- Free ports on 127.0.0.1: 8080, 8025, 5000, and 2221 to 2224.
+- Free ports on 127.0.0.1: 8080, 8025, 5000, 5556, and 2221 to 2224.
 - The lab's network is 10.213.0.0/24. If that collides with a network you use, see [Troubleshooting](#troubleshooting).
 
 ## Getting started
@@ -38,6 +39,7 @@ make lab-snapshot    # keep that state, for make lab-reset
 | mailpit | `http://localhost:8025` | SMTP on `mailpit:1025` | the web UI, and the API at `/api/v1/messages`, for the mail the master sends |
 | registry | `127.0.0.1:5000` | `registry:5000` | a Docker registry over plain HTTP, with the user `lab` |
 | forgejo | `http://localhost:3300` | `http://forgejo:3000`, SSH on `forgejo:2222` | Forgejo 17, the forge of GitOps (GIT-01), with SQLite; its webhooks may post to private addresses, such as the master's |
+| dex | `https://dex.localhost:5556` | the same | Dex, the OpenID Connect provider of [single sign-on](#single-sign-on), whose users [`dex/config.yaml`](dex/config.yaml) has. Its certificate is self-signed: the master trusts it, and your browser asks once. It keeps nothing: a restart makes new signing keys |
 | vm-1 to vm-4 | SSH on 127.0.0.1, ports 2221 to 2224 | `vm-1` to `vm-4`, port 22, at 10.213.0.11 to 10.213.0.14 | Debian 13 with systemd, sshd and Docker Engine 29 |
 | vm-5, vm-6, with `make lab-bare` | SSH on 127.0.0.1, ports 2225 and 2226 | `vm-5` and `vm-6`, port 22, at 10.213.0.15 and 10.213.0.16 | the same, without a container runtime: no Docker Engine and no containerd (WRK-08) |
 | vm-7, with `make lab-k8s K8S_HA=1` | SSH on 127.0.0.1, port 2227 | `vm-7`, port 22, at 10.213.0.17 | the same as vm-5, a third control-plane node (K8S-02) |
@@ -104,8 +106,12 @@ From your machine: `curl -u "lab:$(cat dev/.secrets/registry-password)" http://1
 | `lab_ed25519`, `lab_ed25519.pub` | the SSH key the VMs accept for root | `make lab-ssh`, and you, when you add the VMs to mylab as servers |
 | `registry-password` | the registry password of the user `lab` | `make lab-seed` and `docker login` |
 | `htpasswd` | the password's bcrypt hash | the registry |
+| `dex-password` | the password of each of Dex's users | you, and `make lab-test`, to sign in at Dex |
+| `dex-client-secret` | mylab's client secret at Dex | you, and `make lab-test`, when you add Dex as a provider |
+| `dex.key`, `dex.crt` | Dex's self-signed certificate, of 398 days, made anew in its last week | Dex, and the master, which trusts it |
+| `dex.yaml` | Dex's configuration, made from `dev/dex/config.yaml` with the two secrets | Dex |
 
-To replace a secret, delete its file and run `make lab-secrets`. A new registry password comes with a new `htpasswd`, and a new `lab_ed25519` with a new `lab_ed25519.pub`. Running containers don't see the new file, so restart the services that use it, for example `docker compose -f dev/compose.yaml restart registry`. A restarted VM installs the new key, and keeps its identity. A new `kek` can't decrypt what the old one encrypted, so after replacing it, run `make lab-down`.
+To replace a secret, delete its file and run `make lab-secrets`. A new registry password comes with a new `htpasswd`, a new `lab_ed25519` with a new `lab_ed25519.pub`, and a new Dex password or client secret with a new `dex.yaml`; delete `dex.crt` to replace its key too. Running containers don't see the new file, so restart the services that use it, for example `docker compose -f dev/compose.yaml restart registry`. A restarted VM installs the new key, and keeps its identity. A new `kek` can't decrypt what the old one encrypted, so after replacing it, run `make lab-down`.
 
 ## Hot reload
 
@@ -298,6 +304,34 @@ curl -sS localhost:8080/api/v1/me/password -X PUT -H "Authorization: Bearer $TOK
 ```
 
 A wrong current password gets a 401 `invalid_credentials`, and counts towards the lockout as a failed sign-in does. Invited users have no password, and get a 409 `no_password`.
+
+### Single sign-on
+
+Dex, the lab's OpenID Connect provider, has the seeded `maintainer@lab.test` and `viewer@lab.test`, and `nobody@lab.test`, whom mylab doesn't know, all with the password in `dev/.secrets/dex-password`. After `make lab-seed-data`, add Dex as the admin:
+
+```sh
+docker compose -f dev/compose.yaml exec -T client labctl oidc-provider create dex \
+  --issuer https://dex.localhost:5556 --client-id mylab --client-secret-file - < dev/.secrets/dex-client-secret
+```
+
+Saving it makes the master read Dex's discovery document, so a typo in the issuer is a 422 `oidc_discovery_failed`. Then, in a private window:
+
+1. Open `http://localhost:8080/sign-in`, and choose **Continue with dex**.
+2. Your browser warns about Dex's self-signed certificate: accept it. `dex.localhost` is your own machine.
+3. Sign in at Dex as `maintainer@lab.test`. mylab links the account to the seeded maintainer, and signs you in: the account page's sessions say **Single sign-on, dex**.
+4. Sign out, and sign in as `nobody@lab.test`, in another private window: a 403 `sso_user_not_found`, and no user is created.
+
+What came of it, as the admin:
+
+```sh
+lab() { docker compose -f dev/compose.yaml exec client labctl "$@"; }
+lab user oidc-link list maintainer@lab.test
+lab audit list --platform --action auth.sign_in_failed --limit 5
+lab oidc-provider update dex --enforced-domains lab.test   # a sign-in link's request now emails a notice to use dex
+lab oidc-provider delete dex
+```
+
+`make lab-test AREAS='(47)'` runs all of it, and more, without a browser.
 
 There's no reset by email. If the admin's password is lost, or the account is locked, reset it on the master's host:
 

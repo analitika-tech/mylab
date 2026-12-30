@@ -50,6 +50,7 @@ sections:
   - title: Platform administration
     pages:
       - admin/playbooks.md
+      - admin/single-sign-on.md
   - title: Your account
     pages:
       - account/tokens.md

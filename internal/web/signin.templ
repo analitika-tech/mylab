@@ -26,8 +26,9 @@ templ setupPage(p page, v setupView) {
 	}
 }
 
-// signInPage is the sign-in page: a sign-in with a password, and a request
-// for a sign-in link by email. Opened from a sign-in link, its
+// signInPage is the sign-in page: single sign-on, for a master with
+// providers, a sign-in with a password, and a request for a sign-in link by
+// email. Opened from a sign-in link, its
 // fragment-token element posts the link's token to /sign-in/redeem.
 templ signInPage(p page, v signInView) {
 	@layout(p) {
@@ -35,6 +36,7 @@ templ signInPage(p page, v signInView) {
 			<h1 class="text-heading-04">Sign in</h1>
 		</div>
 		@fragmentToken("/sign-in/redeem", v.next, "Signing in with your link…")
+		@ssoSection(v)
 		<section class="max-w-md space-y-4">
 			<h2 class="text-heading-03">With your password</h2>
 			if v.failed != nil {

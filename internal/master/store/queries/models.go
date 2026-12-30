@@ -207,18 +207,19 @@ type DeploymentOutput struct {
 }
 
 type DeviceLogin struct {
-	ID             string
-	DeviceCodeHash string
-	UserCode       string
-	ClientName     *string
-	Ip             *string
-	UserAgent      *string
-	CreatedAt      int64
-	ExpiresAt      int64
-	Status         string
-	DecidedAt      *int64
-	DecidedBy      *string
-	DecidedWithMfa int64
+	ID                string
+	DeviceCodeHash    string
+	UserCode          string
+	ClientName        *string
+	Ip                *string
+	UserAgent         *string
+	CreatedAt         int64
+	ExpiresAt         int64
+	Status            string
+	DecidedAt         *int64
+	DecidedBy         *string
+	DecidedWithMfa    int64
+	DecidedProviderID *string
 }
 
 type EmailOutbox struct {
@@ -471,6 +472,43 @@ type NoteRef struct {
 	RefID    string
 }
 
+type OIDCAttempt struct {
+	ID          string
+	ProviderID  string
+	StateHash   string
+	AttemptHash string
+	NonceHash   string
+	Verifier    []byte
+	CreatedAt   int64
+	ExpiresAt   int64
+	UsedAt      *int64
+}
+
+type OIDCLink struct {
+	ID           string
+	ProviderID   string
+	UserID       string
+	Subject      string
+	Email        string
+	CreatedAt    int64
+	LastSignInAt int64
+}
+
+type OIDCProvider struct {
+	ID              string
+	Name            string
+	Issuer          string
+	ClientID        string
+	ClientSecret    []byte
+	Scopes          string
+	EnforcedDomains string
+	Enabled         int64
+	CreatedAt       int64
+	CreatedBy       string
+	UpdatedAt       int64
+	UpdatedBy       string
+}
+
 type PersonalAccessToken struct {
 	ID               string
 	UserID           string
@@ -486,6 +524,7 @@ type PersonalAccessToken struct {
 	RevokedAt        *int64
 	RevokedReason    *string
 	RevokedBy        *string
+	CreatedWithOIDC  int64
 }
 
 type PlatformPlaybook struct {
@@ -755,19 +794,22 @@ type ServerExecServer struct {
 }
 
 type Session struct {
-	ID            string
-	UserID        string
-	TokenHash     string
-	Method        string
-	ClientName    *string
-	CreatedAt     int64
-	LastSeenAt    int64
-	ExpiresAt     int64
-	RevokedAt     *int64
-	RevokedReason *string
-	Ip            *string
-	UserAgent     *string
-	MfaVerifiedAt *int64
+	ID                 string
+	UserID             string
+	TokenHash          string
+	Method             string
+	ClientName         *string
+	CreatedAt          int64
+	LastSeenAt         int64
+	ExpiresAt          int64
+	RevokedAt          *int64
+	RevokedReason      *string
+	Ip                 *string
+	UserAgent          *string
+	MfaVerifiedAt      *int64
+	ProviderID         *string
+	ProviderName       *string
+	ApprovedProviderID *string
 }
 
 type SignInToken struct {

@@ -960,3 +960,76 @@ func TestProjectTypesMigration(t *testing.T) {
 		t.Errorf("the deleted project left %d stacks, %v", stacks, err)
 	}
 }
+
+// TestOIDCMigration checks that 00056_oidc.sql, which rebuilds sessions,
+// keeps every session with its columns, its index and its references, and
+// that a session has a provider only with the method oidc.
+func TestOIDCMigration(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := db.MigrateTo(ctx, 55); err != nil {
+		t.Fatal(err)
+	}
+	write, _ := db.Conns()
+	exec := func(query string) error {
+		_, err := write.ExecContext(ctx, query)
+		return err
+	}
+	for _, q := range []string{
+		`INSERT INTO users (id, email, display_name, status, created_at) VALUES ('u1', 'a@lab.test', 'A', 'active', 1)`,
+		`INSERT INTO sessions (id, user_id, token_hash, method, client_name, created_at, last_seen_at, expires_at, revoked_at,
+		 revoked_reason, ip, user_agent, mfa_verified_at) VALUES
+		 ('s1', 'u1', 'h1', 'password', NULL, 1, 2, 3, NULL, NULL, '192.0.2.1', 'curl', 1),
+		 ('s2', 'u1', 'h2', 'device', 'labctl', 4, 5, 6, 7, 'signed_out', NULL, NULL, NULL)`,
+	} {
+		if err := exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() string {
+		t.Helper()
+		var all string
+		if err := write.QueryRowContext(ctx, `SELECT group_concat(concat_ws('|', id, user_id, token_hash, method,
+			coalesce(client_name, '-'), created_at, last_seen_at, expires_at, coalesce(revoked_at, '-'), coalesce(revoked_reason, '-'),
+			coalesce(ip, '-'), coalesce(user_agent, '-'), coalesce(mfa_verified_at, '-')), ';') FROM (SELECT * FROM sessions ORDER BY id)`).
+			Scan(&all); err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	before := read()
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if after := read(); after != before {
+		t.Errorf("the sessions are %s after the migration, want %s", after, before)
+	}
+	var n int
+	if err := write.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'sessions_user'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("sessions_user: %d, %v, want it", n, err)
+	}
+	insert := func(id, method, provider string) string {
+		return `INSERT INTO sessions (id, user_id, token_hash, method, created_at, last_seen_at, expires_at, provider_id, provider_name)
+			VALUES ('` + id + `', 'u1', 'h` + id + `', '` + method + `', 1, 1, 1, ` + provider + `)`
+	}
+	for _, tc := range []struct {
+		q  string
+		ok bool
+	}{
+		{insert("s3", "oidc", "'p1', 'SSO'"), true},
+		{insert("s4", "oidc", "NULL, NULL"), false},
+		{insert("s5", "oidc", "'p1', NULL"), false},
+		{insert("s6", "password", "'p1', 'SSO'"), false},
+		{insert("s7", "saml", "NULL, NULL"), false},
+		{`UPDATE sessions SET approved_provider_id = 'p1' WHERE id = 's2'`, true},
+		{`UPDATE sessions SET approved_provider_id = 'p1' WHERE id = 's1'`, false},
+	} {
+		if err := exec(tc.q); (err == nil) != tc.ok {
+			t.Errorf("%s: %v, want it to succeed: %v", tc.q, err, tc.ok)
+		}
+	}
+}

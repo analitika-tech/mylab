@@ -31,6 +31,8 @@ const (
 	GitRepositoriesManage   Permission = "git_repositories.manage"
 	PlatformNotesRead       Permission = "platform_notes.read"
 	PlatformNotesManage     Permission = "platform_notes.manage"
+	SettingsRead            Permission = "settings.read"
+	SettingsManage          Permission = "settings.manage"
 
 	ProjectRead             Permission = "project.read"
 	ProjectUpdate           Permission = "project.update"
@@ -128,6 +130,8 @@ var catalog = []Definition{
 	{Name: GitRepositoriesManage, Scope: ScopePlatform, Description: "Connect, change, sync and delete the git repositories that myLab follows, read their webhooks' deliveries, bind their folders to the platform's docs, and see every binding.", Restricted: true},
 	{Name: PlatformNotesRead, Scope: ScopePlatform, Description: "Read the platform's notes, which reference its variables, playbooks, users and projects, and the projects' workers and join tokens, and their timelines."},
 	{Name: PlatformNotesManage, Scope: ScopePlatform, Description: "Create, change, mark done, archive, reopen and delete the platform's notes."},
+	{Name: SettingsRead, Scope: ScopePlatform, Description: "Read the platform's settings: its OpenID Connect providers, without their client secrets."},
+	{Name: SettingsManage, Scope: ScopePlatform, Description: "Change the platform's settings: create, update and delete its OpenID Connect providers, which decide who signs in as whom.", Sensitive: true, Restricted: true},
 
 	{Name: ProjectRead, Scope: ScopeProject, Description: "See the project. Every project role includes it."},
 	{Name: ProjectUpdate, Scope: ScopeProject, Description: "Rename the project and change its description."},

@@ -407,3 +407,44 @@ func TestDeleteOldLinks(t *testing.T) {
 	// A deleted link is unknown.
 	f.redeemFails(t, youngTok, "", "unknown_link")
 }
+
+// ssoProvider creates an OpenID Connect provider that enforces the domains,
+// a JSON array.
+func (f *linkFixture) ssoProvider(t *testing.T, name, domains string, enabled int64) {
+	t.Helper()
+	by, now := f.w.User(t).ID, store.TimeToDB(f.clock.Now())
+	err := f.w.DB.WriteTx(t.Context(), func(ctx context.Context, q *queries.Queries) error {
+		_, err := q.CreateOIDCProvider(ctx, queries.CreateOIDCProviderParams{
+			ID: ids.New(), Name: name, Issuer: "https://id.example.com", ClientID: "mylab", ClientSecret: []byte("sealed"),
+			Scopes: `["openid"]`, EnforcedDomains: domains, Enabled: enabled, CreatedAt: now, CreatedBy: by, UpdatedAt: now, UpdatedBy: by,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A user whose email domain a provider enforces gets the notice in place of
+// a link, and a link from before doesn't redeem (LATER-06).
+func TestSignInLinkEnforcedDomain(t *testing.T) {
+	f := newLinks(t)
+	u := f.w.User(t)
+	domain := u.Email[strings.LastIndexByte(u.Email, '@')+1:]
+	// Neither a provider that's disabled nor a parent domain enforces it.
+	f.ssoProvider(t, "Off", `["`+domain+`"]`, 0)
+	f.ssoProvider(t, "Other", `["sub.`+domain+`","example.net"]`, 1)
+	early := f.requestToken(t, u)
+
+	f.ssoProvider(t, "Company SSO", `["`+domain+`"]`, 1)
+	f.redeemFails(t, early, u.ID, "sso_enforced")
+	f.request(t, u.Email)
+	sent := f.checkSent(t, 2)
+	text := sent[1].Text
+	if sent[1].To != u.Email || !strings.Contains(text, "Company SSO") || strings.Contains(text, "mll_") || strings.Contains(text, "Off") {
+		t.Errorf("the notice to %s is:\n%s", sent[1].To, text)
+	}
+	// Nobody's address gets nothing, as ever.
+	f.request(t, "nobody@"+domain)
+	f.checkSent(t, 2)
+}

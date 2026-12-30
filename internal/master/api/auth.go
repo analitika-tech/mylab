@@ -93,7 +93,7 @@ func (a *API) authenticate(ctx huma.Context, next func(huma.Context)) {
 	case oc.sessionOnly && p.Kind == request.User && p.Method != request.MethodSession:
 		writeHumaProblem(ctx, toProblem(errSessionRequired))
 		return
-	case a.cfg.MFARequired && p.Kind == request.User && !p.MFAEnabled && !oc.beforeMFA &&
+	case a.cfg.MFARequired && p.Kind == request.User && !p.MFAEnabled && !p.MFADelegated && !oc.beforeMFA &&
 		oc.permission != Public && admits(oc.permission, p.Kind):
 		writeHumaProblem(ctx, toProblem(errMFAEnrollmentRequired))
 		return

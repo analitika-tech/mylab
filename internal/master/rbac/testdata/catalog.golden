@@ -91,6 +91,20 @@
     "restricted": false
   },
   {
+    "name": "settings.read",
+    "scope": "platform",
+    "description": "Read the platform's settings: its OpenID Connect providers, without their client secrets.",
+    "sensitive": false,
+    "restricted": false
+  },
+  {
+    "name": "settings.manage",
+    "scope": "platform",
+    "description": "Change the platform's settings: create, update and delete its OpenID Connect providers, which decide who signs in as whom.",
+    "sensitive": true,
+    "restricted": true
+  },
+  {
     "name": "project.read",
     "scope": "project",
     "description": "See the project. Every project role includes it.",

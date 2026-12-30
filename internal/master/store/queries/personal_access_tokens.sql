@@ -1,7 +1,8 @@
 -- name: CreatePersonalAccessToken :one
 -- CreatePersonalAccessToken stores a new token, and returns it.
-INSERT INTO personal_access_tokens (id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at)
-VALUES (@id, @user_id, @name, @token_hash, @permissions, @project_ids, @expires_at, @created_at)
+INSERT INTO personal_access_tokens (id, user_id, name, token_hash, permissions, project_ids, expires_at, created_at,
+                                    created_with_oidc)
+VALUES (@id, @user_id, @name, @token_hash, @permissions, @project_ids, @expires_at, @created_at, @created_with_oidc)
 RETURNING *;
 
 -- name: CountActivePersonalAccessTokens :one

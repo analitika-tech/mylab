@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -287,12 +288,19 @@ func (d *DeviceLogins) decide(ctx context.Context, userCode, status string, acti
 		if status == deviceApproved && se.MfaVerifiedAt != nil {
 			withMFA = 1
 		}
+		// And the provider that it leaves MFA to (LATER-06).
+		var provider *string
+		if status == deviceApproved {
+			provider = cmp.Or(se.ProviderID, se.ApprovedProviderID)
+		}
 		row, err := q.DecideDeviceLogin(ctx, queries.DecideDeviceLoginParams{
 			UserCode:       code,
 			Status:         status,
 			Now:            store.TimeToDB(now),
 			DecidedBy:      p.ID,
 			DecidedWithMfa: withMFA,
+
+			DecidedProviderID: provider,
 		})
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrDeviceLoginNotFound
@@ -381,7 +389,8 @@ func (d *DeviceLogins) Redeem(ctx context.Context, deviceCode secret.Value) (Sig
 		if err != nil {
 			return err
 		}
-		sessionTok, session, err := d.s.createSession(ctx, q, u.ID, MethodDevice, login.ClientName, login.DecidedWithMfa == 1)
+		sessionTok, session, err := d.s.createSession(ctx, q, u.ID, MethodDevice,
+			sessionOptions{clientName: login.ClientName, mfa: login.DecidedWithMfa == 1, approvedProviderID: login.DecidedProviderID})
 		if err != nil {
 			return err
 		}

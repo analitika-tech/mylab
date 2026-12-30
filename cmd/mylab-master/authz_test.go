@@ -56,6 +56,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/namespaces"
 	"github.com/analitika-tech/mylab/internal/master/namespaces/namespacesapi"
 	"github.com/analitika-tech/mylab/internal/master/notes"
+	"github.com/analitika-tech/mylab/internal/master/oidc"
 	"github.com/analitika-tech/mylab/internal/master/orchestrator"
 	"github.com/analitika-tech/mylab/internal/master/pats"
 	"github.com/analitika-tech/mylab/internal/master/platformplaybooks"
@@ -254,6 +255,37 @@ var authzFixtures = map[string]fixture{
 	"POST /api/v1/auth/mfa": {build: func(c *authzCall) authzRequest {
 		tok, code := c.mfaChallenge()
 		return authzRequest{body: map[string]any{"challenge_token": tok, "code": code}}
+	}},
+	// Single sign-on (LATER-06). No provider answers the matrix, so an
+	// admitted sign-in is refused by its service.
+	"GET /api/v1/auth/oidc/providers": {},
+	"POST /api/v1/auth/oidc/{provider_id}/start": {build: func(*authzCall) authzRequest {
+		return authzRequest{params: map[string]string{"provider_id": ids.New()}}
+	}, status: http.StatusNotFound, code: "oidc_provider_not_found"},
+	"POST /api/v1/auth/oidc/{provider_id}/callback": {build: func(c *authzCall) authzRequest {
+		return authzRequest{
+			params: map[string]string{"provider_id": c.oidcProvider()},
+			body:   map[string]any{"code": "code", "state": "state", "attempt_token": "token"},
+		}
+	}, status: http.StatusUnauthorized, code: "invalid_or_expired_oidc_attempt"},
+	"GET /api/v1/settings/oidc-providers": {},
+	"POST /api/v1/settings/oidc-providers": {build: func(c *authzCall) authzRequest {
+		return authzRequest{body: map[string]any{
+			"name": fmt.Sprintf("matrix-new-%d", c.m.next()), "issuer": "https://127.0.0.1", "client_id": "mylab",
+			"client_secret": "matrix client secret",
+		}}
+	}, status: http.StatusUnprocessableEntity, code: "oidc_discovery_failed"},
+	"GET /api/v1/settings/oidc-providers/{provider_id}": {build: func(c *authzCall) authzRequest {
+		return authzRequest{params: map[string]string{"provider_id": c.oidcProvider()}}
+	}},
+	"PATCH /api/v1/settings/oidc-providers/{provider_id}": {build: func(c *authzCall) authzRequest {
+		return authzRequest{
+			params: map[string]string{"provider_id": c.oidcProvider()},
+			body:   map[string]any{"enabled": false},
+		}
+	}},
+	"DELETE /api/v1/settings/oidc-providers/{provider_id}": {build: func(c *authzCall) authzRequest {
+		return authzRequest{params: map[string]string{"provider_id": c.oidcProvider()}}
 	}},
 	"POST /api/v1/me/mfa/totp": {},
 	"POST /api/v1/me/mfa/totp/confirm": {build: func(c *authzCall) authzRequest {
@@ -1498,6 +1530,20 @@ var authzFixtures = map[string]fixture{
 		id, _ := c.m.newToken(c.t, u, []rbac.Permission{rbac.ProjectRead}, []*matrixProject{c.m.a})
 		return authzRequest{params: map[string]string{"user_id": u.ID, "token_id": id}}
 	}},
+	"GET /api/v1/users/{user_id}/oidc-links": {build: func(c *authzCall) authzRequest {
+		return authzRequest{params: map[string]string{"user_id": c.m.bystander.ID}}
+	}},
+	"DELETE /api/v1/users/{user_id}/oidc-links/{link_id}": {build: func(c *authzCall) authzRequest {
+		u, link, now := c.user(), ids.New(), store.TimeToDB(time.Now())
+		provider := c.oidcProvider()
+		c.m.write(c.t, func(ctx context.Context, q *queries.Queries) error {
+			_, err := q.CreateOIDCLink(ctx, queries.CreateOIDCLinkParams{
+				ID: link, ProviderID: provider, UserID: u.ID, Subject: u.ID, Email: u.Email, CreatedAt: now, LastSignInAt: now,
+			})
+			return err
+		})
+		return authzRequest{params: map[string]string{"user_id": u.ID, "link_id": link}}
+	}},
 
 	// Events.
 	"GET /api/v1/events": {stream: true},
@@ -2093,6 +2139,7 @@ type matrix struct {
 	w                 *testworld.World
 	api               http.Handler
 	mfa               *auth.MFA
+	oidc              *oidc.Service
 	sessions          *auth.Service
 	tokens            *pats.Service
 	devices           *auth.DeviceLogins
@@ -2184,6 +2231,7 @@ func (m *matrix) enableMFA(t *testing.T, userID string) []byte {
 func (m *matrix) userAdmin(sessions *auth.Service, tokens *pats.Service) *useradmin.Service {
 	s := useradmin.New(m.w.DB, m.w.RBAC, sessions, tokens, m.w.Audit)
 	s.SetMFA(m.mfa)
+	s.SetSSO(m.oidc)
 	return s
 }
 
@@ -2214,6 +2262,10 @@ func newMatrix(t *testing.T) *matrix {
 		alone:           map[rbac.Permission]rbac.Role{},
 		holders:         map[rbac.Permission]*principal{},
 	}
+	m.oidc = oidc.New(oidc.Deps{
+		DB: w.DB, RBAC: w.RBAC, Keyring: w.Keyring, Sessions: sessions, Audit: w.Audit,
+		FrontendURL: "https://mylab.example.com", Log: log,
+	})
 	m.servers = servers.New(w.DB, w.RBAC, m.sshKeys, w.Audit)
 	m.workers = workers.New(w.DB, w.RBAC, m.servers, w.Audit, log)
 	m.authenticators[string(token.Join)] = api.AuthenticatorFunc(m.workers.AuthenticateJoinToken)
@@ -2321,6 +2373,7 @@ func newMatrix(t *testing.T) *matrix {
 		invites:           invites.New(w.DB, w.RBAC, sessions, w.Audit, outbox, renderer, log),
 		users:             m.userAdmin(sessions, tokens),
 		mfa:               m.mfa,
+		oidc:              m.oidc,
 		audit:             auditlog.New(w.Audit, w.RBAC),
 		sshKeys:           m.sshKeys,
 		servers:           m.servers,
@@ -3619,6 +3672,21 @@ func (c *authzCall) mfaChallenge() (tok, code string) {
 		})
 	})
 	return string(v.Reveal()), totp.Code(seed, totp.Step(now))
+}
+
+// oidcProvider returns the ID of a new OpenID Connect provider, enabled,
+// whose issuer never answers (LATER-06).
+func (c *authzCall) oidcProvider() string {
+	id, now := ids.New(), store.TimeToDB(time.Now())
+	c.m.write(c.t, func(ctx context.Context, q *queries.Queries) error {
+		_, err := q.CreateOIDCProvider(ctx, queries.CreateOIDCProviderParams{
+			ID: id, Name: fmt.Sprintf("matrix-%d", c.m.next()), Issuer: "https://id.example.com", ClientID: "mylab",
+			ClientSecret: []byte("sealed"), Scopes: `["openid","email"]`, EnforcedDomains: "[]", Enabled: 1,
+			CreatedAt: now, CreatedBy: c.m.bystander.ID, UpdatedAt: now, UpdatedBy: c.m.bystander.ID,
+		})
+		return err
+	})
+	return id
 }
 
 // dropEnrollment deletes the caller's pending enrollment, if they have one,
