@@ -91,7 +91,7 @@ the project is created, and never changes ([Projects](../administration/projects
 | Cluster type | What the project deploys | Under Deployments |
 |---|---|---|
 | **Docker Swarm** (`swarm`) | **stacks**: Compose files | Stacks |
-| **Kubernetes** (`kubernetes`), with k3s | **resources**: files of Kubernetes objects, into the project's **namespaces** | Namespaces and Resources |
+| **Kubernetes** (`kubernetes`) | **resources**: files of Kubernetes objects, into the project's **namespaces** | Namespaces and Resources |
 
 A project of one type has none of the other's: a Kubernetes project has no
 stacks, services or tasks, and their commands and endpoints refuse it with

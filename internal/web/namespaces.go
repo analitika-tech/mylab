@@ -289,7 +289,13 @@ func (s *server) clusterFailed(v *viewer, err error, title string) (*alert, int)
 		}
 		a.message += "."
 	case "cluster_forbidden":
-		a.message += " The workers' credentials don't allow it: run k3s-cluster again, which renews them."
+		again := "run k3s-cluster again"
+		if v.project != nil && v.project.isConnected() {
+			// k3s-cluster never runs there: its admin's labctl gives the
+			// workers their roles (K8S-11).
+			again = "the cluster's admin runs labctl cluster connect again"
+		}
+		a.message += " The workers' credentials don't allow it: " + again + ", which renews them."
 	}
 	return a, e.status
 }

@@ -76,3 +76,17 @@ func TestConnectedOverview(t *testing.T) {
 	rec = b.get("/projects/" + ext.id + "/workers/" + w.id)
 	checkPage(t, "an in-cluster worker's page", rec, http.StatusOK, "None: it runs inside the project")
 }
+
+// What renews the workers' credentials depends on where the cluster comes
+// from: k3s-cluster in a formed one, and labctl cluster connect in a
+// connected one, where k3s-cluster never runs.
+func TestClusterForbiddenBySource(t *testing.T) {
+	forbidden := &apiError{status: http.StatusServiceUnavailable, code: "cluster_forbidden", detail: "the credentials don't allow it"}
+	for source, want := range map[string]string{"formed": "run k3s-cluster again", sourceConnected: "runs labctl cluster connect again"} {
+		v := &viewer{project: &apiProject{ClusterType: clusterKubernetes, ClusterSource: source}}
+		a, status := (&server{}).clusterFailed(v, forbidden, "Namespace not created.")
+		if status != http.StatusServiceUnavailable || !strings.Contains(a.message, want) {
+			t.Errorf("clusterFailed in a %s cluster = %d %q, want a 503 with %q", source, status, a.message, want)
+		}
+	}
+}

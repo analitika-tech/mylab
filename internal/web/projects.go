@@ -72,7 +72,7 @@ func clusterLabel(clusterType string) string {
 	case clusterSwarm:
 		return "Docker Swarm"
 	case clusterKubernetes:
-		return "Kubernetes (k3s)"
+		return "Kubernetes"
 	}
 	return clusterType
 }
@@ -483,10 +483,10 @@ func (f projectForm) withCluster(clusterType string) projectForm {
 			{value: clusterSwarm, label: clusterLabel(clusterSwarm),
 				hint: "Deploys stacks, each a Compose file, to a Docker Swarm that swarm-cluster forms on the project's servers."},
 			{value: clusterKubernetes, label: clusterLabel(clusterKubernetes),
-				hint: "Deploys resources, files of Kubernetes objects, into the project's namespaces, on a k3s cluster that " +
-					"k3s-cluster forms on the project's servers."},
+				hint: "Deploys resources, files of Kubernetes objects, into the project's namespaces, on a cluster that " +
+					"k3s-cluster forms with k3s on the project's servers."},
 			{value: clusterConnected, label: "Connect an existing Kubernetes cluster",
-				hint: "Deploys resources, as Kubernetes (k3s) does, on a cluster that exists already, kubeadm's, RKE2's, " +
+				hint: "Deploys resources too, on a cluster that exists already, kubeadm's, RKE2's, " +
 					"VKS's or a cloud's: its admin runs labctl cluster connect, and myLab's workers run inside it. The " +
 					"project needs no server, and myLab never touches the cluster's nodes."},
 		},

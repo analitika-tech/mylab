@@ -23,8 +23,8 @@ import (
 // The codes of the Kubernetes orchestrator's failures.
 const (
 	// CodeClusterForbidden is a request that the workers' Kubernetes
-	// credentials may not make: re-running k3s-cluster gives them their
-	// roles again.
+	// credentials may not make: re-running k3s-cluster, or labctl cluster
+	// connect in a connected cluster, gives them their roles again.
 	CodeClusterForbidden = "cluster_forbidden"
 )
 
@@ -33,7 +33,8 @@ const (
 // answers.
 var ErrNoKubernetesWorker = apperr.New(apperr.Unavailable, CodeClusterUnavailable,
 	"no worker of the project is connected with Kubernetes credentials whose API server answers: run k3s-cluster, "+
-		"which gives the workers of the control-plane nodes their credentials")
+		"which gives the workers of the control-plane nodes their credentials, or, to connect a cluster that exists "+
+		"already, labctl cluster connect, which runs the workers inside it")
 
 // Kubernetes is the orchestrator of the projects whose cluster is a
 // Kubernetes cluster (K8S-03). Every k8s.* command goes to any connected

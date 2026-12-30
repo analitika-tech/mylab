@@ -490,12 +490,13 @@ func apiError(err error, mask *redact.Set, what string) error {
 		return protocol.Errorf(protocol.CodeNotFound, "%s", msg)
 	case apierrors.IsForbidden(err):
 		return protocol.Errorf(protocol.CodeClusterForbidden,
-			"the worker's credentials don't allow this: %s. Re-run k3s-cluster, which gives the worker the roles "+
-				"that it needs", msg)
+			"the worker's credentials don't allow this: %s. Re-run k3s-cluster, or labctl cluster connect "+
+				"in a connected cluster, which gives the worker the roles that it needs", msg)
 	case apierrors.IsUnauthorized(err):
 		return protocol.Errorf(protocol.CodeClusterForbidden,
 			"the Kubernetes API server refused the worker's credentials: %s. Re-run k3s-cluster with "+
-				"rotate_worker_credentials, which gives the worker new ones", msg)
+				"rotate_worker_credentials, or labctl cluster connect in a connected cluster, which gives the worker new "+
+				"ones", msg)
 	case apierrors.IsBadRequest(err), apierrors.IsInvalid(err):
 		return protocol.Errorf(protocol.CodeBadRequest, "%s", msg)
 	case errors.Is(err, context.DeadlineExceeded), apierrors.IsTimeout(err), apierrors.IsServerTimeout(err):

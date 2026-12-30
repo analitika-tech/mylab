@@ -26,7 +26,10 @@ func TestKubernetesProject(t *testing.T) {
 	}
 	base := "/projects/" + shop.id
 	rec = b.get(base)
-	checkPage(t, "GET the Kubernetes project", rec, http.StatusOK, "Kubernetes (k3s)", "Cluster")
+	checkPage(t, "GET the Kubernetes project", rec, http.StatusOK, "Kubernetes", "Cluster")
+	if strings.Contains(rec.Body.String(), "k3s") {
+		t.Error("GET the Kubernetes project: its overview names k3s, which only k3s-cluster is about")
+	}
 	if strings.Contains(rec.Body.String(), `href="`+base+`/stacks"`) {
 		t.Error("GET the Kubernetes project: its side navigation has Stacks")
 	}
