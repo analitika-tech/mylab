@@ -106,7 +106,7 @@ func areaServerContainers(t *testing.T, s *suite) {
 	s.labRefused(t, operator, "container_not_running", in("container", "restart", "backup")...)
 	s.labRefused(t, operator, "container_not_running", in("container", "exec", "backup", "--", "true")...)
 	events := s.labObj(t, admin, in("audit", "list", "--action", "container.restarted")...).items()
-	if len(events) != 1 || events[0].str("target_id") != ticker.str("id") {
+	if len(events) != 1 || events[0].str("target.id") != ticker.str("id") {
 		t.Fatalf("the restarts in the audit log: %v", events)
 	}
 
