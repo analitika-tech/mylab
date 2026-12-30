@@ -94,6 +94,8 @@ type docker struct {
 	dataRoot string
 	volumes  []vitals.BindVolume
 	volErr   error
+	// restarts returns the containers' restart counts.
+	restarts func() ([]vitals.ContainerRestarts, error)
 }
 
 func (d docker) Present(context.Context) bool { return !d.absent }
@@ -110,6 +112,13 @@ func (d docker) BindVolumes(context.Context) ([]vitals.BindVolume, error) {
 		panic("the vitals asked an absent engine")
 	}
 	return d.volumes, d.volErr
+}
+
+func (d docker) Restarts(context.Context) ([]vitals.ContainerRestarts, error) {
+	if d.absent || d.restarts == nil {
+		panic("the vitals asked for the restarts of an engine that has none")
+	}
+	return d.restarts()
 }
 
 // clock is a test's clock.

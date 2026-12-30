@@ -35,6 +35,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/clibin"
 	"github.com/analitika-tech/mylab/internal/master/clibin/clibintest"
 	"github.com/analitika-tech/mylab/internal/master/companydocs"
+	"github.com/analitika-tech/mylab/internal/master/containers"
 	"github.com/analitika-tech/mylab/internal/master/containersessions"
 	"github.com/analitika-tech/mylab/internal/master/containersessions/containersessionsapi"
 	"github.com/analitika-tech/mylab/internal/master/deployments"
@@ -1124,6 +1125,20 @@ var authzFixtures = map[string]fixture{
 		global: "the matrix doesn't open WebSockets: every allowed call gets the subprotocol's 400 before the pod is looked up",
 	},
 
+	// The containers of a bare-metal project's servers (P45), in BA and BB:
+	// each call's server has no worker, so that it's a 503 of the server's,
+	// which the list has in its answer.
+	"GET /api/v1/projects/{project_id}/containers":                                                  {},
+	"GET /api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}":               serverContainerFixture,
+	"POST /api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/restart":      serverContainerFixture,
+	"GET /api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/logs":          serverContainerFixture,
+	"GET /api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/logs/download": serverContainerFixture,
+	"GET /api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/session": {
+		status: http.StatusBadRequest, code: api.CodeSubprotocolRequired,
+		build:  serverContainerFixture.build,
+		global: "the matrix doesn't open WebSockets: every allowed call gets the subprotocol's 400 before the server is looked up",
+	},
+
 	// Namespaces (K8S-04), in KA and KB: each call's own.
 	"GET /api/v1/projects/{project_id}/namespaces": {},
 	"POST /api/v1/projects/{project_id}/namespaces": {build: func(c *authzCall) authzRequest {
@@ -1756,6 +1771,19 @@ func foreignServer(c *authzCall) (map[string]string, string) {
 	return map[string]string{"server_id": c.server(c.m.b)}, "server_not_found"
 }
 
+// serverContainerFixture is the fixture of the operations on a container of
+// a bare-metal project's server (P45): of a new server of the project, which
+// has no worker, and of one of B, which is a 404 in A.
+var serverContainerFixture = fixture{
+	status: http.StatusServiceUnavailable, code: "worker_missing",
+	build: func(c *authzCall) authzRequest {
+		return authzRequest{params: map[string]string{"server_id": c.server(c.project), "container_id": strings.Repeat("a", 64)}}
+	},
+	foreign: func(c *authzCall) (map[string]string, string) {
+		return map[string]string{"server_id": c.server(c.m.bb), "container_id": strings.Repeat("a", 64)}, "server_not_found"
+	},
+}
+
 // foreignRegistry is the foreign of the operations on a registry: a
 // registry of B.
 func foreignRegistry(c *authzCall) (map[string]string, string) {
@@ -2171,8 +2199,9 @@ type matrix struct {
 	// role, and B a second owner, who isn't a principal. ka and kb are
 	// Kubernetes projects with A's and B's members: the operations of
 	// Kubernetes are called in them, those of Swarm refused in KA, and those
-	// of Kubernetes refused in A (K8S-01, K8S-04).
-	a, b, ka, kb *matrixProject
+	// of Kubernetes refused in A (K8S-01, K8S-04). ba and bb are the
+	// bare-metal ones, for the operations of a server's containers (P45).
+	a, b, ka, kb, ba, bb *matrixProject
 	// bystander is a user who isn't a principal: the one who signs in,
 	// with the password or with a link.
 	bystander users.User
@@ -2281,6 +2310,7 @@ func newMatrix(t *testing.T) *matrix {
 	m.platformVariables = platformvariables.New(w.DB, w.RBAC, w.Keyring, w.Audit, m.variables)
 	broker := events.New()
 	workerGateway := gateway.New(m.workers, workersapi.NewPublisher(broker), log, gateway.Options{})
+	docker := orchestrator.NewDocker(workerGateway, m.servers, buildinfo.Get().Version, log)
 	m.resources = resources.New(w.DB, w.RBAC, m.variables, w.Audit, resourcesapi.NewPublisher(broker))
 	m.deployments = deployments.New(deployments.Deps{
 		DB:            w.DB,
@@ -2394,7 +2424,7 @@ func newMatrix(t *testing.T) *matrix {
 		sessions: containersessions.New(containersessions.Deps{
 			DB: w.DB, RBAC: w.RBAC, Projects: projectStore, Orchestrators: orchestrator.New(matrixOrchestrator{}),
 			NodeWorkers: m.monitoring, Streams: guards, Audit: w.Audit,
-			Kubernetes: orchestrator.NewKubernetes(workerGateway, m.servers, log), Namespaces: m.namespaces,
+			Kubernetes: orchestrator.NewKubernetes(workerGateway, m.servers, log), Namespaces: m.namespaces, Docker: docker,
 			Publisher: containersessionsapi.NewPublisher(broker), Log: log,
 		}, containersessions.Config{IdleTimeout: time.Minute, MaxDuration: time.Hour, Retention: time.Hour}),
 		serverExecs: serverexecs.New(serverexecs.Deps{
@@ -2404,8 +2434,9 @@ func newMatrix(t *testing.T) *matrix {
 		logs: servicelogs.New(servicelogs.Deps{
 			RBAC: w.RBAC, Projects: projectStore, Orchestrators: orchestrator.New(matrixOrchestrator{}),
 			MaskSets: m.variables, Streams: guards, DownloadMaxBytes: 1 << 20,
-			Kubernetes: orchestrator.NewKubernetes(workerGateway, m.servers, log), Log: log,
+			Kubernetes: orchestrator.NewKubernetes(workerGateway, m.servers, log), Docker: docker, Log: log,
 		}),
+		containers: containers.New(containers.Deps{DB: w.DB, RBAC: w.RBAC, Projects: projectStore, Docker: docker, Audit: w.Audit, Log: log}),
 		workerBins: workerbin.New(workerbintest.Dir(t, buildinfo.Get().Version), buildinfo.Get().Version, true, log),
 		cliBins:    clibin.New(clibintest.Dir(t, buildinfo.Get().Version), buildinfo.Get().Version, true, log),
 		docs:       sitedocs.NewLibrary(log, sitedocs.Values{PublicURL: "https://mylab.example.com", Version: buildinfo.Get().Version}, sitedocs.FixtureSources(buildinfo.Get().Version)...),
@@ -2909,8 +2940,8 @@ func (m *matrix) newTokenUntil(t *testing.T, u users.User, perms []rbac.Permissi
 // project.read: a platform permission is a 403 for every token.
 func (m *matrix) tokenCallers(t *testing.T, op operation, f fixture) []*principal {
 	t.Helper()
-	all := []*matrixProject{m.a, m.b, m.ka, m.kb}
-	viewerProjects := []*matrixProject{m.a, m.ka}
+	all := []*matrixProject{m.a, m.b, m.ka, m.kb, m.ba, m.bb}
+	viewerProjects := []*matrixProject{m.a, m.ka, m.ba}
 	def, ok := rbac.Lookup(rbac.Permission(op.permission))
 	if !ok || def.Scope == rbac.ScopePlatform {
 		read := []rbac.Permission{rbac.ProjectRead}
@@ -2928,8 +2959,11 @@ func (m *matrix) tokenCallers(t *testing.T, op operation, f fixture) []*principa
 		}
 	}
 	away := m.b
-	if op.clusterType == api.ClusterKubernetes {
+	switch op.clusterType {
+	case api.ClusterKubernetes:
 		away = m.kb
+	case api.ClusterBareMetal:
+		away = m.bb
 	}
 	return []*principal{
 		m.tokenPrincipal(t, "a token of "+string(def.Name), m.admin, with, all),
@@ -2956,7 +2990,7 @@ func (m *matrix) tokenPrincipal(t *testing.T, name string, owner *principal, per
 		u = m.newUser(t, rbac.AdminRole)
 	case owner == m.viewer:
 		u = m.newUser(t)
-		for _, project := range []*matrixProject{m.a, m.ka} {
+		for _, project := range []*matrixProject{m.a, m.ka, m.ba} {
 			m.w.Bind(t, project.id, u, rbac.ViewerRole)
 			project.bindings = append(project.bindings, binding{u, rbac.ViewerRole})
 		}
@@ -3987,6 +4021,14 @@ func (m *matrix) run(t *testing.T, a *api.API, fixtures map[string]fixture) {
 	}
 	m.kb = &matrixProject{label: "KB", bindings: slices.Clone(m.b.bindings)}
 	m.kb.id = m.w.ProjectOf(t, m.b.bindings[0].user, string(projects.Kubernetes))
+	m.ba = &matrixProject{label: "BA", bindings: slices.Clone(m.a.bindings)}
+	m.ba.id = m.w.ProjectOf(t, m.a.bindings[0].user, string(projects.BareMetal))
+	for _, b := range m.a.bindings[1:] {
+		m.w.Bind(t, m.ba.id, b.user, b.role)
+	}
+	m.bb = &matrixProject{label: "BB", bindings: slices.Clone(m.b.bindings)}
+	m.bb.id = m.w.ProjectOf(t, m.b.bindings[0].user, string(projects.BareMetal))
+	m.ba.sshKey, m.bb.sshKey = m.newSSHKey(t, m.ba), m.newSSHKey(t, m.bb)
 	// The resources' objects go in the namespace matrix (K8S-05).
 	for _, p := range []*matrixProject{m.ka, m.kb} {
 		if _, err := m.namespaces.Create(testworld.As(t.Context(), p.bindings[0].user), p.id,
@@ -4013,10 +4055,14 @@ func (m *matrix) run(t *testing.T, a *api.API, fixtures map[string]fixture) {
 				return
 			}
 			// A Kubernetes operation is called in KA and KB, and refused
-			// in A; a Swarm one is called in A and B, and refused in KA.
+			// in A; a Swarm one is called in A and B, and refused in KA;
+			// and a bare-metal one in BA and BB, and refused in A.
 			home, other, mismatch := m.a, m.b, m.ka
-			if op.clusterType == api.ClusterKubernetes {
+			switch op.clusterType {
+			case api.ClusterKubernetes:
 				home, other, mismatch = m.ka, m.kb, m.a
+			case api.ClusterBareMetal:
+				home, other, mismatch = m.ba, m.bb, m.a
 			}
 			for _, project := range []*matrixProject{home, other} {
 				for _, p := range callers {

@@ -150,6 +150,9 @@ type terminalTarget struct {
 	// namespace, pod and container are a pod's container's, the one
 	// named, or the pod's only one when it's "".
 	namespace, pod, container string
+	// serverID and containerID are a bare-metal project's server's
+	// container's (P45).
+	serverID, containerID string
 }
 
 // path returns the path of the target's terminal in proj, with the
@@ -162,6 +165,8 @@ func (t terminalTarget) path(proj apiProject, command string) string {
 		if t.container != "" {
 			q.Set("container", t.container)
 		}
+	} else if t.containerID != "" {
+		path = proj.containerPath(t.serverID, t.containerID, "/terminal")
 	} else if t.taskID != "" {
 		path = projectPath(proj.ID) + "/tasks/" + url.PathEscape(t.taskID) + "/terminal"
 		if t.serviceID != "" {
@@ -258,6 +263,8 @@ func (v terminalView) servicePath() string {
 		return ""
 	case v.target.pod != "":
 		return v.project.podPath(v.target.namespace, v.target.pod)
+	case v.target.containerID != "":
+		return v.project.containersPath()
 	case v.target.serviceID == "":
 		return ""
 	}
@@ -557,7 +564,7 @@ func sessionEndNotice(end apiSessionEnd) alert {
 	case "project_deleted":
 		return alert{kind: noticeWarning, title: ended, message: "The project was deleted."}
 	case "worker_disconnected":
-		return alert{kind: noticeError, title: ended, message: "The worker of the container's node disconnected."}
+		return alert{kind: noticeError, title: ended, message: "The worker of the container's server disconnected."}
 	case "master_restarted":
 		return alert{kind: noticeInfo, title: ended, message: "The master restarted. Reconnect once it's back."}
 	case "error":
@@ -576,6 +583,10 @@ func sessionEndNotice(end apiSessionEnd) alert {
 func (s *server) sessionRefused(r *http.Request, err error) alert {
 	title := "The session didn't open."
 	e, ok := asAPIError(err)
+	if a := containerRefused(r, err); a != nil {
+		a.title = title
+		return *a
+	}
 	switch {
 	case !ok:
 		s.log.Error("can't open the API's WebSocket of a session", "path", r.URL.Path, "error", err.Error())

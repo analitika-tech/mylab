@@ -211,22 +211,10 @@ func logTime(s string, now time.Time) (*time.Time, error) {
 	return nil, errors.New("web: not a time")
 }
 
-// The paths of a service's logs: its page, its stream and its download,
-// with f's query.
+// logsPath returns the path of a service's logs' page, below which are
+// its stream and its download.
 func (p apiProject) logsPath(serviceID string) string {
 	return projectPath(p.ID) + "/services/" + url.PathEscape(serviceID) + "/logs"
-}
-
-func (p apiProject) logsEventsPath(serviceID string, f logFilter) string {
-	return p.logsPath(serviceID) + "/events?" + f.query(false).Encode()
-}
-
-func (p apiProject) logsDownloadPath(serviceID string, f logFilter) string {
-	q := f.query(true)
-	if len(q) == 0 {
-		return p.logsPath(serviceID) + "/download"
-	}
-	return p.logsPath(serviceID) + "/download?" + q.Encode()
 }
 
 // logsAPIPath returns the path, in the API, of the logs of the project's
@@ -256,6 +244,27 @@ type logsView struct {
 	invalid bool
 	// canMonitor links back to the service's drawer.
 	canMonitor bool
+	// server is a container's server's ID, for the logs of a bare-metal
+	// project's container (P45), whose ID id is; "" for a service's.
+	server string
+}
+
+// path, eventsPath and downloadPath return the paths of the logs' page,
+// of its stream and of its download, with the filter.
+func (v logsView) path() string {
+	if v.server != "" {
+		return v.project.containerPath(v.server, v.id, "/logs")
+	}
+	return v.project.logsPath(v.id)
+}
+
+func (v logsView) eventsPath() string { return v.path() + "/events?" + v.filter.query(false).Encode() }
+
+func (v logsView) downloadPath() string {
+	if q := v.filter.query(true); len(q) > 0 {
+		return v.path() + "/download?" + q.Encode()
+	}
+	return v.path() + "/download"
 }
 
 // newLogsView returns the page of the logs of the service with id, named
@@ -340,9 +349,18 @@ func (s *server) logsEvents(w http.ResponseWriter, r *http.Request, v *viewer) {
 		s.endLive(w, r, notAllowed)
 		return
 	}
+	s.streamLogs(w, r, v, logsAPIPath(r.PathValue("id"), r.PathValue("service_id"), false), logEndNotice, logRefusedNotice)
+}
+
+// streamLogs serves the stream of the logs at path, in the API, filtered
+// by r's query, as logsEvents says: ended says why it ended, and refused
+// why the API didn't open it.
+func (s *server) streamLogs(w http.ResponseWriter, r *http.Request, v *viewer, path string,
+	ended func(end apiLogEnd, follow bool) alert, refused func(err error) alert,
+) {
 	f := logFilterOf(r)
 	s.serveLive(w, r, v, liveFeed{
-		path: logsAPIPath(r.PathValue("id"), r.PathValue("service_id"), false) + "?" + f.query(false).Encode(),
+		path: path + "?" + f.query(false).Encode(),
 		render: func(e apiEvent) (string, templ.Component, bool) {
 			switch e.name {
 			case logLinesEvent:
@@ -358,7 +376,7 @@ func (s *server) logsEvents(w http.ResponseWriter, r *http.Request, v *viewer) {
 				if json.Unmarshal(e.data, &end) != nil {
 					return "", nil, false
 				}
-				return logEndEvent, alertNotice(logEndNotice(end, f.follow)), true
+				return logEndEvent, alertNotice(ended(end, f.follow)), true
 			case logWarningEvent:
 				var w apiLogWarning
 				if json.Unmarshal(e.data, &w) != nil {
@@ -369,7 +387,7 @@ func (s *server) logsEvents(w http.ResponseWriter, r *http.Request, v *viewer) {
 			return "", nil, false
 		},
 		refused: func(err error) (string, templ.Component) {
-			return logEndEvent, alertNotice(logRefusedNotice(err))
+			return logEndEvent, alertNotice(refused(err))
 		},
 	})
 }
@@ -420,18 +438,25 @@ func (s *server) logsDownload(w http.ResponseWriter, r *http.Request, v *viewer,
 		return
 	}
 	id := r.PathValue("service_id")
-	f := logFilterOf(r)
+	lv := newLogsView(proj, id, id, logFilterOf(r), nil)
+	lv.canMonitor = v.perms.canInProject("monitoring.read")
+	s.downloadLogs(w, r, v, lv, logsAPIPath(proj.ID, id, true))
+}
+
+// downloadLogs answers the download of the logs of page, at path in the
+// API, as logsDownload says.
+func (s *server) downloadLogs(w http.ResponseWriter, r *http.Request, v *viewer, page logsView, path string) {
+	f, id := page.filter, page.id
 	if !r.URL.Query().Has("tail") {
 		// A download without a tail is every line, as the API's.
 		f.tail = ""
 	}
 	if errs := f.errors(time.Now()); len(errs) > 0 {
-		lv := newLogsView(proj, id, id, f, errs)
-		lv.canMonitor = v.perms.canInProject("monitoring.read")
-		s.render(w, r, http.StatusUnprocessableEntity, logsPage(s.newPage(r, v, "Logs of "+id), lv))
+		lv := newLogsView(page.project, id, page.name, f, errs)
+		lv.canMonitor, lv.server = page.canMonitor, page.server
+		s.render(w, r, http.StatusUnprocessableEntity, logsPage(s.newPage(r, v, "Logs of "+page.name), lv))
 		return
 	}
-	path := logsAPIPath(proj.ID, id, true)
 	if q := f.query(true); len(q) > 0 {
 		path += "?" + q.Encode()
 	}

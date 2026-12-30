@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -53,6 +54,21 @@ type apiBuiltinParameter struct {
 	Format string `json:"format"`
 	// When is the condition of an object's field.
 	When *apiBuiltinCondition `json:"when"`
+	// ClusterTypes are the types of the projects whose runs may set it, or
+	// none for every type.
+	ClusterTypes []string `json:"cluster_types"`
+}
+
+// parametersIn returns the parameters that a run of the built-in in proj
+// may set.
+func (b apiBuiltin) parametersIn(proj apiProject) []apiBuiltinParameter {
+	out := []apiBuiltinParameter{}
+	for _, p := range b.Parameters {
+		if len(p.ClusterTypes) == 0 || slices.Contains(p.ClusterTypes, cmp.Or(proj.ClusterType, clusterSwarm)) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // apiBuiltinCondition is the condition of an object's field: it applies
@@ -279,10 +295,7 @@ func (s *server) loadBuiltinRun(w http.ResponseWriter, r *http.Request, v *viewe
 		s.failPage(w, r, v, err)
 		return startRunView{}, startRunRequest{}, false
 	}
-	params := b.Parameters
-	if params == nil {
-		params = []apiBuiltinParameter{}
-	}
+	params := b.parametersIn(proj)
 	if b.FormsCluster && srvs != nil {
 		// A database server is in no cluster: the run never targets it.
 		srvs = slices.DeleteFunc(srvs, func(srv apiServer) bool { return srv.ClusterRole == clusterRoleDatabase })

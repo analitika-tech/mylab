@@ -3,10 +3,10 @@ package web
 // sessionListPage is the list of a project's container sessions, newest
 // first: the filter, a GET form, so that a filtered view is a link, with
 // the user's select for those who see everyone's; then the sessions, each
-// with when it started, who opened it, its service and task, its server,
-// its program, its status and how it ended, how long it lasted, its
-// traffic, and End, while it's active; then the links to the next page and
-// back to the first.
+// with when it started, who opened it, its service and task, or its
+// server's container, its server, its program, its status and how it
+// ended, how long it lasted, its traffic, and End, while it's active; then
+// the links to the next page and back to the first.
 templ sessionListPage(p page, v sessionListView) {
 	@layout(p) {
 		<div class="max-w-2xl space-y-4">
@@ -40,9 +40,9 @@ templ sessionListPage(p page, v sessionListView) {
 							if v.canManage {
 								<th scope="col" class="min-w-48">User</th>
 							}
-							<th scope="col" class="min-w-48">Container</th>
+							<th scope="col" class="min-w-40">Container</th>
 							<th scope="col">Server</th>
-							<th scope="col">Program</th>
+							<th scope="col" class="min-w-24">Program</th>
 							<th scope="col">Status</th>
 							<th scope="col">Took</th>
 							<th scope="col">Traffic</th>
@@ -68,6 +68,9 @@ templ sessionListPage(p page, v sessionListView) {
 											<span class="font-mono text-code-02">{ cs.Pod.Name }</span>
 										}
 										<span class="block helper">{ "Namespace " + cs.Pod.Namespace + ", container " + cs.Pod.Container }</span>
+									} else if cs.Container != nil {
+										<span class="font-mono text-code-02">{ cs.containerName() }</span>
+										<span class="block helper" title={ cs.Container.ID }>{ shortID(cs.Container.ID) }</span>
 									} else {
 										if v.canMonitor {
 											<a href={ templ.SafeURL(v.project.servicePath(cs.Service.ID, false)) } class="link font-mono text-code-02">{ cs.Service.Name }</a>

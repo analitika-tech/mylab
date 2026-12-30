@@ -71,6 +71,11 @@ type Options struct {
 	TelemetryInterval time.Duration
 	// WS configures the WebSocket connections.
 	WS wsconn.Options
+	// ProjectType returns the type of the project with the ID, such as
+	// bare-metal, which decides the commands that its workers serve
+	// (protocol.ServesProject), and which welcome tells them. Nil says
+	// none: the workers then serve no docker.* command.
+	ProjectType func(ctx context.Context, projectID string) (string, error)
 }
 
 // Publisher publishes the changes of the workers' connections, as
@@ -88,8 +93,8 @@ type Presence struct {
 	// Facts are the latest facts of the worker's host, nil while not
 	// connected: they're never served from storage.
 	Facts *protocol.Facts
-	// Capabilities are the commands that the connection advertises, nil
-	// while not connected (WRK-08).
+	// Capabilities are the commands that the connection advertises, of
+	// those that the project's type has, nil while not connected (WRK-08).
 	Capabilities []string
 }
 
@@ -101,7 +106,8 @@ type Info struct {
 	Facts protocol.Facts
 	// WorkerVersion is the worker's version, from hello.
 	WorkerVersion string
-	// Capabilities are the commands that the worker serves.
+	// Capabilities are the commands that the worker serves: those that its
+	// hello advertised and the project's type has.
 	Capabilities []string
 	ConnectedAt  time.Time
 }
@@ -300,6 +306,19 @@ func (g *Gateway) handshake(ctx context.Context, pr request.Principal, m *mux.Mu
 		return nil, protocol.CloseIncompatibleVersion, err.Error() + ": re-run worker-install to update it"
 	}
 
+	clusterType := ""
+	if g.opts.ProjectType != nil {
+		var err error
+		if clusterType, err = g.opts.ProjectType(ctx, pr.ProjectID); err != nil {
+			g.log.Error("can't read a connecting worker's project's type", "worker_id", pr.ID, "error", err.Error())
+			return nil, protocol.CloseInternalError, "an internal error occurred"
+		}
+	}
+	// A worker advertises what its host has: what the project's type
+	// hasn't, such as a bare-metal project's swarm, no request reaches
+	// (Mux), whatever the worker serves.
+	h.Capabilities = slices.DeleteFunc(h.Capabilities, func(cmd string) bool { return !protocol.ServesProject(clusterType, cmd) })
+
 	now := g.now()
 	c := &conn{
 		info: Info{
@@ -345,6 +364,7 @@ func (g *Gateway) handshake(ctx context.Context, pr request.Principal, m *mux.Mu
 		WorkerID:            pr.ID,
 		ServerID:            pr.ServerID,
 		ProjectID:           pr.ProjectID,
+		ClusterType:         clusterType,
 		TelemetryIntervalMS: g.opts.TelemetryInterval.Milliseconds(),
 		Limits:              protocol.DefaultLimits,
 	})

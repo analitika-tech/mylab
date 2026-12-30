@@ -33,7 +33,7 @@ there:
 | Engine and CLI | Docker's versions, while Docker is `ready` |
 | Swarm | in a Swarm project, the host's place in the project's swarm: **Manager**, **Worker node**, **Not in a swarm** |
 | Kubernetes | in a Kubernetes project, what the worker reaches of the cluster: `absent`, `unreachable` or `ready`, with the cluster's version, its server's node, and whether that node is on the control plane ([below](#on-a-kubernetes-node)) |
-| Capabilities | the commands that the worker serves: `core.get_capabilities` always, the `swarm.*` commands while the host has Docker, and the `k8s.*` commands while the worker has Kubernetes credentials whose API server answers |
+| Capabilities | the commands that the worker serves: `core.get_capabilities` always, the `swarm.*` commands while the host has Docker, or, in a bare-metal project, the `docker.*` commands instead, and the `k8s.*` commands while the worker has Kubernetes credentials whose API server answers |
 | Machine ID | the SHA-256 of the host's `/etc/machine-id`, never the ID itself |
 | Vitals | uptime, CPU, memory, swap, storage ([disks](#disks)), network traffic and interfaces, Docker's containers, and the stacks' [missing volumes](#missing-volumes) |
 
@@ -169,8 +169,28 @@ The commands that a worker serves are fixed for a connection. When Docker
 appears or goes, the worker reconnects to say so, once the log follows and
 container sessions that it serves have ended, within 10 minutes.
 
+In a bare-metal project, the worker serves the `docker.*` commands where the
+table says `swarm.*`: they list [the server's
+containers](../monitoring/containers.md), read their logs, restart one, and
+open a terminal in one. None creates, starts, stops or deletes one.
+
 The web UI says **No container runtime** where Docker's version would be,
 and in the Swarm column of the list, for a worker whose Docker is `absent`.
+
+### The worker's access to Docker
+
+Docker answers root and the members of the group `docker`, so the worker's
+user, `mylab-worker`, has to be in it. **Membership amounts to root on the
+server.** What adds it depends on the project's type:
+
+- **In a Swarm project,** [`swarm-cluster`](../guides/swarm-cluster.md) does.
+- **In a bare-metal project,**
+  [`worker-install`](../guides/worker-install.md#the-servers-containers)
+  does, unless its parameter `manage_containers`, **Let myLab manage this
+  server's containers**, is off. It's on by default. With it off, the run
+  takes the worker out of the group. A server whose worker is older than the
+  parameter needs `worker-install` run again.
+- **In a Kubernetes or a database project,** nothing does.
 
 ## On a Kubernetes node
 
@@ -282,6 +302,7 @@ labctl worker revoke <worker>
 - [Install and upgrade workers](../guides/worker-install.md).
 - [Form a Swarm cluster](../guides/swarm-cluster.md), which gives the
   workers Docker.
+- [A bare-metal project's containers](../monitoring/containers.md).
 - [Form a Kubernetes cluster](../guides/k3s-cluster.md), which gives the
   control-plane nodes' workers their credentials.
 - [Troubleshooting](../operations/troubleshooting.md): a worker that can't

@@ -10,9 +10,15 @@
 # to the docker group. Running it again changes nothing. Check mode reports
 # what it would do, and changes nothing.
 #
+# In a bare-metal project, which has no cluster and no swarm-cluster, the run
+# has the parameter manage_containers, on by default: on, it adds the worker
+# to the docker group, which amounts to root on the server; off, it takes it
+# out. A run in another type's project doesn't have it, and leaves the
+# groups alone. It never installs Docker.
+#
 # The run gives mylab_join_token, mylab_worker_url, mylab_worker_version and
-# mylab_allow_insecure, and the parameter reregister; the inventory gives
-# each host mylab_server_id.
+# mylab_allow_insecure, and the parameters reregister and, in a bare-metal
+# project, manage_containers; the inventory gives each host mylab_server_id.
 
 - name: Install the worker
   hosts: all
@@ -62,6 +68,9 @@
           Check mode: the run would download the worker {{ mylab_worker_version }} for linux/{{ worker_arch }}
           unless /usr/local/bin/mylab-worker is it, install its systemd unit, register it unless it's registered
           for this server, and start it.
+          {{ '' if manage_containers is not defined
+             else 'It would let the worker manage the containers, if the server has Docker.' if (manage_containers | bool)
+             else 'It would take the worker out of the docker group, if it is in it.' }}
       when: ansible_check_mode
 
     - name: Install, register and start the worker
@@ -188,10 +197,69 @@
             msg: "mylab-worker register exited with {{ worker_registration.rc }}: {{ worker_registration.stderr }}"
           when: (worker_register | bool) and worker_registration.rc != 0
 
+        - name: Set whether the worker manages the server's containers
+          when: manage_containers is defined
+          block:
+            - name: Look for the docker group
+              ansible.builtin.getent:
+                database: group
+                key: docker
+                fail_key: false
+
+            - name: Name the docker group's ID and members
+              ansible.builtin.set_fact:
+                docker_gid: "{{ (ansible_facts.getent_group.docker or ['', '', ''])[1] }}"
+                docker_members: "{{ ((ansible_facts.getent_group.docker or ['', '', '']) + [''])[2].split(',') }}"
+
+            - name: Say that the server has no Docker
+              ansible.builtin.debug:
+                msg: >-
+                  {{ inventory_hostname }} has no group docker, so no Docker that the worker could use: install
+                  Docker, then run worker-install again. Until then, myLab shows none of its containers.
+              when: (manage_containers | bool) and docker_gid == ''
+
+            - name: Add the worker to the docker group
+              ansible.builtin.user:
+                name: mylab-worker
+                groups: [docker]
+                append: true
+              when: (manage_containers | bool) and docker_gid != ''
+
+            - name: Take the worker out of the docker group
+              ansible.builtin.command:
+                argv: [gpasswd, --delete, mylab-worker, docker]
+              changed_when: true
+              when: not (manage_containers | bool) and 'mylab-worker' in docker_members
+
+            # A process keeps the groups that it started with: what counts is
+            # the running worker's, also after a run that ended before its
+            # restart.
+            - name: Look for the running worker
+              ansible.builtin.command:
+                argv: [systemctl, show, --property, MainPID, --value, mylab-worker]
+              register: worker_pid
+              changed_when: false
+
+            - name: Read the running worker's groups
+              ansible.builtin.slurp:
+                src: "/proc/{{ worker_pid.stdout | trim }}/status"
+              register: worker_status
+              failed_when: false
+              when: worker_pid.stdout | trim not in ['', '0']
+
+            - name: Compare the running worker's groups with what they should be
+              ansible.builtin.set_fact:
+                worker_regroup: >-
+                  {{ docker_gid != '' and
+                     (docker_gid in (worker_status.content | default('') | b64decode
+                                     | regex_findall('(?m)^Groups:(.*)$') | first | default('') | split))
+                     != (manage_containers | bool) }}
+
         - name: Enable and start the worker
           ansible.builtin.systemd_service:
             name: mylab-worker
             enabled: true
             state: >-
-              {{ 'restarted' if (worker_binary is changed or worker_unit is changed or (worker_register | bool))
+              {{ 'restarted' if (worker_binary is changed or worker_unit is changed or (worker_register | bool)
+                                 or (worker_regroup | default(false) | bool))
                  else 'started' }}

@@ -160,6 +160,11 @@ type fakeProject struct {
 	// containerSessions are its container sessions, in the order that
 	// they started.
 	containerSessions []*fakeContainerSession
+	// containers are a bare-metal project's servers' containers (P45), in
+	// the list's order, and containerErrors why a server can't say which
+	// it has, by the server's ID: a code.
+	containers      []*fakeContainer
+	containerErrors map[string]string
 	// namespaces and resources are a Kubernetes project's, in the order
 	// that they were created (K8S-04, K8S-05); foreignNamespaces are the
 	// cluster's namespaces that myLab doesn't manage, which creating one
@@ -475,6 +480,9 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else if len(parts) == 7 && parts[1] == "cluster" && parts[4] == "pods" && parts[6] == "session" {
 			f.serveSession(w, r, parts[0], "pods", parts[3]+"/"+parts[5])
 			return
+		} else if len(parts) == 6 && parts[1] == "servers" && parts[3] == "containers" && parts[5] == "session" {
+			f.serveSession(w, r, parts[0], "containers", parts[2]+"/"+parts[4])
+			return
 		}
 	}
 	b, _ := io.ReadAll(r.Body)
@@ -579,6 +587,11 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// First, since a page of the docs may have any path.
 		if id, rest, ok := strings.Cut(id, "/company-docs"); ok && !strings.Contains(id, "/") && (rest == "" || strings.HasPrefix(rest, "/")) {
 			f.serveCompanyDocs(w, r, session, id, strings.TrimPrefix(rest, "/"))
+			return
+		}
+		if parts := strings.Split(id, "/"); len(parts) == 2 && parts[1] == "containers" ||
+			len(parts) >= 5 && parts[1] == "servers" && parts[3] == "containers" {
+			f.serveContainers(w, r, session, parts[0], parts[2:])
 			return
 		}
 		if id, rest, ok := strings.Cut(id, "/git/binding"); ok && !strings.Contains(id, "/") && (rest == "" || strings.HasPrefix(rest, "/")) {

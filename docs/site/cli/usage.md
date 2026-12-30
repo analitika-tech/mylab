@@ -304,6 +304,17 @@ labctl exec pod/<pod> --namespace shop -c web -- sh -c 'exit 7'
 
 `container-session list` shows a Kubernetes session's namespace, pod and container. [Logs and terminals](../monitoring/logs-and-terminals.md) says the rest.
 
+In a bare-metal project, `container` has the containers of the project's servers: `list`, `get`, `logs`, `restart` and `exec`. A container is named by its name or ID, with `--server` when two servers have one of that name. There's no command that creates, starts, stops or deletes one:
+
+```sh
+labctl container list --compose-project shop
+labctl container logs shop-web-1 --since 10m
+labctl container restart shop-web-1
+labctl container exec cache -- cat /etc/hosts
+```
+
+[A bare-metal project's containers](../monitoring/containers.md) says the rest, with what each server's error means.
+
 ### Service webhooks
 
 `webhook create` prints the URL alone, this once. `webhook rotate` makes a

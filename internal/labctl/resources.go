@@ -115,7 +115,7 @@ var (
 	namespaceSaved  = cols("Name name, ID id, Description description, Created created_at, Updated updated_at")
 	namespaceDetail = cols("Name name, ID id, Description description, In_cluster in_cluster, Resources resources, Created created_at, Updated updated_at")
 
-	containerSessionCols = cols("ID id, SERVICE service.name, NAMESPACE pod.namespace, POD pod.name, CONTAINER pod.container, PROGRAM program, STATUS status, STARTED started_at, ENDED ended_at, WHY end_reason, EXIT exit_code")
+	containerSessionCols = cols("ID id, SERVICE service.name, NAMESPACE pod.namespace, POD pod.name, CONTAINER pod.container, SERVER_CONTAINER container.name, SERVER worker.server_name, PROGRAM program, STATUS status, STARTED started_at, ENDED ended_at, WHY end_reason, EXIT exit_code")
 	sessionCols          = cols("ID id, SIGNED_IN_WITH method, PROVIDER provider.name, CLIENT client_name, THIS_ONE current, CREATED created_at, LAST_SEEN last_seen_at, EXPIRES expires_at")
 )
 
@@ -138,7 +138,7 @@ was cancelled. A mistake, a refusal or a master that can't be reached is 3.`,
 		playbookCommands(), platformPlaybookCommands(), builtinCommands(), playbookRunCommands(), jobCommands(),
 		joinTokenCommands(), workerCommands(),
 		stackCommands(), revisionCommands(), deploymentCommands(),
-		clusterCommands(), nodeCommands(), serviceCommands(), workloadCommands(), webhookCommands(), containerSessionCommands(),
+		clusterCommands(), nodeCommands(), serviceCommands(), workloadCommands(), webhookCommands(), containerCommands(), containerSessionCommands(),
 		namespaceCommands(), resourceCommands(), podCommands(), objectCommands(),
 		alertCommands(), noteCommands(), gitCommands(), sessionCommands(), tokenCommands(), accountCommands(), eventsCommand(), docsCommand(),
 		versionCommand(),
@@ -510,7 +510,7 @@ func namespaceCommands() *command {
 }
 
 func containerSessionCommands() *command {
-	return group("container-session", "Container sessions: labctl exec opens one",
+	return group("container-session", "Container sessions: labctl exec, or labctl container exec, opens one",
 		spec{name: "list", op: "list-container-sessions", cols: containerSessionCols}.command(),
 		spec{name: "end", op: "end-container-session", args: []arg{{"session", "session_id", ""}}, done: "Container session ended."}.command(),
 	)

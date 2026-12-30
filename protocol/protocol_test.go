@@ -92,6 +92,29 @@ var golden = map[string]any{
 		TelemetryIntervalMS: 5000,
 		Limits:              protocol.DefaultLimits,
 	},
+	"welcome_bare_metal.json": protocol.Welcome{
+		ProtocolVersion: 1, MasterVersion: "1.4.0", WorkerID: "019ae182-3c00-7a1b-8c2d-000000000001",
+		ServerID: "019ae182-3c00-7a1b-8c2d-000000000002", ProjectID: "019ae182-3c00-7a1b-8c2d-000000000003",
+		ClusterType: protocol.ProjectBareMetal, TelemetryIntervalMS: 5000, Limits: protocol.DefaultLimits,
+	},
+	"docker_list_containers_response.json": protocol.ContainerList{Items: []protocol.Container{{
+		ID: strings.Repeat("c0", 32), Name: "shop-web-1", Image: "registry:5000/whoami:v1.12.0", State: "running",
+		Health: "healthy", Ports: []protocol.ContainerPort{
+			{HostIP: "0.0.0.0", HostPort: 8080, ContainerPort: 80, Protocol: "tcp"}, {ContainerPort: 9000, Protocol: "tcp"}},
+		RestartCount: new(2), CreatedAt: monitorTime, StartedAt: &monitorTime,
+		ComposeProject: "shop", ComposeService: "web",
+	}, {
+		ID: strings.Repeat("d1", 32), Name: "backup", Image: "busybox", State: "exited", ExitCode: new(1),
+		Ports: []protocol.ContainerPort{}, CreatedAt: monitorTime, StartedAt: &monitorTime, FinishedAt: &monitorTime,
+	}}, Truncated: true},
+	"docker_restart_container_request.json": protocol.ContainerRequest{ContainerID: strings.Repeat("c0", 32)},
+	"docker_container_logs_request.json": protocol.ContainerLogsRequest{ContainerID: strings.Repeat("c0", 32),
+		Tail: new(100), Since: &monitorTime, Follow: true, Streams: []string{protocol.StreamStdout, protocol.StreamStderr}},
+	"docker_container_session_request.json": protocol.SessionRequest{ContainerID: strings.Repeat("c0", 32),
+		Command: []string{"sh"}, TTY: true, Size: &protocol.TermSize{Cols: 80, Rows: 24}},
+	"telemetry_report_restarting.json": protocol.TelemetryReport{CollectedAt: monitorTime,
+		RestartingContainers: []protocol.RestartingContainer{{ID: strings.Repeat("c0", 32), Name: "shop-web-1"}},
+		Errors:               []protocol.CollectorError{}},
 	"facts.json":                         facts,
 	"core_get_capabilities_request.json": protocol.GetCapabilitiesRequest{},
 	"swarm_deploy_stack_request.json": protocol.DeployStackRequest{
@@ -676,8 +699,8 @@ func TestError(t *testing.T) {
 
 // The commands are those of DESIGN §9.4, each once.
 func TestCommands(t *testing.T) {
-	if len(protocol.Commands) != 34 || len(slices.Compact(slices.Sorted(slices.Values(protocol.Commands)))) != 34 {
-		t.Errorf("the commands are %v, want the 34 of DESIGN §9.4, each once", protocol.Commands)
+	if len(protocol.Commands) != 38 || len(slices.Compact(slices.Sorted(slices.Values(protocol.Commands)))) != 38 {
+		t.Errorf("the commands are %v, want the 38 of DESIGN §9.4, each once", protocol.Commands)
 	}
 	design, err := os.ReadFile(filepath.Join("..", "docs", "DESIGN.md"))
 	if err != nil {
@@ -686,6 +709,23 @@ func TestCommands(t *testing.T) {
 	for _, c := range protocol.Commands {
 		if !bytes.Contains(design, []byte("| `"+c+"` |")) {
 			t.Errorf("%s isn't in DESIGN §9.4", c)
+		}
+	}
+}
+
+// A worker serves a runtime's commands in the projects of its types alone:
+// docker's in a bare-metal project, swarm's and k8s's in none without a
+// cluster, and docker's never for a master that doesn't say the type.
+func TestServesProject(t *testing.T) {
+	for clusterType, want := range map[string][]string{
+		"": {"core", "swarm", "k8s"}, "swarm": {"core", "swarm", "k8s"}, "kubernetes": {"core", "swarm", "k8s"},
+		"bare-metal": {"core", "docker"}, "database": {"core"}, "another": {"core"},
+	} {
+		for _, cmd := range protocol.Commands {
+			namespace, _, _ := strings.Cut(cmd, ".")
+			if got := protocol.ServesProject(clusterType, cmd); got != slices.Contains(want, namespace) {
+				t.Errorf("a %q project's worker serves %s: %v", clusterType, cmd, got)
+			}
 		}
 	}
 }

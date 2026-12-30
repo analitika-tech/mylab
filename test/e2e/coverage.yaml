@@ -61,6 +61,11 @@ commands:
   labctl cluster stacks: {step: 14-cluster-and-workers}
   labctl cluster tree: {step: 26-kubernetes-resources}
   labctl cluster watch: {step: 26-kubernetes-resources}
+  labctl container exec: {step: 48-server-containers}
+  labctl container get: {step: 48-server-containers}
+  labctl container list: {step: 48-server-containers}
+  labctl container logs: {step: 48-server-containers}
+  labctl container restart: {step: 48-server-containers}
   labctl container-session end: {step: 16-services-logs-sessions}
   labctl container-session list: {step: 16-services-logs-sessions}
   labctl context delete: {step: 02-setup-and-sign-in}
@@ -368,6 +373,7 @@ operations:
   disconnect-cluster: {method: POST, path: "/api/v1/projects/{project_id}/cluster/disconnect", step: 27-connected-cluster, status: 200}
   download-cli: {method: GET, path: "/api/v1/cli/downloads/{os}/{arch}", step: 01-install, status: 200}
   download-cli-checksum: {method: GET, path: "/api/v1/cli/downloads/{os}/{arch}/sha256", step: 01-install, status: 200}
+  download-container-logs: {method: GET, path: "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/logs/download", step: 48-server-containers, status: 200}
   download-pod-logs: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/pods/{pod}/logs/download", step: 26-kubernetes-resources, status: 200}
   download-service-logs: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}/logs/download", step: 16-services-logs-sessions, status: 200}
   download-worker: {method: GET, path: "/api/v1/worker/downloads/{os}/{arch}", step: 14-cluster-and-workers, status: 200}
@@ -384,6 +390,7 @@ operations:
   get-cluster-service: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}", step: 16-services-logs-sessions, status: 200}
   get-company-docs: {method: GET, path: "/api/v1/company-docs", step: 37-company-docs, status: 200}
   get-company-docs-page: {method: GET, path: "/api/v1/company-docs/{path}", step: 37-company-docs, status: 200}
+  get-container: {method: GET, path: "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}", step: 48-server-containers, status: 200}
   get-deployment: {method: GET, path: "/api/v1/projects/{project_id}/deployments/{deployment_id}", step: 15-stacks-and-deployments, status: 200}
   get-docs-file: {method: GET, path: "/api/v1/docs/{version}/files/{path}", step: 01-install, status: 404}
   get-docs-nav: {method: GET, path: "/api/v1/docs/{version}/nav", step: 01-install, status: 200}
@@ -439,6 +446,7 @@ operations:
   list-cluster-services: {method: GET, path: "/api/v1/projects/{project_id}/services", step: 16-services-logs-sessions, status: 200}
   list-cluster-stacks: {method: GET, path: "/api/v1/projects/{project_id}/cluster/stacks", step: 14-cluster-and-workers, status: 200}
   list-container-sessions: {method: GET, path: "/api/v1/projects/{project_id}/container-sessions", step: 16-services-logs-sessions, status: 200}
+  list-containers: {method: GET, path: "/api/v1/projects/{project_id}/containers", step: 48-server-containers, status: 200}
   list-docs-versions: {method: GET, path: "/api/v1/docs/versions", step: 01-install, status: 200}
   list-git-binding-files: {method: GET, path: "/api/v1/projects/{project_id}/git/binding/files", step: 36-gitops, status: 200}
   list-git-bindings: {method: GET, path: "/api/v1/git/bindings", step: 36-gitops, status: 200}
@@ -492,6 +500,7 @@ operations:
   list-workers: {method: GET, path: "/api/v1/projects/{project_id}/workers", step: 14-cluster-and-workers, status: 200}
   mark-platform-note-done: {method: POST, path: "/api/v1/platform-notes/{note_id}/done", step: 33-notes, status: 200}
   mark-project-note-done: {method: POST, path: "/api/v1/projects/{project_id}/notes/{note_id}/done", step: 33-notes, status: 200}
+  open-container-session: {method: GET, path: "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/session", step: 48-server-containers, status: 101}
   open-pod-session: {method: GET, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/pods/{pod}/session", step: 26-kubernetes-resources, status: 101}
   open-service-session: {method: GET, path: "/api/v1/projects/{project_id}/services/{service_id}/session", step: 16-services-logs-sessions, status: 101}
   open-task-session: {method: GET, path: "/api/v1/projects/{project_id}/tasks/{task_id}/session", step: 16-services-logs-sessions, status: 101}
@@ -522,6 +531,7 @@ operations:
   request-sign-in-link: {method: POST, path: "/api/v1/auth/sign-in-links", step: 06-invites-and-users, status: 202}
   resend-invite: {method: POST, path: "/api/v1/invites/{invite_id}/resend", step: 06-invites-and-users, status: 200}
   reset-user-mfa: {method: DELETE, path: "/api/v1/users/{user_id}/mfa", step: 42-mfa, status: 204}
+  restart-container: {method: POST, path: "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/restart", step: 48-server-containers, status: 200}
   restart-service: {method: POST, path: "/api/v1/projects/{project_id}/services/{service_name}/restart", step: 17-webhooks, status: 202}
   restart-workload: {method: POST, path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/restart", step: 26-kubernetes-resources, status: 202}
   restore-resource-revision: {method: POST, path: "/api/v1/projects/{project_id}/resources/{resource_id}/revisions/{number}/restore", step: 26-kubernetes-resources, status: 201}
@@ -556,6 +566,7 @@ operations:
   start-oidc-sign-in: {method: POST, path: "/api/v1/auth/oidc/{provider_id}/start", step: 47-single-sign-on, status: 200}
   start-playbook-run: {method: POST, path: "/api/v1/projects/{project_id}/playbook-runs", step: 12-playbooks, status: 202}
   stream-alerts: {method: GET, path: "/api/v1/alerts/stream", step: 29-alerts, status: 200}
+  stream-container-logs: {method: GET, path: "/api/v1/projects/{project_id}/servers/{server_id}/containers/{container_id}/logs", step: 48-server-containers, status: 200}
   stream-deployment-output: {method: GET, path: "/api/v1/projects/{project_id}/deployments/{deployment_id}/output", step: 15-stacks-and-deployments, status: 200}
   stream-events: {method: GET, path: "/api/v1/events", step: 16-services-logs-sessions, status: 200}
   stream-playbook-run-output: {method: GET, path: "/api/v1/projects/{project_id}/playbook-runs/{run_id}/output", step: 12-playbooks, status: 200}

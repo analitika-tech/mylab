@@ -26,7 +26,7 @@ curl -fsS "https://$(sed -n 's/^MYLAB_DOMAIN=//p' .env)/version"
 
 5. If you installed [Python packages](ansible.md) for playbooks, and the master's log says that they're missing, as `docker compose logs master | grep 'ansible sync'` shows, run `docker compose exec master mylab-master ansible sync`.
 
-6. When the notes say that the minimum worker version changed, run `worker-install` again in every project ([Install and upgrade workers](../guides/worker-install.md#upgrade-the-workers)): workers older than the minimum can't connect to the new master. Otherwise, running it is optional, and upgrades the workers to the master's version.
+6. When the notes say that the minimum worker version changed, run `worker-install` again in every project ([Install and upgrade workers](../guides/worker-install.md#upgrade-the-workers)): workers older than the minimum can't connect to the new master. Otherwise, running it is optional, and upgrades the workers to the master's version. In a bare-metal project, the [servers' containers](../guides/worker-install.md#the-servers-containers) show only once it has run again, which gives the worker access to Docker unless you turn that off.
 
 7. In every project whose Kubernetes cluster is connected, the cluster's admin runs `labctl cluster connect` again, with their kubeconfig, so that the workers inside the cluster run the master's version, as `worker-install` upgrades the servers' ([Connect it again](../guides/connect-a-cluster.md#connect-it-again)). It changes nothing else in the cluster but the workers' roles, which a release may give new rules.
 

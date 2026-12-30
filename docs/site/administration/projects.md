@@ -45,15 +45,20 @@ The project type decides what the project has and deploys:
   cluster_type_mismatch`, and their pages aren't in its side navigation. Its
   cluster role `manager` is a control-plane node, and `worker` an agent.
 - **A bare-metal project** has servers that run containers with plain
-  Docker, each on its own, in no cluster.
+  Docker, each on its own, in no cluster. mylab lists [their
+  containers](../monitoring/containers.md), under **Monitoring →
+  Containers**, reads their logs, restarts one and opens a terminal in one,
+  but never creates one. [Run one Docker host as a bare-metal
+  project](../guides/docker-host.md) is the whole path.
 - **A database project** has [database
   servers](../provisioning/servers.md#database-servers) alone, in no cluster.
   [`postgres-server`](../guides/postgres-server.md) runs on them.
 
 A bare-metal and a database project have no Cluster page, stacks,
-namespaces, resources, container sessions or webhooks: they aren't in the
-side navigation, and their endpoints answer `422 cluster_type_mismatch`, or
-an empty list. Servers, workers, playbooks and runs, jobs, variables,
+namespaces, resources or webhooks: they aren't in the side navigation, and
+their endpoints answer `422 cluster_type_mismatch`, or an empty list. A
+database project has no container sessions either; a bare-metal project has
+those of its servers' containers. Servers, workers, playbooks and runs, jobs, variables,
 alerts, notes and the inventory work as in any project.
 
 A Swarm project's side navigation never shows Namespaces or Resources,
@@ -70,8 +75,9 @@ and their pages are "Page not found" there.
 > A database project holds database servers alone: a new server gets the role
 > `database`, and no other is accepted. In a bare-metal project, mylab
 > manages the servers, with playbooks, server commands, vitals and alerts,
-> but doesn't show, deploy, or open a terminal in, their containers
-> ([Servers](../provisioning/servers.md)).
+> and shows their containers, but doesn't create, start, stop, change or
+> delete them, and deploys nothing there
+> ([A bare-metal project's containers](../monitoring/containers.md)).
 
 ## Create a project
 
@@ -166,7 +172,7 @@ labctl project delete shop --confirm shop
 | `cluster_type_unsupported` | the project type isn't `swarm`, `kubernetes`, `bare-metal` or `database` |
 | `validation_failed` on `cluster_source` | `connected` is for Kubernetes alone: a Swarm is always formed, and a bare-metal or a database project has no cluster |
 | `cluster_type_immutable` | a change to the project type |
-| `cluster_type_mismatch` | an endpoint of another project type, such as the stacks' in a Kubernetes project, or a cluster's, such as its nodes', in a project without one |
+| `cluster_type_mismatch` | an endpoint of another project type, such as the stacks' in a Kubernetes project, a cluster's, such as its nodes', in a project without one, or the servers' containers in a project that isn't bare metal |
 | `confirmation_mismatch` | the confirmation isn't the project's name |
 | `permission_denied` on `cluster_kinds` | a change of the cluster kinds by anyone but an admin |
 | `validation_failed` on `cluster_kinds` | a kind that isn't one, a Namespace, or kinds for a project that isn't Kubernetes |
@@ -176,4 +182,5 @@ labctl project delete shop --confirm shop
 
 - [Concepts](../getting-started/concepts.md): projects, clusters and what
   each type has.
+- [A bare-metal project's containers](../monitoring/containers.md).
 - [Using labctl](../cli/usage.md): `--cluster-type`, and the refusals.

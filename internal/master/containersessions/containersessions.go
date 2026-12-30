@@ -86,8 +86,9 @@ var (
 var sessionErrors = store.ErrorMap{NotFound: ErrSessionNotFound}
 
 // Session is a session's record: a Swarm task's, with its service, task,
-// node and container, or a Kubernetes pod's, with its namespace, pod and
-// container (K8S-08), the others empty.
+// node and container, a Kubernetes pod's, with its namespace, pod and
+// container (K8S-08), or a server's container's, in a bare-metal project,
+// with its ID, and its name in Container, the others empty.
 type Session struct {
 	ID, ProjectID, UserID          string
 	ServiceID, ServiceName         string
@@ -126,6 +127,15 @@ type KubeTerminals interface {
 		orchestrator.Target, error)
 }
 
+// DockerTerminals opens a session in a container of a bare-metal project's
+// server, and lists them, which checks one before it opens, as
+// orchestrator.Docker does.
+type DockerTerminals interface {
+	Containers(ctx context.Context, projectID, serverID string) (protocol.ContainerList, orchestrator.Target, error)
+	OpenContainerSession(ctx context.Context, projectID, serverID string, req orchestrator.SessionRequest) (orchestrator.Session,
+		orchestrator.Target, error)
+}
+
 // NamespaceNames returns a project's namespaces' IDs by their names
 // (K8S-04).
 type NamespaceNames interface {
@@ -139,6 +149,9 @@ type Deps struct {
 	Projects      *projects.Service
 	Orchestrators *orchestrator.Orchestrators
 	NodeWorkers   NodeWorkers
+	// Docker opens the sessions in a bare-metal project's servers'
+	// containers.
+	Docker DockerTerminals
 	// Kubernetes and Namespaces serve a Kubernetes project's terminals.
 	Kubernetes KubeTerminals
 	Namespaces NamespaceNames
@@ -190,10 +203,12 @@ func (s *Service) Authorize(ctx context.Context, projectID string) error {
 
 // Target is what a session opens in: a task, or a running task of a
 // service, of a Swarm project; or a pod's container, of a Kubernetes
-// project, the only one when Container is empty (K8S-08).
+// project, the only one when Container is empty (K8S-08); or a container of
+// a server, of a bare-metal project, by its full ID.
 type Target struct {
 	TaskID, ServiceID         string
 	Namespace, Pod, Container string
+	ServerID, ContainerID     string
 }
 
 // ErrNamespaceNotManaged is a terminal in a namespace that myLab doesn't
@@ -207,6 +222,11 @@ type podTarget struct {
 	namespace, pod, container string
 }
 
+// containerTarget is a session's server's container.
+type containerTarget struct {
+	serverID, id, name string
+}
+
 // Pending is a session whose handshake passed, which Serve serves once
 // the connection is upgraded. Its user's session and its stream guard are
 // taken until it ends, or Release.
@@ -217,11 +237,13 @@ type Pending struct {
 	task      orchestrator.TaskInfo
 	// pod is a Kubernetes session's, whose worker is the one that opens
 	// it, any with credentials.
-	pod      *podTarget
-	worker   orchestrator.Target
-	orc      orchestrator.Orchestrator
-	guard    *streams.Guard
-	released sync.Once
+	pod *podTarget
+	// container is a server's container's, whose worker is its server's.
+	container *containerTarget
+	worker    orchestrator.Target
+	orc       orchestrator.Orchestrator
+	guard     *streams.Guard
+	released  sync.Once
 }
 
 // Prepare makes the handshake's checks after the permission's, the
@@ -260,6 +282,12 @@ func (p *Pending) resolve(ctx context.Context, t Target) error {
 	if err != nil {
 		return err
 	}
+	if t.ServerID != "" {
+		if ct != projects.BareMetal || s.Docker == nil {
+			return orchestrator.ErrNotBareMetal
+		}
+		return p.resolveContainer(ctx, t)
+	}
 	if t.Pod != "" {
 		if ct != projects.Kubernetes {
 			return orchestrator.ErrNotKubernetes
@@ -297,6 +325,27 @@ func (p *Pending) resolve(ctx context.Context, t Target) error {
 	}
 	p.worker, err = s.NodeWorkers.NodeWorker(ctx, p.projectID, p.task.NodeID)
 	return err
+}
+
+// resolveContainer checks a session's server's container: a server of the
+// project, whose Docker has the container, by its full ID, running.
+func (p *Pending) resolveContainer(ctx context.Context, t Target) error {
+	if !orchestrator.ValidContainerID(t.ContainerID) {
+		return orchestrator.ErrServerContainerNotFound
+	}
+	l, worker, err := p.s.Docker.Containers(ctx, p.projectID, t.ServerID)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(l.Items, func(c protocol.Container) bool { return c.ID == t.ContainerID })
+	if i < 0 {
+		return orchestrator.ErrServerContainerNotFound
+	}
+	if l.Items[i].State != "running" {
+		return orchestrator.ErrServerContainerNotRunning
+	}
+	p.container, p.worker = &containerTarget{serverID: t.ServerID, id: t.ContainerID, name: l.Items[i].Name}, worker
+	return nil
 }
 
 // resolvePod checks a Kubernetes session's target: a namespace that myLab
@@ -350,6 +399,9 @@ func (p *Pending) details() audit.Details {
 	if p.pod != nil {
 		return audit.Details{"namespace": p.pod.namespace, "pod": p.pod.pod, "container": p.pod.container}
 	}
+	if c := p.container; c != nil {
+		return audit.Details{"server_id": c.serverID, "container_id": c.id, "container": c.name}
+	}
 	return audit.Details{"task_id": p.task.ID, "service_name": p.task.ServiceName, "node_id": p.task.NodeID}
 }
 
@@ -359,14 +411,27 @@ func (p *Pending) fill(out *Session) {
 		out.Namespace, out.Pod, out.Container = p.pod.namespace, p.pod.pod, p.pod.container
 		return
 	}
+	if p.container != nil {
+		out.ContainerID, out.Container = p.container.id, p.container.name
+		return
+	}
 	out.ServiceID, out.ServiceName, out.TaskID = p.task.ServiceID, p.task.ServiceName, p.task.ID
 	out.NodeID, out.ContainerID = p.task.NodeID, p.task.ContainerID
 }
 
 // openSession opens the session on its worker: a Swarm task's on its
-// node's, a Kubernetes pod's through k8s.exec on any with credentials,
-// which becomes the session's worker.
+// node's, a server's container's on the server's, a Kubernetes pod's through
+// k8s.exec on any with credentials, which becomes the session's worker.
 func (p *Pending) openSession(ctx context.Context, req orchestrator.SessionRequest) (orchestrator.Session, error) {
+	if p.container != nil {
+		req.ContainerID = p.container.id
+		sess, t, err := p.s.Docker.OpenContainerSession(ctx, p.projectID, p.container.serverID, req)
+		if err != nil {
+			return nil, err
+		}
+		p.worker = t
+		return sess, nil
+	}
 	if p.pod == nil {
 		return p.orc.OpenSession(ctx, p.worker.WorkerID, req)
 	}

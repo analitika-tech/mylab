@@ -4,8 +4,8 @@ description: Run a shell command on one, several or all of a project's servers, 
 ---
 
 A command on servers reads or fixes a server's state without a playbook:
-a unit's status, `journalctl`, `df`, the `docker logs` of a container, or a
-tool on the host such as `etcdctl`. The master connects to each server over
+a unit's status, `journalctl`, `df`, `docker compose up -d` on a [bare-metal
+project's](docker-host.md) server, or a tool on the host such as `etcdctl`. The master connects to each server over
 SSH, as it does for playbook runs, with the server's SSH user and key, and
 accepts only its pinned host key. Each server's output streams back as it
 comes. The command is recorded, and its start and end are in the audit log,

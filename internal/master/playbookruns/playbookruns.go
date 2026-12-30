@@ -1005,23 +1005,22 @@ func (s *Service) source(ctx context.Context, projectID string, nr NewRun) (sour
 			return source{}, err
 		}
 	}
-	if b.ClusterType != "" || b.FormsCluster {
-		ct, src, err := s.Projects.Cluster(ctx, projectID)
-		if err != nil {
-			return source{}, err
-		}
-		if b.ClusterType != "" && ct != b.ClusterType {
-			return source{}, apperr.New(apperr.Validation, CodeBuiltinClusterTypeMismatch,
-				fmt.Sprintf("%s is for %s projects, and the project's type is %s", b.Key, b.ClusterType, ct)).
-				WithDetails(apperr.Detail{Location: "body.builtin", Message: "is for " + string(b.ClusterType) + " projects"})
-		}
-		if b.FormsCluster && src == projects.Connected {
-			return source{}, apperr.New(apperr.Validation, CodeBuiltinClusterSourceMismatch,
-				fmt.Sprintf("%s forms a cluster's nodes, and the project's cluster is connected: myLab never forms, "+
-					"joins or upgrades its nodes. labctl cluster connect runs the worker inside it", b.Key)).
-				WithDetails(apperr.Detail{Location: "body.builtin", Message: "forms a cluster, and the project's is connected"})
-		}
+	ct, src, err := s.Projects.Cluster(ctx, projectID)
+	if err != nil {
+		return source{}, err
 	}
+	if b.ClusterType != "" && ct != b.ClusterType {
+		return source{}, apperr.New(apperr.Validation, CodeBuiltinClusterTypeMismatch,
+			fmt.Sprintf("%s is for %s projects, and the project's type is %s", b.Key, b.ClusterType, ct)).
+			WithDetails(apperr.Detail{Location: "body.builtin", Message: "is for " + string(b.ClusterType) + " projects"})
+	}
+	if b.FormsCluster && src == projects.Connected {
+		return source{}, apperr.New(apperr.Validation, CodeBuiltinClusterSourceMismatch,
+			fmt.Sprintf("%s forms a cluster's nodes, and the project's cluster is connected: myLab never forms, "+
+				"joins or upgrades its nodes. labctl cluster connect runs the worker inside it", b.Key)).
+			WithDetails(apperr.Detail{Location: "body.builtin", Message: "forms a cluster, and the project's is connected"})
+	}
+	b = b.ForProject(ct)
 	return source{builtin: &b, name: b.Name, content: b.Content, hash: playbooks.ContentHash(b.Content)}, nil
 }
 

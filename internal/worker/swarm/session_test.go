@@ -47,6 +47,12 @@ func sessionQuerier(t *testing.T, log *syncBuffer) *querier {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
+	return &querier{t: t, engine: e, master: serve(t, d)}
+}
+
+// serve serves the driver's commands to the master's end that it returns.
+func serve(t *testing.T, d *swarm.Driver) *mux.Mux {
+	t.Helper()
 	a, b := muxtest.Pipe()
 	worker, master := mux.New(a, mux.Options{}), mux.New(b, mux.Options{})
 	driver.Register(worker, d.Commands())
@@ -54,7 +60,7 @@ func sessionQuerier(t *testing.T, log *syncBuffer) *querier {
 	go func() { _ = worker.Run(ctx) }()
 	go func() { _ = master.Run(ctx) }()
 	t.Cleanup(cancel)
-	return &querier{t: t, engine: e, master: master}
+	return master
 }
 
 type session = mux.Stream[protocol.SessionOutput, protocol.SessionEnd]

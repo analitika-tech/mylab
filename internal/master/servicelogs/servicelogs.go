@@ -80,7 +80,17 @@ type Deps struct {
 	// NodeWorkers resolves the worker of a node whose part of a service's
 	// logs the manager's engine couldn't serve (LOG-03); nil reads none.
 	NodeWorkers NodeWorkers
-	Log         *slog.Logger
+	// Docker streams the logs of a bare-metal project's servers'
+	// containers.
+	Docker ContainerLogs
+	Log    *slog.Logger
+}
+
+// ContainerLogs reads a container's logs from its server's worker, as
+// orchestrator.Docker does.
+type ContainerLogs interface {
+	ContainerLogs(ctx context.Context, projectID, serverID, containerID string, opts orchestrator.LogOptions, set *redact.Set,
+		started func(), each func([]orchestrator.LogLine) error) (orchestrator.LogTotals, error)
 }
 
 // NodeWorkers resolves a node's worker, verified (MON-02).
@@ -372,6 +382,38 @@ func (s *Service) OpenWorkload(ctx context.Context, projectID, namespace, kind, 
 	return s.openSource(ctx, projectID, kind+" "+namespace+"/"+name, opts, func(ctx context.Context, set *redact.Set,
 		started func(), each func([]orchestrator.LogLine) error) error {
 		_, err := s.Kubernetes.WorkloadLogs(ctx, projectID, req, set, started, each)
+		return err
+	})
+}
+
+// OpenContainer opens the log stream of a container of a bare-metal
+// project's server, running or not, as Open opens a service's: with LOG-02's
+// checks, limits and masking, through docker.container_logs, on the server's
+// own worker. A container that the server hasn't is a 404
+// container_not_found, and a server that can't answer a 503 that says why
+// (orchestrator.Docker).
+func (s *Service) OpenContainer(ctx context.Context, projectID, serverID, containerID string, opts Options) (*Stream, error) {
+	if err := s.RBAC.CheckProject(ctx, rbac.LogsRead, projectID); err != nil {
+		return nil, err
+	}
+	if err := opts.check(); err != nil {
+		return nil, err
+	}
+	ct, err := s.Projects.ClusterType(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if ct != projects.BareMetal || s.Docker == nil {
+		return nil, orchestrator.ErrNotBareMetal
+	}
+	lo := orchestrator.LogOptions{Tail: opts.Tail, Since: opts.Since, Until: opts.Until, Follow: opts.Follow,
+		Streams: opts.Streams}
+	if len(lo.Streams) == 0 {
+		lo.Streams = []string{protocol.StreamStdout, protocol.StreamStderr}
+	}
+	return s.openSource(ctx, projectID, "container "+containerID, opts, func(ctx context.Context, set *redact.Set, started func(),
+		each func([]orchestrator.LogLine) error) error {
+		_, err := s.Docker.ContainerLogs(ctx, projectID, serverID, containerID, lo, set, started, each)
 		return err
 	})
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/analitika-tech/mylab/internal/master/apperr"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 	"github.com/analitika-tech/mylab/internal/master/store/queries"
 	"github.com/analitika-tech/mylab/internal/master/workers"
@@ -19,6 +20,11 @@ import (
 
 // WorkerInstallKey is worker-install's key.
 const WorkerInstallKey = "worker-install"
+
+// ManageContainersParameter is worker-install's parameter in a bare-metal
+// project that gives the workers access to Docker, on by default, or takes
+// it away (P45).
+const ManageContainersParameter = "manage_containers"
 
 // CheckModeToken is the join token of a worker-install run in check mode,
 // which mints none: a placeholder, which no task that would use it runs.
@@ -86,12 +92,19 @@ func WorkerInstall(cfg WorkerInstallConfig) Builtin {
 			"reregister, with a join token that the run mints and revokes once it ends, and which only the " +
 			"worker's stdin sees. The run succeeds once every server's worker is connected, within 60 s. It needs " +
 			"no container runtime: install the workers first, on bare servers, then form the cluster, whose " +
-			"commands each worker serves once it finds the runtime. Running it again changes nothing, and keeps " +
+			"commands each worker serves once it finds the runtime. In a bare-metal project, it gives the workers " +
+			"access to the servers' Docker, unless manage_containers is off. Running it again changes nothing, and keeps " +
 			"the workers; after an upgrade of the master, it replaces the binaries.",
 		File: "worker-install.yml",
 		Parameters: []Parameter{{
 			Name: "reregister", Type: TypeBool, Default: false,
 			Description: "Whether to register every server's worker again, which revokes the old ones as replaced.",
+		}, {
+			Name: ManageContainersParameter, Type: TypeBool, Default: true, ClusterTypes: []projects.ClusterType{projects.BareMetal},
+			Description: "Whether myLab manages the servers' containers: it lists them, reads their logs, restarts one, and " +
+				"opens a terminal in one, and never creates, starts, stops or deletes one. On, it adds the worker's " +
+				"user, mylab-worker, to the group docker, which amounts to root on the server. Off, it takes the " +
+				"user out of the group. It doesn't install Docker. Only a bare-metal project has it.",
 		}},
 		ExtraPermissions: []rbac.Permission{rbac.JoinTokensManage},
 		Prepare:          cfg.prepare,

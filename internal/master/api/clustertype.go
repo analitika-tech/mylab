@@ -11,13 +11,15 @@ import (
 
 // The cluster types that an operation may declare in x-cluster-type (K8S-01,
 // DESIGN §5): the project endpoints that belong to one cluster type, which a
-// project of any other type refuses. No endpoint belongs to the types
-// without a cluster (P44), so an operation can't declare them. An operation
+// project of any other type refuses. A bare-metal project's are its servers'
+// containers (P45); a database project has none of its own (P44), so an
+// operation can't declare it. An operation
 // that declares none is for every type, unless its service refuses a
 // project without a cluster, as the cluster's health does.
 const (
 	ClusterSwarm      = "swarm"
 	ClusterKubernetes = "kubernetes"
+	ClusterBareMetal  = "bare-metal"
 )
 
 // clusterTypeExtension is the OpenAPI extension that declares the cluster
@@ -39,15 +41,15 @@ type ClusterTypes interface {
 }
 
 // checkClusterType returns an error unless t is a cluster type that an
-// operation on the path may declare: none, or one of the two for a project
+// operation on the path may declare: none, or one of the three for a project
 // endpoint.
 func checkClusterType(path, t string) error {
 	switch t {
 	case "":
 		return nil
-	case ClusterSwarm, ClusterKubernetes:
+	case ClusterSwarm, ClusterKubernetes, ClusterBareMetal:
 	default:
-		return fmt.Errorf("the cluster type %q isn't %s or %s", t, ClusterSwarm, ClusterKubernetes)
+		return fmt.Errorf("the cluster type %q isn't %s, %s or %s", t, ClusterSwarm, ClusterKubernetes, ClusterBareMetal)
 	}
 	if !inProject(path) {
 		return fmt.Errorf("only the operations under %s declare a cluster type", ProjectPath)

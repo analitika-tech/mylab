@@ -1,7 +1,8 @@
 // Package containersessionsapi is the HTTP API of the container sessions
 // (SES-02): the WebSocket operations that open a session, in a Swarm
-// task's container or a service's, or a Kubernetes pod's (K8S-08), and the
-// list and the end of the sessions.
+// task's container or a service's, a Kubernetes pod's (K8S-08), or a
+// bare-metal project's server's container, and the list and the end of the
+// sessions.
 package containersessionsapi
 
 import (
@@ -25,8 +26,11 @@ const (
 	TaskSessionPath    = api.ProjectPath + "/tasks/{task_id}/session"
 	ServiceSessionPath = api.ProjectPath + "/services/{service_id}/session"
 	PodSessionPath     = api.ProjectPath + "/cluster/namespaces/{namespace}/pods/{pod}/session"
-	SessionsPath       = api.ProjectPath + "/container-sessions"
-	SessionPath        = SessionsPath + "/{session_id}"
+	// ContainerSessionPath is a server's container's, in a bare-metal
+	// project.
+	ContainerSessionPath = api.ProjectPath + "/servers/{server_id}/containers/{container_id}/session"
+	SessionsPath         = api.ProjectPath + "/container-sessions"
+	SessionPath          = SessionsPath + "/{session_id}"
 )
 
 // SessionService is a session's service.
@@ -42,6 +46,13 @@ type SessionPod struct {
 	Container string `json:"container"`
 }
 
+// SessionContainer is a session's container of a bare-metal project's
+// server, which its worker's is.
+type SessionContainer struct {
+	ID   string `json:"id"`
+	Name string `json:"name" doc:"Its name when the session opened."`
+}
+
 // SessionWorker is the worker that served a session, and its server.
 type SessionWorker struct {
 	ID         string  `json:"id"`
@@ -51,23 +62,24 @@ type SessionWorker struct {
 
 // ContainerSession is a session's record: never its input or output.
 type ContainerSession struct {
-	ID        string          `json:"id"`
-	UserID    string          `json:"user_id" doc:"Who opened it."`
-	Service   *SessionService `json:"service" doc:"A Swarm session's service; null for a Kubernetes pod's."`
-	TaskID    *string         `json:"task_id" doc:"A Swarm session's task; null for a Kubernetes pod's."`
-	NodeID    *string         `json:"node_id" doc:"A Swarm session's task's node; null for a Kubernetes pod's."`
-	Pod       *SessionPod     `json:"pod" doc:"A Kubernetes session's namespace, pod and container; null for a Swarm task's."`
-	Worker    *SessionWorker  `json:"worker" doc:"Null once the worker is deleted. A Kubernetes session's is the worker whose credentials ran it, through the API server."`
-	Program   string          `json:"program" doc:"The command's first element: never its arguments, which can hold credentials."`
-	TTY       bool            `json:"tty"`
-	Status    string          `json:"status" enum:"active,ended"`
-	StartedAt time.Time       `json:"started_at"`
-	EndedAt   *time.Time      `json:"ended_at"`
-	EndReason *string         `json:"end_reason" enum:"exited,client_closed,idle_timeout,max_duration,terminated,permission_revoked,session_ended,project_deleted,worker_disconnected,master_restarted,error"`
-	ExitCode  *int            `json:"exit_code" doc:"The process's, when it exited."`
-	BytesIn   int64           `json:"bytes_in"`
-	BytesOut  int64           `json:"bytes_out"`
-	EndedBy   *string         `json:"ended_by" doc:"The user who ended it, when one did."`
+	ID        string            `json:"id"`
+	UserID    string            `json:"user_id" doc:"Who opened it."`
+	Service   *SessionService   `json:"service" doc:"A Swarm session's service; null for another's."`
+	TaskID    *string           `json:"task_id" doc:"A Swarm session's task; null for another's."`
+	NodeID    *string           `json:"node_id" doc:"A Swarm session's task's node; null for another's."`
+	Pod       *SessionPod       `json:"pod" doc:"A Kubernetes session's namespace, pod and container; null for another's."`
+	Container *SessionContainer `json:"container" doc:"The container of a bare-metal project's server, which worker names; null for another's."`
+	Worker    *SessionWorker    `json:"worker" doc:"Null once the worker is deleted. A Kubernetes session's is the worker whose credentials ran it, through the API server."`
+	Program   string            `json:"program" doc:"The command's first element: never its arguments, which can hold credentials."`
+	TTY       bool              `json:"tty"`
+	Status    string            `json:"status" enum:"active,ended"`
+	StartedAt time.Time         `json:"started_at"`
+	EndedAt   *time.Time        `json:"ended_at"`
+	EndReason *string           `json:"end_reason" enum:"exited,client_closed,idle_timeout,max_duration,terminated,permission_revoked,session_ended,project_deleted,worker_disconnected,master_restarted,error"`
+	ExitCode  *int              `json:"exit_code" doc:"The process's, when it exited."`
+	BytesIn   int64             `json:"bytes_in"`
+	BytesOut  int64             `json:"bytes_out"`
+	EndedBy   *string           `json:"ended_by" doc:"The user who ended it, when one did."`
 }
 
 // SessionOf returns the API's form of a session.
@@ -75,9 +87,12 @@ func SessionOf(s containersessions.Session) ContainerSession {
 	out := ContainerSession{ID: s.ID, UserID: s.UserID, Program: s.Program, TTY: s.TTY, Status: s.Status,
 		StartedAt: s.StartedAt.UTC(), EndReason: s.EndReason, ExitCode: s.ExitCode, BytesIn: s.BytesIn,
 		BytesOut: s.BytesOut, EndedBy: s.EndedBy}
-	if s.Pod != "" {
+	switch {
+	case s.Pod != "":
 		out.Pod = &SessionPod{Namespace: s.Namespace, Name: s.Pod, Container: s.Container}
-	} else {
+	case s.TaskID == "":
+		out.Container = &SessionContainer{ID: s.ContainerID, Name: s.Container}
+	default:
 		out.Service = &SessionService{ID: s.ServiceID, Name: s.ServiceName}
 		out.TaskID, out.NodeID = new(s.TaskID), new(s.NodeID)
 	}
@@ -132,6 +147,14 @@ type podSessionInput struct {
 	Container string `query:"container" doc:"The container's name, an app container's or an init container's, native sidecars included, which a pod of several app containers needs: without it, such a pod is a 422 container_required, whose details name its app containers."`
 	Origin    string `header:"Origin" doc:"The origin of the page that opens the session, which browsers send: the master's own, or one of MYLAB_ALLOWED_ORIGINS, or a 403 origin_not_allowed."`
 	Protocol  string `header:"Sec-WebSocket-Protocol" doc:"Must offer mylab.session.v1, or a 400 subprotocol_required."`
+}
+
+type containerSessionInput struct {
+	ProjectID   string `path:"project_id" doc:"The project's ID."`
+	ServerID    string `path:"server_id" doc:"The ID of the container's server, of the project."`
+	ContainerID string `path:"container_id" doc:"The container's full ID, 64 hex digits: never its name, or a prefix of its ID."`
+	Origin      string `header:"Origin" doc:"The origin of the page that opens the session, which browsers send: the master's own, or one of MYLAB_ALLOWED_ORIGINS, or a 403 origin_not_allowed."`
+	Protocol    string `header:"Sec-WebSocket-Protocol" doc:"Must offer mylab.session.v1, or a 400 subprotocol_required."`
 }
 
 type listInput struct {
@@ -266,6 +289,29 @@ func RegisterSessions(a *api.API, s *containersessions.Service) {
 
 	api.Register(a, api.Operation{
 		Operation: huma.Operation{
+			OperationID: "open-container-session",
+			Method:      http.MethodGet,
+			Path:        ContainerSessionPath,
+			Summary:     "Open a session in a server's container",
+			Description: "In a container of a bare-metal project's server, which must run (409 container_not_running), by " +
+				"its full ID: one that the server hasn't is a 404 container_not_found, and a server of another project " +
+				"a 404 server_not_found. The command runs as Docker's exec, through the server's own worker. A server " +
+				"that can't answer is a 503 that says why: worker_missing, worker_disconnected, worker_outdated, " +
+				"docker_missing, docker_access_off or docker_unavailable. Otherwise, the WebSocket, its checks, " +
+				"messages, limits, timeouts and record are a Swarm container's session's, as open-task-session " +
+				"describes them.",
+			Tags:   []string{"Container sessions"},
+			Errors: errs,
+		},
+		Permission:  string(rbac.ContainerSessionsCreate),
+		ClusterType: api.ClusterBareMetal,
+	}, func(ctx context.Context, in *containerSessionInput) (*api.UpgradeOutput, error) {
+		return open(ctx, in.ProjectID, in.Origin, in.Protocol, containersessions.Target{ServerID: in.ServerID,
+			ContainerID: in.ContainerID})
+	})
+
+	api.Register(a, api.Operation{
+		Operation: huma.Operation{
 			OperationID: "list-container-sessions",
 			Method:      http.MethodGet,
 			Path:        SessionsPath,
@@ -274,7 +320,8 @@ func RegisterSessions(a *api.API, s *containersessions.Service) {
 				"container_sessions.manage, and otherwise your own, with container_sessions.create. A session holds " +
 				"who opened it, in which container, when, how it ended, and how many bytes went in and out: never " +
 				"its input or output. A Swarm session names its service, task and node; a Kubernetes one its pod, " +
-				"with its namespace and container, and the filters work for both.",
+				"with its namespace and container; and a bare-metal project's its container, with its worker's server. " +
+				"The filters work for all.",
 			Tags:   []string{"Container sessions"},
 			Errors: []int{http.StatusNotFound},
 		},

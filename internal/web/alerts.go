@@ -49,7 +49,7 @@ const (
 // them, in the order that the filters list them.
 var (
 	alertRules = []string{"worker_disconnected", "node_down", "cluster_unavailable", "service_down",
-		"host_key_changed", "disk", "memory", "cpu", "volume_missing", "run_failed", "job_not_started", "deployment_failed",
+		"host_key_changed", "disk", "memory", "cpu", "volume_missing", "container_restarting", "run_failed", "job_not_started", "deployment_failed",
 		"custom_check", "reminder_due"}
 	alertSeverities  = []string{"critical", "warning"}
 	alertStates      = []string{"firing", "pending", "resolved"}

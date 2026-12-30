@@ -379,7 +379,8 @@ projects/shop/                   a Kubernetes project's folder
   create it first. Two files that give one name, such as `shop/web.yaml`
   and `tools/web.yaml`, are both refused.
 - **A bare-metal or a database project** deploys nothing from git: its
-  folder's `docs/` and `playbooks/` sync, and its other files are ignored.
+  folder's `docs/` and `playbooks/` sync, and its other files, Compose files
+  among them, are ignored.
 - **Never stacks or namespaces:** `docs/`, `playbooks/` and hidden folders,
   such as `.github/`. Files directly in the project's folder, and anything
   deeper than the above, are ignored.

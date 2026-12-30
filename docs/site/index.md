@@ -21,6 +21,9 @@ UI** or **labctl** above the steps, and the docs remember your choice.
   [install its workers](guides/worker-install.md), which need no container
   runtime, and [form its Swarm](guides/swarm-cluster.md). After that, the
   project can deploy stacks.
+- **Running plain Docker on a server?** [Run one Docker host as a bare-metal
+  project](guides/docker-host.md) shows its containers and their logs,
+  without a cluster.
 - **Running playbooks?** [Which kind of playbook](guides/playbooks.md) says
   when to write your own, when to use the platform's, and what the built-in
   ones do.

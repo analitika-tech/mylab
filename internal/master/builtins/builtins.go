@@ -77,6 +77,11 @@ type Parameter struct {
 	// Optional lets a run leave out a parameter without a default: the
 	// run's extra vars then leave it out too, and the playbook decides.
 	Optional bool
+	// ClusterTypes are the types of the projects whose runs have the
+	// parameter, every type's when there are none: a run in another type's
+	// project may not set it, and doesn't get it (ForProject). A built-in's
+	// own parameters alone may have them.
+	ClusterTypes []projects.ClusterType
 	// Values are an enum's.
 	Values []string
 	// Fields are an object's, in order.
@@ -119,6 +124,12 @@ type When struct {
 // Required reports whether a run must set the parameter: it has no
 // default, and isn't optional.
 func (p Parameter) Required() bool { return p.Default == nil && !p.Optional }
+
+// InProject reports whether a run in a project of the type has the
+// parameter.
+func (p Parameter) InProject(t projects.ClusterType) bool {
+	return len(p.ClusterTypes) == 0 || slices.Contains(p.ClusterTypes, t)
+}
 
 // Input is what the hooks of a built-in get about its run.
 type Input struct {
@@ -190,6 +201,13 @@ type Builtin struct {
 	// must be unique, once the arguments are of their types: each problem
 	// at its location, such as body.extra_vars.databases[1].name.
 	Check func(args map[string]any) []apperr.Detail
+}
+
+// ForProject returns the built-in with the parameters that a run in a
+// project of the type has.
+func (b Builtin) ForProject(t projects.ClusterType) Builtin {
+	b.Parameters = slices.DeleteFunc(slices.Clone(b.Parameters), func(p Parameter) bool { return !p.InProject(t) })
+	return b
 }
 
 // The errors about built-ins.

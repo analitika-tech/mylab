@@ -417,7 +417,8 @@ func (s *Service) reconcile(ctx context.Context, projectID string, obs []observa
 			}
 			ts = append(ts, transition{change: change, alert: n, created: true, at: now})
 			// The vitals rules with levels, which a user's threshold may
-			// raise (ALR-05): not volume_missing (#204).
+			// raise (ALR-05): not volume_missing (#204),
+			// nor container_restarting.
 			if len(r.Thresholds) > 0 {
 				checks = append(checks, thresholdCheck{alert: n, value: o.value, created: true})
 			}

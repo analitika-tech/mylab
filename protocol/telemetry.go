@@ -32,6 +32,15 @@ const (
 	MaxStoragePathBytes = 256
 )
 
+// The containers that keep restarting, in a bare-metal project's reports:
+// one that Docker restarted RestartingCount times within RestartingWithin,
+// by its restart policy, at most MaxRestartingContainers of them, by name.
+const (
+	RestartingCount         = 3
+	RestartingWithin        = 10 * time.Minute
+	MaxRestartingContainers = 8
+)
+
 // The kinds of network interfaces.
 const (
 	// InterfaceHost is the host's own interface, such as eth0.
@@ -73,8 +82,12 @@ type TelemetryReport struct {
 	Interfaces        []Interface `json:"interfaces"`
 	InterfacesOmitted *int        `json:"interfaces_omitted"`
 	// Containers are Docker's, null when Docker doesn't answer.
-	Containers *Containers      `json:"containers"`
-	Errors     []CollectorError `json:"errors"`
+	Containers *Containers `json:"containers"`
+	// RestartingContainers are the containers that keep restarting, in a
+	// bare-metal project: empty without any, and null in another type's,
+	// when Docker doesn't answer, and from an older worker.
+	RestartingContainers []RestartingContainer `json:"restarting_containers,omitzero"`
+	Errors               []CollectorError      `json:"errors"`
 }
 
 // CPU is the host's processors: how many, how busy since the previous
@@ -167,6 +180,13 @@ type Interface struct {
 type Containers struct {
 	Running int `json:"running"`
 	Total   int `json:"total"`
+}
+
+// RestartingContainer is a container that Docker restarts again and again,
+// as its process ends each time.
+type RestartingContainer struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // CollectorError is a collector that failed, such as cpu, and why.

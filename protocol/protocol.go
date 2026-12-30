@@ -50,6 +50,9 @@ const (
 	CodeCancelled          = "cancelled"
 	CodeDockerUnavailable  = "docker_unavailable"
 	CodeDockerError        = "docker_error"
+	// CodeDockerAccessDenied is a Docker engine whose socket refuses the
+	// worker's user, which isn't in the group docker.
+	CodeDockerAccessDenied = "docker_access_denied"
 	CodeLimitExceeded      = "limit_exceeded"
 	CodeInternal           = "internal"
 	// CodeClusterUnavailable is a Kubernetes API server that doesn't

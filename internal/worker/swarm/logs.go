@@ -181,8 +181,9 @@ type logParser struct {
 	// times: a container's, or a followed stream's.
 	until     *time.Time
 	untilEnds bool
-	// task and node, when set, are every line's, of a container's logs,
-	// whose messages have no details (swarm.task_logs).
+	// plain is a container's logs, whose messages have no details: task
+	// and node are every line's, empty for a container of no task.
+	plain      bool
 	task, node string
 }
 
@@ -262,7 +263,7 @@ func (p *logParser) readRaw(r io.Reader) error {
 func (p *logParser) message(msg []byte, stream string) error {
 	ts, rest, _ := strings.Cut(string(msg), " ")
 	details, text := "", rest
-	if p.task == "" {
+	if !p.plain {
 		details, text, _ = strings.Cut(rest, " ")
 	}
 	line := protocol.LogLine{Stream: stream, TaskID: p.task, NodeID: p.node}

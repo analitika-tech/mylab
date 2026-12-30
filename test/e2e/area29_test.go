@@ -279,7 +279,7 @@ func areaAlerts(t *testing.T, s *suite) {
 		ruleNames = append(ruleNames, r.str("name"))
 	}
 	mustEqual(t, "the rules, in order", strings.Join(ruleNames, " "),
-		"worker_disconnected node_down cluster_unavailable service_down host_key_changed disk memory cpu volume_missing run_failed job_not_started deployment_failed custom_check reminder_due")
+		"worker_disconnected node_down cluster_unavailable service_down host_key_changed disk memory cpu volume_missing container_restarting run_failed job_not_started deployment_failed custom_check reminder_due")
 	mustEqual(t, "service_down's duration, scaled", find(rules, "name", "service_down").str("for_seconds"), "18")
 	mustEqual(t, "disk's critical threshold", toObjs(find(rules, "name", "disk").get("thresholds"))[1].str("above"), "95")
 

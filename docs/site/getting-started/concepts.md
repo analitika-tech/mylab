@@ -99,7 +99,9 @@ and which. It's chosen when the project is created, and never changes
 A project of one type has none of another's: a Kubernetes project has no
 stacks, services or tasks, a bare-metal or a database project has nothing of
 a cluster's, and their commands and endpoints refuse it with
-`cluster_type_mismatch`.
+`cluster_type_mismatch`. A bare-metal project's servers have **containers**
+instead, which mylab lists, restarts, and reads the logs of, but never
+creates ([A bare-metal project's containers](../monitoring/containers.md)).
 
 A Swarm is formed from the project's servers by the built-in playbook
 `swarm-cluster`: the servers whose cluster role is `manager` become the
@@ -153,7 +155,8 @@ playbook `worker-install` installs and upgrades the workers
 
 The worker needs no container runtime. It's the first thing on a server,
 and uses what it finds: on a bare server, it reports the host's vitals
-alone; once Docker is there, it serves the Swarm's commands too
+alone; once Docker is there, it serves the Swarm's commands too, or, in a
+bare-metal project, those of the server's containers
 ([Workers](../provisioning/workers.md)).
 
 ## A new server, in order

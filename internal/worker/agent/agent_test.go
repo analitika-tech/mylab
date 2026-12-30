@@ -41,6 +41,8 @@ type session struct {
 	noWelcome bool
 	// telemetryMS is welcome's interval; 10,000 when 0.
 	telemetryMS int64
+	// clusterType is welcome's project type.
+	clusterType string
 }
 
 // master is a fake master, which plays its sessions in order, the last one
@@ -122,7 +124,7 @@ func (m *master) serve(w http.ResponseWriter, r *http.Request) {
 		mx.Close(s.closeCode, "closed by the test")
 	default:
 		_ = mx.SendEvent(context.Background(), protocol.EventWelcome, protocol.Welcome{
-			ProtocolVersion: 1, TelemetryIntervalMS: cmp.Or(s.telemetryMS, 10000), Limits: protocol.DefaultLimits,
+			ProtocolVersion: 1, ClusterType: s.clusterType, TelemetryIntervalMS: cmp.Or(s.telemetryMS, 10000), Limits: protocol.DefaultLimits,
 		})
 		m.muxes <- mx
 		if s.closeCode != 0 {
@@ -141,6 +143,8 @@ type fakeDriver struct {
 	facts    protocol.Facts
 	inactive bool
 	release  chan struct{}
+	// containers adds docker.list_containers.
+	containers bool
 }
 
 func (d *fakeDriver) Name() string { return "fake" }
@@ -158,7 +162,7 @@ func (d *fakeDriver) setActive(active bool) {
 }
 
 func (d *fakeDriver) Commands() []driver.Command {
-	return []driver.Command{
+	cmds := []driver.Command{
 		{Name: protocol.CmdSwarmListNodes, Unary: func(context.Context, mux.Request) (any, error) {
 			return []string{"node-1"}, nil
 		}},
@@ -170,6 +174,11 @@ func (d *fakeDriver) Commands() []driver.Command {
 			return struct{}{}, nil
 		}},
 	}
+	if d.containers {
+		cmds = append(cmds, driver.Command{Name: protocol.CmdDockerListContainers,
+			Unary: func(context.Context, mux.Request) (any, error) { return protocol.ContainerList{}, nil }})
+	}
+	return cmds
 }
 
 // Facts fills in the host's name and the swarm, and Docker's state.
@@ -377,6 +386,61 @@ func TestConnection(t *testing.T) {
 	}
 }
 
+// The worker serves, of what its host has, what its project's type has: a
+// bare-metal project's, the docker commands and none of the swarm's, and
+// any other's the other way round, whatever its hello advertised.
+func TestProjectType(t *testing.T) {
+	all := []string{protocol.CmdDockerListContainers, protocol.CmdSwarmListNodes, protocol.CmdSwarmServiceLogs}
+	for clusterType, serves := range map[string][]string{
+		"":           {protocol.CmdSwarmListNodes, protocol.CmdSwarmServiceLogs},
+		"swarm":      {protocol.CmdSwarmListNodes, protocol.CmdSwarmServiceLogs},
+		"kubernetes": {protocol.CmdSwarmListNodes, protocol.CmdSwarmServiceLogs},
+		"bare-metal": {protocol.CmdDockerListContainers},
+		"database":   nil,
+	} {
+		t.Run(clusterType, func(t *testing.T) {
+			m := newMaster(t, session{clusterType: clusterType})
+			release := make(chan struct{})
+			close(release)
+			mgr, _, _ := newManager(t, m, &fakeDriver{containers: true, release: release})
+			v := &fakeVitals{}
+			mgr.cfg.Vitals = v
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan error, 1)
+			go func() { done <- mgr.Run(ctx) }()
+			defer func() {
+				cancel()
+				if err := <-done; err != nil {
+					t.Errorf("Run = %v", err)
+				}
+			}()
+			mx := <-m.muxes
+			cctx, ccancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer ccancel()
+			for _, cmd := range all {
+				if cmd == protocol.CmdSwarmServiceLogs {
+					continue
+				}
+				_, err := mx.CallRaw(cctx, cmd, struct{}{})
+				pe, _ := errors.AsType[*protocol.Error](err)
+				refused := pe != nil && pe.Code == protocol.CodeUnsupportedCommand
+				if served := slices.Contains(serves, cmd); served != (err == nil) || served == refused {
+					t.Errorf("%s = %v, want it served: %v", cmd, err, served)
+				}
+			}
+			want := append([]string{protocol.CmdCoreGetCapabilities}, serves...)
+			if got := mgr.Capabilities(); !slices.Equal(got, want) {
+				t.Errorf("Capabilities = %v, want %v", got, want)
+			}
+			v.mu.Lock()
+			defer v.mu.Unlock()
+			if v.restarts != (clusterType == "bare-metal") {
+				t.Errorf("the vitals watch the restarts: %v", v.restarts)
+			}
+		})
+	}
+}
+
 // helloCount returns how many hellos the master got.
 func (m *master) helloCount() int {
 	m.mu.Lock()
@@ -508,12 +572,20 @@ type fakeVitals struct {
 	mu      sync.Mutex
 	primed  int
 	reports int
+	// restarts says whether the reports name the restarting containers.
+	restarts bool
 }
 
 func (v *fakeVitals) Prime() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.primed++
+}
+
+func (v *fakeVitals) WatchRestarts(on bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.restarts = on
 }
 
 func (v *fakeVitals) Collect(context.Context) protocol.TelemetryReport {

@@ -16,6 +16,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/builtins"
 	"github.com/analitika-tech/mylab/internal/master/playbooks"
+	"github.com/analitika-tech/mylab/internal/master/projects"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 )
 
@@ -253,8 +254,18 @@ func TestWorkerInstallHidesToken(t *testing.T) {
 		t.Errorf("the tasks %q use the join token, want 3: the checksum, the download and the registration", found)
 	}
 	if wi.ClusterType != "" || len(wi.ExtraPermissions) != 1 || wi.ExtraPermissions[0] != rbac.JoinTokensManage ||
-		len(wi.Parameters) != 1 || wi.Parameters[0].Name != "reregister" || wi.Parameters[0].Default != false {
+		len(wi.Parameters) != 2 || wi.Parameters[0].Name != "reregister" || wi.Parameters[0].Default != false {
 		t.Errorf("worker-install is %+v", wi)
+	}
+	// The access to Docker is a bare-metal project's alone, on by default.
+	if p := wi.Parameters[1]; p.Name != builtins.ManageContainersParameter || p.Default != true ||
+		!slices.Equal(p.ClusterTypes, []projects.ClusterType{projects.BareMetal}) {
+		t.Errorf("worker-install's second parameter is %+v", p)
+	}
+	for ct, want := range map[projects.ClusterType]int{projects.BareMetal: 2, projects.Swarm: 1, projects.Kubernetes: 1, projects.Database: 1} {
+		if got := wi.ForProject(ct).Parameters; len(got) != want {
+			t.Errorf("a %s project's worker-install has the parameters %+v", ct, got)
+		}
 	}
 }
 

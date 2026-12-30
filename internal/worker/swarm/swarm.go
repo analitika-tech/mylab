@@ -11,8 +11,11 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -133,11 +136,14 @@ func (d *Driver) Close() error {
 // Commands returns the commands that the driver serves: the queries of the
 // swarm (MON-01), swarm.deploy_stack (DEP-03), swarm.remove_stack (DEP-06),
 // swarm.refresh_service (DEP-07) and swarm.restart_service (DEP-12), and
-// the other swarm.* commands with their tickets.
+// the other swarm.* commands with their tickets; and the docker.* ones, of
+// a server's containers without a swarm. A project has the ones or the
+// others, by its type (protocol.ServesProject).
 func (d *Driver) Commands() []driver.Command {
 	cmds := append(append(d.queryCommands(), d.deployCommand(), d.removeCommand(), d.refreshCommand(),
 		d.restartCommand()), d.logsCommands()...)
-	return append(append(cmds, d.previewCommand()), d.sessionCommands()...)
+	cmds = append(append(cmds, d.previewCommand()), d.sessionCommands()...)
+	return append(cmds, d.containerCommands()...)
 }
 
 // Name names the driver in the worker's logs.
@@ -155,13 +161,35 @@ func (d *Driver) Active(context.Context) bool {
 // socketExists reports whether the engine's socket exists, or the engine's
 // address isn't a Unix socket's.
 func (d *Driver) socketExists() bool {
-	host := cmp.Or(d.dockerHost(), "unix://"+DefaultSocket)
-	path, ok := strings.CutPrefix(host, "unix://")
+	path, ok := d.socketPath()
 	if !ok {
 		return true
 	}
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// socketPath returns the path of the engine's Unix socket, or false when
+// the engine's address isn't one's.
+func (d *Driver) socketPath() (string, bool) {
+	return strings.CutPrefix(cmp.Or(d.dockerHost(), "unix://"+DefaultSocket), "unix://")
+}
+
+// accessDenied reports whether the engine's socket refuses the worker's
+// user, which then isn't in the socket's group, docker: the client's own
+// error doesn't keep the cause.
+func (d *Driver) accessDenied() bool {
+	path, ok := d.socketPath()
+	if !ok {
+		return false
+	}
+	dialer := net.Dialer{Timeout: timeout}
+	conn, err := dialer.DialContext(context.Background(), "unix", path)
+	if err != nil {
+		return errors.Is(err, fs.ErrPermission)
+	}
+	_ = conn.Close()
+	return false
 }
 
 // cliExists reports whether the docker CLI is there: on the PATH, or at
@@ -177,7 +205,7 @@ func (d *Driver) cliExists() bool {
 // replace the worker's own then. Without Docker, nothing runs, and the
 // Docker fields but the state stay empty.
 func (d *Driver) Facts(ctx context.Context, f *protocol.Facts) {
-	f.Docker.State = protocol.DockerAbsent
+	f.Docker = protocol.DockerFacts{State: protocol.DockerAbsent}
 	f.EngineID, f.EngineVersion, f.DockerCLIVersion, f.Swarm = "", "", "", protocol.SwarmFacts{}
 	if !d.Active(ctx) {
 		return
@@ -188,6 +216,7 @@ func (d *Driver) Facts(ctx context.Context, f *protocol.Facts) {
 	defer cancel()
 	res, err := d.docker.Info(ictx, client.InfoOptions{})
 	if err != nil {
+		f.Docker.AccessDenied = d.accessDenied()
 		return
 	}
 	info := res.Info

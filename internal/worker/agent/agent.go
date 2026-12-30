@@ -69,6 +69,9 @@ var ErrRevoked = errors.New("agent: the master revoked the worker")
 type Vitals interface {
 	// Prime starts the CPU's and the network's measures over.
 	Prime()
+	// WatchRestarts says whether the vitals name the containers that keep
+	// restarting: a bare-metal project's, which no orchestrator watches.
+	WatchRestarts(on bool)
 	// Collect returns the vitals.
 	Collect(ctx context.Context) protocol.TelemetryReport
 }
@@ -182,6 +185,21 @@ func commandsOf(ds []driver.Driver) ([]driver.Command, []string) {
 	return cmds, caps
 }
 
+// commandsFor returns the commands that a worker of a project of the type
+// serves (protocol.ServesProject), and the capabilities that they make.
+func commandsFor(clusterType string, cmds []driver.Command) ([]driver.Command, []string) {
+	var out []driver.Command
+	caps := []string{protocol.GetCapabilities.Name}
+	for _, c := range cmds {
+		if protocol.ServesProject(clusterType, c.Name) {
+			out = append(out, c)
+			caps = append(caps, c.Name)
+		}
+	}
+	slices.Sort(caps)
+	return out, caps
+}
+
 // facts returns the host's facts, read fresh: the host's own, which every
 // driver fills in, active or not.
 func (m *Manager) facts(ctx context.Context) protocol.Facts {
@@ -199,9 +217,10 @@ func (m *Manager) register(mx *mux.Mux, cmds []driver.Command) {
 	driver.Register(mx, cmds)
 }
 
-// Capabilities returns the commands that the worker advertises: exactly
-// those that it has handlers for, core.* and the active drivers', as of its
-// latest connection, or of its start.
+// Capabilities returns the commands that the worker serves: exactly those
+// that it has handlers for, core.* and the active drivers', as of its
+// latest connection, whose welcome says which of them the project's type
+// has, or of its start.
 func (m *Manager) Capabilities() []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -366,6 +385,12 @@ func (m *Manager) session(ctx context.Context) outcome {
 	if !ok {
 		return o
 	}
+	// Of what the host has, the worker serves what its project's type has:
+	// the master drops the others from hello too.
+	cmds, caps = commandsFor(welcome.ClusterType, cmds)
+	m.mu.Lock()
+	m.caps = caps
+	m.mu.Unlock()
 	every := m.telemetryInterval(welcome.TelemetryIntervalMS)
 	m.log.Info("connected to the master", "master_version", welcome.MasterVersion,
 		"telemetry_interval", every.String(), "drivers", names(active), "docker", facts.Docker.State)
@@ -382,6 +407,7 @@ func (m *Manager) session(ctx context.Context) outcome {
 	var recapable atomic.Bool
 	go m.watchDrivers(runCtx, mx, names(active), &recapable)
 	if m.cfg.Vitals != nil {
+		m.cfg.Vitals.WatchRestarts(welcome.ClusterType == protocol.ProjectBareMetal)
 		go m.reportVitals(runCtx, mx, every)
 	}
 

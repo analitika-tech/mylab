@@ -1,6 +1,6 @@
 ---
 title: Install and upgrade workers
-description: Install the mylab worker on a project's servers with the built-in playbook worker-install, upgrade it after the master, and remove it.
+description: Install the mylab worker on a project's servers with the built-in playbook worker-install, choose whether it manages a bare-metal server's containers, upgrade it after the master, and remove it.
 ---
 
 Each of a project's servers runs a worker, `mylab-worker`: the agent through
@@ -12,7 +12,8 @@ upgrades it.
 The worker is the first thing installed on a server. It needs no container
 runtime: on a bare server, it reports the host's vitals, and serves nothing
 else yet. Once Docker is installed, it picks it up by itself, and serves the
-Swarm's commands. [Workers](../provisioning/workers.md) says what a worker
+Swarm's commands, or, in a bare-metal project, those of the server's
+[containers](#the-servers-containers). [Workers](../provisioning/workers.md) says what a worker
 reports with and without Docker.
 
 ## When to run it
@@ -24,6 +25,8 @@ reports with and without Docker.
 - **After upgrading the master,** to upgrade the workers to its version. A
   release's notes say when the oldest worker that the master accepts has
   changed: then the older workers can't connect until you run it.
+- **To turn a bare-metal server's containers on or off** in mylab
+  ([below](#the-servers-containers)).
 - **When a worker can't connect** because it was revoked, or its server's
   state was lost: run it with `reregister` on.
 
@@ -42,7 +45,9 @@ On each server of the run, it:
    with its systemd unit;
 4. registers the worker, if it isn't registered for this server, or if
    `reregister` is on;
-5. enables and starts it.
+5. in a bare-metal project, adds the worker to the `docker` group, or takes
+   it out ([below](#the-servers-containers));
+6. enables and starts it.
 
 To register, the run mints a join token for as many workers as it targets
 servers, which only the worker's standard input sees, and revokes it once
@@ -50,9 +55,42 @@ the run ends. Its output masks the token. Then the master waits up to 60
 seconds for each server's worker to connect, of its own version, and the
 run succeeds once they all have.
 
-It doesn't install Docker, or put the worker in the `docker` group: the
-unit names no container runtime. [`swarm-cluster`](swarm-cluster.md) adds
-`mylab-worker` to the `docker` group, and restarts the worker.
+It never installs Docker, and the unit names no container runtime. In a
+project with a cluster, it leaves the `docker` group alone:
+[`swarm-cluster`](swarm-cluster.md) adds `mylab-worker` to it, and restarts
+the worker.
+
+## The server's containers
+
+In a **bare-metal** project, `worker-install` has one more parameter, **Let
+myLab manage this server's containers**, `manage_containers`. No other
+project type has it, and a run there leaves its servers' groups as they are.
+
+| `manage_containers` | What the run does | In mylab |
+|---|---|---|
+| on, the default | adds the worker's user, `mylab-worker`, to the group `docker` | lists [the server's containers](../monitoring/containers.md), reads their logs, restarts one, opens a terminal in one |
+| off | takes `mylab-worker` out of the group | the project works as before, and its Containers page says that the access is off |
+
+> [!WARNING]
+> **The group `docker` amounts to root on the server.** Whoever may use
+> Docker can start a container that mounts the whole host. mylab itself
+> never creates, starts, stops, changes or deletes a container there, but
+> the worker's user could. Turn the parameter off on a server where that's
+> not acceptable.
+
+- **A server whose worker was installed before this version** gets the
+  access only when `worker-install` runs on it again. Upgrading the master
+  alone doesn't change any server.
+- **Turning it off** takes another run, with the parameter off. The run
+  restarts the worker, so the access ends at once.
+- **Every run decides anew.** A run that doesn't name the parameter uses the
+  default, on. To keep a server's access off, say `manage_containers: false`
+  in each run, and in each [job](../provisioning/jobs.md) that runs
+  `worker-install`. A job that was approved before this version is refused
+  with `playbook_changed` until its owner approves the new playbook: set the
+  parameter then.
+- **Docker comes first.** On a server without Docker, the run says so, and
+  succeeds. Once Docker is installed, run it again.
 
 ## Before you start
 
@@ -78,7 +116,9 @@ unit names no container runtime. [`swarm-cluster`](swarm-cluster.md) adds
    first look, or choose **Apply: make the changes**.
 3. Leave every server unchecked to install them all, or check the ones to
    install.
-4. Leave **reregister** unchecked.
+4. Leave **reregister** unchecked. In a bare-metal project, leave **Let myLab
+   manage this server's containers** checked, or uncheck it
+   ([above](#the-servers-containers)).
 5. Choose **Start run**. The run's page shows its output, and, at its end, a
    line per server: `vm-1: connected, worker 0.2.0`.
 
@@ -98,6 +138,12 @@ To register every worker anew, give `reregister` as a boolean:
 
 ```sh
 echo 'reregister: true' | labctl run worker-install --builtin --extra-vars-file - --follow
+```
+
+In a bare-metal project, to turn the access to a server's containers off:
+
+```sh
+echo 'manage_containers: false' | labctl run worker-install --builtin --server vm-1 --extra-vars-file - --follow
 ```
 
 ---
@@ -186,6 +232,11 @@ its SHA-256, the commands that install it, the systemd unit, and each
 server's `mylab-worker register` command, which reads a join token from its
 standard input. Create the token on **Join tokens** first.
 
+In a bare-metal project, the page also shows the command that lets mylab
+manage the server's containers, `usermod --append --groups docker
+mylab-worker`. Leave it out to keep the worker away from Docker. If the
+worker runs already, restart it afterwards.
+
 ## When it goes wrong
 
 | What the run says | What to do |
@@ -223,5 +274,6 @@ meanwhile.
 - [Form a Swarm cluster](swarm-cluster.md), the step after.
 - [Workers](../provisioning/workers.md): what a worker reports, and its
   runtime states.
+- [A bare-metal project's containers](../monitoring/containers.md).
 - [Upgrading the master](../operations/upgrade.md).
 - [Runs](../provisioning/runs.md): following, cancelling and reading runs.

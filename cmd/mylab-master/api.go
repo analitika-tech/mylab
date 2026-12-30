@@ -19,6 +19,8 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/clibin/clibinapi"
 	"github.com/analitika-tech/mylab/internal/master/companydocs"
 	"github.com/analitika-tech/mylab/internal/master/companydocs/companydocsapi"
+	"github.com/analitika-tech/mylab/internal/master/containers"
+	"github.com/analitika-tech/mylab/internal/master/containers/containersapi"
 	"github.com/analitika-tech/mylab/internal/master/containersessions"
 	"github.com/analitika-tech/mylab/internal/master/containersessions/containersessionsapi"
 	"github.com/analitika-tech/mylab/internal/master/deployments"
@@ -128,6 +130,7 @@ type services struct {
 	monitoring        *monitoring.Service
 	overviews         *monitoring.Overviews
 	logs              *servicelogs.Service
+	containers        *containers.Service
 	sessions          *containersessions.Service
 	serverExecs       *serverexecs.Service
 	webhooks          *webhooks.Service
@@ -198,6 +201,8 @@ func newAPI(cfg api.Config, log *slog.Logger, svc services) *api.API {
 	monitoringapi.RegisterOverview(a, svc.overviews, svc.streams, svc.rbac)
 	servicelogsapi.RegisterLogs(a, svc.logs)
 	servicelogsapi.RegisterKubernetesLogs(a, svc.logs)
+	containersapi.RegisterContainers(a, svc.containers)
+	servicelogsapi.RegisterContainerLogs(a, svc.logs)
 	containersessionsapi.RegisterSessions(a, svc.sessions)
 	serverexecsapi.RegisterServerExecs(a, svc.serverExecs)
 	webhooksapi.RegisterWebhooks(a, svc.webhooks)

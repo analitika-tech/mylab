@@ -31,6 +31,8 @@ templ terminalPage(p page, v terminalView) {
 					<a href={ templ.SafeURL(v.servicePath()) } class="link">
 						if v.target.pod != "" {
 							The pod
+						} else if v.target.containerID != "" {
+							Containers
 						} else {
 							The service
 						}

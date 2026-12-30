@@ -38,6 +38,7 @@ the alert fires, and a severity.
 | `memory` | vitals | a server's memory is over 90% used | 10 min, warning |
 | `cpu` | vitals | a server's CPU is over 90% busy | 15 min, warning |
 | `volume_missing` | vitals | the directory of a stack's local bind volume, under `/mnt`, `/media` or `/srv`, doesn't exist on a server: the disk that held it may be gone | 1 min, critical |
+| `container_restarting` | vitals | in a bare-metal project, a [container](containers.md)'s restart policy restarted it 3 times or more within 10 minutes; a restart by a person doesn't count | at once, warning |
 | `run_failed` | event | a playbook run failed, or timed out | at once, warning |
 | `job_not_started` | event | a due [job](../provisioning/jobs.md) started no run: its playbook changed since its owner approved it (`playbook_changed`), the start refused it, or the master paused it, since its owner lost a permission that it needs (`permission_lost`) or the token that set it up ended (`token_ended`) | at once, warning |
 | `deployment_failed` | event | a stack's or a resource's deployment failed | at once, critical |
