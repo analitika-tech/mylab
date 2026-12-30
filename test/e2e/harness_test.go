@@ -269,11 +269,15 @@ func describeStdin(b []byte) string {
 }
 
 // showsSecret reports whether a labctl call prints a secret once by design,
-// as token create prints the new personal access token (LATER-01). Its
+// as token create prints the new personal access token (LATER-01), and
+// ci-jobs connection create and replace-secret its webhook's (P46). Its
 // stdout goes into the recording by its length and SHA-256 alone, as stdin
 // does, so that the secrets area still looks for the token everywhere
 // else: the rest of the recording, and the master's log.
 func showsSecret(args []string) bool {
+	if len(args) >= 3 && args[0] == "ci-jobs" && args[1] == "connection" {
+		return args[2] == "create" || args[2] == "replace-secret"
+	}
 	return len(args) >= 2 && args[0] == "token" && args[1] == "create"
 }
 
