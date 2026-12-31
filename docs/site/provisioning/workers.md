@@ -101,6 +101,8 @@ with its device and type under it, and **Docker's data root** on the one
 that holds it. A bar is **High** from 80% full, and **Critical** from 90%.
 
 - **The worker's page,** under Provisioning → Workers.
+- **The server's card,** on the project's **Overview**, in every project type
+  ([The servers' metrics](../administration/projects.md#the-servers-metrics)).
 - **The node's card,** on the project's **Cluster** page, under Monitoring,
   if you may read the workers: a Swarm node's, and a Kubernetes node's,
   whose metrics come from its worker then. A Kubernetes node without Docker

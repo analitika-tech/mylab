@@ -262,7 +262,9 @@ func (f *fakeAPI) serveMonitoring(w http.ResponseWriter, r *http.Request, email,
 // stream, of the user with email, with monitoring.read: one snapshot of
 // p's cluster and workers, as the API builds it, then the stream's end.
 // The cluster's sections are null while it fails, and the workers and the
-// capacity for a user without workers.read.
+// capacity for a user without workers.read. A project without a cluster
+// has the workers and the capacity alone (P44), and one with a cluster its
+// database servers' workers apart (RES-09).
 func (f *fakeAPI) serveOverview(w http.ResponseWriter, email, projectID string) {
 	p := f.visibleProjectLocked(email, projectID)
 	switch {
@@ -280,11 +282,16 @@ func (f *fakeAPI) serveOverview(w http.ResponseWriter, email, projectID string) 
 		return
 	}
 	snap := map[string]any{
-		"observed_at": fakeCreated, "interval_ms": 5000, "services": nil, "stacks": nil, "attention": nil,
+		"cluster_type": p.clusterType, "observed_at": fakeCreated, "interval_ms": 5000, "services": nil, "stacks": nil, "attention": nil,
 		"attention_total": nil, "workers": nil, "capacity": nil,
 	}
 	c := p.cluster
-	if c == nil || c.fail != "" {
+	hasCluster := p.clusterType != typeBareMetal && p.clusterType != typeDatabase
+	if !hasCluster {
+		for _, k := range []string{"services", "stacks", "attention", "attention_total"} {
+			delete(snap, k)
+		}
+	} else if c == nil || c.fail != "" {
 		snap["cluster"] = map[string]any{"status": "unavailable", "health": nil,
 			"error": map[string]any{"code": "cluster_unavailable", "message": "no worker of a manager of the project's cluster is connected"}}
 	} else {
@@ -305,25 +312,7 @@ func (f *fakeAPI) serveOverview(w http.ResponseWriter, email, projectID string) 
 		}}
 		snap["services"], snap["stacks"], snap["attention"], snap["attention_total"] = services, stacks, attention, len(attention)
 	}
-	if slices.Contains(f.projectPermissionsLocked(email, p), "workers.read") {
-		workers := []map[string]any{}
-		var cores int
-		var total, used uint64
-		for _, wk := range p.workers {
-			var srv, vitals any
-			if wk.server != nil {
-				srv = map[string]any{"id": wk.server.id, "name": wk.server.name}
-			}
-			if wk.connected && wk.vitals != nil {
-				vitals = wk.vitals
-				cores += 4
-				total, used = total+gib(8), used+gib(3.1)
-			}
-			workers = append(workers, map[string]any{"id": wk.id, "server": srv, "connected": wk.connected, "vitals": vitals})
-		}
-		snap["workers"] = workers
-		snap["capacity"] = map[string]any{"cpu_cores": cores, "memory_total": total, "memory_used": used}
-	}
+	f.addSnapshotWorkers(snap, email, p, hasCluster)
 	data, _ := json.Marshal(snap)
 	startFakeStream(w)
 	writeFrame(w, "id: 1\nevent: snapshot\ndata: "+string(data)+"\n\n")
@@ -388,4 +377,40 @@ func (s *fakeService) serveLogs(w http.ResponseWriter, r *http.Request, download
 	}
 	data, _ := json.Marshal(end)
 	writeFrame(w, "event: end\ndata: "+string(data)+"\n\n")
+}
+
+// addSnapshotWorkers adds to snap p's workers, with their vitals, and their
+// capacity, for a user with workers.read, the database servers' workers
+// apart when the project has a cluster (RES-09).
+func (f *fakeAPI) addSnapshotWorkers(snap map[string]any, email string, p *fakeProject, hasCluster bool) {
+	if !slices.Contains(f.projectPermissionsLocked(email, p), "workers.read") {
+		return
+	}
+	workers, databases := []map[string]any{}, []map[string]any{}
+	var cores int
+	var total, used uint64
+	for _, wk := range p.workers {
+		var srv, vitals any
+		if wk.server != nil {
+			srv = map[string]any{"id": wk.server.id, "name": wk.server.name}
+		}
+		if wk.connected && wk.vitals != nil {
+			vitals = wk.vitals
+		}
+		item := map[string]any{"id": wk.id, "server": srv, "connected": wk.connected, "vitals": vitals}
+		if hasCluster && wk.server != nil && wk.server.clusterRole == clusterRoleDatabase {
+			databases = append(databases, item)
+			continue
+		}
+		if vitals != nil {
+			cores += 4
+			total, used = total+gib(8), used+gib(3.1)
+		}
+		workers = append(workers, item)
+	}
+	snap["workers"] = workers
+	if hasCluster {
+		snap["database_workers"] = databases
+	}
+	snap["capacity"] = map[string]any{"cpu_cores": cores, "memory_total": total, "memory_used": used}
 }
