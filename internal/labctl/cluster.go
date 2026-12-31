@@ -351,7 +351,9 @@ func watchCommand() *command {
 		ops: []string{"stream-project-overview"},
 		doc: `Each snapshot is a line: when it was taken, the cluster's type, whether it
 answers, and its nodes, and a Kubernetes cluster's namespaces and pods, or a
-Swarm cluster's services, by health. With -o json, each line is the
+Swarm cluster's services, by health. In a project without a cluster, bare
+metal or database, it's the servers' workers that are connected, and their
+cores and memory. With -o json, each line is the
 snapshot's JSON. --count stops after that many snapshots.`,
 		flags: func(fs *flag.FlagSet) {
 			fs.IntVar(&count, "count", 0, "stop after this `number` of snapshots; never without it")
@@ -399,6 +401,21 @@ snapshot's JSON. --count stops after that many snapshots.`,
 func snapshotLine(v any) string {
 	at := fmt.Sprint(orEmpty(lookup(v, "observed_at")))
 	typ := clusterType(v)
+	if typ == "bare-metal" || typ == "database" {
+		workers, ok := lookup(v, "workers").([]any)
+		if !ok {
+			return plain(fmt.Sprintf("%s %s: the workers take workers.read", at, typ))
+		}
+		connected := 0
+		for _, w := range workers {
+			if lookup(w, "connected") == true {
+				connected++
+			}
+		}
+		return plain(fmt.Sprintf("%s %s: %d of %d workers connected, %d cores, memory %d of %d MiB used", at, typ, connected,
+			len(workers), int(number(lookup(v, "capacity.cpu_cores"))), int(number(lookup(v, "capacity.memory_used"))/(1<<20)),
+			int(number(lookup(v, "capacity.memory_total"))/(1<<20))))
+	}
 	if lookup(v, "cluster.status") != "available" {
 		return plain(fmt.Sprintf("%s %s unavailable: %v: %v", at, typ, orEmpty(lookup(v, "cluster.error.code")),
 			orEmpty(lookup(v, "cluster.error.message"))))

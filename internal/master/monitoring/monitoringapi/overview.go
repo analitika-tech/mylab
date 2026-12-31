@@ -63,16 +63,17 @@ type SnapshotCapacity struct {
 
 // Snapshot is the data of a Swarm project's snapshot event: its overview.
 type Snapshot struct {
-	ClusterType    string             `json:"cluster_type"`
-	ObservedAt     time.Time          `json:"observed_at"`
-	IntervalMS     int64              `json:"interval_ms"`
-	Cluster        SnapshotCluster    `json:"cluster"`
-	Services       map[string]int     `json:"services"`
-	Stacks         map[string]int     `json:"stacks"`
-	Attention      []AttentionService `json:"attention"`
-	AttentionTotal *int               `json:"attention_total"`
-	Workers        []SnapshotWorker   `json:"workers" doc:"The workers of the cluster's servers: a database server's, which is in no cluster, isn't one."`
-	Capacity       *SnapshotCapacity  `json:"capacity"`
+	ClusterType     string             `json:"cluster_type"`
+	ObservedAt      time.Time          `json:"observed_at"`
+	IntervalMS      int64              `json:"interval_ms"`
+	Cluster         SnapshotCluster    `json:"cluster"`
+	Services        map[string]int     `json:"services"`
+	Stacks          map[string]int     `json:"stacks"`
+	Attention       []AttentionService `json:"attention"`
+	AttentionTotal  *int               `json:"attention_total"`
+	Workers         []SnapshotWorker   `json:"workers" doc:"The workers of the cluster's servers: a database server's, which is in no cluster, isn't one."`
+	Capacity        *SnapshotCapacity  `json:"capacity"`
+	DatabaseWorkers []SnapshotWorker   `json:"database_workers" doc:"The workers of the project's database servers, which are in no cluster, and not in capacity."`
 }
 
 // KubeSnapshotCluster is a Kubernetes cluster's part of a snapshot.
@@ -94,27 +95,42 @@ type KubeSnapshotNode struct {
 // metrics-server's figures, and every namespace with its counts, from the
 // workers' caches; never a Swarm snapshot's fields.
 type KubeSnapshot struct {
-	ClusterType  string              `json:"cluster_type"`
-	ObservedAt   time.Time           `json:"observed_at"`
-	IntervalMS   int64               `json:"interval_ms"`
-	Cluster      KubeSnapshotCluster `json:"cluster"`
-	Nodes        []KubeSnapshotNode  `json:"nodes"`
-	MetricsError *string             `json:"metrics_error"`
-	Namespaces   []KubeNamespace     `json:"namespaces"`
-	Workers      []SnapshotWorker    `json:"workers" doc:"The workers of the cluster's servers: a database server's, which is in no cluster, isn't one."`
-	Capacity     *SnapshotCapacity   `json:"capacity"`
+	ClusterType     string              `json:"cluster_type"`
+	ObservedAt      time.Time           `json:"observed_at"`
+	IntervalMS      int64               `json:"interval_ms"`
+	Cluster         KubeSnapshotCluster `json:"cluster"`
+	Nodes           []KubeSnapshotNode  `json:"nodes"`
+	MetricsError    *string             `json:"metrics_error"`
+	Namespaces      []KubeNamespace     `json:"namespaces"`
+	Workers         []SnapshotWorker    `json:"workers" doc:"The workers of the cluster's servers: a database server's, which is in no cluster, isn't one."`
+	Capacity        *SnapshotCapacity   `json:"capacity"`
+	DatabaseWorkers []SnapshotWorker    `json:"database_workers" doc:"The workers of the project's database servers, which are in no cluster, and not in capacity."`
 }
 
-// SnapshotView is a snapshot of either cluster type.
+// ServersSnapshot is the data of the snapshot event of a project of a type
+// without a cluster, bare-metal or database (P44): its servers' workers.
+type ServersSnapshot struct {
+	ClusterType string            `json:"cluster_type"`
+	ObservedAt  time.Time         `json:"observed_at"`
+	IntervalMS  int64             `json:"interval_ms"`
+	Workers     []SnapshotWorker  `json:"workers" doc:"The workers of the project's servers."`
+	Capacity    *SnapshotCapacity `json:"capacity"`
+}
+
+// SnapshotView is a snapshot of any cluster type: one of its fields.
 type SnapshotView struct {
-	Swarm *Snapshot
-	Kube  *KubeSnapshot
+	Swarm   *Snapshot
+	Kube    *KubeSnapshot
+	Servers *ServersSnapshot
 }
 
 // MarshalJSON marshals the snapshot that it holds.
 func (v SnapshotView) MarshalJSON() ([]byte, error) {
-	if v.Kube != nil {
+	switch {
+	case v.Kube != nil:
 		return json.Marshal(v.Kube)
+	case v.Servers != nil:
+		return json.Marshal(v.Servers)
 	}
 	return json.Marshal(v.Swarm)
 }
@@ -122,21 +138,29 @@ func (v SnapshotView) MarshalJSON() ([]byte, error) {
 // dropWorkers leaves the workers and the capacity out, for a subscriber
 // who doesn't hold workers.read.
 func (v SnapshotView) dropWorkers() {
-	if v.Kube != nil {
-		v.Kube.Workers, v.Kube.Capacity = nil, nil
+	switch {
+	case v.Kube != nil:
+		v.Kube.Workers, v.Kube.Capacity, v.Kube.DatabaseWorkers = nil, nil, nil
 		for i := range v.Kube.Nodes {
 			v.Kube.Nodes[i].Vitals = nil
 		}
-		return
+	case v.Servers != nil:
+		v.Servers.Workers, v.Servers.Capacity = nil, nil
+	default:
+		v.Swarm.Workers, v.Swarm.Capacity, v.Swarm.DatabaseWorkers = nil, nil, nil
 	}
-	v.Swarm.Workers, v.Swarm.Capacity = nil, nil
 }
 
 // SnapshotOf returns the API's form of an overview, of its cluster type, at
 // the time now.
 func SnapshotOf(ov monitoring.Overview, now time.Time) SnapshotView {
-	if ov.ClusterType == projects.Kubernetes {
+	switch ov.ClusterType {
+	case projects.Kubernetes:
 		return SnapshotView{Kube: new(kubeSnapshotOf(ov, now))}
+	case projects.BareMetal, projects.Database:
+		out := ServersSnapshot{ClusterType: string(ov.ClusterType), ObservedAt: ov.ObservedAt.UTC(),
+			IntervalMS: ov.Interval.Milliseconds(), Workers: workersOf(ov.Workers, now), Capacity: capacityOf(ov.Capacity)}
+		return SnapshotView{Servers: &out}
 	}
 	return SnapshotView{Swarm: new(swarmSnapshotOf(ov, now))}
 }
@@ -149,14 +173,18 @@ func vitalsOf(v *gateway.Vitals, now time.Time) *workersapi.Vitals {
 	return &workersapi.Vitals{TelemetryReport: v.Report, ReceivedAt: v.ReceivedAt.UTC(), AgeMS: now.Sub(v.ReceivedAt).Milliseconds()}
 }
 
-// workersOf returns the API's form of an overview's workers and capacity.
-func workersOf(ov monitoring.Overview, now time.Time) ([]SnapshotWorker, *SnapshotCapacity) {
-	out := make([]SnapshotWorker, len(ov.Workers))
-	for i, w := range ov.Workers {
+// workersOf returns the API's form of an overview's workers.
+func workersOf(ws []monitoring.OverviewWorker, now time.Time) []SnapshotWorker {
+	out := make([]SnapshotWorker, len(ws))
+	for i, w := range ws {
 		out[i] = SnapshotWorker{ID: w.ID, Server: refOf(w.Server), Connected: w.Connected, Vitals: vitalsOf(w.Vitals, now)}
 	}
-	return out, &SnapshotCapacity{CPUCores: ov.Capacity.CPUCores, MemoryTotal: ov.Capacity.MemoryTotal,
-		MemoryUsed: ov.Capacity.MemoryUsed}
+	return out
+}
+
+// capacityOf returns the API's form of an overview's capacity.
+func capacityOf(c monitoring.Capacity) *SnapshotCapacity {
+	return &SnapshotCapacity{CPUCores: c.CPUCores, MemoryTotal: c.MemoryTotal, MemoryUsed: c.MemoryUsed}
 }
 
 // kubeSnapshotOf returns the API's form of a Kubernetes project's overview.
@@ -178,7 +206,8 @@ func kubeSnapshotOf(ov monitoring.Overview, now time.Time) KubeSnapshot {
 	} else {
 		out.Cluster.Error = &SnapshotError{Code: ov.Cluster.Code, Message: ov.Cluster.Message}
 	}
-	out.Workers, out.Capacity = workersOf(ov, now)
+	out.Workers, out.Capacity = workersOf(ov.Workers, now), capacityOf(ov.Capacity)
+	out.DatabaseWorkers = workersOf(ov.DatabaseWorkers, now)
 	return out
 }
 
@@ -200,7 +229,8 @@ func swarmSnapshotOf(ov monitoring.Overview, now time.Time) Snapshot {
 	} else {
 		out.Cluster.Error = &SnapshotError{Code: c.Code, Message: c.Message}
 	}
-	out.Workers, out.Capacity = workersOf(ov, now)
+	out.Workers, out.Capacity = workersOf(ov.Workers, now), capacityOf(ov.Capacity)
+	out.DatabaseWorkers = workersOf(ov.DatabaseWorkers, now)
 	return out
 }
 
@@ -223,22 +253,24 @@ var overviewDoc = fmt.Sprintf("Streams the project's overview as server-sent eve
 	"younger than an interval, and the next one otherwise.\n\n"+
 	"snapshot, whose ID is a sequence number, with the data of the project's cluster type, which its cluster_type says. "+
 	"A Swarm project's is {cluster_type: swarm, observed_at, interval_ms, cluster, services, stacks, "+
-	"attention, attention_total, workers, capacity}: cluster is {status: available | unavailable, error: {code, "+
+	"attention, attention_total, workers, capacity, database_workers}: cluster is {status: available | unavailable, error: {code, "+
 	"message} | null, health}, health as GET …/cluster answers it, or null; services and stacks count them by health; "+
 	"attention lists up to %d services that are down or degraded, or whose update is paused or rolled back, of "+
 	"attention_total; workers are the project's, each with its server, whether it's connected, and its latest vitals, or "+
-	"null; capacity sums the cores and the memory of the connected workers that have reported. When the cluster can't "+
+	"null; capacity sums the cores and the memory of the connected workers that have reported; database_workers are, as "+
+	"workers, those of the project's database servers, which are in no cluster, and not in capacity. When the cluster can't "+
 	"answer, as GET …/cluster would answer 503 or 504, the snapshot is unavailable, with the error's code and message, "+
-	"and its cluster's sections null: it never repeats what an earlier snapshot said. workers and capacity, which come "+
+	"and its cluster's sections null: it never repeats what an earlier snapshot said. workers, capacity and database_workers, which come "+
 	"from the workers' connections, are still sent, unless you don't hold workers.read in the project: then they're "+
 	"null. Last-Event-ID is ignored: each snapshot replaces the one before.\n\n"+
 	"A Kubernetes project's (K8S-07) is {cluster_type: kubernetes, observed_at, interval_ms, cluster, nodes, "+
-	"metrics_error, namespaces, workers, capacity}, from its workers' watch-based caches, without a list of the cluster: "+
+	"metrics_error, namespaces, workers, capacity, database_workers}, from its workers' watch-based caches, without a list of the cluster: "+
 	"cluster is {status, error, health}, health as GET …/cluster answers it; nodes as GET …/cluster/nodes answers "+
 	"them, each with its worker's vitals, or null; namespaces as GET …/cluster/namespaces answers them, with their "+
 	"counts; nodes, metrics_error and namespaces are null when the cluster is unavailable. It never has a Swarm "+
 	"snapshot's fields, nor a Swarm snapshot a Kubernetes one's. Without workers.read, the nodes' vitals are null too.\n\n"+
-	"A project of a type without a cluster, bare-metal or database, has no overview: a 422 cluster_type_mismatch.\n\n"+
+	"A project's of a type without a cluster is {cluster_type: bare-metal | database, observed_at, interval_ms, workers, "+
+	"capacity}: the workers of all its servers, and their capacity, as above.\n\n"+
 	"closed, with the data {\"reason\": %q | %q | %q | %q}, and no ID: the stream ends early, because your session "+
 	"ended, or you're no longer active, you no longer hold monitoring.read in the project, the project was deleted, "+
 	"or the master shuts down. A stream from a page whose Origin is neither the master's own nor one of "+

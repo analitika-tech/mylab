@@ -9,7 +9,9 @@ mylab shows it live, as a worker of the project reads it: nothing is
 stored, and nothing stored is ever shown instead. A bare-metal or a database
 project has no cluster, and none of this: its endpoints answer `422
 cluster_type_mismatch`. A bare-metal project has [Containers](containers.md)
-instead. A
+instead, and its servers' metrics are on [its
+overview](../administration/projects.md#the-servers-metrics), as every
+project's are. A
 [database server](../provisioning/servers.md#database-servers) is in no
 cluster: the cluster's views, its nodes and their resources, leave it out.
 In the web UI, it's **Monitoring → Cluster** in the project's side
@@ -537,7 +539,9 @@ Kubernetes project's snapshot has the cluster's health, the nodes, each
 with its worker's vitals and metrics-server's figures, and every namespace
 with its counts of workloads, pods and pods that aren't ready. When the
 cluster can't answer, the snapshot says why, and never repeats what an
-earlier one said.
+earlier one said. The workers of the project's database servers are apart,
+in `database_workers`. A bare-metal or a database project's snapshot has its
+servers' workers, with their vitals, and nothing of a cluster.
 
 ## A Swarm project's cluster
 

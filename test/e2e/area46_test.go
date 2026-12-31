@@ -93,6 +93,16 @@ func areaProjectTypes(t *testing.T, s *suite) {
 		w := s.activeWorkers(t, admin, in...)["vm-7"]
 		return w != nil && w.str("connected") == "true", fmt.Sprint(w)
 	})
+	// Its overview streams the server's metrics, without a cluster, which the
+	// web UI's overview page shows.
+	waitFor(t, time.Minute, "vm-7's vitals in e2e-bare-metal's overview", func() (bool, string) {
+		o := s.sseFirst(t, admin, "/api/v1/projects/"+s.id(t, "project", "e2e-bare-metal")+"/monitoring")
+		mustEqual(t, "e2e-bare-metal's overview's type", o.str("cluster_type"), "bare-metal")
+		w := find(toObjs(o.get("workers")), "server.name", "vm-7")
+		return w != nil && w.get("vitals.cpu") != nil && w.get("vitals.memory") != nil, fmt.Sprint(o)
+	})
+	mustContain(t, "labctl cluster watch in e2e-bare-metal", s.lab(t, admin, append([]string{"cluster", "watch", "--count", "1"}, in...)...),
+		"bare-metal: 1 of 1 workers connected")
 	inv := s.labObj(t, admin, append([]string{"inventory"}, in...)...)
 	mustEqual(t, "vm-7 in e2e-bare-metal's inventory", find(toObjs(inv.get("servers.items")), "name", "vm-7").str("name"), "vm-7")
 	if codes := attentionCodes(inv); len(codes) != 0 {

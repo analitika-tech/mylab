@@ -1,0 +1,107 @@
+package web
+
+// serverMetricsRegion is the overview's metrics of the project's servers
+// (issue #20): a live region, whose content each snapshot of the overview
+// stream replaces, rendered first without one.
+templ serverMetricsRegion(m serverMetrics) {
+	<script type="module" src={ staticPath("copy-button.js") }></script>
+	@liveRegion(m.project.serverMetricsPath(), liveEnded, "", "") {
+		<div id={ serverMetricsID } sse-swap={ snapshotEventName } class="space-y-12">
+			@serverMetricsBody(m)
+		</div>
+	}
+}
+
+// serverMetricsBody is the metrics' sections: the totals, as the Cluster
+// page has them, and a card for each server; or, for a connected cluster,
+// which has no servers, its nodes, as its Cluster page has them, or why
+// the cluster couldn't answer.
+templ serverMetricsBody(m serverMetrics) {
+	if m.project.isConnected() {
+		if m.kube == nil {
+			@resourcesSection(nil, waitingForSnapshot)
+		} else if m.kube.down != nil {
+			<div class="max-w-2xl">
+				@alertNotice(*m.kube.down)
+			</div>
+		} else {
+			{{ res, none := m.kube.resourcesView() }}
+			@resourcesSection(res, none)
+			@kubeNodes(*m.kube)
+		}
+	} else {
+		{{ res, none := m.resourcesView() }}
+		@resourcesSection(res, none)
+		<section aria-labelledby="overview-servers" class="space-y-4">
+			<h2 id="overview-servers" class="text-heading-03">Servers</h2>
+			if cards := m.cards(); len(cards) == 0 {
+				<p class="text-muted">
+					if m.snap == nil {
+						{ waitingForSnapshot }
+					} else {
+						There are no servers to show.
+					}
+				</p>
+			} else {
+				<div class="@container">
+					<div class="grid gap-4 @md:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4">
+						for _, c := range cards {
+							@serverCardView(c)
+						}
+					</div>
+				</div>
+			}
+		</section>
+	}
+}
+
+// serverCardView is a server's card: its name, whether its worker is
+// connected, its CPU and memory bars and a bar for each filesystem, or why
+// there are none, its addresses, each copyable, and links to its page and
+// its worker's.
+templ serverCardView(c serverCard) {
+	<article id={ c.id() } aria-labelledby={ c.id() + "-name" } class="panel min-w-0 space-y-4 p-4">
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+			<h3 id={ c.id() + "-name" } class="font-mono text-heading-compact-01 wrap-anywhere">
+				if c.canServers && c.serverID != "" {
+					<a href={ templ.SafeURL(c.project.serverPath(c.serverID)) } class="link">{ c.name }</a>
+				} else {
+					{ c.name }
+				}
+			</h3>
+			if st, label, ok := c.connection(); ok {
+				@statusLabel(st, label)
+			}
+		</div>
+		if why := c.vitalsReason(); why != "" {
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-compact-01">
+				@statusLabel(statusInactive, "No vitals")
+				<span class="text-muted">{ why }</span>
+			</div>
+		} else {
+			<div class="space-y-3">
+				for _, u := range vitalBars(c.id(), *c.worker.Vitals) {
+					@usageBar(u)
+				}
+			</div>
+		}
+		{{ host, others := c.interfaces() }}
+		if c.address != "" || len(host) > 0 || len(others) > 0 {
+			<div class="space-y-2">
+				<p class="label">Addresses</p>
+				if c.address != "" {
+					<div class="space-y-1">
+						<p class="text-body-compact-01">SSH address</p>
+						@copyableAddress(c.id()+"-address", c.address)
+					</div>
+				}
+				@interfaceList(c.id(), host, others)
+			</div>
+		}
+		if c.worker != nil {
+			<p class="text-body-compact-01">
+				<a href={ templ.SafeURL(c.project.workerPath(c.worker.ID)) } class="link">Worker<span class="sr-only">{ " of " + c.name }</span></a>
+			</p>
+		}
+	</article>
+}

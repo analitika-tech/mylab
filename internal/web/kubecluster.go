@@ -411,26 +411,44 @@ func kubeDown(code, message string) *alert {
 		message: sentence(message) + " Nothing is shown from before: every view is the cluster's live answer."}
 }
 
+// newKubeData returns a Kubernetes cluster's data without anything of the
+// cluster yet: what v may see and do.
+func newKubeData(v *viewer, proj apiProject) kubeData {
+	return kubeData{project: proj, at: time.Now(), canServers: v.perms.canInProject("servers.read"),
+		canWorkers: v.perms.canInProject("workers.read"), canResources: v.perms.canInProject("resources.read"),
+		canLogs: v.perms.canInProject("logs.read")}
+}
+
+// kubeOfSnapshot returns what snap, a snapshot of the overview stream, says
+// of the cluster, for v: its health, nodes and namespaces, without their
+// trees, or the notice of why it can't answer.
+func kubeOfSnapshot(v *viewer, proj apiProject, snap apiKubeSnapshot) kubeData {
+	d := newKubeData(v, proj)
+	d.snapshot = true
+	if snap.Cluster.Status != "available" || snap.Cluster.Health == nil {
+		code, message := "cluster_unavailable", "The cluster can't answer."
+		if e := snap.Cluster.Error; e != nil {
+			code, message = e.Code, e.Message
+		}
+		d.down = kubeDown(code, message)
+		return d
+	}
+	d.health, d.nodes, d.metricsError, d.namespaces = snap.Cluster.Health, snap.Nodes, snap.MetricsError, snap.Namespaces
+	d.observed = observedView{at: snap.ObservedAt, server: snap.Cluster.Health.Source.ServerName}
+	return d
+}
+
 // loadKube returns the Kubernetes Cluster page's data, for v, from snap, a
 // snapshot of the overview stream, or, without one, from the cluster's
 // views: its health, nodes and namespaces; then each namespace's tree,
 // concurrentCalls at a time. A cluster that can't answer is the notice of
 // why; err is any other error.
 func loadKube(v *viewer, proj apiProject, snap *apiKubeSnapshot) (kubeData, error) {
-	d := kubeData{project: proj, snapshot: snap != nil, at: time.Now(), canServers: v.perms.canInProject("servers.read"),
-		canWorkers: v.perms.canInProject("workers.read"), canResources: v.perms.canInProject("resources.read"),
-		canLogs: v.perms.canInProject("logs.read")}
+	d := newKubeData(v, proj)
 	if snap != nil {
-		if snap.Cluster.Status != "available" || snap.Cluster.Health == nil {
-			code, message := "cluster_unavailable", "The cluster can't answer."
-			if e := snap.Cluster.Error; e != nil {
-				code, message = e.Code, e.Message
-			}
-			d.down = kubeDown(code, message)
+		if d = kubeOfSnapshot(v, proj, *snap); d.down != nil {
 			return d, nil
 		}
-		d.health, d.nodes, d.metricsError, d.namespaces = snap.Cluster.Health, snap.Nodes, snap.MetricsError, snap.Namespaces
-		d.observed = observedView{at: snap.ObservedAt, server: snap.Cluster.Health.Source.ServerName}
 	} else {
 		health, err := v.api.kubeCluster(proj.ID)
 		var nodes apiKubeNodes

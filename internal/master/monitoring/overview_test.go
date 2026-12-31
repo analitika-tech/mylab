@@ -2,17 +2,16 @@ package monitoring_test
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/gateway"
 	"github.com/analitika-tech/mylab/internal/master/monitoring"
 	"github.com/analitika-tech/mylab/internal/master/orchestrator"
 	"github.com/analitika-tech/mylab/internal/master/projects"
+	"github.com/analitika-tech/mylab/internal/master/sshkeys"
 	"github.com/analitika-tech/mylab/internal/master/testworld"
 	"github.com/analitika-tech/mylab/protocol"
 )
@@ -204,7 +203,7 @@ func TestUnavailable(t *testing.T) {
 
 // The overview's workers are the cluster's servers': a database server's,
 // connected or not, is in no cluster, and neither in the workers nor in
-// the capacity (RES-09).
+// the capacity (RES-09), but apart, with its vitals.
 func TestDatabaseServerWorker(t *testing.T) {
 	e := newEnv(t)
 	db, w := e.server(e.keyID, "db-9", "database")
@@ -222,6 +221,9 @@ func TestDatabaseServerWorker(t *testing.T) {
 		if ow.ID == w {
 			t.Errorf("the overview has the database server's worker: %+v", ow)
 		}
+	}
+	if d := ov.DatabaseWorkers; len(d) != 1 || d[0].ID != w || !d[0].Connected || d[0].Vitals == nil {
+		t.Errorf("the overview's database workers are %+v, want db-9's", d)
 	}
 }
 
@@ -257,20 +259,49 @@ func TestAttention(t *testing.T) {
 	}
 }
 
-// A project of a type without a cluster (P44) has no overview, and starts
-// no poller.
+// The overview of a project of a type without a cluster (P44) has every
+// server's worker, whatever its cluster role, with their capacity, and
+// asks no cluster for anything.
 func TestOverviewWithoutCluster(t *testing.T) {
 	e := newEnv(t)
 	p := &pollingCluster{fakeCluster: e.cluster}
 	o := e.overviews(p)
 	owner := e.w.User(t)
-	for _, ct := range []projects.ClusterType{projects.BareMetal, projects.Database} {
-		_, err := o.Subscribe(testworld.As(t.Context(), owner), e.w.ProjectOf(t, owner, string(ct)))
-		if ae, ok := errors.AsType[*apperr.Error](err); !ok || ae.Code != "cluster_type_mismatch" {
-			t.Errorf("Subscribe to a %s project = %v, want cluster_type_mismatch", ct, err)
+	e.ctx = testworld.As(t.Context(), owner)
+	for _, tc := range []struct {
+		typ         projects.ClusterType
+		role        string
+		first, last string
+	}{
+		{projects.BareMetal, "worker", "bare-3", "bare-4"}, {projects.Database, "database", "db-5", "db-6"},
+	} {
+		e.project = e.w.ProjectOf(t, owner, string(tc.typ))
+		k, err := sshkeys.New(e.w.DB, e.w.RBAC, e.w.Keyring, e.w.Audit).Create(e.ctx, e.project, sshkeys.NewKey{Name: "deploy", Generate: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv, w := e.server(k.ID, tc.first, tc.role)
+		e.server(k.ID, tc.last, tc.role)
+		e.conns = append(e.conns, gateway.Info{WorkerID: w, ServerID: srv, ProjectID: e.project})
+		sub, err := o.Subscribe(e.ctx, e.project)
+		if err != nil {
+			t.Fatalf("Subscribe to a %s project: %v", tc.typ, err)
+		}
+		ov := next(t, sub)
+		sub.Close()
+		if ov.ClusterType != tc.typ || len(ov.Workers) != 2 || len(ov.DatabaseWorkers) != 0 || ov.Capacity.CPUCores != 4 {
+			t.Fatalf("a %s project's overview is %+v", tc.typ, ov)
+		}
+		first, last := ov.Workers[0], ov.Workers[1]
+		if first.Server == nil || first.Server.Name != tc.first || !first.Connected || first.Vitals == nil ||
+			last.Server == nil || last.Server.Name != tc.last || last.Connected || last.Vitals != nil {
+			t.Errorf("a %s project's workers are %+v", tc.typ, ov.Workers)
+		}
+		if ov.Cluster != (monitoring.OverviewCluster{}) || ov.Services != nil || ov.Kube != nil {
+			t.Errorf("a %s project's overview has a cluster: %+v", tc.typ, ov)
 		}
 	}
-	if n := p.builds.Load(); n != 0 {
-		t.Errorf("%d overviews were built", n)
+	if n := p.polls.Load(); n != 0 {
+		t.Errorf("the cluster was asked %d times", n)
 	}
 }

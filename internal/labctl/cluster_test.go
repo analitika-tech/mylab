@@ -128,6 +128,22 @@ func TestPodObjectAndWatch(t *testing.T) {
 	if n := strings.Count(u.out.String(), "\n"); n != 1 {
 		t.Errorf("cluster watch --count 1 printed %d lines: %q", n, u.out.String())
 	}
+
+	// A project without a cluster has its servers' workers, which are null
+	// without workers.read.
+	for want, workers := range map[string]string{
+		"bare-metal: 1 of 2 workers connected, 4 cores, memory 1024 of 8192 MiB used": `[{"connected":true},{"connected":false}],
+"capacity":{"cpu_cores":4,"memory_total":8589934592,"memory_used":1073741824}`,
+		"bare-metal: the workers take workers.read": `null,"capacity":null`,
+	} {
+		event := "id: 1\nevent: snapshot\ndata: " + strings.ReplaceAll(`{"cluster_type":"bare-metal","observed_at":"2026-12-13T13:00:00Z",
+"workers":`+workers+`}`, "\n", "") + "\n\n"
+		m.handle(overviewOp, stream(event, func(r *http.Request) string {
+			<-r.Context().Done()
+			return ""
+		}))
+		u.check(0, []string{"cluster", "watch", "--count", "1"}, want)
+	}
 }
 
 // service get prints a service's health and its latest update, with

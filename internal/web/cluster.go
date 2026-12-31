@@ -24,12 +24,17 @@ const (
 // health, all nil while the cluster can't answer; and the workers, each
 // with its latest vitals, nil for a subscriber without workers.read.
 type apiSnapshot struct {
-	ObservedAt time.Time `json:"observed_at"`
-	Cluster    struct {
+	ClusterType string    `json:"cluster_type"`
+	ObservedAt  time.Time `json:"observed_at"`
+	Cluster     struct {
 		// Status is available or unavailable.
 		Status string `json:"status"`
 	} `json:"cluster"`
 	Workers []apiSnapshotWorker `json:"workers"`
+	// DatabaseWorkers are the database servers' workers, which are in no
+	// cluster: the project's overview shows them, and the Cluster page
+	// doesn't.
+	DatabaseWorkers []apiSnapshotWorker `json:"database_workers"`
 }
 
 // apiSnapshotWorker is a worker of the project, with its server, whether
@@ -157,6 +162,10 @@ func (s *server) clusterEvents(w http.ResponseWriter, r *http.Request, v *viewer
 			}
 			var snap apiSnapshot
 			if json.Unmarshal(e.data, &snap) != nil {
+				return "", nil, false
+			}
+			// A project without a cluster has no Cluster page (P44).
+			if !(apiProject{ClusterType: snap.ClusterType}).hasCluster() {
 				return "", nil, false
 			}
 			d, err := loadCluster(v, proj)

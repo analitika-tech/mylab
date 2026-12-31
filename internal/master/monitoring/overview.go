@@ -27,13 +27,15 @@ const (
 )
 
 // Overview is a project's overview at a time: its cluster, from the
-// orchestrator, or unavailable, and its workers, from the gateway. It's
-// kept only until a newer one replaces it.
+// orchestrator, or unavailable, and its workers, from the gateway; the
+// workers alone in a project of a type without a cluster (P44). It's kept
+// only until a newer one replaces it.
 type Overview struct {
 	ObservedAt time.Time
 	Interval   time.Duration
 	// ClusterType is the project's: a Kubernetes project's overview has
-	// Kube, and none of Services, Stacks and Attention (K8S-07).
+	// Kube, and none of Services, Stacks and Attention (K8S-07), and one of
+	// a type without a cluster has none of these, nor Cluster.
 	ClusterType projects.ClusterType
 	Cluster     OverviewCluster
 	Kube        *KubeOverview
@@ -46,8 +48,14 @@ type Overview struct {
 	// AttentionTotal; nil when the cluster is unavailable.
 	Attention      []orchestrator.Service
 	AttentionTotal int
-	Workers        []OverviewWorker
-	Capacity       Capacity
+	// Workers are the workers of the cluster's servers, whose Capacity it
+	// is; or, without a cluster, of every server of the project.
+	Workers  []OverviewWorker
+	Capacity Capacity
+	// DatabaseWorkers are the workers of the database servers beside a
+	// cluster, which are in none (RES-09): neither in Workers nor in
+	// Capacity. A project without a cluster has none here.
+	DatabaseWorkers []OverviewWorker
 }
 
 // OverviewCluster is the cluster's part of an overview: its health, or
@@ -115,7 +123,9 @@ func (s *Service) NewOverviews(vitals Vitals) *Overviews {
 type poller struct {
 	o         *Overviews
 	projectID string
-	stop      chan struct{}
+	// clusterType is the project's, which never changes.
+	clusterType projects.ClusterType
+	stop        chan struct{}
 	// busy is set while a poll runs: a tick then is skipped.
 	busy atomic.Bool
 
@@ -136,8 +146,8 @@ type Subscription struct {
 // Subscribe subscribes to the project's overviews: the latest at once,
 // when it's younger than an interval, and the next ones as they're built.
 // The caller needs monitoring.read; it closes the subscription when it's
-// done. A project of a type without a cluster has no overview, and no
-// poller: orchestrator.ErrNoCluster.
+// done. The overview of a project of a type without a cluster (P44) has
+// its workers alone.
 func (o *Overviews) Subscribe(ctx context.Context, projectID string) (*Subscription, error) {
 	if err := o.s.RBAC.CheckProject(ctx, rbac.MonitoringRead, projectID); err != nil {
 		return nil, err
@@ -146,19 +156,16 @@ func (o *Overviews) Subscribe(ctx context.Context, projectID string) (*Subscript
 	if err != nil {
 		return nil, err
 	}
-	if !ct.HasCluster() {
-		return nil, orchestrator.ErrNoCluster(ct)
-	}
-	return o.subscribe(projectID), nil
+	return o.subscribe(projectID, ct), nil
 }
 
-func (o *Overviews) subscribe(projectID string) *Subscription {
+func (o *Overviews) subscribe(projectID string, ct projects.ClusterType) *Subscription {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	p := o.pollers[projectID]
 	start := p == nil
 	if start {
-		p = &poller{o: o, projectID: projectID, stop: make(chan struct{}), subs: map[*Subscription]struct{}{}}
+		p = &poller{o: o, projectID: projectID, clusterType: ct, stop: make(chan struct{}), subs: map[*Subscription]struct{}{}}
 		o.pollers[projectID] = p
 	}
 	sub := &Subscription{C: make(chan Overview, 1), p: p}
@@ -224,7 +231,7 @@ func (p *poller) tick() {
 		defer p.busy.Store(false)
 		ctx, cancel := context.WithTimeout(context.Background(), p.o.timeout)
 		defer cancel()
-		ov := p.o.build(ctx, p.projectID)
+		ov := p.o.build(ctx, p.projectID, p.clusterType)
 		select {
 		case <-p.stop:
 			return
@@ -255,12 +262,15 @@ func (p *poller) publish(ov Overview) {
 // build builds the project's overview: the cluster's health, services and
 // stacks, from the orchestrator, sharing its answers with other clients,
 // or unavailable, never what an earlier poll said; and the workers, with
-// their vitals and capacity, from the gateway.
-func (o *Overviews) build(ctx context.Context, projectID string) Overview {
-	ov := Overview{ObservedAt: o.now(), Interval: o.every, ClusterType: projects.Swarm}
-	ov.Workers, ov.Capacity = o.workers(ctx, projectID)
-	if ct, err := o.s.Projects.ClusterType(ctx, projectID); err == nil && ct == projects.Kubernetes {
-		ov.ClusterType = projects.Kubernetes
+// their vitals and capacity, from the gateway, which are all there is in a
+// project of a type without a cluster.
+func (o *Overviews) build(ctx context.Context, projectID string, ct projects.ClusterType) Overview {
+	ov := Overview{ObservedAt: o.now(), Interval: o.every, ClusterType: ct}
+	o.addWorkers(ctx, projectID, &ov)
+	switch {
+	case !ct.HasCluster():
+		return ov
+	case ct == projects.Kubernetes:
 		return o.buildKube(ctx, projectID, ov)
 	}
 	health, services, stacks, err := o.cluster(ctx, projectID)
@@ -375,27 +385,24 @@ func errorOf(err error) (string, string) {
 	return "internal_error", "the master couldn't build the overview: its log says why"
 }
 
-// workers returns the project's workers, each with its server, whether
-// it's connected, and its vitals, and the capacity of those connected that
-// have reported: the cluster's servers', never a database server's, which
-// is in no cluster (RES-09).
-func (o *Overviews) workers(ctx context.Context, projectID string) ([]OverviewWorker, Capacity) {
-	out := []OverviewWorker{}
-	var c Capacity
+// addWorkers adds to ov the project's workers, each with its server,
+// whether it's connected, and its vitals, and the capacity of those
+// connected that have reported: the cluster's servers', and apart from
+// them, without capacity, the database servers', which are in no cluster
+// (RES-09); or, in a project without a cluster, every server's.
+func (o *Overviews) addWorkers(ctx context.Context, projectID string, ov *Overview) {
+	ov.Workers, ov.DatabaseWorkers = []OverviewWorker{}, []OverviewWorker{}
 	active, err := o.s.Workers.ActiveWorkers(ctx, projectID)
 	if err != nil {
 		o.s.Log.Warn("the overview can't read the workers", "project_id", projectID, "error", err.Error())
-		return out, c
+		return
 	}
 	ns, err := o.s.nodeServers(ctx, projectID)
 	if err != nil {
 		o.s.Log.Warn("the overview can't read the servers", "project_id", projectID, "error", err.Error())
-		return out, c
+		return
 	}
 	for serverID, workerID := range active {
-		if ns.outside[serverID] {
-			continue
-		}
 		w := OverviewWorker{ID: workerID}
 		if name, ok := ns.servers[serverID]; ok {
 			w.Server = &Ref{ID: serverID, Name: name}
@@ -403,17 +410,23 @@ func (o *Overviews) workers(ctx context.Context, projectID string) ([]OverviewWo
 		_, w.Connected = o.s.Connections.Lookup(workerID)
 		if v, ok := o.vitals.Vitals(workerID); ok && w.Connected {
 			w.Vitals = &v
+		}
+		if ns.outside[serverID] && ov.ClusterType.HasCluster() {
+			ov.DatabaseWorkers = append(ov.DatabaseWorkers, w)
+			continue
+		}
+		if v := w.Vitals; v != nil {
 			if cpu := v.Report.CPU; cpu != nil {
-				c.CPUCores += cpu.Cores
+				ov.Capacity.CPUCores += cpu.Cores
 			}
 			if mem := v.Report.Memory; mem != nil {
-				c.MemoryTotal += mem.Total
-				c.MemoryUsed += mem.Used
+				ov.Capacity.MemoryTotal += mem.Total
+				ov.Capacity.MemoryUsed += mem.Used
 			}
 		}
-		out = append(out, w)
+		ov.Workers = append(ov.Workers, w)
 	}
-	slices.SortFunc(out, func(a, b OverviewWorker) int {
+	byServer := func(a, b OverviewWorker) int {
 		an, bn := "", ""
 		if a.Server != nil {
 			an = a.Server.Name
@@ -422,6 +435,7 @@ func (o *Overviews) workers(ctx context.Context, projectID string) ([]OverviewWo
 			bn = b.Server.Name
 		}
 		return strings.Compare(an+a.ID, bn+b.ID)
-	})
-	return out, c
+	}
+	slices.SortFunc(ov.Workers, byServer)
+	slices.SortFunc(ov.DatabaseWorkers, byServer)
 }
