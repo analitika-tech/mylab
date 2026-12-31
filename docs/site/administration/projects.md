@@ -120,6 +120,42 @@ next commands use without `--project`.
 
 ---
 
+## The servers' metrics
+
+A project's overview shows how its servers are doing, whatever the project's
+type, once it has a server. It takes `monitoring.read` and `workers.read`,
+which every default project role has.
+
+#### [Web UI](#tab/ui)
+
+Open the project's **Overview**. A snapshot every 5 seconds refreshes both
+parts:
+
+- **Resources** has the CPU, memory and storage of all the servers together.
+  The note under the bars says how many servers they cover, such as **2 of 3
+  servers**, when one hasn't reported.
+- **Servers** has a card for each server: whether its worker is
+  **Connected**, its CPU and memory, a bar for each
+  [filesystem](../provisioning/workers.md), and its addresses. A server
+  without a worker says so: [install it](../guides/worker-install.md).
+
+In a Swarm or a Kubernetes project, they count the [database
+servers](../provisioning/servers.md#database-servers) too, which the
+[Cluster](../monitoring/cluster.md) page leaves out. A connected cluster has
+no servers, so its overview shows its nodes instead.
+
+#### [labctl](#tab/cli)
+
+`cluster watch` prints the same snapshots, in a project without a cluster
+too, and `worker vitals` one server's:
+
+```sh
+labctl cluster watch --count 1 --project runners
+labctl worker vitals vm-1 --project runners
+```
+
+---
+
 ## Change a project
 
 The name and the description change; the project type and the cluster source don't: a

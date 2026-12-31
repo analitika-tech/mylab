@@ -577,6 +577,8 @@ type overviewView struct {
 	// A connected cluster's (K8S-11): the workers inside it, for those who
 	// may see them, and whether the viewer may connect it.
 	connection *connectionView
+	// metrics are its servers' metrics, live (issue #20), or nil.
+	metrics *serverMetrics
 	// firstSteps is how to set up a project without a cluster (P44) that has no
 	// server yet, or nil.
 	firstSteps *firstStepsView
@@ -592,20 +594,9 @@ type firstStepsView struct {
 	keys, server, install, runs string
 }
 
-// firstSteps returns the overview's first steps, or nil when the project has a
-// server, or the viewer can't see whether it does.
-func (s *server) firstSteps(v *viewer, proj apiProject) *firstStepsView {
-	if !v.perms.canInProject("servers.read") {
-		return nil
-	}
-	list, err := v.api.servers(proj.ID)
-	if err != nil {
-		s.log.Warn("can't list the servers for the project's overview", "error", err.Error())
-		return nil
-	}
-	if len(list) > 0 {
-		return nil
-	}
+// firstSteps returns the overview's first steps, of a project that has no
+// server.
+func firstSteps(v *viewer, proj apiProject) *firstStepsView {
 	sv := &firstStepsView{database: proj.ClusterType == typeDatabase}
 	if v.perms.canInProject("ssh_keys.read") {
 		sv.keys = proj.sshKeysPath()
@@ -796,8 +787,8 @@ func (s *server) createProject(w http.ResponseWriter, r *http.Request, v *viewer
 	s.render(w, r, status, newProjectPage(s.newPage(r, v, "Create project"), f))
 }
 
-// projectOverview serves GET /projects/{id}: the project, and the viewer's
-// roles in it.
+// projectOverview serves GET /projects/{id}: the project, the viewer's
+// roles in it, and its servers' metrics.
 func (s *server) projectOverview(w http.ResponseWriter, r *http.Request, v *viewer, proj apiProject) {
 	ov := overviewView{project: proj, isAdmin: v.perms.IsAdmin}
 	if v.perms.canInProject("alerts.read") {
@@ -809,14 +800,18 @@ func (s *server) projectOverview(w http.ResponseWriter, r *http.Request, v *view
 	if proj.isConnected() {
 		ov.connection = s.connection(v, proj)
 	}
-	if !proj.hasCluster() {
-		ov.firstSteps = s.firstSteps(v, proj)
+	servers, known := s.overviewServers(v, proj)
+	if !proj.hasCluster() && known && len(servers) == 0 {
+		ov.firstSteps = firstSteps(v, proj)
 	}
+	ov.metrics = newServerMetrics(v, proj, servers, known)
 	// The platform's notes about the project, for those who read them (UI-41).
 	if ov.notes = notesAbout(v, noteScope{}, "project", proj.ID, "this project", proj.Notes); ov.notes != nil {
 		ov.notes.title = "Platform notes"
 	}
-	s.render(w, r, http.StatusOK, projectOverviewPage(s.newPage(r, v, "Overview"), ov))
+	p := s.newPage(r, v, "Overview")
+	p.live = ov.metrics != nil
+	s.render(w, r, http.StatusOK, projectOverviewPage(p, ov))
 }
 
 // projectSettings serves GET /projects/{id}/settings: the form that changes

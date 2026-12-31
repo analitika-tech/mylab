@@ -482,6 +482,7 @@ func (f *fakeAPI) serveWorkloadWebhook(w http.ResponseWriter, r *http.Request, e
 func (f *fakeAPI) kubeSnapshot(email string, p *fakeProject) map[string]any {
 	snap := map[string]any{"cluster_type": "kubernetes", "observed_at": fakeCreated, "interval_ms": 5000,
 		"nodes": nil, "metrics_error": nil, "namespaces": nil, "workers": nil, "capacity": nil}
+	f.addSnapshotWorkers(snap, email, p, true)
 	k := p.kube
 	if k == nil || k.fail != "" {
 		snap["cluster"] = map[string]any{"status": "unavailable", "health": nil,

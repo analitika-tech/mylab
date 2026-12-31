@@ -143,6 +143,7 @@ func Handler(cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /projects/new", s.signedIn(s.newProject))
 	mux.HandleFunc("POST /projects/new", s.signedIn(s.createProject))
 	mux.HandleFunc("GET /projects/{id}", s.inProject(s.projectOverview))
+	mux.HandleFunc("GET /projects/{id}/overview/events", s.streamInProject(s.serverMetricsEvents))
 	// A project's alerts (UI-44): the alerts page's table, of the project
 	// alone.
 	mux.HandleFunc("GET /projects/{id}/alerts", s.inProject(s.projectAlerts))

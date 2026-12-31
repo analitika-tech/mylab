@@ -82,8 +82,8 @@ templ clusterField(proj apiProject) {
 }
 
 // projectOverviewPage is a project's overview: its description, its
-// cluster, the viewer's roles in it, and when it was created and last
-// changed.
+// cluster, the viewer's roles in it, when it was created and last changed,
+// and its servers' metrics, live.
 templ projectOverviewPage(p page, v overviewView) {
 	@layout(p) {
 		<h1 class="text-heading-04 wrap-anywhere">{ v.project.Name }</h1>
@@ -138,6 +138,9 @@ templ projectOverviewPage(p page, v overviewView) {
 		}
 		if v.firstSteps != nil {
 			@firstStepsSection(*v.firstSteps)
+		}
+		if v.metrics != nil {
+			@serverMetricsRegion(*v.metrics)
 		}
 		@notesBox(v.notes)
 	}

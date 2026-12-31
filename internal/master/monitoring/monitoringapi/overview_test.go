@@ -151,11 +151,20 @@ func TestOverviewWorkersRead(t *testing.T) {
 	}
 	url := server.URL + "/api/v1/projects/" + p + "/monitoring"
 	own, watch := firstSnapshot(t, url, tokens[owner.ID]), firstSnapshot(t, url, tokens[watcher.ID])
-	if own["workers"] == nil || own["capacity"] == nil {
+	if own["workers"] == nil || own["capacity"] == nil || own["database_workers"] == nil {
 		t.Errorf("the owner's snapshot is %v", own)
 	}
-	if watch["workers"] != nil || watch["capacity"] != nil {
+	if watch["workers"] != nil || watch["capacity"] != nil || watch["database_workers"] != nil {
 		t.Errorf("the watcher's snapshot is %v", watch)
+	}
+	// A project without a cluster (P44) streams its workers and their
+	// capacity alone.
+	bare := firstSnapshot(t, server.URL+"/api/v1/projects/"+w.ProjectOf(t, owner, "bare-metal")+"/monitoring", tokens[owner.ID])
+	if bare["cluster_type"] != "bare-metal" || bare["workers"] == nil || bare["capacity"] == nil {
+		t.Errorf("a bare-metal project's snapshot is %v", bare)
+	}
+	if _, ok := bare["cluster"]; ok {
+		t.Errorf("a bare-metal project's snapshot has a cluster: %v", bare)
 	}
 	for _, snap := range []map[string]any{own, watch} {
 		c, _ := snap["cluster"].(map[string]any)
