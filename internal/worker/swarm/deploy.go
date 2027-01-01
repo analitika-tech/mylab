@@ -118,31 +118,16 @@ func (d *Driver) checkCLI(ctx context.Context) (string, error) {
 	return path, nil
 }
 
-// lockStack marks a deploy of the stack running, and returns conflict when
-// one is already.
-func (d *Driver) lockStack(stack string) (func(), error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.deploying[stack] {
-		return nil, protocol.Errorf(protocol.CodeConflict, "a deploy of the stack %s is running on this worker", stack)
-	}
-	d.deploying[stack] = true
-	return func() {
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		delete(d.deploying, stack)
-	}, nil
-}
-
 // deploy serves swarm.deploy_stack: it checks the request, the node and the
 // CLI, creates the configs and secrets that don't exist, and then runs
 // docker stack deploy with the Compose file on its stdin and a clean
 // environment, and streams its output, masked with the values that it
-// received. A non-zero exit is the end's exit code; a cancel, the
-// deadline or a lost connection stops the command's process group. After
-// an exit with 0, it waits until the stack's services' updates have rolled
-// on every node (DEP-08), and then removes the stack's objects of older
-// revisions, but those that a service's previous spec uses.
+// received. It first waits for a deploy of the stack that was cancelled,
+// and is stopping (lockStack). A non-zero exit is the end's exit code; a
+// cancel, the deadline or a lost connection stops the command's process
+// group. After an exit with 0, it waits until the stack's services' updates
+// have rolled on every node (DEP-08), and then removes the stack's objects
+// of older revisions, but those that a service's previous spec uses.
 func (d *Driver) deploy(ctx context.Context, req protocol.DeployStackRequest, items mux.Items[protocol.DeployOutput]) (protocol.DeployEnd, error) {
 	if err := checkDeploy(req); err != nil {
 		return protocol.DeployEnd{}, err
@@ -154,7 +139,7 @@ func (d *Driver) deploy(ctx context.Context, req protocol.DeployStackRequest, it
 	if err != nil {
 		return protocol.DeployEnd{}, err
 	}
-	unlock, err := d.lockStack(req.Stack)
+	unlock, err := d.lockStack(ctx, req.Stack)
 	if err != nil {
 		return protocol.DeployEnd{}, err
 	}

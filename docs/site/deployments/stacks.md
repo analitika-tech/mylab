@@ -416,8 +416,10 @@ revision is the latest.
   and restarts its tasks as its `update_config` says. Deploying the same
   revision again restarts nothing, unless a variable that it uses changed:
   [Change a variable](#change-a-variable).
-- **One at a time:** a new deploy of the stack cancels one that's still
-  waiting, then starts.
+- **One at a time:** a new deploy of the stack cancels one that's queued or
+  still running, and takes its place. The worker stops the old one first,
+  which may take it 10 seconds or a little more: the new deploy waits for
+  it, within its own timeout, and you can cancel it meanwhile.
 - **Deployments:** **All deployments** on the stack's page, or
   `labctl deployment list shop`, list them, newest first. Each records the
   revision, its status, its output, and the variables that it used, with the

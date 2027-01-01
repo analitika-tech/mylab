@@ -94,9 +94,9 @@ type Driver struct {
 	opts   Options
 
 	mu sync.Mutex
-	// deploying are the stacks whose deploy runs, which a second one waits
-	// for in vain: conflict.
-	deploying map[string]bool
+	// operations are the stacks' deploys, removals, refreshes and restarts
+	// that run, or are stopping, by the stack's name: one each (lockStack).
+	operations map[string]*operation
 	// logStreams counts the log streams that run (LOG-01); sessions the
 	// container sessions (SES-01).
 	logStreams, sessions atomic.Int32
@@ -125,7 +125,7 @@ func New(opts Options) (*Driver, error) {
 	opts.ChunkBytes = cmp.Or(opts.ChunkBytes, DefaultChunkBytes)
 	opts.ChunkEvery = cmp.Or(opts.ChunkEvery, DefaultChunkEvery)
 	opts.MaxMessageBytes = cmp.Or(opts.MaxMessageBytes, protocol.DefaultLimits.MaxMessageBytes)
-	return &Driver{docker: c, opts: opts, deploying: map[string]bool{}}, nil
+	return &Driver{docker: c, opts: opts, operations: map[string]*operation{}}, nil
 }
 
 // Close closes the client's connections.

@@ -584,8 +584,9 @@ func (s *Service) start(ctx context.Context, projectID string, st stacks.Stack, 
 }
 
 // ReplaceWait is how long a deploy waits for the stack's active deployment,
-// which it cancelled, to end (DEP-10): its worker stops docker stack
-// deploy with SIGTERM, then SIGKILL 10 s later.
+// which it cancelled, to end (DEP-10): for the master's record of it. Its
+// worker may still be stopping docker stack deploy then, with SIGTERM, and
+// SIGKILL 10 s later, and makes the new deploy wait until it has.
 var ReplaceWait = time.Minute
 
 // replace cancels the stack's active deployment, queued or running, whose
@@ -1079,9 +1080,10 @@ func (s *Service) List(ctx context.Context, projectID, stackID string, f Filter,
 
 // Cancel cancels the project's deployment with the ID, and returns it. The
 // caller needs deployments.cancel. A queued deployment is cancelled at
-// once. A running one gets cancel, which the worker answers by stopping
-// docker stack deploy: it's cancelled once the worker has stopped it,
-// unless it finished first. A deployment that has finished is ErrFinished.
+// once. A running one gets cancel, on which the worker stops docker stack
+// deploy: it's cancelled as soon as the cancel is sent, without waiting for
+// the worker, unless it finished first. A deployment that has finished is
+// ErrFinished.
 func (s *Service) Cancel(ctx context.Context, projectID, id string) (Deployment, error) {
 	if err := s.RBAC.CheckProject(ctx, rbac.DeploymentsCancel, projectID); err != nil {
 		return Deployment{}, err
