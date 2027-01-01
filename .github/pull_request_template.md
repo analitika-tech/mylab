@@ -6,7 +6,7 @@ Every commit needs a Signed-off-by: line (git commit -s): CONTRIBUTING.md says w
 
 ## What this changes, and why
 
-<!-- The problem, and how this solves it. Link the issue it comes from, if there is one. -->
+<!-- The problem, and how this solves it. Link its issue, such as "Closes #22". -->
 
 ## How you checked it
 

@@ -3,19 +3,21 @@ title: Upgrade the master
 description: Upgrade the master to a new release, and what to do after it.
 ---
 
-Releases will be on the repository's [releases page](https://github.com/analitika-tech/mylab/releases), with their notes. There's none yet: [Before the first release](#before-the-first-release) upgrades a master built from `main`. Read the notes of every release since yours: an upgrade note says when the oldest worker that the master accepts has changed.
+Releases are on the repository's [releases page](https://github.com/analitika-tech/mylab/releases), with their notes. Read the notes of every release since yours: an upgrade note says when the oldest worker that the master accepts has changed.
 
 1. [Take a backup](backup.md).
 2. Set the new version in `.env`, and update the other files of `deploy/` if the release changed them.
 3. Pull the image and restart the master. It migrates its database when it starts.
 
+Replace `X.Y.Z` by the release's version, without the `v`:
+
 ```sh
-sed -i 's/^MYLAB_VERSION=.*/MYLAB_VERSION=0.2.0/' .env
+sed -i 's/^MYLAB_VERSION=.*/MYLAB_VERSION=X.Y.Z/' .env
 docker compose pull
 docker compose up -d
 ```
 
-`docker compose ps` shows the master turn `healthy`, and its `/version` answers with the new version, `"version":"0.2.0"`:
+`docker compose ps` shows the master turn `healthy`, and its `/version` answers with the new version, as `"version":"X.Y.Z"`:
 
 ```sh
 docker compose ps
@@ -39,16 +41,4 @@ patch ([Versions of these docs](../index.md#versions-of-these-docs)).
 
 A release is never downgraded: an older master can't read a database that a newer one migrated. To go back, restore the backup taken before the upgrade, with the old version in `.env`.
 
-## Before the first release
-
-A master built from `main` ([Before the first release](install.md#before-the-first-release)) upgrades to a newer `main`. [Take a backup](backup.md), then build the image again from a new clone, and update the files of `/opt/mylab` that its `deploy/` changed, which `git log -- deploy` in the clone lists:
-
-```sh
-rm -rf /tmp/mylab && git clone https://github.com/analitika-tech/mylab.git /tmp/mylab && make -C /tmp/mylab image
-```
-
-Restart the master, which migrates its database when it starts. `git log` in the clone stands in for the notes, and steps 4 to 7 above apply as they do to a release:
-
-```sh
-docker compose up -d
-```
+A master that runs an image built from `main` upgrades to a release in the same way, once the release is newer than the build, as its `/version` shows: remove `MYLAB_IMAGE=mylab-platform` from `.env` too, so that Compose pulls the release's image.

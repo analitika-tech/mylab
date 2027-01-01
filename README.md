@@ -8,38 +8,51 @@ It's self-hosted: on your own hardware, at a hosting provider, or both. Your dat
 
 ## Quick start
 
-The dev lab runs mylab on your machine, in containers, with servers for it to manage. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`:
+Install the newest release on a Linux server with Docker Engine and Compose, Git and OpenSSL. You need a domain whose DNS points at the server, ports 80 and 443 open, and a user who may run `docker`. You don't need a mail server: email is optional, and can come later. Paste each block on its own, in the same shell.
+
+**1. Get the release.** This finds the newest one, copies its `deploy/`, the whole deployment, to `/opt/mylab`, and sets its version in `.env`:
 
 ```sh
-git clone https://github.com/analitika-tech/mylab.git && cd mylab
-make lab-up
-make lab-seed-data
+version=$(curl -fsSo /dev/null -w '%{redirect_url}' https://github.com/analitika-tech/mylab/releases/latest) && version=${version##*/v}
+git clone --depth 1 --branch "v$version" https://github.com/analitika-tech/mylab.git /tmp/mylab &&
+  sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab &&
+  cd /opt/mylab && sed "s/^MYLAB_VERSION=.*/MYLAB_VERSION=$version/" .env.example >.env && grep ^MYLAB_VERSION= .env
 ```
 
-Then sign in at <http://localhost:8080> as `admin@lab.test`, with the password `correct horse battery staple`, and open a project.
+**2. Create the key-encryption key (KEK),** which protects every secret that mylab keeps:
 
-## How it came about
+```sh
+mkdir -m 0700 secrets && (umask 077 && openssl rand -base64 32 >secrets/mylab_kek) && sudo chown 10001:10001 secrets/mylab_kek
+```
 
-After five years in the industry, building and releasing software for startups and enterprises, I kept watching the same problems repeat themselves, and Analitika needed a way to deploy clusters to host and manage its own software. None of the existing PaaS (Platform as a Service) products covered our needs.
+**3. Set your domain,** `MYLAB_DOMAIN`, in `.env`:
 
-## How we do it differently
+```sh
+${EDITOR:-nano} .env
+```
 
-We build the infrastructure and the tools around things that are already proven, Docker Swarm and Kubernetes, instead of replacing them. Your applications' traffic is yours to route: mylab doesn't sit in front of it. This is where the building blocks come in:
+**4. Start it.** Once the master is healthy, this prints the setup token:
 
-- **Provisioning** connects servers to the platform and configures them. mylab keeps each server's address and SSH key, and uses Ansible to connect to the servers and set them up.
-- **Monitoring** is the second building block. "Manage" sounds better than "monitor" in the first sentence, but this is what gives you insight into what you provisioned. It watches the servers themselves (CPU, memory, disk space, network traffic) and the services deployed in the clusters.
-- **Deployments** is an interface, the web UI and `labctl`, the command line, that makes deploying easier. It gives developers the three things they need to ship what they build: an easy surface to deploy on, automatic deployments, and scaling.
+```sh
+docker compose up -d --wait && docker compose logs master | grep -o 'setup token mlb_[a-z2-7]*'
+```
 
-## Why we're doing this
+Open `https://<your domain>/setup`, and create the first admin with the token. Then copy the KEK, which `sudo cat secrets/mylab_kek` shows, to somewhere safe: without it, the secrets in the database and in its backups are lost.
 
-I don't want to hype you up, but we'd miss something if we didn't. This has been a passion of mine, and I've done it by hand for a long time. Now it's time to automate it, and to share the idea and the experience with others, who will need it. Call them "software factories" or anything else: tech is changing, more and more software will be made, and more and more companies will want to deploy it on their own premises. They'll need a PaaS to manage it all. Why not drive that movement?
+**Email:** without a mail server, mylab works, but can't invite users, or send sign-in links and alerts by email. [Email](docs/site/operations/install.md#email) says how to set one up, now or later.
+
+[Install the master](docs/site/operations/install.md) explains each step and the keys. The pages after it cover upgrades, backups and troubleshooting.
+
+**With an AI agent:** the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) is a repository of skills that an agent, such as Claude Code, follows. Its `install-master` skill does all of the above on your server over SSH, checks it from outside, and records it in a private copy of the skillset, which keeps your infrastructure's docs. Its `onboarding` skill explains mylab and starts the install, `gitops` connects your infrastructure's repository to the master, and `upgrade-master` upgrades it to a new release.
 
 ## What it does
 
-- **Projects and access:** each project has its own servers, members and roles, and its own audit log. People get in by invitation, with an emailed sign-in link, MFA, and personal access tokens for automation.
+- **Projects and access:** each project has its own servers, members and roles, and its own audit log. People get in by invitation, and sign in with an emailed link or a password, with MFA, or through your OpenID Connect provider (single sign-on). Personal access tokens are for automation.
+- **Project types:** a Docker Swarm, a Kubernetes cluster, which mylab forms with k3s or which you have already, bare-metal servers that run plain Docker or CI runners, or database servers.
 - **Servers:** register servers with their SSH keys, and run Ansible playbooks against them, by hand or on a schedule. Built-in playbooks install mylab's agent, form a Docker Swarm or a k3s cluster, and set up a PostgreSQL server.
 - **Deployments:** Compose stacks on Swarm, and resources, files of Kubernetes objects, on Kubernetes. Every change is a revision you can roll back to, and a git repository can drive them (GitOps).
-- **Live view:** each cluster's nodes and services, logs, terminals in running containers, and commands on servers, from the browser or the command line.
+- **Live view:** the servers' CPU, memory, disk space and network traffic, each cluster's nodes and services, logs, terminals in running containers, and commands on servers, from the browser or the command line.
+- **CI jobs:** a bare-metal project shows the workflow runs and jobs of GitHub's and Forgejo's runners, as the forges' webhooks tell of them.
 - **Attention and alerts:** each project's inventory lists what's wrong, such as a server gone, a failed deployment or a full disk. Alerts reach each person the way they chose.
 - **Notes and docs:** notes tie knowledge to what it's about, with dates that raise alerts in time. Your company's docs, from git, are searchable in mylab.
 
@@ -53,63 +66,7 @@ mylab is three programs:
 
 The master runs as one container, behind Caddy, which gets its TLS certificate. Secrets are encrypted with keys that are wrapped by your key-encryption key (KEK), so a backup is useless without the KEK.
 
-## Running it
-
-### Try it on your machine
-
-The dev lab of the [quick start](#quick-start) runs everything in containers: the master, Debian "VMs" with Docker Engine that stand in for your servers, a mail catcher, a registry and a forge. `make lab-up` builds and starts the lab, with the master on <http://localhost:8080>, and `make lab-seed-data` gives it users, projects, servers, workers and a Swarm, and `make lab-seed-data K8S=1` a Kubernetes cluster too, with k3s. Emails go to Mailpit, on <http://localhost:8025>. `make lab-stop` stops the lab and keeps its state, and `make lab-down` deletes it. [`dev/README.md`](dev/README.md) has the rest.
-
-### Install it on a server
-
-You need a Linux server with Docker Engine and Compose, a domain whose DNS points at it, and ports 80 and 443 open. An SMTP account is optional: without one, mylab works, but can't invite users, or send sign-in links and alerts by email ([Email](docs/site/operations/install.md#email)). `deploy/` is the whole deployment, and `/opt/mylab` its directory. Paste each block on its own: a command that may ask you something, such as `sudo` or the password, ends its block, so that it never takes the next lines as your answer.
-
-There's no release yet, so this copies `main`'s `deploy/`. Once there are releases, add `--branch` and the tag of the one that you install, so that `deploy/` matches its image:
-
-```sh
-git clone https://github.com/analitika-tech/mylab.git /tmp/mylab
-sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
-```
-
-The secrets go in the deployment's `secrets/`, where Compose reads them: a new key-encryption key (KEK), then the SMTP password, which the second block asks for without showing what you type. Skip that block if you have no SMTP account:
-
-```sh
-cd /opt/mylab
-mkdir -m 0700 secrets && (umask 077 && openssl rand -base64 32 >secrets/mylab_kek)
-```
-
-```sh
-(umask 077; trap 'stty echo; echo' EXIT; trap 'exit 130' INT; stty -echo; printf 'SMTP password: '; IFS= read -r password && printf '%s\n' "$password" >secrets/smtp_password)
-```
-
-Give them to uid 10001, the master's, and check them: `ls -l` shows each as `-rw-------`, owned by `10001 10001`.
-
-```sh
-sudo chown 10001:10001 secrets/* && ls -l secrets/
-```
-
-Fill in `.env`, with the version, the domain and, if you have one, the mail server, in your editor, or nano when `EDITOR` names none, and start it:
-
-```sh
-cp .env.example .env && ${EDITOR:-nano} .env
-```
-
-```sh
-docker compose up -d
-```
-
-Then take the setup token from `docker compose logs master`, open `https://<your domain>/setup`, and create the first admin. Keep a copy of `secrets/mylab_kek` somewhere safe: without it, the secrets in the database and in its backups are lost. It's uid 10001's, so reading it takes `sudo`:
-
-```sh
-sudo cat secrets/mylab_kek
-```
-
-**The images:** every release publishes the platform's image, which runs the master, and the worker's, which runs in a connected Kubernetes cluster, to GitHub's container registry, as [`ghcr.io/analitika-tech/mylab/platform`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fplatform) and [`ghcr.io/analitika-tech/mylab/worker`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fworker), which anyone can pull without a login. They're `deploy/`'s defaults. Until the first release, build the image on the server instead, with `make image` in `/tmp/mylab`, and set `MYLAB_IMAGE=mylab-platform` and `MYLAB_VERSION=dev` in `.env`.
-
-[Install the master](docs/site/operations/install.md), in the served docs, goes through it step by step. The pages after it cover upgrades, backups, keys and troubleshooting.
-
-**With an AI agent:** the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) is a repository of skills that an agent, such as Claude Code, follows. Its `install-master` skill does all of the above on your server over SSH, checks it from outside, and records it in a private copy of the skillset, which keeps your infrastructure's docs. Its `onboarding` skill explains mylab and starts the install, `gitops` connects your infrastructure's repository to the master, and `upgrade-master` upgrades it to a new release.
-
-### Use it
+## Use it with labctl
 
 Every master serves `labctl` for each platform, and its own docs. Its **Command line** page gives the command for your machine, such as, on Linux:
 
@@ -126,6 +83,20 @@ labctl project create web
 
 From there, [Concepts](docs/site/getting-started/concepts.md) explains projects, servers, clusters and stacks, and the guides take you from new servers to a deployed stack.
 
+## Development
+
+### The dev lab
+
+The dev lab is for working on mylab. It runs everything on your machine, in containers: the master, Debian "VMs" with Docker Engine that stand in for your servers, a mail catcher, a registry and a forge. It needs Docker with Compose, GNU Make, curl, OpenSSL and `ssh-keygen`:
+
+```sh
+git clone https://github.com/analitika-tech/mylab.git && cd mylab
+make lab-up
+make lab-seed-data
+```
+
+Then sign in at <http://localhost:8080> as `admin@lab.test`, with the password `correct horse battery staple`, and open a project. `make lab-seed-data` gives the lab users, projects, servers, workers and a Swarm, and with `K8S=1` a Kubernetes cluster too, with k3s. Emails go to Mailpit, on <http://localhost:8025>. `make lab-stop` stops the lab and keeps its state, and `make lab-down` deletes it. [`dev/README.md`](dev/README.md) has the rest.
+
 ### Build it from source
 
 You need Go, which fetches the toolchain that `go.mod` pins, and GNU Make. `make build` builds `bin/mylab-master`, `bin/mylab-worker` and `bin/labctl`, `make image` the platform image, `mylab-platform:dev`, and `make check` runs the checks of what your branch changes:
@@ -138,9 +109,19 @@ make check
 
 `make` lists every target.
 
+## Why we built it
+
+After five years in the industry, building and releasing software for startups and enterprises, I kept watching the same problems repeat themselves, and Analitika needed a way to deploy clusters to host and manage its own software. None of the existing PaaS (Platform as a Service) products covered our needs.
+
+So we build the infrastructure and the tools around things that are already proven, Docker Swarm and Kubernetes, instead of replacing them. Your applications' traffic is yours to route: mylab doesn't sit in front of it.
+
+This has been a passion of mine, and I've done it by hand for a long time. Now it's time to automate it, and to share the idea and the experience with others. More and more companies will want to deploy their software on their own premises, and they'll need a PaaS to manage it all. Why not drive that movement?
+
 ## Status
 
-mylab is young and moving fast. This repository has no release yet: what `main` builds are development builds, versioned `0.8.0-dev.N`, which no release has vouched for. We're working toward 1.0, which will promise compatibility within 1.x for the API, the worker protocol and `labctl`. We use it for our own infrastructure: Swarm and Kubernetes clusters, a database server, and the runners that build mylab itself.
+mylab is young and moving fast. Its [releases](https://github.com/analitika-tech/mylab/releases) have passed the whole end-to-end suite. Each publishes the platform's image, which runs the master, and the worker's, which runs in a connected Kubernetes cluster, to GitHub's container registry, as [`ghcr.io/analitika-tech/mylab/platform`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fplatform) and [`ghcr.io/analitika-tech/mylab/worker`](https://github.com/analitika-tech/mylab/pkgs/container/mylab%2Fworker), which anyone can pull without a login. What `main` builds between releases are development builds, which no release has vouched for.
+
+We're working toward 1.0, which will promise compatibility within 1.x for the API, the worker protocol and `labctl`. We use it for our own infrastructure: Swarm and Kubernetes clusters, a database server, and the runners that build mylab itself.
 
 ## Documentation
 
