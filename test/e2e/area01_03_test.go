@@ -146,9 +146,15 @@ func areaInstall(t *testing.T, s *suite) {
 	mustEqual(t, "the index's Markdown, for Accept: text/markdown",
 		s.sh(t, "client", "curl", "-fsS", "-H", "Accept: text/markdown", masterURL+"/api/v1/docs/current/pages/index"), markdown)
 	found := s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/current/search?q=checksum+each+downl", want: http.StatusOK}).obj(t).items()
-	mustEqual(t, "the sections that a search finds", len(found), 1)
-	mustEqual(t, "the page that a search finds", found[0].str("path")+"#"+found[0].str("heading_id"), "cli/install#check-the-download")
+	if len(found) == 0 {
+		t.Fatal("the docs' search finds nothing")
+	}
+	// The best comes first, however many other sections have the words too.
+	mustEqual(t, "the page that a search finds first", found[0].str("path")+"#"+found[0].str("heading_id"), "cli/install#check-the-download")
 	mustContain(t, "the search's snippet", found[0].str("snippet"), "<mark>checksum</mark> of <mark>each</mark> <mark>download</mark>")
+	// Every word must match: one that no page has leaves nothing.
+	none := s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/current/search?q=checksum+each+nosuchword", want: http.StatusOK}).obj(t).items()
+	mustEqual(t, "the sections that a search with an unknown word finds", len(none), 0)
 	s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/current/files/images/none.png", want: http.StatusNotFound, code: "docs_file_not_found"})
 	s.api(t, apiCall{method: http.MethodGet, path: "/api/v1/docs/0.0/nav", want: http.StatusNotFound, code: "docs_version_not_found"})
 
