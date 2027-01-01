@@ -8,40 +8,15 @@ It's self-hosted: on your own hardware, at a hosting provider, or both. Your dat
 
 ## Quick start
 
-Install the newest release on a Linux server with Docker Engine and Compose, Git and OpenSSL. You need a domain whose DNS points at the server, ports 80 and 443 open, and a user who may run `docker`. You don't need a mail server: email is optional, and can come later. Paste each block on its own, in the same shell.
-
-**1. Get the release.** This finds the newest one, copies its `deploy/`, the whole deployment, to `/opt/mylab`, and sets its version in `.env`:
+You need a Linux server with [Docker Engine](https://docs.docker.com/engine/install/) and Compose, and a domain whose DNS points at it, with the ports 80 and 443 open. On the server, run this on its own:
 
 ```sh
-version=$(curl -fsSo /dev/null -w '%{redirect_url}' https://github.com/analitika-tech/mylab/releases/latest) && version=${version##*/v}
-git clone --depth 1 --branch "v$version" https://github.com/analitika-tech/mylab.git /tmp/mylab &&
-  sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab &&
-  cd /opt/mylab && sed "s/^MYLAB_VERSION=.*/MYLAB_VERSION=$version/" .env.example >.env && grep ^MYLAB_VERSION= .env
+curl -fsSL https://github.com/analitika-tech/mylab/releases/latest/download/install.sh | sh
 ```
 
-**2. Create the key-encryption key (KEK),** which protects every secret that mylab keeps:
+It checks the server first, and changes nothing while something is missing. Then it asks for the domain and, if you have one, your mail server, installs the newest release in `/opt/mylab`, and starts it. At the end, it prints the link and the token with which you create the first admin, and how to copy the encryption key: keep that copy somewhere safe, since without it, the secrets in the database and in its backups are lost.
 
-```sh
-mkdir -m 0700 secrets && (umask 077 && openssl rand -base64 32 >secrets/mylab_kek) && sudo chown 10001:10001 secrets/mylab_kek
-```
-
-**3. Set your domain,** `MYLAB_DOMAIN`, in `.env`:
-
-```sh
-${EDITOR:-nano} .env
-```
-
-**4. Start it.** Once the master is healthy, this prints the setup token:
-
-```sh
-docker compose up -d --wait && docker compose logs master | grep -o 'setup token mlb_[a-z2-7]*'
-```
-
-Open `https://<your domain>/setup`, and create the first admin with the token. Then copy the KEK, which `sudo cat secrets/mylab_kek` shows, to somewhere safe: without it, the secrets in the database and in its backups are lost.
-
-**Email:** without a mail server, mylab works, but can't invite users, or send sign-in links and alerts by email. [Email](docs/site/operations/install.md#email) says how to set one up, now or later.
-
-[Install the master](docs/site/operations/install.md) explains each step and the keys. The pages after it cover upgrades, backups and troubleshooting.
+Email is optional: without it, mylab works, but can't invite users, or send sign-in links and alerts by email. [Install the master](docs/site/operations/install.md) says what the script does, and how to do the same by hand. The pages after it cover upgrades, backups and troubleshooting.
 
 **With an AI agent:** the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) is a repository of skills that an agent, such as Claude Code, follows. Its `install-master` skill does all of the above on your server over SSH, checks it from outside, and records it in a private copy of the skillset, which keeps your infrastructure's docs. Its `onboarding` skill explains mylab and starts the install, `gitops` connects your infrastructure's repository to the master, and `upgrade-master` upgrades it to a new release.
 

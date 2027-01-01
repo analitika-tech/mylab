@@ -105,6 +105,7 @@ N ?= 1
 	worker-binaries cli-binaries docs-versions unit-check image smoke test-isolation require-commit print-buildinfo clean $(BINARIES) web-vendor web-watch \
 	lab-secrets lab-up lab-stop lab-down lab-reset lab-restore lab-logs lab-ssh lab-seed lab-bare lab-k8s lab-ext-k8s \
 	lab-use lab-status lab-seed-data lab-snapshot lab-test \
+	installer installer-check installer-smoke \
 	e2e e2e-steps e2e-image e2e-up e2e-up-steps e2e-run e2e-down e2e-coverage
 
 help: ## List the targets
@@ -205,13 +206,29 @@ notice-check: $(GO_LICENSES) ## Fail if NOTICE is stale, or a module's licence i
 public-check: ## Fail if a tracked file names an internal host, address, VPN or account, or holds a placeholder (build/check-public.sh)
 	build/check-public.sh
 
+# install.sh, which each release has (packaging/install/, build/installer.sh):
+# its checks in containers of Debian, Ubuntu and Rocky Linux, with a stand-in
+# for docker, and a real install of the platform's image, with Docker Engine
+# in the dev lab's VM. CI runs the first, and release.yml the second, on the
+# candidate, before it publishes.
+installer: ## Write install.sh and its archive, as a release has them, to dist/installer/
+	build/installer.sh '$(VERSION)' dist/installer
+
+installer-check: ## Check install.sh: shellcheck, and its tests on Debian, Ubuntu and Rocky Linux with a stand-in for docker (RUN=<regexp> for some)
+	$(HEAVY) test/installer/check.sh $(if $(RUN),'$(RUN)')
+
+installer-smoke: docs-versions ## Build the platform image as mylab-platform:installer, and install it with install.sh in a VM with Docker Engine
+	$(HEAVY) docker buildx build --load -f build/master.Dockerfile -t mylab-platform:installer \
+		--build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILT_AT=$(BUILT_AT) .
+	$(HEAVY) test/installer/smoke.sh mylab-platform:installer '$(VERSION)'
+
 # The local checks of the definition of done (DEV-01), under one heavy lock:
 # the whole unit suite, the authorization matrix and lint of everything run
 # on the runners, after a push to main.
-check: ## Run the local checks: build, and vet, lint and tests of the changed packages; generated code, NOTICE, compose files, workflows, e2e list
+check: ## Run the local checks: build, and vet, lint and tests of the changed packages; generated code, NOTICE, compose files, workflows, e2e list, installer
 	@$(HEAVY) $(MAKE) --no-print-directory check-steps
 
-check-steps: build vet-changed lint-changed test-changed generate-check notice-check compose-check actionlint e2e-coverage public-check
+check-steps: build vet-changed lint-changed test-changed generate-check notice-check compose-check actionlint e2e-coverage public-check installer-check
 
 # The runners' checks, all of them: on the runners, not the laptop.
 ci: ## Run the checks of CI's lint, test, authz and generate jobs: the full suites

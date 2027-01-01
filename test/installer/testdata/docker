@@ -1,0 +1,66 @@
+#!/bin/sh
+# Stands in for docker in the installer's tests. Each call is a line of
+# /fake/calls, with the user's ID. The other files of /fake, which a test
+# writes, change what it answers; a file's text is the answer.
+set -eu
+fake=/fake
+echo "$(id -u) $*" >>"$fake/calls"
+# answer FILE DEFAULT
+answer() {
+	if [ -e "$fake/$1" ]; then cat "$fake/$1"; else printf '%s\n' "$2"; fi
+}
+# refuse MESSAGE
+refuse() {
+	echo "$1" >&2
+	exit 1
+}
+
+if [ "$1" = --version ]; then
+	answer --version 'Docker version 29.1.3, build f52814d'
+	exit
+fi
+if [ "$1" = context ]; then
+	answer context unix:///var/run/docker.sock
+	exit
+fi
+[ ! -e "$fake/stopped" ] || refuse 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock.'
+[ ! -e "$fake/root-only" ] || [ "$(id -u)" = 0 ] ||
+	refuse 'permission denied while trying to connect to the docker API at unix:///var/run/docker.sock'
+
+case "$*" in
+'version '*) echo 29.1.3 ;;
+'info '*) answer info 'Debian GNU/Linux 13 (trixie) /var/lib/docker [name=seccomp,profile=builtin name=cgroupns]' ;;
+'volume ls '*) answer volumes '' ;;
+'ps --quiet --filter publish='*label=*) answer own-ports '' ;;
+'ps --filter publish=80/tcp '*) answer port-80 '' ;;
+'ps --filter publish='*) ;;
+'ps --all '*) answer containers '' ;;
+'compose version --short') answer compose 5.0.1 ;;
+'compose pull')
+	[ ! -e "$fake/pull-fails" ] || refuse 'manifest unknown'
+	[ ! -e "$fake/pull-waits" ] || sleep 60
+	# What a run has while it prepares: the files, and their modes.
+	ls -ln . secrets >"$fake/prepared"
+	# The password is long in the processes' sight, if it ever is.
+	sleep 0.2
+	;;
+'compose up -d')
+	pwd >"$fake/up"
+	[ ! -e "$fake/up-fails" ] || refuse 'bind: address already in use'
+	;;
+'compose ps --all --quiet master') echo 0123456789ab ;;
+'compose ps --all') echo 'NAME STATUS' ;;
+'compose logs '*) echo 'the master says why, setup token mlb_abcdefghij' ;;
+'inspect --format {{.State.StartedAt}} '*) echo 2027-01-01T00:00:00Z ;;
+'inspect '*)
+	[ ! -e "$fake/start-waits" ] || {
+		echo 'running starting 0'
+		exit
+	}
+	answer state 'running healthy 0'
+	;;
+'logs --since 2027-01-01T00:00:00Z 0123456789ab')
+	answer log '{"level":"WARN","msg":"no admin yet: open /setup with the setup token mlb_abcdefghijklmnopqrstuvwxyz234567"}'
+	;;
+*) refuse "the stand-in for docker doesn't know: $*" ;;
+esac

@@ -5,9 +5,9 @@ description: Install the mylab master on a server of its own, behind Caddy, and 
 
 These pages are for whoever runs the master's host. This one installs the master on a server of its own, the next one [upgrades it](upgrade.md), and those of Operating mylab keep it running: [backups](backup.md), [keys](keys.md), [Ansible collections](ansible.md) and [troubleshooting](troubleshooting.md). The production deployment is [`deploy/`](https://github.com/analitika-tech/mylab/tree/main/deploy): the platform image, which runs the master, behind [Caddy](https://caddyserver.com), which gets a certificate for the master's domain and terminates TLS. The master never talks to Docker, and publishes no port: Caddy does.
 
-Every command below runs in the deployment's directory, `/opt/mylab` in the examples, as a user who may run `docker`. The master's settings are the `MYLAB_*` variables of [Configuration](configuration.md).
+One command [installs it](#install-with-the-script), or you do the same [by hand](#install-by-hand). The deployment's directory is `/opt/mylab` in the examples, and the master's settings are the `MYLAB_*` variables of [Configuration](configuration.md).
 
-An AI agent can do it for you: the `install-master` skill of the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) follows this page on your server over SSH, and records the installation in a repository of your own.
+An AI agent can do it for you: the `install-master` skill of the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) follows the steps by hand on your server over SSH, and records the installation in a repository of your own.
 
 ## Requirements
 
@@ -17,7 +17,61 @@ An AI agent can do it for you: the `install-master` skill of the [mylab skillset
 - **Access to the image,** `ghcr.io/analitika-tech/mylab/platform`, which GitHub's container registry serves without a login, and which `compose.yaml` takes by default. To take the same image from another registry, such as a mirror of your own, set `MYLAB_IMAGE`, and log in to that registry if it asks.
 
 
-## Installing
+## Install with the script
+
+Releases after 0.9.1 have an installer. On the server, run it on its own, as root or as a user with `sudo`:
+
+```sh
+curl -fsSL https://github.com/analitika-tech/mylab/releases/latest/download/install.sh | sh
+```
+
+That's the newest stable release. Each release's script installs that release, so for another one, take the script from its page, such as `https://github.com/analitika-tech/mylab/releases/download/v<version>/install.sh`. To read it first, download it with `-o install.sh` in place of `| sh`, then run `sh install.sh`.
+
+**It checks the server, and changes nothing** until you've answered its questions. It lists everything that's missing at once, with what to do about it:
+
+- Linux on amd64 or arm64, with `curl`, `openssl`, `tar`, `gzip` and `awk`.
+- Root, or `sudo`, which may ask for your password. It uses `sudo` only for what needs it, and for `docker` if you may not run it yourself.
+- Docker Engine, running on this server in its default mode, and Compose 2 or later. It doesn't install Docker, and refuses Docker's snap, rootless Docker, Docker Desktop and Podman, which can't run the deployment as it is.
+- The ports 80 and 443, which nothing else may have, 443/udp included.
+- No database of an earlier mylab whose directory is gone: it would need its old key.
+
+**It asks,** and Enter takes the answer in brackets:
+
+| Question | Default |
+|---|---|
+| The domain | none. It compares the domain's DNS with the server's own addresses, without asking any outside service, and warns when they differ. A server that knows only its private address, as many cloud servers do, can't tell: it shows you where the domain points |
+| Set up email now? | no: [email](#email) is optional, and you can add it later. It then warns that the SMTP credentials are missing, and says what doesn't work |
+| The mail server, its port and its encryption | none, 587, and `starttls`, or `tls` for port 465. An empty mail server goes back to no email |
+| The username and the password | none. The password isn't shown while you type. A mail server without a login isn't supported |
+| The sender's address | the username if it's an address, or else `mylab@<domain>` |
+| Install now? | yes, or no when the DNS is wrong |
+
+It needs a terminal for that: over SSH with a command, use `ssh -t`. For an install with nobody there, use the steps [by hand](#install-by-hand).
+
+**It writes only to `/opt/mylab`,** which then belongs to the user who ran it:
+
+- the release's files: `compose.yaml`, `Caddyfile`, `.env.example`, `compose.previous-kek.yaml` and the empty `smtp_password`. It downloads them from the same release, and compares their checksum;
+- `.env`, with the release's version and your answers, never a secret;
+- `secrets/mylab_kek`, a new key-encryption key (KEK), and with email `secrets/smtp_password`, both with mode 0600 for uid 10001, which the master runs as.
+
+It prepares them in `/opt/mylab.installing`, pulls the images, and moves the directory to `/opt/mylab` in one step. Then it starts the master, waits until it's healthy, and tries `https://<domain>`. Last, it prints the link and the setup token for the first admin, and the command that shows the KEK.
+
+**Keep a copy of the KEK somewhere else**, such as a password manager. It encrypts the keys that encrypt every secret in the database: without it, those secrets are lost, in the database and in every backup.
+
+**What it never does:** replace a KEK or an `.env`, print the KEK or the SMTP password, or upgrade or remove mylab.
+
+### Running it again
+
+- **mylab is installed already,** by the script or by hand: it changes nothing, and points to [Upgrade the master](upgrade.md).
+- **A run broke off before `/opt/mylab` was there,** with Ctrl-C or an error: nothing is left, or a later run removes it. Start over.
+- **A run broke off while mylab started:** run the same command again. It keeps the KEK and the settings, asks nothing, and goes on. To correct a setting, edit `/opt/mylab/.env` first.
+- **`/opt/mylab` has only some of the files:** it changes nothing, and lists what's missing.
+
+[The installer stops](troubleshooting.md#the-installer-stops) has its other messages, and [The domain doesn't open after installing](troubleshooting.md#the-domain-doesnt-open-after-installing) what to check when `https://<domain>` doesn't work.
+
+## Install by hand
+
+These steps do what the script does, and work for every release. They run in `/opt/mylab`, as a user who may run `docker`.
 
 Paste each block below on its own: a command that may ask you something, such as `sudo` or the SMTP password, ends its block, so that it never takes the next lines as your answer.
 

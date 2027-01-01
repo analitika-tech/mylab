@@ -1,6 +1,6 @@
 # The checks of every commit pushed to main, and of every pull request to
-# main: lint, test, authz, generate (and NOTICE), compose, vuln and public,
-# and on a pull request dco too. Each job has a make target or a script that
+# main: lint, test, authz, generate (and NOTICE), compose, installer, vuln and
+# public, and on a pull request dco too. Each job has a make target or a script that
 # runs the same check locally (see CONTRIBUTING.md): run "make check" before
 # you push. A release tag doesn't run them again: release.yml waits for this
 # workflow's results on the tagged commit, pushed to main, and publishes
@@ -148,6 +148,23 @@ jobs:
         run: |
           docker compose version
           make compose-check
+
+  # install.sh, which a release has: shellcheck, and its tests in containers
+  # of Debian, Ubuntu and Rocky Linux, with a stand-in for docker. release.yml
+  # installs the candidate with it for real.
+  installer:
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check the installer
+        run: make installer-check
 
   vuln:
     runs-on: [self-hosted, linux, x64, c1]
