@@ -72,9 +72,10 @@ ask_secret() {
 	# A variable of this name in the environment would pass it on to every
 	# command.
 	unset answer
-	printf '%s (not shown): ' "$1" >/dev/tty
+	# First this, then the question: a quick answer would still show.
 	terminal=$(stty -g </dev/tty)
 	stty -echo </dev/tty
+	printf '%s (not shown): ' "$1" >/dev/tty
 	IFS= read -r answer </dev/tty || die "No answer, so nothing more is done."
 	show_typing
 	printf '\n' >/dev/tty

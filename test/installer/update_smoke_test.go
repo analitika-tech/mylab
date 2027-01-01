@@ -249,7 +249,7 @@ func (s *server) do(field, path string, args ...string) string {
 	return fmt.Sprint(answer[field])
 }
 
-const credentials = `"email":"admin@example.com","password":"correct horse battery staple"`
+const credentials = `"email":"admin@example.com","password":"correct horse battery staple"` //nolint:gosec // G101: the test's own.
 
 // people creates the admin, a project, and a variable, whose value the
 // database has encrypted.
