@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Installs the platform's image for real, with install.sh, and updates the
-# release before it to the image, with update.sh ("make installer-smoke", and release.yml before it publishes): in the dev lab's
-# "VM", Debian with systemd and Docker Engine (dev/vm.Dockerfile), from a
-# registry and a file server beside it. TestReal (smoke_test.go) has the
-# steps: without email and with it, as root and as a user with sudo, a second
-# run, an interrupted one, and ports that are taken. TestRealUpdate
-# (update_smoke_test.go) installs the previous release by hand, from its
-# published image, and updates it: with versions that don't start, one of which
-# migrates the database first, runs that are interrupted, and a rollback.
+# release before it to the image, with update.sh ("make installer-smoke", and
+# release.yml before it publishes): in the dev lab's "VM", Debian with systemd
+# and Docker Engine (dev/vm.Dockerfile), from a registry and a file server
+# beside it. TestReal (smoke_test.go) installs: without email and with it, as
+# root and as a user with sudo, a second run, an interrupted one, and ports
+# that are taken. TestRealUpdate (update_smoke_test.go) installs the previous
+# release by hand, from its published image, and updates it: with versions that
+# don't start, one of which migrates the database first, runs that are
+# interrupted, and a rollback.
 #
 # What it can't show is a real domain: mylab.internal is in the VM's
 # /etc/hosts, and its certificate is from Caddy's own authority.
@@ -16,8 +17,8 @@
 #
 # VERSION is the one that IMAGE reports, and TEST a regexp of the two tests. The
 # previous release is the newest stable tag before it, so it needs git's whole
-# history. It needs Docker with privileged
-# containers, Go, and internet access, for Caddy's image. Everything that it
+# history. It also needs Docker with privileged containers, Go, and internet
+# access, for the images of Caddy and the previous release. Everything that it
 # starts is named mylab-installer-smoke, and is removed when it ends.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

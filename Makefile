@@ -206,10 +206,10 @@ notice-check: $(GO_LICENSES) ## Fail if NOTICE is stale, or a module's licence i
 public-check: ## Fail if a tracked file names an internal host, address, VPN or account, or holds a placeholder (build/check-public.sh)
 	build/check-public.sh
 
-# install.sh and update.sh, which each release has (packaging/install/, build/installer.sh):
-# its checks in containers of Debian, Ubuntu and Rocky Linux, with a stand-in
-# for docker, and a real install of the platform's image, with Docker Engine
-# in the dev lab's VM. CI runs the first, and release.yml the second, on the
+# install.sh and update.sh, which each release has (packaging/install/,
+# build/installer.sh): their checks in containers of Debian, Ubuntu and Rocky
+# Linux, with a stand-in for docker, and a real install of the platform's
+# image, and update to it, with Docker Engine in the dev lab's VM. CI runs the first, and release.yml the second, on the
 # candidate, before it publishes.
 installer: ## Write install.sh, update.sh and their archive, as a release has them, to dist/installer/
 	build/installer.sh '$(VERSION)' dist/installer

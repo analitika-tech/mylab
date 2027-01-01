@@ -23,8 +23,8 @@
 #    its tags without a login.
 # 6. release creates the GitHub release, with the worker binaries and labctl
 #    copied out of the published image, install.sh, update.sh and the files
-#    that they download (build/installer.sh), SHA256SUMS and version.json: a draft
-#    first, which it publishes once every asset is there.
+#    that they download (build/installer.sh), SHA256SUMS and version.json: a
+#    draft first, which it publishes once every asset is there.
 # 7. cleanup deletes the candidate, whatever the run's outcome: its own
 #    tag, the release's version, and nothing else of the candidate
 #    repositories, where image.yml's dev-* images are nightly.yml's to
@@ -360,7 +360,8 @@ jobs:
       worker_image: ${{ needs.build.outputs.worker_image }}
 
   # install.sh installs the candidate's amd64 image for real, in a VM with
-  # Docker Engine, but for a real domain: the same as "make installer-smoke".
+  # Docker Engine, but for a real domain, and update.sh updates the previous
+  # release to it, and goes back: the same as "make installer-smoke".
   installer:
     needs: [prepare, build]
     runs-on: [self-hosted, linux, x64, c1]

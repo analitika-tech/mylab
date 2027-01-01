@@ -133,13 +133,23 @@ func TestRealUpdate(t *testing.T) {
 		s.at(t, previous, "before")
 	})
 	t.Run("the update", func(t *testing.T) {
+		// The edit can stay only while the release has the same Caddyfile.
+		same := read(t, earlierFiles+"/Caddyfile") == sh(t, "tar -xzOf /installer/"+version+"/mylab-deploy.tar.gz Caddyfile")
+		if !same {
+			sh(t, "cat "+earlierFiles+"/Caddyfile >"+s.dir+"/Caddyfile")
+		}
 		r := start(t, asked, script(version))
 		r.answer("password for asked", "asked")
-		r.expect("You've edited Caddyfile, and this release doesn't change it")
+		if same {
+			r.expect("You've edited Caddyfile, and this release doesn't change it")
+		}
 		r.answer(updateNow, "y")
 		has(t, r.exits(0), "mylab "+version+" runs, in "+s.dir, "The backup of "+previous, "SMTP credentials are missing")
 		s.at(t, version, "before")
-		has(t, sh(t, "tail -n 1 "+s.dir+"/Caddyfile && cd "+s.dir+" && docker compose exec -T master env"), "# mine", "MYLAB_LOG_LEVEL=debug")
+		has(t, sh(t, "cd "+s.dir+" && docker compose exec -T master env"), "MYLAB_LOG_LEVEL=debug")
+		if same {
+			has(t, sh(t, "tail -n 1 "+s.dir+"/Caddyfile"), "# mine")
+		}
 		// The user's own commands find nothing to change.
 		containers := sh(t, "docker ps --quiet")
 		sh(t, "cd "+s.dir+" && docker compose up -d")

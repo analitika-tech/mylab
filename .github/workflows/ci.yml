@@ -149,9 +149,9 @@ jobs:
           docker compose version
           make compose-check
 
-  # install.sh, which a release has: shellcheck, and its tests in containers
-  # of Debian, Ubuntu and Rocky Linux, with a stand-in for docker. release.yml
-  # installs the candidate with it for real.
+  # install.sh and update.sh, which a release has: shellcheck, and their tests
+  # in containers of Debian, Ubuntu and Rocky Linux, with a stand-in for
+  # docker. release.yml runs both for real, with the candidate.
   installer:
     runs-on: [self-hosted, linux, x64, c1]
     timeout-minutes: 30
