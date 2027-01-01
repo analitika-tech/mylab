@@ -270,39 +270,50 @@ download() {
 		die "$1 isn't the file that this release has: its checksum is wrong. Try again."
 }
 
-# start: starts the deployment in /opt/mylab, and waits until the master is
-# healthy. It sets master, the ID of its container.
-start() {
-	compose_in "$dir" up -d || failed_start
-	master=$(compose_in "$dir" ps --all --quiet master) || failed_start
-	[ -n "$master" ] || failed_start
+# wait_healthy SECONDS [migrating]: waits until the container master, by its
+# ID, is healthy. Otherwise, why is the reason. Docker calls a container
+# unhealthy after about three minutes, which a long migration can take: with
+# migrating, that's a failure only once the master answers that it isn't ready.
+wait_healthy() {
 	restarts=
 	waited=0
 	while :; do
 		# The status, the health, and how often Docker restarted it.
-		state=$(run_docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}}' "$master") || failed_start
+		state=$(run_docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}}' "$master") || {
+			why="its container is gone"
+			return 1
+		}
 		restarts=${restarts:-${state##* }}
 		case "$state" in
 		"running healthy "*) return 0 ;;
-		"running unhealthy "*) failed_start ;;
-		"running "*) [ "${state##* }" = "$restarts" ] || failed_start ;;
-		*) failed_start ;;
+		"running unhealthy "*)
+			why="it runs, but isn't ready"
+			[ "${2:-}" = migrating ] || return 1
+			if run_docker inspect --format '{{range .State.Health.Log}}{{.Output}}{{end}}' "$master" | grep -q answered; then
+				return 1
+			fi
+			;;
+		"running "*) ;;
+		*)
+			why="it stopped"
+			return 1
+			;;
 		esac
-		[ "$waited" -lt 180 ] || failed_start
+		if [ "${state##* }" != "$restarts" ]; then
+			why="it stopped, and Docker restarted it"
+			return 1
+		fi
+		if [ "$waited" -ge "$1" ]; then
+			why="it wasn't ready after $1 seconds"
+			return 1
+		fi
 		sleep 2
 		waited=$((waited + 2))
 	done
 }
 
-failed_start() {
-	printf '\n' >&2
-	compose_in "$dir" ps --all >&2 || :
-	# The setup token is for the one who finishes the install.
-	compose_in "$dir" logs --no-color --no-log-prefix --tail 20 master 2>&1 | sed 's/mlb_[a-z2-7]*/mlb_.../g' >&2 || :
-	die "mylab didn't start. The last lines of its log are above, and the whole log is in:
-  cd $dir && $docker compose logs
-Its settings are in $dir/.env. Once they're right, run this command again: it goes on from here."
-}
+# hide_token: the setup token is for the one who finishes the install.
+hide_token() { sed 's/mlb_[a-z2-7]*/mlb_.../g'; }
 
 # check_https DOMAIN SECONDS: whether the domain answers over HTTPS, with a
 # certificate that's trusted, within the time. https_error is why not.
