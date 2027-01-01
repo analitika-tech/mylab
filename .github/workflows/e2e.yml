@@ -110,6 +110,10 @@ jobs:
           docker version --format 'Docker {{.Server.Version}}'
           docker compose version
           docker system df
+      # The build cache and the snapshot that pull requests leave on the
+      # runner VM: this job uses neither, and its suite needs the room.
+      - name: Make room
+        run: .github/scripts/pr-builder.sh room 25
       # A release's candidates that build.yml pushed: the suite tests those
       # very images, and only a release whose candidates passed publishes
       # them.

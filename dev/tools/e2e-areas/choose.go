@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -26,15 +28,17 @@ const lastSetup = 14
 
 // areaMap is test/e2e/areas.yaml, which says what its fields mean.
 type areaMap struct {
-	Minutes        int           `yaml:"minutes"`
-	AreasSeconds   int           `yaml:"areas_seconds"`
-	SetupSeconds   int           `yaml:"setup_seconds"`
-	ReserveSeconds int           `yaml:"reserve_seconds"`
-	CoreFirst      []int         `yaml:"core_first"`
-	CoreLast       []int         `yaml:"core_last"`
-	SecondRunner   []int         `yaml:"second_runner"`
-	Areas          map[int]*area `yaml:"areas"`
-	Paths          []*pathRule   `yaml:"paths"`
+	Minutes        int   `yaml:"minutes"`
+	AreasSeconds   int   `yaml:"areas_seconds"`
+	SetupSeconds   int   `yaml:"setup_seconds"`
+	ReserveSeconds int   `yaml:"reserve_seconds"`
+	CoreFirst      []int `yaml:"core_first"`
+	CoreLast       []int `yaml:"core_last"`
+	SecondRunner   []int `yaml:"second_runner"`
+	// SnapshotSeconds is what taking a snapshot after the setup costs.
+	SnapshotSeconds int           `yaml:"snapshot_seconds"`
+	Areas           map[int]*area `yaml:"areas"`
+	Paths           []*pathRule   `yaml:"paths"`
 }
 
 type area struct {
@@ -49,6 +53,7 @@ type pathRule struct {
 	Areas      []int  `yaml:"areas"`
 	Run        string `yaml:"run"`
 	TwoRunners bool   `yaml:"two_runners"`
+	AfterSetup bool   `yaml:"after_setup"`
 
 	re *regexp.Regexp
 }
@@ -69,8 +74,8 @@ func parseMap(b []byte) (*areaMap, error) {
 			}
 		}
 	}
-	if m.Minutes <= 0 || m.AreasSeconds <= 0 || m.SetupSeconds <= 0 || m.ReserveSeconds <= 0 {
-		errs = append(errs, errors.New("minutes, areas_seconds, setup_seconds and reserve_seconds must be set"))
+	if m.Minutes <= 0 || m.AreasSeconds <= 0 || m.SetupSeconds <= 0 || m.ReserveSeconds <= 0 || m.SnapshotSeconds <= 0 {
+		errs = append(errs, errors.New("minutes, areas_seconds, setup_seconds, reserve_seconds and snapshot_seconds must be set"))
 	}
 	known("core_first", m.CoreFirst)
 	known("core_last", m.CoreLast)
@@ -99,6 +104,9 @@ func parseMap(b []byte) (*areaMap, error) {
 		known(fmt.Sprintf("the path %q", p.Match), p.Areas)
 		if (len(p.Areas) > 0) == (p.Run != "") || !slices.Contains([]string{"", runNone, runSetup, runShared}, p.Run) {
 			errs = append(errs, fmt.Errorf("the path %q: want areas, or run: none, setup or shared", p.Match))
+		}
+		if p.AfterSetup && len(p.Areas) == 0 {
+			errs = append(errs, fmt.Errorf("the path %q: after_setup is for areas", p.Match))
 		}
 	}
 	return &m, errors.Join(errs...)
@@ -138,6 +146,8 @@ type affected struct {
 	other bool
 	// two says that a path marked two_runners matched.
 	two bool
+	// usesSetup says that a file affects what the setup areas test.
+	usesSetup bool
 }
 
 func (m *areaMap) match(file string) *pathRule {
@@ -173,6 +183,7 @@ func (m *areaMap) affectedBy(files []string) affected {
 			}
 			if !known {
 				a.setup = append(a.setup, f)
+				a.usesSetup = true
 			}
 			continue
 		}
@@ -180,14 +191,16 @@ func (m *areaMap) affectedBy(files []string) affected {
 		switch {
 		case p == nil || p.Run == runShared:
 			a.shared = append(a.shared, f)
-			a.other = true
+			a.other, a.usesSetup = true, true
 		case p.Run == runSetup:
 			a.setup = append(a.setup, f)
+			a.usesSetup = true
 		case p.Run == runNone:
 		default:
 			for _, n := range p.Areas {
 				add(&a.direct, n, f)
 			}
+			a.usesSetup = a.usesSetup || !p.AfterSetup
 			if p.TwoRunners {
 				a.two = true
 			} else {
@@ -205,6 +218,9 @@ type options struct {
 	runner        int
 	seconds       int
 	noWorkerImage bool
+	// restored says that the environment comes from a snapshot, which has
+	// what the setup areas leave: they don't run.
+	restored bool
 }
 
 // choice is what a pull request's job runs.
@@ -213,6 +229,12 @@ type choice struct {
 	any bool
 	// two says that two runners share the areas.
 	two bool
+	// afterSetup says that the change affects nothing that the setup areas
+	// test, so that the environment may come from a snapshot.
+	afterSetup bool
+	restored   bool
+	// snapshot says that there's time to take one.
+	snapshot bool
 	// run are the areas after the setup's, in the order of their choice, and
 	// why each runs.
 	run []int
@@ -240,8 +262,9 @@ func (m *areaMap) choose(files []string, o options) choice {
 	c := choice{
 		why: map[int]string{}, setupFiles: a.setup,
 		any: len(a.edited)+len(a.direct)+len(a.setup)+len(a.shared) > 0,
-		two: a.two && !a.other,
+		two: a.two && !a.other, restored: o.restored,
 	}
+	c.afterSetup = c.any && !a.usesSetup
 	mine := func(n int) bool {
 		return !c.two || o.runner == 0 || slices.Contains(m.SecondRunner, n) == (o.runner == 2)
 	}
@@ -294,6 +317,7 @@ func (m *areaMap) choose(files []string, o options) choice {
 			consider([]int{n}, core)
 		}
 	}
+	c.snapshot = c.afterSetup && !c.restored && min(left[false], left[true]) >= m.SnapshotSeconds
 	// An area skipped for itself, and then run since another needs it.
 	c.skipped = slices.DeleteFunc(c.skipped, func(s skip) bool { return slices.Contains(c.run, s.area) })
 	return c
@@ -343,21 +367,54 @@ func (m *areaMap) needsWorkerImage(c choice) bool {
 	return slices.ContainsFunc(c.run, func(n int) bool { return m.Areas[n].WorkerImage })
 }
 
-// pattern is the choice as a regular expression of the areas' names, for
-// E2E_RUN: the setup areas, which come first in the scenario, and the
-// chosen ones. TestE2E runs them in the scenario's order.
-func (c choice) pattern() string {
-	if !c.any {
+// setupAreas are the setup areas' numbers.
+func setupAreas() []int {
+	var out []int
+	for n := 1; n <= lastSetup; n++ {
+		out = append(out, n)
+	}
+	return out
+}
+
+// pattern is a regular expression of the areas' names, for E2E_RUN, which
+// is empty for no areas. TestE2E runs them in the scenario's order.
+func pattern(areas []int) string {
+	if len(areas) == 0 {
 		return ""
 	}
-	names := make([]string, 0, lastSetup+len(c.run))
-	for n := 1; n <= lastSetup; n++ {
-		names = append(names, fmt.Sprintf("%02d", n))
-	}
-	for _, n := range slices.Sorted(slices.Values(c.run)) {
+	names := make([]string, 0, len(areas))
+	for _, n := range slices.Sorted(slices.Values(areas)) {
 		names = append(names, fmt.Sprintf("%02d", n))
 	}
 	return "^(" + strings.Join(names, "|") + ")-"
+}
+
+// key hashes the files that a snapshot of the environment after the setup
+// depends on, from git ls-tree -r -z: all but those that no area tests, and
+// those that only areas after the setup do. Two commits with the same key set
+// the environment up alike.
+func (m *areaMap) key(tree []byte) (string, error) {
+	h := sha256.New()
+	n := 0
+	for entry := range bytes.SplitSeq(tree, []byte{0}) {
+		if len(entry) == 0 {
+			continue
+		}
+		_, file, ok := strings.Cut(string(entry), "\t")
+		if !ok {
+			return "", fmt.Errorf("%q isn't a line of git ls-tree -r -z", entry)
+		}
+		if a := m.affectedBy([]string{file}); !a.usesSetup {
+			continue
+		}
+		n++
+		h.Write(entry)
+		h.Write([]byte{0})
+	}
+	if n == 0 {
+		return "", errors.New("git ls-tree's output has no file that the setup areas depend on")
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // minutes writes seconds as the summary does: 45 s, 4 min, 4 min 5 s.

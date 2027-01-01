@@ -11,6 +11,16 @@
 #   test/e2e/env.sh down   removes it, volumes included, and test/e2e/.work/
 #   test/e2e/env.sh all    up, run and down, unless E2E_KEEP=1 keeps it
 #
+# and, for a pull request's e2e job (ci.yml), which keeps the environment as
+# the setup areas leave it on its runner (test/e2e/snapshot.sh):
+#
+#   test/e2e/env.sh snapshot KEY       keeps the running environment
+#   test/e2e/env.sh restore KEY        starts it from the snapshot with that
+#                                      key, in place of up and areas 1 to 14;
+#                                      exits with 3, and leaves nothing, when
+#                                      there's none
+#   test/e2e/env.sh drop-snapshot      deletes the snapshot
+#
 # The environment may set:
 #
 #   E2E_IMAGE        the platform image under test; mylab-platform:e2e
@@ -57,8 +67,15 @@ die() {
 	exit 1
 }
 
+# compose_files prints the environment's compose files, separated by colons.
+compose_files() {
+	printf '%s' "$dir/compose.yaml:$here/compose.test.yaml"
+	# A restored environment's (snapshot.sh).
+	[[ ! -f "$dir/snapshot.yaml" ]] || printf ':%s' "$dir/snapshot.yaml"
+}
+
 compose() {
-	docker compose -p "$project" --env-file "$dir/.env" -f "$dir/compose.yaml" -f "$here/compose.test.yaml" "$@"
+	COMPOSE_FILE="$(compose_files)" docker compose -p "$project" --env-file "$dir/.env" --project-directory "$dir" "$@"
 }
 
 # cert NAME: a certificate for the host NAME, from the suite's CA, into
@@ -81,6 +98,28 @@ EOF
 	openssl x509 -req -in "$secrets/$name.csr" -CA "$secrets/ca.crt" -CAkey "$secrets/ca.key" -CAcreateserial -CAserial "$secrets/ca.srl" \
 		-days 30 -sha256 -extfile "$secrets/$name.cnf" -extensions leaf -out "$secrets/$name.crt" 2>/dev/null
 	rm "$secrets/$name.csr" "$secrets/$name.cnf"
+}
+
+# build_images builds the images of the environment's own containers.
+build_images() {
+	log "building the VMs' images and the client's"
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet -t mylab-e2e-vm:local \
+		-f "$repo/dev/vm.Dockerfile" "$repo/dev" >/dev/null
+	# vm-5, vm-6 and vm-7 have no container runtime (WRK-08).
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet --target bare -t mylab-e2e-vm-bare:local \
+		-f "$repo/dev/vm.Dockerfile" "$repo/dev" >/dev/null
+	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet -t mylab-e2e-client:local \
+		-f "$here/client.Dockerfile" "$here" >/dev/null
+}
+
+# load_worker_image: the customer's cluster has the worker's image of the
+# version under test, which no registry has: its containerd imports it, and
+# the StatefulSet's IfNotPresent finds it.
+load_worker_image() {
+	local worker_image="${E2E_WORKER_IMAGE:-mylab-worker:${E2E_VERSION:-}}"
+	[[ "$worker_image" != none ]] || return 0
+	log "loading $worker_image into ext-k8s"
+	docker save "$worker_image" | compose exec -T ext-k8s ctr -n k8s.io images import - >/dev/null
 }
 
 up() {
@@ -160,14 +199,7 @@ EOF
 	cat "$secrets/ca.crt" >>"$dir/e2e/ca-bundle.crt"
 	chmod 0644 "$dir/e2e/ca-bundle.crt"
 
-	log "building the VMs' images and the client's"
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet -t mylab-e2e-vm:local \
-		-f "$repo/dev/vm.Dockerfile" "$repo/dev" >/dev/null
-	# vm-5, vm-6 and vm-7 have no container runtime (WRK-08).
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet --target bare -t mylab-e2e-vm-bare:local \
-		-f "$repo/dev/vm.Dockerfile" "$repo/dev" >/dev/null
-	BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker buildx build --load --quiet -t mylab-e2e-client:local \
-		-f "$here/client.Dockerfile" "$here" >/dev/null
+	build_images
 
 	log "starting the environment with $image"
 	compose up --detach --wait --wait-timeout 600 --quiet-pull
@@ -177,13 +209,7 @@ EOF
 		COMPOSE_ENV_FILES="$dir/.env" LAB_REGISTRY_PASSWORD_FILE="$secrets/registry-password" \
 		"$repo/dev/scripts/lab-seed.sh"
 
-	# The customer's cluster has the worker's image of the version under
-	# test, which no registry has: its containerd imports it, and the
-	# StatefulSet's IfNotPresent finds it.
-	if [[ "$worker_image" != none ]]; then
-		log "loading $worker_image into ext-k8s"
-		docker save "$worker_image" | compose exec -T ext-k8s ctr -n k8s.io images import - >/dev/null
-	fi
+	load_worker_image
 
 	# The client trusts only the suite's CA here: a certificate from
 	# anywhere else fails.
@@ -244,6 +270,12 @@ collect() {
 # setting NAME prints a setting of the environment's .env, which up wrote.
 setting() { sed -n "s/^$1=//p" "$dir/.env"; }
 
+# set_setting NAME VALUE changes one: neither has a | or a newline.
+set_setting() {
+	sed "s|^$1=.*|$1=$2|" "$dir/.env" >"$dir/.env.new"
+	mv "$dir/.env.new" "$dir/.env"
+}
+
 run() {
 	[[ -f "$dir/.env" ]] || die "there's no environment: run make e2e-up first"
 	mkdir -p "$out"
@@ -255,10 +287,10 @@ run() {
 	(
 		cd "$repo"
 		E2E_WORK="$work" E2E_OUT="$out" E2E_COMPOSE_PROJECT="$project" \
-			E2E_COMPOSE_FILES="$dir/compose.yaml:$here/compose.test.yaml" E2E_ENV_FILE="$dir/.env" \
+			E2E_COMPOSE_FILES="$(compose_files)" E2E_RESTORED="${E2E_RESTORED:-}" E2E_ENV_FILE="$dir/.env" \
 			E2E_HTTPS_PORT="$https_port" E2E_MAIL_PORT="$mail_port" E2E_IMAGE="$image" E2E_VERSION="$version" \
-			go test -tags e2e -count=1 -v -timeout 140m -run "^TestE2E\$/${E2E_RUN:-}" ./test/e2e/ 2>&1 |
-			tee "$out/go-test.log"
+			go test -tags e2e -count=1 -v -timeout 140m -run "^${E2E_TEST:-TestE2E}\$/${E2E_RUN:-}" ./test/e2e/ 2>&1 |
+			tee -a "$out/go-test.log"
 	) || status=$?
 	# How full the suite left the disk, with the whole environment on it:
 	# a runner's must keep room.
@@ -284,8 +316,14 @@ down() {
 	log "the environment is removed"
 }
 
+# shellcheck source=test/e2e/snapshot.sh
+. "$here/snapshot.sh"
+
 case "${1:-}" in
 up) up ;;
+snapshot) take_snapshot "${2:?usage: $0 snapshot KEY}" ;;
+restore) restore_snapshot "${2:?usage: $0 restore KEY}" ;;
+drop-snapshot) drop_snapshot ;;
 run) run ;;
 down) down ;;
 collect) collect ;;
@@ -307,7 +345,7 @@ all)
 	exit "$status"
 	;;
 *)
-	echo >&2 "usage: $0 up|run|down|all|collect"
+	echo >&2 "usage: $0 up|run|down|all|collect|snapshot KEY|restore KEY|drop-snapshot"
 	exit 2
 	;;
 esac

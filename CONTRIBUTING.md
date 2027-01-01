@@ -134,7 +134,7 @@ An area runs with those that it needs, such as 18 with 15 and 26. When not all o
 
 **To add an area,** besides its line in `e2e_test.go`'s scenario, add it to `areas` in the map: its `seconds`, which a run prints as `NN-name took …`, the areas that it `needs`, and `worker_image: true` when it runs the worker's image in a cluster. Keep its needs few: an area that runs after the setup alone runs on more pull requests.
 
-**To add a path,** add a line to `paths`, above the first that would match it: an expression for the files, and either the `areas`, or `run: none`, `setup` or `shared`. The tool's tests, in `make check` when it changes and in CI's `test` job, fail for an area or a Go package that the map lacks.
+**To add a path,** add a line to `paths`, above the first that would match it: an expression for the files, and either the `areas`, or `run: none`, `setup` or `shared`. Add `after_setup: true` only when none of the setup areas uses that code: such a change may start from a [snapshot](#what-pull-requests-keep-on-the-runners) of them. The tool's tests, in `make check` when it changes and in CI's `test` job, fail for an area or a Go package that the map lacks.
 
 ## Running the checks
 
@@ -257,12 +257,17 @@ Those of `c1` are two VMs, 8 cores and 8 GB each, with a disk of at least 40 GB 
 
 ### What pull requests keep on the runners
 
-The `e2e` job of a pull request leaves the images' build cache on its runner, for the next one, in a BuildKit builder of its own, `mylab-pr` ([`.github/scripts/pr-builder.sh`](.github/scripts/pr-builder.sh)), which BuildKit keeps under 5 GB, and under less while the disk has fewer than 8 GB free.
+The `e2e` job of a pull request leaves two things on its runner, for the next one:
 
-Without it, a job builds anew. The nightly and the release runs don't use it. It's a pull request's work, like all that runs on these VMs, which is why a run of an outside contributor's waits for approval. **To clear it,** on the runner's VM, as the runner's user, while no job runs:
+- **The images' build cache,** in a BuildKit builder of its own, `mylab-pr` ([`.github/scripts/pr-builder.sh`](.github/scripts/pr-builder.sh)), which BuildKit keeps under 5 GB, and under less while the disk has fewer than 8 GB free.
+- **A snapshot of the end-to-end environment after its setup areas,** one for each runner ([`test/e2e/snapshot.sh`](test/e2e/snapshot.sh)), about 3 GB: the volume `mylab-e2e-snapshot`, and the images of the same name. A pull request whose change the setup areas don't test starts from it, and its workers and `labctl` are then replaced with the change's own. Its key is a hash of every file that the setup areas may depend on, so that a snapshot of other code is never used, nor one older than 3 days. One is taken only when the time and the disk allow it: 10 GB stay free beside it.
+
+Neither is needed: without them, a job builds and sets up anew, and its log says so. The nightly and the release runs use neither, and delete them first while fewer than 25 GB are free. The cache and the snapshot are a pull request's work, like all that runs on these VMs, which is why a run of an outside contributor's waits for approval. **To clear them,** on the runner's VM, as the runner's user, while no job runs:
 
 ```sh
 docker buildx rm mylab-pr
+docker volume rm mylab-e2e-snapshot
+docker image rm $(docker image ls -q mylab-e2e-snapshot)
 ```
 
 **Compose files** are checked if they're named `compose*.yaml` and live under `dev/`. [`deploy/check.sh`](deploy/check.sh) checks `deploy/compose.yaml` with `.env.example`, alone and with each of its overrides: that it's valid, and that it mounts no `docker.sock`, sets no `DOCKER_HOST`, publishes no port of the master's, names every image with an explicit version, never `latest`, and doesn't give the master `no-new-privileges`. It checks the end-to-end suite's override, `test/e2e/compose.test.yaml`, the same way, and that it and the smoke test's publish ports on 127.0.0.1 alone. It needs `jq`.

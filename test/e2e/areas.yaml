@@ -18,6 +18,9 @@ areas_seconds: 480
 setup_seconds: 275
 # After the suite: removing the environment, and some room.
 reserve_seconds: 60
+# Taking the snapshot of the environment after the setup, when there's none
+# and the time is left (test/e2e/snapshot.sh).
+snapshot_seconds: 120
 
 # What a change to shared code runs, besides the areas that the change
 # affects directly: core_first before them, core_last after them. Signing in
@@ -85,6 +88,13 @@ areas:
 #   setup   the setup areas alone
 #   shared  the core areas: code that every feature stands on
 #
+# after_setup: the setup areas don't use this code, so a change to it may start
+# from a snapshot of the environment after them, which a runner keeps
+# (test/e2e/snapshot.sh). Leave it out when in doubt: the setup areas then run.
+# An area's own test may start from one too. Every file without it, but those
+# of run: none, makes the snapshot's key: once one of them changes, the
+# snapshot is out of date, and isn't used.
+#
 # A file that no path matches is shared. An area's own test,
 # test/e2e/areaNN_test.go, needs no path: its change runs that area.
 paths:
@@ -102,7 +112,7 @@ paths:
 
   # ---- The suite itself
   - {match: '^test/e2e/(areas|coverage)\.yaml$|^test/e2e/(coverage|labseed)_test\.go$', run: none}
-  - {match: '^test/e2e/testdata/(roles|permissions)\.yaml$|^test/e2e/rbacfiles_test\.go$', areas: [18]}
+  - {match: '^test/e2e/testdata/(roles|permissions)\.yaml$|^test/e2e/rbacfiles_test\.go$', areas: [18], after_setup: true}
   - {match: '^test/e2e/', run: shared}
 
   # ---- Unit tests, and generated files, whose sources are in the same change
@@ -111,7 +121,7 @@ paths:
 
   # ---- Everything stands on these
   - {match: '^(go\.(mod|sum)|Makefile)$|^(build|deploy|protocol|api)/', run: shared}
-  - {match: '^cmd/mylab-worker/incluster\.go$', areas: [27, 40]}
+  - {match: '^cmd/mylab-worker/incluster\.go$', areas: [27, 40], after_setup: true}
   - {match: '^cmd/', run: shared}
   - {match: '^internal/master/(api|apperr|audit|config|encryption|events|gateway|health|httpserver|idempotency|ids|lifecycle|rbac|request|streams|workers)/', run: shared}
   - {match: '^internal/master/store/(migrations/|[^/]+$)|^internal/master/doc\.go$', run: shared}
@@ -122,52 +132,55 @@ paths:
   - {match: '^internal/web/(web|api|session|live|flash|failures|websocket|static|markdown)\.go$|^internal/web/(layout|components)\.', run: shared}
 
   # ---- Alerts
-  - {match: '^internal/master/alerts/(alertsapi/)?silences|/queries/alert_silences|^internal/web/projectalerts', areas: [30]}
-  - {match: '^internal/master/alerts/(alertsapi/)?thresholds|/queries/alert_thresholds|^internal/web/thresholds', areas: [30]}
-  - {match: '^internal/master/alerts/((alertsapi/)?notif)|/queries/(alert_notifications|email_outbox)|^internal/master/mail/', areas: [31]}
-  - {match: '^internal/master/alerts/(alertsapi/)?checks|/queries/alert_checks|^internal/web/checks', areas: [32]}
-  - {match: '^internal/master/alerts/reminders', areas: [34]}
+  - {match: '^internal/master/alerts/(alertsapi/)?silences|/queries/alert_silences|^internal/web/projectalerts', areas: [30], after_setup: true}
+  - {match: '^internal/master/alerts/(alertsapi/)?thresholds|/queries/alert_thresholds|^internal/web/thresholds', areas: [30], after_setup: true}
+  - {match: '^internal/master/alerts/((alertsapi/)?notif)|/queries/alert_notifications', areas: [31], after_setup: true}
+  # Invites and sign-in links are emails too.
+  - {match: '^internal/master/mail/|/queries/email_outbox', areas: [31]}
+  - {match: '^internal/master/alerts/(alertsapi/)?checks|/queries/alert_checks|^internal/web/checks', areas: [32], after_setup: true}
+  - {match: '^internal/master/alerts/reminders', areas: [34], after_setup: true}
   # The engine, which every kind of alert goes through.
-  - {match: '^internal/master/alerts/(engine|alerts|rules|sources)\.go$', areas: [29, 30, 31, 32, 51], two_runners: true}
-  - {match: '^internal/master/alerts/|/queries/alerts|^internal/web/alerts|^internal/labctl/alerts', areas: [29, 32]}
+  - {match: '^internal/master/alerts/(engine|alerts|rules|sources)\.go$', areas: [29, 30, 31, 32, 51], two_runners: true, after_setup: true}
+  - {match: '^internal/master/alerts/|/queries/alerts|^internal/web/alerts|^internal/labctl/alerts', areas: [29, 32], after_setup: true}
 
   # ---- Notes, GitOps, and CI jobs
-  - {match: '^internal/master/notes/(dates|notesapi/dates)|^internal/web/notedates', areas: [34, 33]}
-  - {match: '^internal/master/notes/|/queries/notes|^internal/web/note|^internal/labctl/notes', areas: [33, 35, 34]}
-  - {match: '^internal/master/(companydocs|store/queries/company_docs)|^internal/web/companydocs', areas: [37]}
-  - {match: '^internal/master/(cijobs|store/queries/ci_jobs)|^internal/web/ci(jobs|connections)|^internal/labctl/cijobs', areas: [49]}
-  - {match: '^internal/master/forge/', areas: [49, 36]}
-  - {match: '^internal/master/gitdeploy/', areas: [39]}
-  - {match: '^internal/master/gitops/|/queries/git\.|^internal/web/git|^internal/labctl/git', areas: [36, 37, 38, 39]}
+  - {match: '^internal/master/notes/(dates|notesapi/dates)|^internal/web/notedates', areas: [34, 33], after_setup: true}
+  - {match: '^internal/master/notes/|/queries/notes|^internal/web/note|^internal/labctl/notes', areas: [33, 35, 34], after_setup: true}
+  - {match: '^internal/master/(companydocs|store/queries/company_docs)|^internal/web/companydocs', areas: [37], after_setup: true}
+  - {match: '^internal/master/(cijobs|store/queries/ci_jobs)|^internal/web/ci(jobs|connections)|^internal/labctl/cijobs', areas: [49], after_setup: true}
+  - {match: '^internal/master/forge/', areas: [49, 36], after_setup: true}
+  - {match: '^internal/master/gitdeploy/', areas: [39], after_setup: true}
+  - {match: '^internal/master/gitops/|/queries/git\.|^internal/web/git|^internal/labctl/git', areas: [36, 37, 38, 39], after_setup: true}
 
   # ---- Accounts and access
-  - {match: '^internal/master/oidc/|/queries/oidc|^internal/web/sso', areas: [47]}
+  - {match: '^internal/master/oidc/|/queries/oidc|^internal/web/sso', areas: [47], after_setup: true}
   - {match: '^internal/master/(pats|token)/|/queries/personal_access|^internal/web/tokens|^internal/labctl/tokens|^internal/platform/tokenpresets/', areas: [41]}
   - {match: '^internal/platform/totp/|/queries/mfa|^internal/web/mfa', areas: [42]}
   - {match: '^internal/master/auth/', areas: [42, 47, 41]}
   - {match: '^internal/master/(invites|members|password|ratelimit|sshkeys|useradmin|users|registries|platformvariables|clibin|workerbin|docs)/', run: setup}
   - {match: '/queries/(device_logins|invites|members|sessions|sign_in_tokens|ssh_keys|users|registries|platform_variables)', run: setup}
   - {match: '^internal/web/(signin|account|device|users|invites|members|roles|sshkeys|registries|platformvariables|jointokens|cli|docs|styleguide|livedemo|theme|icons|timezones|app\.css|static/|vendor\.sh|codemirror)', run: setup}
-  - {match: '^internal/labctl/(login|docs|version)\.go$|^internal/platform/(buildinfo|cliinstall|docs)/|^packaging/', run: setup}
+  - {match: '^internal/labctl/(login|docs|version|resources|spec)\.go$|^internal/platform/(buildinfo|cliinstall|docs)/|^packaging/', run: setup}
 
   # ---- Kubernetes
-  - {match: '^internal/(kubeconnect|worker/incluster)/|^internal/labctl/connect', areas: [27, 40]}
-  - {match: '^internal/worker/kubernetes/|^internal/master/orchestrator/kube', areas: [25, 26, 40]}
-  - {match: '^internal/master/(resources|namespaces)/|/queries/(resources|namespaces)|^internal/web/(kube|namespaces|resources)|^internal/labctl/(kubernetes|workloads|resources)', areas: [25, 26]}
-  - {match: '^internal/web/clusterkinds', areas: [40]}
+  - {match: '^internal/(kubeconnect|worker/incluster)/|^internal/labctl/connect', areas: [27, 40], after_setup: true}
+  - {match: '^internal/worker/kubernetes/|^internal/master/orchestrator/kube', areas: [25, 26, 40], after_setup: true}
+  - {match: '^internal/master/(resources|namespaces)/|/queries/(resources|namespaces)|^internal/web/(kube|namespaces|resources)|^internal/labctl/(kubernetes|workloads)', areas: [25, 26], after_setup: true}
+  - {match: '^internal/web/clusterkinds', areas: [40], after_setup: true}
 
   # ---- Containers, services and stacks
-  - {match: '^internal/master/containers/|^internal/web/containers\.|^internal/labctl/containers', areas: [48]}
-  - {match: '^internal/master/containersessions/|/queries/container_sessions|^internal/web/(containersessions|terminal)|^internal/labctl/exec', areas: [48, 16]}
-  - {match: '^internal/master/servicelogs/|^internal/web/logs|^internal/labctl/logs|^internal/worker/logbatch/|^internal/master/orchestrator/logs', areas: [16, 26]}
-  - {match: '^internal/master/webhooks/|/queries/webhook|^internal/web/webhooks', areas: [17]}
+  - {match: '^internal/master/containers/|^internal/web/containers\.|^internal/labctl/containers', areas: [48], after_setup: true}
+  - {match: '^internal/master/containersessions/|/queries/container_sessions|^internal/web/(containersessions|terminal)|^internal/labctl/exec', areas: [48, 16], after_setup: true}
+  - {match: '^internal/master/servicelogs/|^internal/web/logs|^internal/labctl/logs|^internal/worker/logbatch/|^internal/master/orchestrator/logs', areas: [16, 26], after_setup: true}
+  - {match: '^internal/master/webhooks/|/queries/webhook|^internal/web/webhooks', areas: [17], after_setup: true}
   - {match: '^internal/platform/imageref/', areas: [15, 17]}
-  - {match: '^internal/worker/swarm/|^internal/master/orchestrator/(docker|swarm|preview)|^internal/master/(deployments|stacks)/|/queries/(deployments|stacks)|^internal/web/(stack|deployments|restart|diff)|^internal/labctl/(diff|spec)|^internal/platform/linediff/', areas: [15, 16]}
+  - {match: '^internal/worker/swarm/|^internal/master/orchestrator/(docker|swarm|preview)', areas: [15, 16]}
+  - {match: '^internal/master/(deployments|stacks)/|/queries/(deployments|stacks)|^internal/web/(stack|deployments|restart|diff)|^internal/labctl/diff|^internal/platform/linediff/', areas: [15, 16], after_setup: true}
   - {match: '^internal/master/orchestrator/', areas: [15, 25, 26]}
   - {match: '^internal/master/variables/|/queries/variables|^internal/web/variables', areas: [15]}
 
   # ---- Servers, and what's seen of them
-  - {match: '^internal/master/serverexecs/|/queries/server_execs|^internal/web/servercommands|^internal/labctl/serverexec', areas: [28]}
+  - {match: '^internal/master/serverexecs/|/queries/server_execs|^internal/web/servercommands|^internal/labctl/serverexec', areas: [28], after_setup: true}
   - {match: '^internal/master/(inventory|auditlog)/|^internal/web/(inventory|audit)', areas: [19, 46]}
   - {match: '^internal/master/monitoring/|^internal/worker/(vitals|hostinfo)/|^internal/web/(monitoring|servermetrics|vitals|cluster)|^internal/labctl/cluster', areas: [46, 19, 25]}
   - {match: '^internal/master/(projects|servers)/|/queries/(projects|servers)|^internal/web/(projects|servers|workers)', areas: [46, 43]}
@@ -178,7 +191,7 @@ paths:
   - {match: 'swarm-?cluster|worker-?install', run: setup}
   - {match: '^playbooks/|^internal/master/builtins/|^internal/web/(builtins|params)|^internal/labctl/builtins', areas: [25, 43]}
   - {match: '^internal/master/platformplaybooks/|/queries/platform_playbooks|^internal/web/platformplaybooks', areas: [38]}
-  - {match: '^internal/master/jobs/|/queries/jobs|^internal/web/jobs|^internal/labctl/jobs', areas: [44]}
+  - {match: '^internal/master/jobs/|/queries/jobs|^internal/web/jobs|^internal/labctl/jobs', areas: [44], after_setup: true}
   - {match: '^internal/master/(playbookruns|playbooks)/|/queries/playbook|^internal/web/(runs|playbooks)', areas: [44, 38]}
   - {match: '^internal/master/(ansible|runner|extravars)/', run: setup}
   - {match: '^internal/master/output/', areas: [15]}

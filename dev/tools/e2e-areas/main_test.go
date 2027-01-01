@@ -105,7 +105,7 @@ func TestMapHasEveryPackage(t *testing.T) {
 }
 
 func TestParseMapRefuses(t *testing.T) {
-	const head = "minutes: 15\nareas_seconds: 480\nsetup_seconds: 275\nreserve_seconds: 60\n"
+	const head = "minutes: 15\nareas_seconds: 480\nsetup_seconds: 275\nreserve_seconds: 60\nsnapshot_seconds: 120\n"
 	for _, c := range []struct{ name, yaml, want string }{
 		{"no times", "areas: {15: {seconds: 1}}", "must be set"},
 		{"an unknown field", head + "aeras: {}", "aeras"},
@@ -223,20 +223,23 @@ func TestRun(t *testing.T) {
 		out         string
 		summary     []string
 	}{
-		{"none", "docs/DESIGN.md\x00", nil, "runners=[]\nworker_image=false\nrun=\n", []string{"None: no area tests"}},
+		{"none", "docs/DESIGN.md\x00", nil, "runners=[]\nworker_image=false\nafter_setup=false\nsnapshot=false\nsetup=\nrun=\n", []string{"None: no area tests"}},
 		{"one feature", "internal/master/companydocs/companydocs.go\x00", nil,
-			"runners=[1]\nworker_image=false\nrun=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14|37)-\n",
+			"runners=[1]\nworker_image=false\nafter_setup=true\nsnapshot=true\nsetup=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14)-\nrun=^(37)-\n",
 			[]string{"| 37 |", "| `internal/master/companydocs/companydocs.go` |"}},
 		{"the worker's image", "internal/kubeconnect/kubeconnect.go\x00", nil,
-			"runners=[1]\nworker_image=true\nrun=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14|25|27|40)-\n", []string{"| 40 |"}},
+			"runners=[1]\nworker_image=true\nafter_setup=true\nsnapshot=true\nsetup=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14)-\nrun=^(25|27|40)-\n", []string{"| 40 |"}},
 		{"two runners", "internal/master/alerts/engine.go\x00", []string{"--runner", "2"},
-			"runners=[1,2]\nworker_image=false\nrun=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14|30|31)-\n", []string{"runner 2 of 2"}},
+			"runners=[1,2]\nworker_image=false\nafter_setup=true\nsnapshot=false\nsetup=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14)-\nrun=^(30|31)-\n", []string{"runner 2 of 2"}},
 		{"a job with no time left for an area", "internal/master/companydocs/companydocs.go\x00",
 			[]string{"--started", strconv.FormatInt(now.Unix()-14*60, 10)},
-			"runners=[1]\nworker_image=false\nrun=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14)-\n",
+			"runners=[1]\nworker_image=false\nafter_setup=true\nsnapshot=false\nsetup=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14)-\nrun=\n",
 			[]string{"**Skipped:**", "| 37 | no time:", "and 0 s are left |"}},
+		{"a restored environment", "internal/master/companydocs/companydocs.go\x00", []string{"--restored"},
+			"runners=[1]\nworker_image=false\nafter_setup=true\nsnapshot=false\nsetup=\nrun=^(37)-\n",
+			[]string{"| 1 to 14, the setup | | from this runner's snapshot"}},
 		{"a file whose name would break the summary", "odd/`|\n::error::x\x00", nil,
-			"runners=[1]\nworker_image=false\nrun=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14|15|25)-\n", []string{"`odd/???::error::x`"}},
+			"runners=[1]\nworker_image=false\nafter_setup=false\nsnapshot=false\nsetup=^(01|02|03|04|05|06|07|08|09|10|11|12|13|14)-\nrun=^(15|25)-\n", []string{"`odd/???::error::x`"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			output := filepath.Join(t.TempDir(), "output")
@@ -274,5 +277,45 @@ func TestNotice(t *testing.T) {
 		if got := tc.c.notice(); got != tc.want {
 			t.Errorf("%q, want %q", got, tc.want)
 		}
+	}
+}
+
+// The snapshot's key changes with what the setup areas use, and with nothing
+// else. What a pull request may start from a snapshot is what the key leaves
+// out.
+func TestKey(t *testing.T) {
+	m := loadMap(t)
+	tree := func(files ...string) []byte {
+		var b bytes.Buffer
+		for _, f := range files {
+			b.WriteString("100644 blob " + f + "\x00")
+		}
+		return b.Bytes()
+	}
+	base := []string{"aaaa\tgo.mod", "aaaa\tinternal/master/invites/invites.go", "aaaa\tinternal/master/notes/notes.go", "aaaa\tdocs/DESIGN.md",
+		"aaaa\ttest/e2e/area14_test.go", "aaaa\ttest/e2e/area33_test.go", "aaaa\tsomething/new.go"}
+	want, err := m.key(tree(base...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, changes := range []bool{true, true, false, false, true, false, true} {
+		files := slices.Clone(base)
+		files[i] = "bbbb" + files[i][4:]
+		got, err := m.key(tree(files...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (got != want) != changes {
+			t.Errorf("a change to %s: the key changes: %t, want %t", files[i][5:], got != want, changes)
+		}
+		if c := m.choose([]string{files[i][5:]}, options{seconds: 480}); c.any && c.afterSetup == changes {
+			t.Errorf("a change to %s: may start from a snapshot: %t, and the key changes: %t", files[i][5:], c.afterSetup, changes)
+		}
+	}
+	if _, err := m.key(nil); err == nil {
+		t.Error("no files have a key")
+	}
+	if _, err := m.key([]byte("go.mod\x00")); err == nil {
+		t.Error("a list of names has a key")
 	}
 }

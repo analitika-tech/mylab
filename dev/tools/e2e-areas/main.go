@@ -5,13 +5,22 @@
 // its 15 minutes have left. "make e2e-affected" asks it about your branch.
 //
 //	git diff -z --no-renames --name-only BASE | go run ./dev/tools/e2e-areas \
-//	  [--runner 1|2] [--started UNIX-TIME] [--no-worker-image] [--output FILE]
+//	  [--runner 1|2] [--started UNIX-TIME] [--no-worker-image] [--restored] [--output FILE]
+//	git ls-tree -r -z HEAD | go run ./dev/tools/e2e-areas --key
 //
 // It reads the changed files from stdin, each ended by a NUL, and prints
 // the choice as Markdown, for a job's summary. --output appends what the
 // workflow reads, as NAME=VALUE lines: runners, a JSON list, empty when no
-// area runs; worker_image, whether an area needs that image; run, a regular
-// expression for E2E_RUN; and notice, the choice in one line.
+// area runs; worker_image, whether an area needs that image; after_setup,
+// whether the environment may come from a snapshot of it after the setup
+// areas (test/e2e/snapshot.sh), and snapshot, whether there's time to take
+// one; setup and run, regular expressions for E2E_RUN, of the setup areas,
+// none when --restored says that the snapshot has them, and of the others,
+// each empty for no areas, which E2E_RUN would take for all;
+// and notice, the choice in one line.
+//
+// --key prints the snapshot's key for a commit: a hash of its files that the
+// setup areas may depend on.
 package main
 
 import (
@@ -40,6 +49,8 @@ func run(args []string, stdin io.Reader, stdout io.Writer, now time.Time) error 
 	runner := fs.Int("runner", 0, "which of two runners the job is, when the change needs two: 1 or 2")
 	started := fs.Int64("started", 0, "when the job started, as a Unix time: only what fits in the time left runs")
 	noWorkerImage := fs.Bool("no-worker-image", false, "the job has no worker image: no area that needs it runs")
+	restored := fs.Bool("restored", false, "the environment comes from a snapshot: the setup areas don't run")
+	key := fs.Bool("key", false, "print the snapshot's key for the output of git ls-tree -r -z on stdin")
 	output := fs.String("output", "", "a file to append the outputs to, as NAME=VALUE lines")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -59,6 +70,13 @@ func run(args []string, stdin io.Reader, stdout io.Writer, now time.Time) error 
 	if err != nil {
 		return err
 	}
+	if *key {
+		k, err := m.key(in)
+		if err == nil {
+			_, err = fmt.Fprintln(stdout, k)
+		}
+		return err
+	}
 	var files []string
 	for f := range bytes.SplitSeq(in, []byte{0}) {
 		if len(f) > 0 {
@@ -66,9 +84,16 @@ func run(args []string, stdin io.Reader, stdout io.Writer, now time.Time) error 
 		}
 	}
 
-	o := options{runner: *runner, seconds: m.AreasSeconds, noWorkerImage: *noWorkerImage}
+	o := options{runner: *runner, seconds: m.AreasSeconds, noWorkerImage: *noWorkerImage, restored: *restored}
+	if *restored {
+		o.seconds += m.SetupSeconds
+	}
 	if *started > 0 {
-		o.seconds = max(0, m.Minutes*60-int(now.Unix()-*started)-m.SetupSeconds-m.ReserveSeconds)
+		o.seconds = m.Minutes*60 - int(now.Unix()-*started) - m.ReserveSeconds
+		if !*restored {
+			o.seconds -= m.SetupSeconds
+		}
+		o.seconds = max(0, o.seconds)
 	}
 	c := m.choose(files, o)
 	if _, err := io.WriteString(stdout, m.markdown(c, o, len(files))); err != nil {
@@ -92,8 +117,13 @@ func run(args []string, stdin io.Reader, stdout io.Writer, now time.Time) error 
 	if err != nil {
 		return err
 	}
+	setup := []int{}
+	if c.any && !c.restored {
+		setup = setupAreas()
+	}
 	// Only numbers, and the words of this program: never a file's name.
-	_, err = fmt.Fprintf(f, "runners=%s\nworker_image=%t\nrun=%s\nnotice=%s\n", list, m.needsWorkerImage(c), c.pattern(), c.notice())
+	_, err = fmt.Fprintf(f, "runners=%s\nworker_image=%t\nafter_setup=%t\nsnapshot=%t\nsetup=%s\nrun=%s\nnotice=%s\n",
+		list, m.needsWorkerImage(c), c.afterSetup, c.snapshot, pattern(setup), pattern(c.run), c.notice())
 	if closeErr := f.Close(); err == nil {
 		err = closeErr
 	}
@@ -113,6 +143,9 @@ func (c choice) notice() string {
 		return strings.Join(s, ", ")
 	}
 	out := fmt.Sprintf("End-to-end areas: 1 to %d, the setup", lastSetup)
+	if c.restored {
+		out += " (from a snapshot)"
+	}
 	if len(c.run) > 0 {
 		out += ", and " + list(c.run)
 	}
@@ -146,7 +179,11 @@ func (m *areaMap) markdown(c choice, o options, files int) string {
 	if len(c.setupFiles) > 0 {
 		why = fileList(c.setupFiles)
 	}
-	fmt.Fprintf(&b, "| 1 to %d, the setup | %s | %s |\n", lastSetup, minutes(m.SetupSeconds), why)
+	if c.restored {
+		fmt.Fprintf(&b, "| 1 to %d, the setup | | from this runner's snapshot, which the change doesn't affect |\n", lastSetup)
+	} else {
+		fmt.Fprintf(&b, "| 1 to %d, the setup | %s | %s |\n", lastSetup, minutes(m.SetupSeconds), why)
+	}
 	for _, n := range slices.Sorted(slices.Values(c.run)) {
 		fmt.Fprintf(&b, "| %d | %s | %s |\n", n, minutes(m.Areas[n].Seconds), c.why[n])
 	}

@@ -1514,6 +1514,7 @@ It needs Docker with Compose that runs privileged containers, Go, `openssl` and 
 | `make e2e-run` | runs the suite against the running environment: `E2E_RUN=<regexp>` picks the areas, such as `E2E_RUN=15` or `E2E_RUN='0[1-9]'`, which continue from what the earlier ones left. Alternatives need parentheses, `E2E_RUN='(0[1-9]|1[0-4]|25|26)'`: without them, Go splits the `|` across the whole test path |
 | `make e2e-down` | removes the environment, volumes included, and `test/e2e/.work/` |
 | `make e2e-affected` | prints the areas that a pull request of your branch would run, which files chose them, and what it would skip, without the environment. `BASE=<ref>` compares with another base than `origin/main` |
+| `make e2e-drop-snapshot` | deletes the machine's snapshot of the environment after the setup areas, which only CI's `e2e` job takes ([`test/e2e/snapshot.sh`](../test/e2e/snapshot.sh)) |
 | `make e2e-coverage` | the list half of the coverage step, without the environment: `coverage.yaml` lists exactly `bin/labctl`'s commands and `api/openapi.json`'s operations. `make check` runs it |
 
 | Variable | Default | What it sets |

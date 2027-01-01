@@ -106,7 +106,7 @@ N ?= 1
 	lab-secrets lab-up lab-stop lab-down lab-reset lab-restore lab-logs lab-ssh lab-seed lab-bare lab-k8s lab-ext-k8s \
 	lab-use lab-status lab-seed-data lab-snapshot lab-test \
 	installer installer-check installer-smoke \
-	e2e e2e-steps e2e-image e2e-up e2e-up-steps e2e-start e2e-run e2e-down e2e-affected e2e-coverage
+	e2e e2e-steps e2e-image e2e-up e2e-up-steps e2e-start e2e-restore e2e-snapshot e2e-drop-snapshot e2e-run e2e-down e2e-affected e2e-coverage
 
 help: ## List the targets
 	@echo 'Usage: make <target>'
@@ -346,6 +346,19 @@ e2e-up-steps: e2e-image
 # The same on images that are built already, as ci.yml's e2e job has them.
 e2e-start:
 	@$(HEAVY) env $(E2E) up
+
+# The environment from the runner's snapshot of it after the setup areas, and
+# taking one (test/e2e/snapshot.sh): ci.yml's e2e job's. KEY is what
+# dev/tools/e2e-areas --key prints. e2e-restore fails when there's no such
+# snapshot.
+e2e-restore:
+	@$(HEAVY) env $(E2E) restore '$(KEY)'
+
+e2e-snapshot:
+	@$(HEAVY) env $(E2E) snapshot '$(KEY)'
+
+e2e-drop-snapshot: ## Delete the machine's snapshot of the end-to-end suite's environment
+	@test/e2e/env.sh drop-snapshot
 
 # They use the image and the version that e2e-up started the environment
 # with.
