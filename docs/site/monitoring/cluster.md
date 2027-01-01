@@ -184,10 +184,11 @@ labctl cluster watch --count 1 -o json | jq '.nodes[] | {name, filesystems: [.vi
 
 **Namespaces**, on the Cluster page, lists every namespace, the managed ones
 first, each with **Managed by mylab** or **Not managed**, and its status.
-Managed namespaces start open, and the others, such as `kube-system`,
-closed: open one to see its workloads, pods and objects
-([A namespace's tree](#a-namespaces-tree)). The page keeps the ones that
-you opened or closed so as it refreshes.
+Every namespace starts closed: open one to see its workloads, pods and
+objects ([A namespace's tree](#a-namespaces-tree)). Your browser remembers
+the ones that you left open, for each project, until you close them: the
+page is as you left it when you come back. Another browser doesn't know
+them.
 
 #### [labctl](#tab/cli)
 
@@ -431,7 +432,8 @@ same tag, a refresh makes the workload run it, without a new revision:
 
 #### [Web UI](#tab/ui)
 
-1. On the Cluster page, choose the workload's name: its drawer opens.
+1. On the Cluster page, open the workload's namespace, and choose the
+   workload's name: its drawer opens.
 2. Choose **Pull latest image**. The page says what a refresh does.
 3. Choose **Pull latest image**. The browser goes to the refresh's page,
    whose output follows it, or, when another deployment of the resource
@@ -470,9 +472,9 @@ wedged but not failing. It needs `deployments.create`.
 
 #### [Web UI](#tab/ui)
 
-1. On the Cluster page, choose the workload's name: its drawer opens. Its
-   actions are **Logs of all pods**, **Pull latest image**, **Restart**
-   and **YAML**.
+1. On the Cluster page, open the workload's namespace, and choose the
+   workload's name: its drawer opens. Its actions are **Logs of all pods**,
+   **Pull latest image**, **Restart** and **YAML**.
 2. Choose **Restart**. The page says what a restart does.
 3. Choose **Restart**. The browser goes to the restart's page, whose output
    follows it, or, when another deployment of the resource runs, back to
@@ -561,8 +563,10 @@ reachable, its nodes that are ready, and its leader.
 #### [Web UI](#tab/ui)
 
 **Stacks** has a disclosure for each stack in the cluster, with its name and
-its health. Stacks start open, and the page keeps the ones that you closed
-so as it refreshes. Inside are its **Services**, its **Replicas**, such as
+its health. Every stack starts closed: open one to see what's in it. Your
+browser remembers the ones that you left open, for each project, until you
+close them: the page is as you left it when you come back. Another browser
+doesn't know them. Inside are its **Services**, its **Replicas**, such as
 **1 of 1 running**, and its **Definition**: the project's stack of its name,
 which links to its page, or **None in the project**. Then comes the table of
 its services ([A stack's services](#a-stacks-services)). **No stack** holds
@@ -648,11 +652,11 @@ worked ([Troubleshooting](../operations/troubleshooting.md)).
 
 #### [Web UI](#tab/ui)
 
-Choose a service's name on the Cluster page: its drawer opens over the
-page, and refreshes every 2 seconds. Under the name are the service's
-actions, each for those who may use it: **Logs** and **Terminal**
-([Logs and terminals](logs-and-terminals.md#a-services-logs)), **Pull latest
-image** ([Webhooks](../administration/webhooks.md)) and
+Open the service's stack on the Cluster page, and choose the service's name:
+its drawer opens over the page, and refreshes every 2 seconds. Under the
+name are the service's actions, each for those who may use it: **Logs** and
+**Terminal** ([Logs and terminals](logs-and-terminals.md#a-services-logs)),
+**Pull latest image** ([Webhooks](../administration/webhooks.md)) and
 **Restart** ([Restart](#restart)). The drawer shows the service's alerts,
 when it has any; its **Health**, **Replicas**, **Update**, with Docker's
 message, **Mode** and **Stack**; its **Image**, with the digest that runs

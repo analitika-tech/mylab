@@ -6,7 +6,8 @@ import "strconv"
 // live region, which the overview stream's snapshots replace whole,
 // rendered first from the cluster's views alone, and a pod's or a
 // workload's drawer, when one is open, over it. keep-open.js keeps the
-// namespaces that the user opened or closed so across the snapshots.
+// namespaces that the user opened open across the snapshots, and the
+// browser remembers them.
 templ kubeClusterPageView(p page, d kubeData, drawer templ.Component) {
 	@layout(p) {
 		if drawer != nil {
@@ -128,14 +129,14 @@ templ kubeHealth(d kubeData) {
 }
 
 // kubeNamespaces is every namespace of the cluster, the managed ones
-// first, each a disclosure, open at first for those that myLab manages.
+// first, each a disclosure, closed unless the user opened it.
 templ kubeNamespaces(d kubeData) {
 	<section aria-labelledby="kube-namespaces" class="space-y-4">
 		<h2 id="kube-namespaces" class="text-heading-03">Namespaces</h2>
 		if views := d.namespaceViews(); len(views) == 0 {
 			<p class="text-muted">The cluster has no namespaces that the workers can list.</p>
 		} else {
-			<keep-open name="namespaces" class="block space-y-2">
+			<keep-open name="namespaces" store={ d.project.clusterStore() } class="block space-y-2">
 				for _, n := range views {
 					@kubeNamespace(d, n)
 				}
@@ -150,7 +151,7 @@ templ kubeNamespaces(d kubeData) {
 // place of the others; inside, a line of facts and its tables, or why its
 // tree couldn't be read.
 templ kubeNamespace(d kubeData, n kubeNamespaceView) {
-	<details id={ namespaceKey(n.ns.Name) } data-key={ namespaceKey(n.ns.Name) } class="filters panel group" open?={ n.ns.Managed }>
+	<details id={ namespaceKey(n.ns.Name) } data-key={ namespaceKey(n.ns.Name) } class="filters panel group">
 		<summary class="h-auto min-h-12 flex-wrap gap-y-1 py-2">
 			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
 			<span class="font-mono wrap-anywhere">{ n.ns.Name }</span>
