@@ -4,8 +4,10 @@ Thanks for helping with mylab. Everyone who takes part follows the [code of cond
 
 ## Workflow
 
-- **Talk about a big change first.** Report a bug or ask for a feature in the [issues](https://github.com/analitika-tech/mylab/issues), and agree on the approach there before you write much code. A small fix can go straight to a pull request.
-- **One change per pull request,** from a branch of your fork to `main`. Its title says what's true once it's merged, such as `labctl: stack apply --deploy saves nothing when the deploy is refused`, and its description why, with a link to the issue that it comes from, if there is one. Fill in the template's checklist.
+- **Talk about a big change first.** Report a bug or ask for a feature in the [issues](https://github.com/analitika-tech/mylab/issues), and agree on the approach there before you write much code.
+- **Every change has an issue,** a small fix too: one without an issue gets one first.
+- **Name the branch `{type}/{issue_number}-{short-description}`,** such as `bug/22-cluster-groups-collapsed` or `feature/9-gitlab-runners`. The type is the issue's label `bug`, `feature` or `docs`; its other labels, such as `area:e2e`, don't count.
+- **One change per pull request,** from a branch of your fork to `main`. Its title says what's true once it's merged, such as `labctl: stack apply --deploy saves nothing when the deploy is refused`, and its description why, with a link to its issue. Fill in the template's checklist.
 - **Sign off every commit** (`git commit -s`): your contribution comes in under the AGPL-3.0, as the [DCO](#sign-off-your-commits-dco) says.
 - **Design changes update [`docs/DESIGN.md`](docs/DESIGN.md) in the same pull request.** That includes what the pull request decides: the packages it adds go in §3, tables in §8.1, internal seams in §11.
 - **A pull request runs the checks** (lint, test, authz, generate, compose, vuln, public, and dco for the sign-offs) on the project's runners, an outside contributor's once a maintainer has approved the run, and a push to `main` runs them again. The image, its isolation test and the end-to-end suite run on release tags, and the suite every night ([CI](#ci)). An image to try out, of any branch, tag or commit, is built by hand by a maintainer, without the tests, and is never a release ([below](#an-image-without-the-tests)).
