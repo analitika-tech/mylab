@@ -298,6 +298,25 @@ prepare() {
 	preparing=
 }
 
+# start: starts the deployment in /opt/mylab, and waits until the master is
+# healthy. It sets master, the ID of its container.
+start() {
+	why="Docker couldn't start it"
+	compose_in "$dir" up -d || failed_start
+	master=$(compose_in "$dir" ps --all --quiet master) || failed_start
+	[ -n "$master" ] || failed_start
+	wait_healthy 180 || failed_start
+}
+
+failed_start() {
+	printf '\n' >&2
+	compose_in "$dir" ps --all >&2 || :
+	compose_in "$dir" logs --no-color --no-log-prefix --tail 20 master 2>&1 | hide_token >&2 || :
+	die "mylab didn't start: $why. The last lines of its log are above, and the whole log is in:
+  cd $dir && $docker compose logs
+Its settings are in $dir/.env. Once they're right, run this command again: it goes on from here."
+}
+
 finish() {
 	step "Starting mylab"
 	start
@@ -351,7 +370,8 @@ main() {
 	case "$found" in
 	installed)
 		say "mylab $(get_env "$dir/.env" MYLAB_VERSION) is installed in $dir already, so nothing was changed."
-		say "To upgrade it: $repo/blob/v$version/docs/site/operations/upgrade.md"
+		say "To update it to the newest release:
+  curl -fsSL $repo/releases/latest/download/update.sh | sh"
 		exit 0
 		;;
 	partial)

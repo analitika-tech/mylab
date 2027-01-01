@@ -120,6 +120,13 @@ func sh(t *testing.T, command string) string {
 	return string(out)
 }
 
+// output is what a command prints, which may fail.
+func output(t *testing.T, name string, args ...string) (string, error) {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), name, args...).CombinedOutput() //nolint:gosec // G204: the test's own.
+	return string(out), err
+}
+
 // api asks the master through Caddy.
 func api(t *testing.T, path string, args ...string) string {
 	t.Helper()

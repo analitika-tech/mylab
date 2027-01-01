@@ -1,0 +1,136 @@
+#!/bin/sh
+# Stands in for docker where mylab is installed, in the tests of update.sh:
+# testdata/docker hands it the calls. The state is in /fake, a file each:
+#
+#   files      the compose files, as the labels have them, one a line
+#   dir        the deployment's directory
+#   version    what the master's container runs, and image, its image
+#   master     the container's status, health and restarts; without it, no
+#              container. caddy the same, with a status alone
+#   database   the database: a line for each version that migrated it
+#
+# A version migrates the database when it starts, and doesn't start with one
+# that a later version migrated, as the real one. /fake/NAME makes a step
+# fail, and /fake/NAME-waits has it wait, for a test to interrupt it.
+set -eu
+fake=/fake
+get() { cat "$fake/$1" 2>/dev/null || printf '%s\n' "${2:-}"; }
+refuse() {
+	echo "$1" >&2
+	exit 1
+}
+step() {
+	if [ -e "$fake/$1-waits" ]; then
+		touch "$fake/$1-reached"
+		/bin/sleep 60
+	fi
+	[ ! -e "$fake/$1-fails" ] || refuse "$1 failed, as the test has it"
+}
+# setting NAME: of the .env that Compose reads.
+setting() { sed -n "s/^$1=//p" "$env" | tail -n 1; }
+
+compose() {
+	dir='' env='' files=''
+	while :; do
+		case "$1" in
+		-p) shift 2 ;;
+		--project-directory) dir=$2 && shift 2 ;;
+		--env-file) env=$2 && shift 2 ;;
+		-f) files="$files $2" && shift 2 ;;
+		*) break ;;
+		esac
+	done
+	env=${env:-$dir/.env}
+	image=$(setting MYLAB_IMAGE)
+	image=${image:-ghcr.io/analitika-tech/mylab/platform}:$(setting MYLAB_VERSION)
+	for file in $files; do
+		[ -e "$file" ] || refuse "open $file: no such file or directory"
+		pinned=$(sed -n 's/^ *image: \(pinned.*\)/\1/p' "$file")
+		image=${pinned:-$image}
+	done
+	case "$*" in
+	'config --services') printf 'caddy\nmaster\n' ;;
+	config) printf 'name: mylab\nservices:\n  caddy:\n    image: caddy:2\n  master:\n    environment:\n      A: b\n    image: %s\nvolumes:\n  mylab-data: {}\n' "$image" ;;
+	'pull master'*) step pull && touch "$fake/pulled" ;;
+	'run --rm --no-deps -T --entrypoint sh master -c mylab-master backup'*)
+		[ "$(get master)" = 'exited  0' ] || refuse 'a backup of a master that runs'
+		step backup
+		sha256sum <"$fake/database" >&2
+		if [ -e "$fake/backup-short" ]; then head -c 3 "$fake/database"; else cat "$fake/database"; fi
+		;;
+	'run --rm --no-deps -T --entrypoint sh master -c '*mylab.db.restore*)
+		[ "$(get master)" = 'exited  0' ] || [ ! -e "$fake/master" ] || refuse 'a restore under a master that runs'
+		step restore
+		cat >"$fake/database.restore"
+		for want in "$@"; do :; done
+		[ "$(sha256sum <"$fake/database.restore" | cut -d ' ' -f 1)" = "$want" ] || refuse 'another database'
+		mv "$fake/database.restore" "$fake/database"
+		;;
+	'up -d --no-deps master')
+		version=${image##*:}
+		echo "$version" >"$fake/version"
+		echo "$image" >"$fake/image"
+		echo 'running starting 0' >"$fake/master"
+		[ "$version" != "$(get breaks)" ] || {
+			echo "migrated by $version" >>"$fake/database"
+			step start
+			get broken 'exited  1' >"$fake/master"
+			return
+		}
+		if [ "$version" = 0.9.1 ] && grep -q 'migrated by 9' "$fake/database"; then
+			echo 'restarting  4' >"$fake/master"
+			return
+		fi
+		grep -q "by $version" "$fake/database" || echo "migrated by $version" >>"$fake/database"
+		echo 'running healthy 0' >"$fake/master"
+		;;
+	'up -d --no-deps --force-recreate caddy')
+		[ "$(get master)" = 'running healthy 0' ] || refuse 'Caddy before the master is healthy'
+		[ "$(get version)" != "$(get breaks-caddy)" ] || {
+			echo 'restarting 2' >"$fake/caddy"
+			return
+		}
+		echo 'running 0' >"$fake/caddy"
+		;;
+	'up -d') ;;
+	*) refuse "the stand-in for docker compose doesn't know: $*" ;;
+	esac
+}
+
+if [ "$1" = compose ]; then
+	shift
+	compose "$@"
+	exit
+fi
+case "$*" in
+'ps '*service=master*) [ ! -e "$fake/master" ] || get masters master ;;
+'ps --quiet --no-trunc '*service=caddy*) grep -q running "$fake/caddy" 2>/dev/null && echo caddy || : ;;
+'ps '*service=caddy*) [ ! -e "$fake/caddy" ] || echo caddy ;;
+'ps --all --filter id='*) echo 'CONTAINER ID' ;;
+'inspect '*image.title*) echo mylab-platform ;;
+'inspect '*working_dir*) get dir ;;
+'inspect '*config_files*) paste -sd, "$fake/files" ;;
+'inspect '*compose.project*) get project mylab ;;
+'inspect '*image.version*) get version ;;
+'inspect '*Config.Image*) get image ;;
+'inspect --format {{.Image}} '*) echo "sha256:$(get version)" ;;
+'inspect '*Health.Log*) get health-log 'not ready: connection refused' ;;
+'inspect '*RestartCount*caddy) get caddy ;;
+'inspect '*RestartCount*) get master ;;
+'inspect --format {{.State.Status}} '*) get master | cut -d ' ' -f 1,2 ;;
+'exec master sh -c du '*) get size 1400 ;;
+'exec master /opt/ansible/bin/python3 '*)
+	printf '{"version":"%s","min_worker_version":"%s"}\n' "$(get says "$(get version)")" "$(get min-worker 0.1.0-0)"
+	;;
+'logs '*master*) echo "$(get version) says why, setup token mlb_abcdefghij" ;;
+'logs '*) echo 'Caddy says why' ;;
+'stop caddy') echo 'exited 0' >"$fake/caddy" ;;
+'stop master') step stop && echo 'exited  0' >"$fake/master" ;;
+'rm --force master') rm "$fake/master" ;;
+'info '*DockerRootDir*) echo /var/lib ;;
+'info '*DriverStatus*) echo '[[Backing Filesystem extfs]]' ;;
+'image inspect --format {{.Size}} '*) echo 1000000000 ;;
+'image inspect --format {{.Id}} '*) get image-id 'sha256:0.9.1' ;;
+'image inspect '*) [ -e "$fake/pulled" ] ;;
+*) refuse "the stand-in for docker doesn't know: $*" ;;
+esac

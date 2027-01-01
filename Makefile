@@ -206,18 +206,18 @@ notice-check: $(GO_LICENSES) ## Fail if NOTICE is stale, or a module's licence i
 public-check: ## Fail if a tracked file names an internal host, address, VPN or account, or holds a placeholder (build/check-public.sh)
 	build/check-public.sh
 
-# install.sh, which each release has (packaging/install/, build/installer.sh):
-# its checks in containers of Debian, Ubuntu and Rocky Linux, with a stand-in
-# for docker, and a real install of the platform's image, with Docker Engine
-# in the dev lab's VM. CI runs the first, and release.yml the second, on the
+# install.sh and update.sh, which each release has (packaging/install/,
+# build/installer.sh): their checks in containers of Debian, Ubuntu and Rocky
+# Linux, with a stand-in for docker, and a real install of the platform's
+# image, and update to it, with Docker Engine in the dev lab's VM. CI runs the first, and release.yml the second, on the
 # candidate, before it publishes.
-installer: ## Write install.sh and its archive, as a release has them, to dist/installer/
+installer: ## Write install.sh, update.sh and their archive, as a release has them, to dist/installer/
 	build/installer.sh '$(VERSION)' dist/installer
 
-installer-check: ## Check install.sh: shellcheck, and its tests on Debian, Ubuntu and Rocky Linux with a stand-in for docker (RUN=<regexp> for some)
+installer-check: ## Check install.sh and update.sh: shellcheck, and their tests on Debian, Ubuntu and Rocky Linux with a stand-in for docker (RUN=<regexp> for some)
 	$(HEAVY) test/installer/check.sh $(if $(RUN),'$(RUN)')
 
-installer-smoke: docs-versions ## Build the platform image as mylab-platform:installer, and install it with install.sh in a VM with Docker Engine
+installer-smoke: docs-versions ## Build the platform image as mylab-platform:installer, install it with install.sh, and update the previous release to it, in a VM with Docker Engine
 	$(HEAVY) docker buildx build --load -f build/master.Dockerfile -t mylab-platform:installer \
 		--build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILT_AT=$(BUILT_AT) .
 	$(HEAVY) test/installer/smoke.sh mylab-platform:installer '$(VERSION)'

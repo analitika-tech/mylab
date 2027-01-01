@@ -209,7 +209,19 @@ func start(t *testing.T, as user, command string, env ...string) *run {
 
 func ioctl(t *testing.T, f *os.File, request uintptr, argument unsafe.Pointer) {
 	t.Helper()
-	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), request, uintptr(argument)); errno != 0 {
+	// Not through f.Fd, after which closing the terminal would wait for the
+	// read that waits for its output.
+	conn, err := f.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var errno syscall.Errno
+	if err := conn.Control(func(fd uintptr) {
+		_, _, errno = syscall.Syscall(syscall.SYS_IOCTL, fd, request, uintptr(argument))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if errno != 0 {
 		t.Fatal(errno)
 	}
 }
@@ -701,7 +713,7 @@ func TestInstalledAlready(t *testing.T) {
 	before := snapshot(t)
 	for _, as := range []user{admin, root, nobody} {
 		write(t, fake+"/calls", "")
-		has(t, start(t, as, install).exits(0), "mylab "+version+" is installed in "+dir+" already, so nothing was changed.", "operations/upgrade.md")
+		has(t, start(t, as, install).exits(0), "mylab "+version+" is installed in "+dir+" already, so nothing was changed.", "/releases/latest/download/update.sh | sh")
 		if calls := read(t, fake+"/calls"); calls != "" {
 			t.Errorf("docker ran: %s", calls)
 		}
@@ -813,7 +825,7 @@ func TestGoesOnAfterFailedStart(t *testing.T) {
 			r.withoutEmail("mylab.test")
 			r.answer(confirm, "y")
 			out := r.exits(1)
-			has(t, out, "mylab didn't start.", "the master says why", "run this command again")
+			has(t, out, "mylab didn't start: ", "the master says why", "run this command again")
 			hasNot(t, out, "mlb_abc")
 			if !exists(marker) {
 				t.Fatal("no marker")
@@ -969,7 +981,17 @@ func TestPreparedDirectory(t *testing.T) {
 // A download that breaks off, at any point, runs nothing.
 func TestBrokenDownload(t *testing.T) {
 	reset(t)
-	script := read(t, dist+"/install.sh")
+	brokenDownload(t, dist+"/install.sh")
+	untouched(t)
+	if calls := read(t, fake+"/calls"); calls != "" {
+		t.Errorf("docker ran: %s", calls)
+	}
+}
+
+// brokenDownload runs the start of a script, cut at every line and more.
+func brokenDownload(t *testing.T, file string) {
+	t.Helper()
+	script := read(t, file)
 	last := strings.LastIndex(script, "main \"$@\"")
 	if last < 0 || script[last:] != "main \"$@\"\n" {
 		t.Fatal("the script doesn't end with its start")
@@ -994,9 +1016,5 @@ func TestBrokenDownload(t *testing.T) {
 		if strings.Contains(string(out), "Checking this server") {
 			t.Fatalf("the first %d bytes ran: %s", cut, out)
 		}
-	}
-	untouched(t)
-	if calls := read(t, fake+"/calls"); calls != "" {
-		t.Errorf("docker ran: %s", calls)
 	}
 }

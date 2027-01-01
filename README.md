@@ -16,6 +16,12 @@ curl -fsSL https://github.com/analitika-tech/mylab/releases/latest/download/inst
 
 It checks the server first, and changes nothing while something is missing. Then it asks for the domain and, if you have one, your mail server, installs the newest release in `/opt/mylab`, and starts it. At the end, it prints the link and the token with which you create the first admin, and how to copy the encryption key: keep that copy somewhere safe, since without it, the secrets in the database and in its backups are lost.
 
+To update mylab to the newest release, with a backup first and a way back if it fails, run [`update.sh`](docs/site/operations/upgrade.md) in the same way:
+
+```sh
+curl -fsSL https://github.com/analitika-tech/mylab/releases/latest/download/update.sh | sh
+```
+
 Email is optional: without it, mylab works, but can't invite users, or send sign-in links and alerts by email. [Install the master](docs/site/operations/install.md) says what the script does, and how to do the same by hand. The pages after it cover upgrades, backups and troubleshooting.
 
 **With an AI agent:** the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) is a repository of skills that an agent, such as Claude Code, follows. Its `install-master` skill does all of the above on your server over SSH, checks it from outside, and records it in a private copy of the skillset, which keeps your infrastructure's docs. Its `onboarding` skill explains mylab and starts the install, `gitops` connects your infrastructure's repository to the master, and `upgrade-master` upgrades it to a new release.

@@ -5,6 +5,13 @@
 set -eu
 fake=/fake
 echo "$(id -u) $*" >>"$fake/calls"
+# An update's server has a deployment, which another script stands in for.
+if [ -e "$fake/files" ] && [ "$1" != --version ] && [ "$1" != context ]; then
+	case "$*" in
+	'version '* | 'info '*OperatingSystem* | 'compose version --short') ;;
+	*) exec /usr/local/lib/docker-deployment "$@" ;;
+	esac
+fi
 # answer FILE DEFAULT
 answer() {
 	if [ -e "$fake/$1" ]; then cat "$fake/$1"; else printf '%s\n' "$2"; fi

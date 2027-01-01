@@ -48,6 +48,18 @@ Then delete the previous one here:
 sudo rm secrets/mylab_kek_previous
 ```
 
+### A backup from before a rotation
+
+Its data keys are wrapped by the previous KEK. `update.sh --rollback` says so when the [backup of the last update](backup.md#the-backups-of-an-update) needs one, with its ID, and changes nothing until it's there. The master's log names the KEKs that it has by the same ID, as `kek_id`.
+
+Put the previous KEK back in `secrets/mylab_kek_previous`, in the deployment's directory. This asks for it, and shows what you type:
+
+```sh
+sudo sh -c 'umask 077; printf "Previous KEK: "; IFS= read -r kek && printf "%s\n" "$kek" >secrets/mylab_kek_previous; chown 10001:10001 secrets/mylab_kek_previous'
+```
+
+Run the rollback again. It starts the old version with both keys, and then asks you to run `keys rotate` and to start the master with the new KEK alone, as steps 2 and 3 above do.
+
 ## Resetting the admin's password
 
 There's no password reset by email. If the admin's password is lost, or the account is locked after too many failed sign-ins, reset it on the host:
