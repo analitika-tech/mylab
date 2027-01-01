@@ -250,8 +250,8 @@ The workflows in [`.github/workflows/`](.github/workflows) run on GitHub Actions
 
 | Label | Its jobs |
 | --- | --- |
-| `c1` | the heavy ones: `lint`, `test`, `authz`, the end-to-end suite, `isolation`, the image builds, and a release's `publish` and `release` |
-| `c1-light` | the small ones: `generate`, `compose`, `vuln`, `public`, `dco`, `areas`, `checks-passed`, and the `prepare`, `summary`, `retention`, `report` and `cleanup` of the other workflows |
+| `c1` | the heavy ones: `lint`, `test`, `authz`, `vuln`, which is short but takes nearly 5 GB of memory, the end-to-end suite, `isolation`, the image builds, and a release's `publish` and `release` |
+| `c1-light` | the small ones: `generate`, `compose`, `public`, `dco`, `areas`, `checks-passed`, and the `prepare`, `summary`, `retention`, `report` and `cleanup` of the other workflows |
 
 Those of `c1` are two VMs, 8 cores and 8 GB each, with a disk of at least 40 GB each: the end-to-end suite adds about 16–17 GB to it while it runs, and the kubelets of the suite's k3s nodes evict pods once it's 95% full. What pull requests keep there besides takes more ([below](#what-pull-requests-keep-on-the-runners)). The runners run one job at a time each, on the VM itself, as the runner's user, with the VM's Docker and sudo, and keep Go's module and build caches between jobs, so the workflows cache nothing in GitHub's cache. The end-to-end suite, which mounts its certificates and connects to the ports it publishes, runs on the VM's Docker, as on a developer's machine, and removes what a cancelled run left before it starts. `make unit-check` still copies its files in with `docker cp` rather than bind-mounting them, so that it works with a Docker that doesn't see the workspace. The release's image builds cache their layers in GHCR, a tag for each job, which the nightly run reads too; a pull request's, on the runner.
 

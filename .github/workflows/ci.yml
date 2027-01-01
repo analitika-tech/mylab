@@ -176,8 +176,10 @@ jobs:
       - name: Check the installer
         run: make installer-check
 
+  # Short, but not light: govulncheck loads the whole program, and peaks at
+  # nearly 5 GB. On the c1-light runners, every run of it took the runner down.
   vuln:
-    runs-on: [self-hosted, linux, x64, c1-light]
+    runs-on: [self-hosted, linux, x64, c1]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
