@@ -398,6 +398,11 @@ func (m *Manager) session(ctx context.Context) outcome {
 	// The connection takes the welcome's limits.
 	mx := mux.New(conn, mux.Options{Limits: welcome.Limits, Log: m.log})
 	m.register(mx, cmds)
+	// What the project's type sets is in place before the first request is
+	// answered.
+	if m.cfg.Vitals != nil {
+		m.cfg.Vitals.WatchRestarts(welcome.ClusterType == protocol.ProjectBareMetal)
+	}
 	since := time.Now()
 	runCtx, stopRun := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopRun()
@@ -407,7 +412,6 @@ func (m *Manager) session(ctx context.Context) outcome {
 	var recapable atomic.Bool
 	go m.watchDrivers(runCtx, mx, names(active), &recapable)
 	if m.cfg.Vitals != nil {
-		m.cfg.Vitals.WatchRestarts(welcome.ClusterType == protocol.ProjectBareMetal)
 		go m.reportVitals(runCtx, mx, every)
 	}
 
