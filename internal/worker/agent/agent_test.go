@@ -403,7 +403,9 @@ func TestProjectType(t *testing.T) {
 			release := make(chan struct{})
 			close(release)
 			mgr, _, _ := newManager(t, m, &fakeDriver{containers: true, release: release})
-			v := &fakeVitals{}
+			// Slow to take the setting: the worker must answer no request
+			// before it has.
+			v := &fakeVitals{watchDelay: 20 * time.Millisecond}
 			mgr.cfg.Vitals = v
 			ctx, cancel := context.WithCancel(t.Context())
 			done := make(chan error, 1)
@@ -574,6 +576,8 @@ type fakeVitals struct {
 	reports int
 	// restarts says whether the reports name the restarting containers.
 	restarts bool
+	// watchDelay is how long WatchRestarts takes.
+	watchDelay time.Duration
 }
 
 func (v *fakeVitals) Prime() {
@@ -583,6 +587,7 @@ func (v *fakeVitals) Prime() {
 }
 
 func (v *fakeVitals) WatchRestarts(on bool) {
+	time.Sleep(v.watchDelay)
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.restarts = on
