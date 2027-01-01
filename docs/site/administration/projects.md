@@ -1,6 +1,6 @@
 ---
 title: Projects
-description: Create a project, with its project type, Docker Swarm, Kubernetes, bare metal or database, and its cluster, formed by mylab or connected, which never change; change its name, its description, whether commands run on its servers and the cluster-scoped kinds that a Kubernetes project may deploy; and delete it.
+description: Create a project of any type, Docker Swarm, Kubernetes, bare metal or database, change its settings, such as its name and whether commands run on its servers, and delete it.
 ---
 
 A **project** is a set of servers and what runs on them, with one cluster, or none: its

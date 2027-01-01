@@ -1,6 +1,6 @@
 ---
 title: A bare-metal project's containers
-description: The containers of a bare-metal project's servers, read from each server's Docker. List and filter them, read and download their logs, restart one and open a terminal in one; who may do what, why a server shows none, and what mylab never does to them.
+description: "The containers of a bare-metal project's servers: list them, read and download their logs, restart one, open a terminal in one, and find out why a server shows none."
 ---
 
 A bare-metal project's servers run containers with plain Docker, each server
@@ -206,7 +206,7 @@ each code with 503, for a command that names the server.
 | Code | Why | What to do |
 |---|---|---|
 | `worker_missing` | the server has no worker | run [`worker-install`](../guides/worker-install.md) on it |
-| `worker_disconnected` | its worker isn't connected, or is just reconnecting, as after Docker was installed | wait half a minute; then see [Troubleshooting](../operations/troubleshooting.md) |
+| `worker_disconnected` | its worker isn't connected, or is just reconnecting, as after Docker was installed | wait half a minute; then see [Troubleshooting](../operations/troubleshooting.md#a-worker-cant-connect) |
 | `worker_outdated` | its worker is older than the master, and can't list containers | run `worker-install` again, which upgrades it |
 | `docker_missing` | the server has no Docker | install Docker, then run `worker-install` again. mylab doesn't install it |
 | `docker_access_off` | the worker may not use Docker | run `worker-install` with **Let myLab manage this server's containers**, `manage_containers`, on |

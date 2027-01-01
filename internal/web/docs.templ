@@ -71,7 +71,7 @@ templ docsSidebar(v docsView, where string) {
 			for _, sec := range v.nav.Sections {
 				<div>
 					<p class="docs-caption px-4">{ sec.Title }</p>
-					@docsNavPages(v, sec.Pages, 0)
+					@docsNavPages(v, sec.Pages, 1)
 				</div>
 			}
 		</nav>
@@ -79,8 +79,9 @@ templ docsSidebar(v docsView, where string) {
 	</div>
 }
 
-// docsNavPages is a list of pages of the navigation, at depth, each with
-// its children, nested. The page that's read is current, and lists its ##
+// docsNavPages is a list of pages of the navigation, at depth, which is 1
+// for a section's, one step in from its title, each with its children,
+// nested. The page that's read is current, and lists its ##
 // headings below it.
 templ docsNavPages(v docsView, pages []apiDocsNavPage, depth int) {
 	<ul>

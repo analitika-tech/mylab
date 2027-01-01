@@ -1,6 +1,6 @@
 ---
 title: Logs and terminals
-description: Both kinds of cluster's logs and terminals. A Swarm service's logs, live, from a given time, of its crashed tasks and as a download, and terminals in its containers; a Kubernetes pod's logs, also of a previous container, a workload's across its pods, and terminals in a pod's container, only in the namespaces that mylab manages; each terminal recorded as a container session.
+description: The logs of a Swarm service or a Kubernetes pod or workload, live, from a given time or as a download, and terminals in running containers, each recorded as a container session.
 ---
 
 A project's containers write logs, and run commands, and mylab reads both
@@ -103,7 +103,7 @@ seconds, as after the node crashed, is left out. `labctl` then prints
 `warning: <why>` on stderr, naming the node, and the page says **Some logs
 are missing.** When mylab reads a node's part from that node's own worker
 instead, the warning says so, and the page says **Some lines come from a
-node's worker.** [Troubleshooting](../operations/troubleshooting.md) says
+node's worker.** [Troubleshooting](../operations/troubleshooting.md#a-services-logs-warn-that-a-nodes-part-is-missing) says
 what to do about a node that Docker keeps calling unavailable.
 
 ## A crashed task's logs
@@ -463,5 +463,5 @@ log records each session's opening and end.
 - [Stacks](../deployments/stacks.md): what deploys the services.
 - [Resources](../deployments/resources.md): what deploys the pods, and
   where a secret variable may go.
-- [Troubleshooting](../operations/troubleshooting.md): a rollout that
+- [Troubleshooting](../operations/troubleshooting.md#deploys): a rollout that
   fails.

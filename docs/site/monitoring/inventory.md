@@ -113,7 +113,7 @@ history and your silences; some items never fire one, such as
 | `cluster_unavailable` | no worker can read the cluster, so what runs in it is unknown; never in a project whose servers are all [database servers](../provisioning/servers.md#database-servers), which has no cluster | a Swarm's never formed: `labctl run swarm-cluster --builtin --follow`; a connected cluster's admin runs `labctl cluster connect --kubeconfig <file>`; else see the workers |
 | `node_missing` | a server isn't a node of the project's cluster; never a database server, which is in no cluster | `labctl run swarm-cluster --builtin --follow`, or `k3s-cluster` for a Kubernetes project |
 | `node_not_ready` | a node isn't ready, or a Swarm node isn't active | `labctl server ping <server>` |
-| `metrics_unavailable` | metrics-server doesn't answer, so the nodes have no CPU and memory figures | `labctl node list` says why ([Troubleshooting](../operations/troubleshooting.md)) |
+| `metrics_unavailable` | metrics-server doesn't answer, so the nodes have no CPU and memory figures | `labctl node list` says why ([Troubleshooting](../operations/troubleshooting.md#nodes-show-no-cpu-or-memory-and-metrics-server-doesnt-answer)) |
 | `variables_missing` | a stack's latest revision needs variables that nobody has | `labctl variable create …` |
 | `stack_not_deployed` | a saved stack isn't deployed | `labctl deploy <stack> --follow` |
 | `stack_running_unmanaged` | a saved stack runs in the cluster, but wasn't deployed from mylab | `labctl stack diff <stack>`: what a deploy would replace |

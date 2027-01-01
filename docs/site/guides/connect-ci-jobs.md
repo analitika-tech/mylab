@@ -1,6 +1,6 @@
 ---
 title: Connect GitHub and Forgejo
-description: Show the jobs of GitHub's and Forgejo's CI runners in a bare-metal project. Make a connection, add its webhook to a repository or an organization with the exact settings on each forge, what must be reachable, a reverse proxy that lets only the webhook in, replacing the secret, and what to check when nothing comes.
+description: "Show the jobs of GitHub's and Forgejo's CI runners in a bare-metal project: make a connection, add its webhook on the forge, and find out why nothing comes."
 ---
 
 A bare-metal project's [CI jobs](../monitoring/ci-jobs.md) come from

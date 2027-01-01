@@ -2,7 +2,11 @@
 # order, in sections. A page's children nest below it, three levels at
 # most. CONTRIBUTING.md says how to add a page. The sections of a project's
 # pages follow the web UI's side navigation: Provisioning, Deployments,
-# Monitoring and Administration.
+# Monitoring, which has the pages above the web UI's sections too, such as
+# Alerts, Inventory and Notes, and Administration. A page that describes
+# one of the web UI's is in its section, whatever its path; the Guides are
+# tasks. Installing and upgrading the master comes right after Getting
+# started, and its operator's other pages are in Operating mylab.
 format: 1
 title: mylab
 sections:
@@ -10,6 +14,10 @@ sections:
     pages:
       - index.md
       - getting-started/concepts.md
+  - title: Installing and upgrading
+    pages:
+      - operations/install.md
+      - operations/upgrade.md
   - title: Guides
     pages:
       - path: guides/playbooks.md
@@ -23,13 +31,12 @@ sections:
           - guides/platform-playbook-servers.md
           - guides/provision-from-ci.md
       - guides/docker-host.md
-      - guides/server-commands.md
       - guides/gitops.md
       - guides/connect-ci-jobs.md
-      - guides/notes.md
   - title: Provisioning
     pages:
       - provisioning/servers.md
+      - guides/server-commands.md
       - provisioning/workers.md
       - provisioning/playbooks.md
       - provisioning/runs.md
@@ -46,6 +53,7 @@ sections:
       - monitoring/logs-and-terminals.md
       - monitoring/inventory.md
       - monitoring/alerts.md
+      - guides/notes.md
       - monitoring/ci-jobs.md
   - title: Administration
     pages:
@@ -67,8 +75,6 @@ sections:
       - cli/docs.md
   - title: Operating mylab
     pages:
-      - operations/install.md
-      - operations/upgrade.md
       - operations/backup.md
       - operations/keys.md
       - operations/ansible.md

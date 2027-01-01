@@ -1,6 +1,6 @@
 ---
 title: CI jobs
-description: What GitHub's and Forgejo's runners do for a bare-metal project, from the forges' webhooks. The list of workflow runs, its filters and pages, a run's jobs, steps and earlier attempts, what each state means, what each forge doesn't send, how long runs are kept, and who sees them.
+description: "What GitHub's and Forgejo's runners do for a bare-metal project: its workflow runs, with their jobs and steps, what each state means, and how long they're kept."
 ---
 
 A bare-metal project often holds the servers that CI runners run on. Its

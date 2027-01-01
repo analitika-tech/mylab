@@ -78,9 +78,9 @@ func TestDocsIndex(t *testing.T) {
 		`<a href="/" class="shell-name">mylab</a>`,
 		`<a href="/sign-in?next=%2Fdocs%2Fcurrent%2F" class="shell-action">Sign in</a>`,
 		`<p class="docs-caption px-4">Getting started</p>`,
-		`<a href="/docs/current/" class="docs-link pl-4" aria-current="page">Introduction</a>`,
-		`<a href="/docs/current/guides/playbooks" class="docs-link pl-4">Playbooks</a>`,
-		`<a href="/docs/current/guides/platform-playbooks" class="docs-link pl-8">Platform playbooks</a>`,
+		`<a href="/docs/current/" class="docs-link pl-8" aria-current="page">Introduction</a>`,
+		`<a href="/docs/current/guides/playbooks" class="docs-link pl-8">Playbooks</a>`,
+		`<a href="/docs/current/guides/platform-playbooks" class="docs-link pl-12">Platform playbooks</a>`,
 		`<a href="/docs/current/guides/deploy-a-stack#deploy">deploy a stack</a>`,
 		`This instance is at <a href="`+fakePublicURL+`">`+fakePublicURL+`</a>`,
 	)
@@ -90,6 +90,21 @@ func TestDocsIndex(t *testing.T) {
 	// Both themes.
 	b.cookies[themeCookie] = "dark"
 	checkHTML(t, "dark", b.get("/docs/current/"), `<html lang="en" data-theme="dark">`)
+}
+
+// Each level of the navigation is indented further than the one above it:
+// the served docs' five, from a section's title to the headings of a page
+// at the deepest, by 16px, and the company docs' deeper folders by 8px, until
+// half of the column is left.
+func TestDocsIndent(t *testing.T) {
+	for depth, want := range []string{
+		"pl-4", "pl-8", "pl-12", "pl-16", "pl-20",
+		"pl-22", "pl-24", "pl-26", "pl-28", "pl-30", "pl-32", "pl-34", "pl-36", "pl-36",
+	} {
+		if got := docsIndent(depth); got != want {
+			t.Errorf("docsIndent(%d) = %q, want %q", depth, got, want)
+		}
+	}
 }
 
 // A page has its breadcrumbs, Previous and Next, its headings on the right
@@ -107,7 +122,7 @@ func TestDocsPage(t *testing.T) {
 			`<li aria-current="page" class="text-fg">Platform playbooks</li>`,
 		`<a href="/docs/current/guides/playbooks" rel="prev" class="docs-pager">`,
 		`<a href="/docs/current/reference/notices" rel="next" class="docs-pager sm:items-end sm:text-right">`,
-		`<a href="/docs/current/guides/platform-playbooks" class="docs-link pl-8" aria-current="page">Platform playbooks</a> <ul><li><a href="#who-sees-them" class="docs-link text-muted pl-12">Who sees them</a></li></ul>`,
+		`<a href="/docs/current/guides/platform-playbooks" class="docs-link pl-12" aria-current="page">Platform playbooks</a> <ul><li><a href="#who-sees-them" class="docs-link text-muted pl-16">Who sees them</a></li></ul>`,
 		`<aside class="docs-toc max-xl:hidden print:hidden" aria-label="On this page">`,
 		`<a href="#who-sees-them" class="link block text-body-compact-01">Who sees them</a>`,
 		`<h2 id="who-sees-them">Who sees them<a href="#who-sees-them" class="doc-anchor" aria-label="Permalink: Who sees them">#</a></h2>`,

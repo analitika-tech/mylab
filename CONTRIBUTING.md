@@ -85,7 +85,7 @@ The docs that every instance serves, at `/docs` and through the API, are in [`do
 **To add a page:**
 
 1. Write it in Markdown, as `docs/site/<section>/<name>.md`: lowercase letters, digits and hyphens make a page's path, which its URL takes, `/docs/current/<section>/<name>`. It reads as it does on GitHub: CommonMark, with GitHub's tables, strikethrough, autolinks and task lists. `search.md`, and anything below `files/`, can't be pages: the web UI's routes take them.
-2. Give it a title: front matter at its top, between lines of `---`, with `title` and an optional `description`, one sentence that search results and agents show; or a `#` heading at its top, then its only one. Sections are `##` headings and below.
+2. Give it a title: front matter at its top, between lines of `---`, with `title` and an optional `description`, one or two sentences, 200 characters at most, that the page and agents show; or a `#` heading at its top, then its only one. Sections are `##` headings and below.
 3. List it in [`docs/site/nav.yaml`](docs/site/nav.yaml), once, in its section, where it goes in the order. A page with children has `path:` and `pages:`, three levels at most.
 4. **Links** to other pages are relative paths to their `.md` files, `../guides/deploy-a-stack.md#deploy` with a heading's id as GitHub makes it, so they work on GitHub too. Links out of the docs are `http`, `https` or `mailto`, and links into the app are paths, such as `/cli`.
 5. **Images** go in `docs/site/images/`, PNG, WebP or SVG without scripts, and pages show them with relative paths, `![What it shows](../images/flow.svg)`.
@@ -275,7 +275,7 @@ There are no build attestations: BuildKit attaches an SBOM and provenance to the
 
 **When a run fails** in the gate, nothing is published: fix the cause on `main`, and tag the fix with the next version, such as `v0.1.0-rc.2`. When only the release job failed, after the image was pushed, re-run the failed jobs: the image's tags already name the release's image. A draft release that the job created before it failed must be deleted first. A re-run runs the tagged commit's `release.yml`, though: when the fix is in the workflow itself, as for `v0.1.1-rc.2`, whose release job couldn't copy the binaries out of the image, fix it on `main` and tag the next version.
 
-[Operating mylab](docs/site/operations/install.md), in the served docs, installs and upgrades a release.
+[Installing and upgrading](docs/site/operations/install.md), in the served docs, installs and upgrades a release.
 
 ## For maintainers
 

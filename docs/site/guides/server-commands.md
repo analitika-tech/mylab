@@ -239,7 +239,7 @@ labctl audit list --action server_exec
 
 ## Related
 
-- [Troubleshooting](../operations/troubleshooting.md): reading a server's
+- [Troubleshooting](../operations/troubleshooting.md#read-a-servers-state-without-a-playbook): reading a server's
   units, logs, disks and containers.
 - [Variables](../getting-started/concepts.md#variables-and-registries), which
   commands reference.

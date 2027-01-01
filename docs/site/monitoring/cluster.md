@@ -1,6 +1,6 @@
 ---
 title: The cluster
-description: A project's live cluster. A Swarm project's stacks, their services, and a service's drawer with its tasks, logs, terminals and restart; a Kubernetes project's resources, health, its nodes with their servers and metrics, every namespace, each namespace's workloads, Services, Ingresses and objects, a workload's pods, the addresses inside the cluster, what managed by mylab means, a pod, an object's YAML, the overview, and why Secrets never show.
+description: "A project's live cluster: a Swarm's stacks, services and tasks, or a Kubernetes cluster's nodes, namespaces, workloads, pods and objects, with their health."
 ---
 
 A project's **cluster** is what runs on its servers: a Docker Swarm, or a
@@ -646,7 +646,7 @@ service of two replicas, with the default `order: stop-first`, shows
 `degraded` with 1 of 2 running, and one with `order: start-first` shows
 `degraded` with 2 of 2. The update's message says why
 ([A service](#a-service)): deploy a fixed revision, or restore one that
-worked ([Troubleshooting](../operations/troubleshooting.md)).
+worked ([Troubleshooting](../operations/troubleshooting.md#a-stacks-deploy-fails-because-a-services-update-paused)).
 
 ### A service
 
@@ -760,5 +760,5 @@ first 12 characters.
 - [Namespaces](../deployments/namespaces.md): the ones that mylab manages.
 - [Resources](../deployments/resources.md): what deploys the objects of the
   tree.
-- [Troubleshooting](../operations/troubleshooting.md): metrics-server not
+- [Troubleshooting](../operations/troubleshooting.md#nodes-show-no-cpu-or-memory-and-metrics-server-doesnt-answer): metrics-server not
   answering.

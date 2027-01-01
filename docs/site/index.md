@@ -33,8 +33,10 @@ UI** or **labctl** above the steps, and the docs remember your choice.
 - **Working from a terminal?** [Install labctl](cli/install.md) from this
   instance, and [log in](cli/login.md). `labctl docs` prints these pages
   there too, without a login ([Read the docs in a terminal](cli/docs.md)).
-- **Running the master itself?** [Operating mylab](operations/install.md)
-  installs it, and covers upgrades, backups, keys and troubleshooting.
+- **Running the master itself?** [Install it](operations/install.md), and
+  [upgrade it](operations/upgrade.md). Operating mylab covers
+  [backups](operations/backup.md), [keys](operations/keys.md) and
+  [troubleshooting](operations/troubleshooting.md).
 
 ## Versions of these docs
 
@@ -77,11 +79,12 @@ labctl docs index --version 0.1
 | Section | What it has |
 |---|---|
 | Getting started | what mylab is, and its concepts |
+| Installing and upgrading | installing the master, and upgrading it to a new release, for whoever runs its host |
 | Guides | a task from start to end: when you'd do it, how it works, the steps, and what to do when it fails |
 | Provisioning | each page of a project's Provisioning section: what it is, its fields, and how to create, find, change and delete it |
 | Platform administration | what only the platform's admins manage, for every project |
 | Command line | installing `labctl`, logging in, and how its commands work |
-| Operating mylab | installing and running the master, for whoever runs its host |
+| Operating mylab | keeping the master running, for whoever runs its host: backups, keys, settings and troubleshooting |
 
 > [!NOTE]
 > These docs are being written. Until every page is, the web UI and

@@ -38,8 +38,8 @@ Only the extra vars' top-level keys are kept with the run, never their
 values, which aren't masked in the output either: keep secrets in variables.
 
 **A run's parameters are plain text, never templates,** in every run: a
-project's playbook's, a platform playbook's, a dry run's and a job's
-(RUN-12). Each value reaches the playbook as it was sent, of its type (text,
+project's playbook's, a platform playbook's, a dry run's and a job's.
+Each value reaches the playbook as it was sent, of its type (text,
 a number, `true` or `false`, `null`, a list or a mapping), and Ansible never
 templates it, nor evaluates it, not even where the playbook puts it in a
 conditional, such as `when: "{{ x }}"`: there, the task fails with

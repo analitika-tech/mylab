@@ -1,6 +1,6 @@
 ---
 title: Follow a git repository
-description: "GitOps: connect the repository that holds your infrastructure, bind its folders to the platform and to projects, sync them with each push, through a webhook or polling, and deploy each push's stacks and Kubernetes resources with auto-deploy."
+description: "GitOps: connect the repository that holds your infrastructure, bind its folders to the platform and to projects, and sync and deploy what each push changes."
 ---
 
 A team keeps its infrastructure in one repository: the company's docs, the
@@ -746,7 +746,7 @@ labctl git repo rotate-secret infra
 
 ## Related
 
-- [Troubleshooting](../operations/troubleshooting.md): a sync that fails, a
+- [Troubleshooting](../operations/troubleshooting.md#git-and-ci-jobs): a sync that fails, a
   webhook that doesn't arrive, a changed host key.
 - [Playbooks](playbooks.md), [Platform playbooks](../admin/playbooks.md).
 - [Resources](../deployments/resources.md), and their deployments.

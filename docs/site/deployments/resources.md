@@ -1,6 +1,6 @@
 ---
 title: Resources
-description: A Kubernetes project's resources, YAML files of one or more Kubernetes objects with revisions; what's refused, variables and secrets, saving and revisions, resources from git, deploying, previewing, pruning, pull secrets, cluster-scoped objects and CRDs, undeploying and deleting.
+description: "A Kubernetes project's resources, YAML files of Kubernetes objects with revisions: how to save, preview, deploy, undeploy and delete them, use variables and secrets, and what's refused."
 ---
 
 A Kubernetes project keeps its Kubernetes objects as **resources**. A
@@ -519,7 +519,7 @@ A failed or cancelled deploy rolls nothing back: what it applied stays, and
 a Deployment keeps its old pods while the new ones don't come up. Fix the
 file and deploy again, or restore an older revision and deploy it
 ([Restore a revision](#restore-a-revision)).
-[Troubleshooting](../operations/troubleshooting.md) has the usual causes.
+[Troubleshooting](../operations/troubleshooting.md#a-resources-deploy-fails-with-rollout_failed) has the usual causes.
 
 ## Cluster-scoped objects and CRDs
 

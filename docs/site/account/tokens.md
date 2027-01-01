@@ -1,6 +1,6 @@
 ---
 title: Personal access tokens
-description: Tokens that authenticate as you, for scripts, CI jobs and labctl, per project, with some of your project permissions; creating, using, listing and revoking them, the presets, what a token can't do, and what stops with it.
+description: "Tokens that authenticate as you, for scripts, CI jobs and labctl, per project, with some of your project permissions: how to create, use, list and revoke them, and what they can't do."
 ---
 
 A **personal access token** authenticates as you, as a session does, where

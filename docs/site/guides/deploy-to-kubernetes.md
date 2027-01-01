@@ -307,5 +307,5 @@ with its revisions.
 - [Resources](../deployments/resources.md): variables and secrets, the
   config hash that rolls pods out when a value changes, pull secrets for
   private registries, and what's refused.
-- [Troubleshooting](../operations/troubleshooting.md): a rollout that fails,
+- [Troubleshooting](../operations/troubleshooting.md#deploys): a rollout that fails,
   a field-manager conflict, and `ImagePullBackOff`.
