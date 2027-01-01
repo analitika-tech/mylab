@@ -154,6 +154,13 @@ Nothing is rolled back: Docker keeps restarting the failing tasks, and the revis
 
 The output says `<service ID>: service update paused: update paused due to failure or early termination of task <task ID>`, then `deploy_failed: docker stack deploy exited with the status 1`; or, for a global service, it ends with `the update of the service <name> didn't complete: paused`. A new task of the service failed, such as on an image that doesn't exist, and Swarm paused the update, as the default `failure_action: pause` of `update_config` says. With the default `order: stop-first`, the update had stopped an old task first, so the service runs one task fewer than it desires. It shows **Degraded**, with its update **Paused**, until you act: `labctl service get <stack>_<service>` shows the update's message, and `labctl service tasks <stack>_<service> --history` the failed task's error, such as `failed to resolve reference "<image>": <image>: not found`. Fix the file and deploy again, or restore a revision that worked: `labctl revision restore <stack> <number> --deploy --follow`, which `labctl deploy --follow` prints after the output ([When a deploy fails](../deployments/stacks.md#when-a-deploy-fails)). With `order: start-first` and `failure_action: rollback`, Swarm keeps every task up and rolls back by itself, and `labctl stack diff` warns of a service without them ([Safe updates](../deployments/stacks.md#safe-updates)).
 
+### A stack's deploy fails because another one is running on the worker
+
+The last line says `docker_error: conflict: a deploy of the stack <stack> is running on this worker`. A worker runs one deploy, removal, refresh or restart of a stack at a time. By the version of the worker, which the project's **Workers** and `labctl worker list` show:
+
+- **The same as the master's:** a deploy that the master no longer follows still runs there. Wait a moment, and deploy again. When the line says `was stopped, and still hasn't ended on this worker` instead, the old deploy didn't stop within 20 seconds: look at the Docker Engine on that server, then deploy again.
+- **Older:** it may refuse a deploy that replaces a running one, while it's still stopping that one. Deploying again a few seconds later works. Run `worker-install` again, which upgrades the worker to one that waits.
+
 ### A resource's deploy fails with `rollout_failed`
 
 A pod of a Deployment, StatefulSet or DaemonSet didn't come up, and the deployment's last line names it, its container's reason, and the pod's latest warning event: `labctl deployment output <id>`. Nothing is rolled back: a Deployment keeps its old pods running while the new ones don't come up. By the reason:

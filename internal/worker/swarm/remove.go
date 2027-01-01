@@ -54,7 +54,7 @@ func (d *Driver) remove(ctx context.Context, req protocol.RemoveStackRequest, it
 	if err := d.checkManager(ctx); err != nil {
 		return protocol.RemoveStackEnd{}, err
 	}
-	unlock, err := d.lockStack(req.Stack)
+	unlock, err := d.lockStack(ctx, req.Stack)
 	if err != nil {
 		return protocol.RemoveStackEnd{}, err
 	}

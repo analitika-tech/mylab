@@ -60,25 +60,22 @@ func (d *Driver) refresh(ctx context.Context, req protocol.RefreshServiceRequest
 	if err := d.checkManager(ctx); err != nil {
 		return protocol.RefreshServiceEnd{}, err
 	}
-	s, err := d.inspectService(ctx, req.ServiceID)
-	if err != nil {
-		return protocol.RefreshServiceEnd{}, err
-	}
-	image, stack := s.Spec.Labels[labelImage], s.Spec.Labels[labelNamespace]
-	switch {
-	case image == "" || stack == "":
-		return protocol.RefreshServiceEnd{}, protocol.Errorf(protocol.CodeBadRequest,
-			"the service %s isn't a stack's: it has no %s and %s labels", s.Spec.Name, labelNamespace, labelImage)
-	case s.Spec.TaskTemplate.ContainerSpec == nil:
-		return protocol.RefreshServiceEnd{}, protocol.Errorf(protocol.CodeBadRequest,
-			"the service %s has no container spec", s.Spec.Name)
-	}
 	// A deploy of the stack on this worker would race the update.
-	unlock, err := d.lockStack(stack)
+	s, unlock, err := d.lockService(ctx, req.ServiceID, func(s swarm.Service) error {
+		switch {
+		case s.Spec.Labels[labelImage] == "" || s.Spec.Labels[labelNamespace] == "":
+			return protocol.Errorf(protocol.CodeBadRequest,
+				"the service %s isn't a stack's: it has no %s and %s labels", s.Spec.Name, labelNamespace, labelImage)
+		case s.Spec.TaskTemplate.ContainerSpec == nil:
+			return protocol.Errorf(protocol.CodeBadRequest, "the service %s has no container spec", s.Spec.Name)
+		}
+		return nil
+	})
 	if err != nil {
 		return protocol.RefreshServiceEnd{}, err
 	}
 	defer unlock()
+	image := s.Spec.Labels[labelImage]
 
 	log := d.opts.Log.With("service_id", s.ID, "service", s.Spec.Name, "image", image)
 	start := time.Now()

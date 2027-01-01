@@ -252,8 +252,9 @@ const StartDoc = "Before the deployment is created, the master checks, in this o
 	"errors name the largest configs and secrets); the timeout (422 validation_failed); and a worker of a server " +
 	"whose cluster role is manager must be connected, with control available (503 cluster_unavailable: nothing is " +
 	"created). Another deployment of the stack, queued or running, is replaced (DEP-10): the master cancels it, as " +
-	"deployments.cancel does, waits up to a minute until its worker stopped it, and the new deployment's output " +
-	"says which it replaced. A caller without deployments.cancel, one that doesn't stop in time, or one that a " +
+	"deployments.cancel does, waits up to a minute until it has ended, and the new deployment's output " +
+	"says which it replaced; the worker starts the new one once it has stopped the old one. A caller without " +
+	"deployments.cancel, one that doesn't end in time, or one that a " +
 	"racing request created meanwhile is a 409 deployment_in_progress, which names it. The deployment is created " +
 	"queued; it's running once a manager's worker has it, which it records. docker stack deploy runs with --prune, " +
 	"which removes the services that the file no longer has, and --detach=false: it succeeds once the services have " +
@@ -441,7 +442,7 @@ func RegisterDeployments(a *api.API, s *deployments.Service, guards *streams.Ser
 			Summary:     "Cancel a deployment",
 			Description: "Cancels the deployment, and answers 202 with it, with cancelled_by. A queued deployment is " +
 				"cancelled at once. A running one gets cancel: the worker sends docker stack deploy SIGTERM, and " +
-				"SIGKILL 10 seconds later, and the deployment is cancelled once it has, unless it finished first. An " +
+				"SIGKILL 10 seconds later, and the deployment is cancelled meanwhile, unless it finished first. An " +
 				"interrupted deploy may leave the stack partly updated. A resource's deploy stops applying, or " +
 				"waiting for its rollouts, and rolls nothing back. A deployment that finished is a 409 " +
 				"deployment_finished.",

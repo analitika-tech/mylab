@@ -43,25 +43,23 @@ func (d *Driver) restart(ctx context.Context, req protocol.RestartServiceRequest
 	if err := d.checkManager(ctx); err != nil {
 		return protocol.RestartServiceEnd{}, err
 	}
-	s, err := d.inspectService(ctx, req.ServiceID)
-	if err != nil {
-		return protocol.RestartServiceEnd{}, err
-	}
-	stack := s.Spec.Labels[labelNamespace]
-	switch {
-	case stack == "":
-		return protocol.RestartServiceEnd{}, protocol.Errorf(protocol.CodeBadRequest,
-			"the service %s isn't a stack's: it has no %s label", s.Spec.Name, labelNamespace)
-	case s.Spec.Mode.ReplicatedJob != nil || s.Spec.Mode.GlobalJob != nil:
-		return protocol.RestartServiceEnd{}, protocol.Errorf(protocol.CodeBadRequest,
-			"the service %s is a job, whose tasks run once: there's nothing to restart", s.Spec.Name)
-	}
 	// A deploy of the stack on this worker would race the update.
-	unlock, err := d.lockStack(stack)
+	s, unlock, err := d.lockService(ctx, req.ServiceID, func(s swarm.Service) error {
+		switch {
+		case s.Spec.Labels[labelNamespace] == "":
+			return protocol.Errorf(protocol.CodeBadRequest,
+				"the service %s isn't a stack's: it has no %s label", s.Spec.Name, labelNamespace)
+		case s.Spec.Mode.ReplicatedJob != nil || s.Spec.Mode.GlobalJob != nil:
+			return protocol.Errorf(protocol.CodeBadRequest,
+				"the service %s is a job, whose tasks run once: there's nothing to restart", s.Spec.Name)
+		}
+		return nil
+	})
 	if err != nil {
 		return protocol.RestartServiceEnd{}, err
 	}
 	defer unlock()
+	stack := s.Spec.Labels[labelNamespace]
 
 	log := d.opts.Log.With("service_id", s.ID, "service", s.Spec.Name)
 	start := time.Now()
