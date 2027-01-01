@@ -98,7 +98,7 @@ func TestRealUpdate(t *testing.T) {
 		has(t, out, "the backup failed: no backup", "Nothing was changed")
 		came(t, out)
 	})
-	for _, how := range []string{"ctrl-c", "hangup", "kill"} {
+	for _, how := range []string{"ctrl-c", "hangup", "killed", "server down"} {
 		t.Run("interrupted by "+how, func(t *testing.T) {
 			r := start(t, asked, "trap : INT; "+script(version))
 			r.answer("password for asked", "asked")
@@ -115,8 +115,12 @@ func TestRealUpdate(t *testing.T) {
 				_ = r.terminal.Close()
 				waitFor(t, func() bool { return !exists(s.dir + "/.update") })
 				came(t, "mylab "+previous+" runs again")
-			case "kill":
+			case "killed":
 				sh(t, "kill -9 $(cut -d ' ' -f 1 "+s.dir+"/.update/pid)")
+				waitFor(t, func() bool { return !exists(s.dir + "/.update") })
+				came(t, "mylab "+previous+" runs again")
+			case "server down":
+				sh(t, "kill -9 $(cat "+s.dir+"/.update/watcher) $(cut -d ' ' -f 1 "+s.dir+"/.update/pid)")
 				if _, err := s.ask("/version"); err == nil {
 					t.Error("mylab answers, with its update cut off")
 				}

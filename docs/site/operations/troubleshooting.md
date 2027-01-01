@@ -34,9 +34,9 @@ mylab runs, but Caddy has no certificate yet, or nobody reaches the server. Chec
 - `which is newer than`: the script is an older release's than the one that runs. Take the newest script, or [go back](upgrade.md#go-back).
 - `More than one mylab`, or `doesn't run with its compose.yaml`: the script can't tell what to update. Do it [by hand](upgrade.md#update-by-hand).
 - `Couldn't pull the images`: the lines above it are Docker's. The server must reach `ghcr.io` and Docker Hub, or your mirror must have the new version.
-- `Another update is running`: wait for it.
+- `Another update is running`: wait for it. It may be one whose connection was lost, which is going back to the old version.
 - `mylab <version> runs again, with its data as it was before`: the new version didn't start, and the message says why: `it stopped`, `it isn't ready`, or Docker's own words. The `log` in the backup that it names has all that the new version said. Look for the cause there, and in the [issues](https://github.com/analitika-tech/mylab/issues), before you try again.
-- `An earlier run was cut off`: the server went down, or the script was killed, in the middle of an update. The script ends that first, by going back to the old version. Then run it again to update.
+- `An earlier run was cut off`: the server went down in the middle of an update. The script ends that first, by going back to the old version. Then run it again to update.
 - `didn't come back either`: [The master doesn't come back after an update](#the-master-doesnt-come-back-after-an-update).
 
 ### The master doesn't come back after an update

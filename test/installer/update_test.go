@@ -399,7 +399,7 @@ func quick(t *testing.T) {
 // Ctrl-C or a lost connection, and with the next run after a kill.
 func TestUpdateInterrupted(t *testing.T) {
 	for _, at := range []string{"stop", "backup", "start"} {
-		for _, how := range []string{"ctrl-c", "ctrl-c again and again", "hangup", "kill"} {
+		for _, how := range []string{"ctrl-c", "ctrl-c again and again", "hangup", "killed", "server down"} {
 			t.Run(at+" "+how, func(t *testing.T) {
 				handMade(t, "breaks="+version, at+"-waits")
 				before, database := deployment(t), read(t, fake+"/database")
@@ -426,8 +426,12 @@ func TestUpdateInterrupted(t *testing.T) {
 					}
 				case "hangup":
 					_ = r.terminal.Close()
-				case "kill":
-					shell(t, "kill -9 $(cut -d ' ' -f 1 "+lock+"/pid); pkill -9 sleep || true")
+				case "killed":
+					// The process that watches over it goes back.
+					shell(t, "kill -9 $(cut -d ' ' -f 1 "+lock+"/pid); pkill -9 -fx '/bin/sleep 60' || true")
+					has(t, start(t, root, update).exits(1), "Another update is running")
+				case "server down":
+					shell(t, "kill -9 $(cat "+lock+"/watcher) $(cut -d ' ' -f 1 "+lock+"/pid); pkill -9 -fx '/bin/sleep 60' || true")
 					if at != "stop" && strings.Contains(read(t, fake+"/master"), "healthy") {
 						t.Fatal("mylab runs already")
 					}
@@ -486,7 +490,7 @@ func TestUpdateStartedByHand(t *testing.T) {
 	r := start(t, root, update)
 	r.answer(updateNow, "y")
 	waitFor(t, func() bool { return exists(fake + "/start-reached") })
-	shell(t, "kill -9 $(cut -d ' ' -f 1 "+lock+"/pid); pkill -9 sleep || true; rm /fake/start-waits /fake/breaks")
+	shell(t, "kill -9 $(cat "+lock+"/watcher) $(cut -d ' ' -f 1 "+lock+"/pid); pkill -9 -fx '/bin/sleep 60' || true; rm /fake/start-waits /fake/breaks")
 	write(t, fake+"/master", "running healthy 0\n")
 	write(t, fake+"/caddy", "running 0\n")
 	shell(t, "echo 'used by people' >>/fake/database")

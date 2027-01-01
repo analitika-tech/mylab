@@ -28,8 +28,11 @@ main() {
 		exit 1
 	fi
 	text=$(program)
+	# The program has its own text, for the process that watches over it.
+	# shellcheck disable=SC2016
+	run='program=$1; shift; eval "$program"'
 	if [ "$(id -u)" = 0 ]; then
-		exec sh -c "$text" update.sh "$@"
+		exec sh -c "$run" update.sh "$text" "$@"
 	fi
 	if ! command -v sudo >/dev/null 2>&1; then
 		echo >&2 "Error: You aren't root, and sudo isn't installed. Run this again as root."
@@ -39,9 +42,9 @@ main() {
 	# The user's login to a registry, when they have one.
 	config=${DOCKER_CONFIG:-${HOME:-/}/.docker}
 	if [ -e "$config/config.json" ]; then
-		exec sudo env DOCKER_CONFIG="$config" sh -c "$text" update.sh "$@"
+		exec sudo env DOCKER_CONFIG="$config" sh -c "$run" update.sh "$text" "$@"
 	fi
-	exec sudo sh -c "$text" update.sh "$@"
+	exec sudo sh -c "$run" update.sh "$text" "$@"
 }
 
 # The last line, so that a download that breaks off runs nothing.

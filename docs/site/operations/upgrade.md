@@ -39,9 +39,9 @@ Nothing that you or your workers did is lost, since nobody reaches mylab until t
 | When | What happens |
 |---|---|
 | Ctrl-C, or a lost connection, before it stops mylab | nothing was changed |
-| Ctrl-C, or a lost connection, after that | it goes back by itself, and finishes that even when nobody's connected |
+| Ctrl-C, or a lost connection, after that, or someone kills the script | it goes back by itself, and finishes that even when nobody's connected |
 | Ctrl-C once the new version is healthy | mylab is updated |
-| The server goes down, or the script is killed | mylab may stay down. Run the same command again: it first goes back to the old version, then ends, and you can start over |
+| The server goes down | mylab may stay down. Run the same command again: it first goes back to the old version, then ends, and you can start over |
 
 [An update stops, or went back](troubleshooting.md#an-update-stops-or-went-back) has its messages.
 

@@ -13,6 +13,10 @@
 #   stopped    mylab is down, and nothing has changed
 #   switched   the files, and maybe the database, aren't the backup's any more
 #   healthy    the new version runs: from here on, people may have used it
+#
+# While a switch goes on, a second process, in a session of its own, watches
+# over this one, and ends the switch if this one is killed. That also happens
+# with a lost connection: sudo may kill what it runs 2 seconds after that.
 set -eu
 
 version='@version@'
@@ -187,8 +191,11 @@ take_lock() {
 		# Another run writes its pid right after it makes the directory.
 		[ -e "$work/pid" ] || sleep 1
 		other=$(cat "$work/pid" 2>/dev/null) || other=
-		if [ "${other#* }" = "$boot" ] && [ -d "/proc/${other%% *}" ]; then
-			die "Another update is running, as process ${other%% *}, so nothing was changed."
+		if [ "${other#* }" = "$boot" ]; then
+			for other in "${other%% *}" $(cat "$work/watcher" 2>/dev/null); do
+				[ "$other" = $$ ] || [ ! -d "/proc/$other" ] ||
+					die "Another update is running, as process $other, so nothing was changed."
+			done
 		fi
 	fi
 	echo "$$ $boot" >"$work/pid"
@@ -199,6 +206,41 @@ take_lock() {
 	fi
 	rm -rf "${work:?}/staged" "${work:?}/files"
 	: >"$log"
+}
+
+# watch_over starts the watcher, and watch is what it does.
+watch_over() {
+	# shellcheck disable=SC2154
+	setsid sh -c "$program" update.sh --watch "$$" "$dir" </dev/null >>"$log" 2>&1 &
+	echo "$!" >"$work/watcher"
+}
+watch() {
+	watched=$1 dir=$2
+	trap '' INT QUIT TERM HUP
+	group=$(group_of "$watched") || exit 0
+	while [ -d "/proc/$watched" ]; do
+		sleep 1 || :
+	done
+	[ "$(cut -d ' ' -f 1 "$dir/.update/pid" 2>/dev/null)" = "$watched" ] && [ -e "$dir/.update/stage" ] || exit 0
+	# The docker that it ran may still be at it.
+	count=0
+	while [ "$count" -lt 120 ] && docker_runs_in "$group"; do
+		sleep 1 || :
+		count=$((count + 1))
+	done
+	find_deployment
+	take_lock
+}
+
+# group_of PID: its process group. A command's name may have spaces.
+group_of() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d ' ' -f 3 | grep .; }
+docker_runs_in() {
+	for process in /proc/[0-9]*; do
+		case "$(cat "$process/comm" 2>/dev/null)" in
+		docker*) [ "$(group_of "${process#/proc/}")" != "$1" ] || return 0 ;;
+		esac
+	done
+	return 1
 }
 
 # set_stage STAGE
@@ -350,6 +392,7 @@ back_up() {
 	before=$dir/backups/$(date -u +%Y%m%dT%H%M%SZ)-$old
 	mkdir -p "$dir/backups"
 	mkdir "$before"
+	watch_over
 	set_stage stopped
 	stop_mylab || fail "mylab couldn't be stopped"
 	say "Backing it up to $before"
@@ -647,7 +690,7 @@ finish() {
 check_server() {
 	check_linux
 	check_machine
-	check_tools curl tar gzip awk sha256sum stty diff
+	check_tools curl tar gzip awk sha256sum stty diff setsid
 	check_docker
 	have_terminal || problem "There's no terminal to ask you through." "Log in to the server and run the command there, or use ssh -t."
 	stop_on_problems
@@ -822,6 +865,7 @@ main() {
 	case "$*" in
 	'') ;;
 	--rollback) action=rollback ;;
+	"--watch "*) action=watch ;;
 	*) die "The only option is --rollback." ;;
 	esac
 	trap clean_up EXIT
@@ -830,6 +874,11 @@ main() {
 	trap 'exit 129' HUP
 	compose='' old='' from='' remove='' https_before=no https_error=''
 	kind=update target=$version
+	if [ "$action" = watch ]; then
+		shift
+		watch "$@"
+		exit 0
+	fi
 
 	step "Checking this server"
 	check_server

@@ -127,6 +127,7 @@ check_tools() {
 		case "$tool" in
 		awk) tool=gawk ;;
 		sha256sum | stty) tool=coreutils ;;
+		setsid) tool=util-linux ;;
 		esac
 		case " $missing " in
 		*" $tool "*) ;;
