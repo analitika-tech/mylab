@@ -825,7 +825,7 @@ func TestGoesOnAfterFailedStart(t *testing.T) {
 			r.withoutEmail("mylab.test")
 			r.answer(confirm, "y")
 			out := r.exits(1)
-			has(t, out, "mylab didn't start.", "the master says why", "run this command again")
+			has(t, out, "mylab didn't start: ", "the master says why", "run this command again")
 			hasNot(t, out, "mlb_abc")
 			if !exists(marker) {
 				t.Fatal("no marker")

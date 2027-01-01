@@ -22,6 +22,51 @@ description: What to check when something doesn't work, by what you see, from em
 
 mylab runs, but Caddy has no certificate yet, or nobody reaches the server. Check that the domain's DNS record points at the server's public address, IPv6 included, and that the ports 80 and 443 are open, also in your provider's firewall. `docker compose logs caddy`, in `/opt/mylab`, has Let's Encrypt's answer. Caddy keeps trying by itself. For a wrong domain, set `MYLAB_DOMAIN` in `.env`, and run `docker compose up -d`.
 
+### An update stops, or went back
+
+[`update.sh`](upgrade.md#update-with-the-script) says what's wrong, and whether it changed anything. By its message:
+
+- `nothing was changed. Fix this first`: the list below it has each problem, with what to do.
+- `isn't running well`: an update needs a mylab that works, or else there's nothing to go back to. `docker compose ps` and `docker compose logs master` show what's wrong now.
+- `was changed since mylab was started`: `.env` or a compose file names another image than the one that runs, as after an update by hand that stopped halfway. Run `docker compose up -d`, or set the old version again.
+- `You've edited compose.yaml`, or another file: [A file that you edited](upgrade.md#a-file-that-you-edited).
+- `There's too little space`: it needs room for the new image, and for three copies of the database where Docker keeps its volumes. `docker image prune -a` removes the images that no container uses, such as those of older releases.
+- `which is newer than`: the script is an older release's than the one that runs. Take the newest script, or [go back](upgrade.md#go-back).
+- `More than one mylab`, or `doesn't run with its compose.yaml`: the script can't tell what to update. Do it [by hand](upgrade.md#update-by-hand).
+- `Couldn't pull the images`: the lines above it are Docker's. The server must reach `ghcr.io` and Docker Hub, or your mirror must have the new version.
+- `Another update is running`: wait for it.
+- `mylab <version> runs again, with its data as it was before`: the new version didn't start, and the message says why: `it stopped`, `it isn't ready`, or Docker's own words. The `log` in the backup that it names has all that the new version said. Look for the cause there, and in the [issues](https://github.com/analitika-tech/mylab/issues), before you try again.
+- `An earlier run was cut off`: the server went down, or the script was killed, in the middle of an update. The script ends that first, by going back to the old version. Then run it again to update.
+- `didn't come back either`: [The master doesn't come back after an update](#the-master-doesnt-come-back-after-an-update).
+
+### The master doesn't come back after an update
+
+`update.sh` says `mylab <version> didn't come back either` when the new version didn't start, and the old one doesn't either, such as when the disk is full or Docker has stopped. Nothing is lost: the database from before the update is in the backup that it names. Look at the reason that it gives, correct that, and run `update.sh` again: it goes on with going back, and doesn't update.
+
+To do it by hand instead, in the deployment's directory, as root. `sudo -i` gives you a shell of root's:
+
+```sh
+sudo -i
+```
+
+Put the files of the newest backup back, with the database, and start the old version:
+
+```sh
+cd /opt/mylab && backup=$(ls -d backups/*/ | tail -n 1) && echo "$backup"
+docker compose stop
+for file in .env compose.yaml Caddyfile compose.previous-kek.yaml; do cat "$backup$file" >"$file"; done
+docker compose run --rm --no-deps -T --entrypoint sh master -c \
+  'cd /var/lib/mylab && umask 077 && cat >mylab.db.restore && rm -f mylab.db-wal mylab.db-shm && mv mylab.db.restore mylab.db' \
+  <"${backup}mylab.db"
+docker compose up -d
+```
+
+Once `docker compose ps` shows the master as `healthy`, remove what the script keeps of the update that broke off, so that the next run doesn't go back again:
+
+```sh
+rm -r .update
+```
+
 ## Email and alerts
 
 ### Emails don't arrive

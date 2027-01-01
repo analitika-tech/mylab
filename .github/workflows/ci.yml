@@ -154,11 +154,13 @@ jobs:
   # installs the candidate with it for real.
   installer:
     runs-on: [self-hosted, linux, x64, c1]
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # What deploy/ has been, in every commit and release.
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod

@@ -58,11 +58,11 @@ It prepares them in `/opt/mylab.installing`, pulls the images, and moves the dir
 
 **Keep a copy of the KEK somewhere else**, such as a password manager. It encrypts the keys that encrypt every secret in the database: without it, those secrets are lost, in the database and in every backup.
 
-**What it never does:** replace a KEK or an `.env`, print the KEK or the SMTP password, or upgrade or remove mylab.
+**What it never does:** replace a KEK or an `.env`, print the KEK or the SMTP password, or update or remove mylab: [`update.sh`](upgrade.md) updates it.
 
 ### Running it again
 
-- **mylab is installed already,** by the script or by hand: it changes nothing, and points to [Upgrade the master](upgrade.md).
+- **mylab is installed already,** by the script or by hand: it changes nothing, and prints the command that [updates it](upgrade.md).
 - **A run broke off before `/opt/mylab` was there,** with Ctrl-C or an error: nothing is left, or a later run removes it. Start over.
 - **A run broke off while mylab started:** run the same command again. It keeps the KEK and the settings, asks nothing, and goes on. To correct a setting, edit `/opt/mylab/.env` first.
 - **`/opt/mylab` has only some of the files:** it changes nothing, and lists what's missing.

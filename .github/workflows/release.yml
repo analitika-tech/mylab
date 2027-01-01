@@ -14,15 +14,16 @@
 # 4. isolation runs the playbook runner's isolation test in the candidate's
 #    image, e2e (e2e.yml) the end-to-end suite on it, which keeps the
 #    master's /version as version.json, and installer installs it with
-#    install.sh, in a VM (test/installer/smoke.sh).
+#    install.sh, and updates the previous release to it with update.sh, in a
+#    VM (test/installer/smoke.sh).
 # 5. publish copies the candidate, by its digest, to the platform's
 #    repository under the release's tags, and to Docker Hub's, once checks,
 #    build, isolation, e2e and installer have all passed: if one fails,
 #    nothing is published or released. It then checks that Docker Hub serves each of
 #    its tags without a login.
 # 6. release creates the GitHub release, with the worker binaries and labctl
-#    copied out of the published image, install.sh and the files that it
-#    downloads (build/installer.sh), SHA256SUMS and version.json: a draft
+#    copied out of the published image, install.sh, update.sh and the files
+#    that they download (build/installer.sh), SHA256SUMS and version.json: a draft
 #    first, which it publishes once every asset is there.
 # 7. cleanup deletes the candidate, whatever the run's outcome: its own
 #    tag, the release's version, and nothing else of the candidate
@@ -363,7 +364,7 @@ jobs:
   installer:
     needs: [prepare, build]
     runs-on: [self-hosted, linux, x64, c1]
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       # The candidate.
@@ -372,6 +373,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The previous release's tag, and what deploy/ has been.
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -381,7 +384,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Install the candidate
+      - name: Install the candidate, and update the previous release to it
         env:
           IMAGE: ${{ needs.build.outputs.image }}
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -610,13 +613,14 @@ jobs:
             printf '%s  %s\n' "$sum" "$asset" >>assets/SHA256SUMS
           done <cli-amd64/SHA256SUMS
           (cd assets && sha256sum --check --strict SHA256SUMS)
-      # install.sh, which installs this release, and the files of deploy/ that
-      # it downloads: the README's and the docs' command (packaging/install/).
+      # install.sh, which installs this release, update.sh, which updates to
+      # it, and the files of deploy/ that they download: the README's and the
+      # docs' commands (packaging/install/).
       - name: Make the installer
         run: |
           build/installer.sh "$VERSION" installer
           cp installer/* assets/
-          (cd installer && sha256sum install.sh mylab-deploy.tar.gz) >>assets/SHA256SUMS
+          (cd installer && sha256sum install.sh update.sh mylab-deploy.tar.gz) >>assets/SHA256SUMS
           (cd assets && sha256sum --check --strict SHA256SUMS)
       - name: Write the release notes
         run: |

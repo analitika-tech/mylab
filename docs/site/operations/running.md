@@ -15,11 +15,11 @@ What to watch and change while the master runs. Every command runs in the deploy
 
 ## Workers
 
-Each managed server runs a worker, which connects to the master at `MYLAB_WORKER_URL`, the master's public URL by default, through Caddy. The master serves the worker binaries of its own version, which its image carries, and the built-in playbook `worker-install` installs them from it ([Install and upgrade workers](../guides/worker-install.md)). After an upgrade of the master, run `worker-install` again in every project.
+Each managed server runs a worker, which connects to the master at `MYLAB_WORKER_URL`, the master's public URL by default, through Caddy. The master serves the worker binaries of its own version, which its image carries, and the built-in playbook `worker-install` installs them from it ([Install and upgrade workers](../guides/worker-install.md)). After an [upgrade of the master](upgrade.md), run `worker-install` again in every project.
 
 ## Service webhooks and access logs
 
-A service's webhook URL holds its secret token in its path, `…/services/<name>/webhook/mlh_…`, because Docker Hub's and GitHub's webhooks can't send a header. The master never logs it: its access log names the route, `…/webhook/{token}`, not the path. A reverse proxy in front of it logs whole URLs, though, when its access log is on. The production Caddyfile has no `log` directive, so Caddy keeps no access log. To turn one on, keep the token out of it with Caddy's `filter` log encoder:
+A service's webhook URL holds its secret token in its path, `…/services/<name>/webhook/mlh_…`, because Docker Hub's and GitHub's webhooks can't send a header. The master never logs it: its access log names the route, `…/webhook/{token}`, not the path. A reverse proxy in front of it logs whole URLs, though, when its access log is on. The production Caddyfile has no `log` directive, so Caddy keeps no access log. To turn one on, keep the token out of it with Caddy's `filter` log encoder, in a [`Caddyfile` of your own](upgrade.md#a-file-that-you-edited), which updates leave alone:
 
 ```caddyfile
 {$MYLAB_DOMAIN} {
