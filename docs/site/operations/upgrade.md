@@ -71,7 +71,7 @@ Then put the file of the release that you run back, here `compose.yaml`, or `Cad
 
 ```sh
 version=$(sed -n 's/^MYLAB_VERSION=//p' .env)
-curl -fsSo compose.yaml "https://raw.githubusercontent.com/analitika-tech/mylab/v$version/deploy/compose.yaml"
+curl -fsSLo compose.yaml "https://github.com/analitika-tech/mylab/raw/v$version/deploy/compose.yaml"
 docker compose up -d
 ```
 
