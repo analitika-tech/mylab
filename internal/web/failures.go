@@ -35,6 +35,8 @@ func (s *server) failure(r *http.Request, err error) (alert, int) {
 			message:   "Try again, and if it keeps failing, look up the request ID in the master's log.",
 			requestID: e.requestID,
 		}, e.status
+	case e.code == "email_not_configured":
+		return alert{kind: noticeError, title: "Email isn't set up.", message: "Whoever runs this myLab sets it up: until then, it can't send this."}, e.status
 	case e.status < 400:
 		// The API answers nothing else that isn't a success.
 		s.log.Error("a call to the API got an answer that the UI doesn't expect", "path", r.URL.Path, "error", e.Error())

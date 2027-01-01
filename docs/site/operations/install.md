@@ -13,7 +13,7 @@ An AI agent can do it for you: the `install-master` skill of the [mylab skillset
 
 - **A Linux host**, amd64 or arm64, with Docker Engine and the Compose v2 plugin (`docker compose version`).
 - **A domain name** whose DNS record points at the host, and the ports 80 and 443 open to the internet: Caddy gets the certificate from Let's Encrypt, and serves HTTP/3 on 443/udp. The managed servers must reach the domain too, since their workers connect to it.
-- **An SMTP account**, with which the master sends invites and sign-in links.
+- **An SMTP account**, if you have one, with which the master sends invites, sign-in links and alerts. It's optional, and you can add it later: [without email](#email), the first admin is the only user.
 - **Access to the image,** `ghcr.io/analitika-tech/mylab/platform`, which GitHub's container registry serves without a login, and which `compose.yaml` takes by default. To take the same image from another registry, such as a mirror of your own, set `MYLAB_IMAGE`, and log in to that registry if it asks. Until the first release, there's none to pull: you build it, [below](#before-the-first-release).
 
 
@@ -28,7 +28,7 @@ git clone https://github.com/analitika-tech/mylab.git /tmp/mylab
 sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
 ```
 
-**Create the secret files** in `secrets/`: a key-encryption key (KEK), 32 random bytes in base64, and the SMTP password. Compose mounts them as they are on the host, and the master runs as uid 10001, so they belong to uid 10001, with mode 0600. The master refuses to start when the KEK's group or others can access it.
+**Create the secret files** in `secrets/`: a key-encryption key (KEK), 32 random bytes in base64, and the SMTP password, if the master gets a mail server. Compose mounts them as they are on the host, and the master runs as uid 10001, so they belong to uid 10001, with mode 0600. The master refuses to start when the KEK's group or others can access it.
 
 They must stay in the deployment's directory: Compose reads `secrets/` next to `compose.yaml`, and nowhere else, and a KEK made under `/tmp`, in the clone, is gone after the next boot. The first block starts with `cd /opt/mylab`, so that pasting it never makes them anywhere else:
 
@@ -38,16 +38,16 @@ mkdir -m 0700 secrets
 (umask 077 && openssl rand -base64 32 >secrets/mylab_kek)
 ```
 
-The second asks for the SMTP password, with `SMTP password:`, and doesn't show what you type: type it, then Enter. It's a block of its own, so that a paste never gives it the lines after it as the password. It works in any POSIX shell, such as bash, zsh or dash, keeps the password as you type it, spaces and backslashes included, and turns the echo back on even after Ctrl-C. The file holds the password and a newline, which the master strips:
+Skip the second block to install without [email](#email). It asks for the SMTP password, with `SMTP password:`, and doesn't show what you type: type it, then Enter. It's a block of its own, so that a paste never gives it the lines after it as the password. It works in any POSIX shell, such as bash, zsh or dash, keeps the password as you type it, spaces and backslashes included, and turns the echo back on even after Ctrl-C. The file holds the password and a newline, which the master strips:
 
 ```sh
 (umask 077; trap 'stty echo; echo' EXIT; trap 'exit 130' INT; stty -echo; printf 'SMTP password: '; IFS= read -r password && printf '%s\n' "$password" >secrets/smtp_password)
 ```
 
-The third gives both files to uid 10001, and checks them: `ls -l` shows each as `-rw-------`, owned by `10001 10001`.
+The third gives the files to uid 10001, and checks them: `ls -l` shows each as `-rw-------`, owned by `10001 10001`.
 
 ```sh
-sudo chown 10001:10001 secrets/mylab_kek secrets/smtp_password && ls -l secrets/
+sudo chown 10001:10001 secrets/* && ls -l secrets/
 ```
 
 **Keep a copy of the KEK somewhere else**, such as a password manager. It encrypts the keys that encrypt every secret in the database: without it, those secrets are lost, in the database and in every backup. The file belongs to uid 10001 now, so reading it takes `sudo`:
@@ -67,7 +67,7 @@ cp .env.example .env
 | `MYLAB_IMAGE` | where the image comes from: `ghcr.io/analitika-tech/mylab/platform` when it's unset, or another registry with the same images, such as a mirror of your own |
 | `MYLAB_VERSION` | the image's tag: a release's version without the `v`, such as `0.1.0`, or a pre-release's, such as `0.2.0-rc.1`. Every image is a release's, which CI and the end-to-end suite passed. Never `latest`, which moves to each newest release: the version changes only when you change it |
 | `MYLAB_DOMAIN` | the master's domain. Caddy gets its certificate, and the master's public URL is `https://MYLAB_DOMAIN` |
-| `MYLAB_SMTP_HOST`, `MYLAB_SMTP_PORT`, `MYLAB_SMTP_USERNAME`, `MYLAB_SMTP_TLS`, `MYLAB_MAIL_FROM` | the mail server, and the sender of the emails. `MYLAB_SMTP_TLS` is `starttls`, or `tls` for implicit TLS, usually on port 465 |
+| `MYLAB_SMTP_HOST`, `MYLAB_SMTP_PORT`, `MYLAB_SMTP_USERNAME`, `MYLAB_SMTP_TLS`, `MYLAB_MAIL_FROM` | the mail server, and the sender of the emails. Leave them all out, as `.env.example` does, to install without [email](#email): the master refuses to start with only some of them. `MYLAB_SMTP_TLS` is `starttls`, or `tls` for implicit TLS, usually on port 465 |
 | `MYLAB_SUBNET` | the compose network's subnet, `172.30.0.0/24`, which the master trusts to set `X-Forwarded-For`, as Caddy's. Change it if it overlaps one of the host's networks |
 | `COMPOSE_FILE` | the compose files that `docker compose` reads when it's given no `-f`, such as `compose.yaml:compose.local.yaml`, an override of your own, which upgrades leave alone ([Running the master](running.md)) |
 
@@ -119,6 +119,37 @@ docker compose up -d
 ```
 
 Once the admin exists, remove the file and the override: setup is closed, and the master no longer needs it.
+
+## Email
+
+Email is optional. Without the SMTP settings, mylab works, except for what needs email:
+
+- **Inviting users:** the first admin stays the only user.
+- **Sign-in links:** users without a password can't sign in, except through [single sign-on](../admin/single-sign-on.md).
+- **Alerts by email:** alerts still show in the web UI, and go to [webhooks](../monitoring/alerts.md).
+- **Emails about your account,** such as an expiring token or a locked MFA sign-in.
+
+The master says so in its log when it starts, the web UI says it where one of them would be, and the API and `labctl` refuse it with `email_not_configured`. Nothing is kept to be sent later.
+
+**To set it up later,** write the SMTP password's file, in `/opt/mylab`:
+
+```sh
+(umask 077; trap 'stty echo; echo' EXIT; trap 'exit 130' INT; stty -echo; printf 'SMTP password: '; IFS= read -r password && printf '%s\n' "$password" | sudo tee secrets/smtp_password >/dev/null)
+```
+
+```sh
+sudo chown 10001:10001 secrets/smtp_password && sudo chmod 0600 secrets/smtp_password
+```
+
+Then set `MYLAB_SMTP_HOST`, `MYLAB_SMTP_USERNAME`, `MYLAB_MAIL_FROM` and, if they differ from `.env.example`'s, `MYLAB_SMTP_PORT` and `MYLAB_SMTP_TLS` in `.env`, and start the master again:
+
+```sh
+docker compose up -d
+```
+
+When Compose says `bind source path does not exist` about `secrets/smtp_password`, the password's file is missing. When the master doesn't start, `docker compose logs master` names the setting that's missing or wrong.
+
+**To turn it off again,** take all of them out of `.env`, and start the master again. Think of your users first: whoever has no password signs in with links by email, so they can't sign in any more, except through single sign-on. Emails that wait to be sent are deleted, each with a `mail.failed` in the audit log, and alert rules by email pause until email is back. Compose then mounts the empty file `smtp_password` beside `compose.yaml` in place of the password's: if yours is missing, as in an installation from before email was optional, `touch smtp_password` makes it.
 
 ## Before the first release
 

@@ -19,8 +19,16 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/platform/secret"
 )
+
+// ErrNotConfigured refuses what needs an email while email isn't set up: an
+// invite, a sign-in link, or a notification rule by email. It says nothing
+// of who asked, or about whom.
+var ErrNotConfigured = apperr.New(apperr.Conflict, "email_not_configured",
+	"email isn't set up on this master, so it can't send this: whoever runs the master sets it up with "+
+		"MYLAB_SMTP_HOST and MYLAB_MAIL_FROM, as its docs show under Install the master")
 
 // Kind names the template that a message was rendered from, such as
 // sign_in_link: lowercase letters, digits and underscores, starting with a

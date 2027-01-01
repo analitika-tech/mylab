@@ -240,7 +240,8 @@ func New(db *store.DB, roles *rbac.Service, sessions *auth.Service, recorder *au
 }
 
 // Create invites the email address with the grants, and returns the
-// invite. The caller needs users.invite.
+// invite. The caller needs users.invite. While email isn't set up, it's
+// mail.ErrNotConfigured: no one would get the invite's token.
 //
 // The address must be valid, and grants must hold 1 to MaxGrants grants,
 // each once: otherwise the error is a validation error, whose details name
@@ -261,6 +262,9 @@ func New(db *store.DB, roles *rbac.Service, sessions *auth.Service, recorder *au
 func (s *Service) Create(ctx context.Context, email string, specs []GrantSpec) (Invite, error) {
 	if err := s.rbac.CheckPlatform(ctx, rbac.UsersInvite); err != nil {
 		return Invite{}, err
+	}
+	if !s.mailer.Configured() {
+		return Invite{}, mail.ErrNotConfigured
 	}
 	normalized, err := users.NormalizeEmail(email)
 	if err := apperr.JoinValidation(err, checkGrants(specs)); err != nil {
@@ -428,7 +432,8 @@ func (s *Service) Revoke(ctx context.Context, id string) error {
 
 // Resend sends the pending invite with the ID again, with a new token that
 // works for Lifetime from now, and returns the invite. The old token stops
-// working. The caller needs users.invite. An invite that doesn't exist is
+// working. The caller needs users.invite. While email isn't set up, it's
+// mail.ErrNotConfigured, and the old token keeps working. An invite that doesn't exist is
 // ErrInviteNotFound, and one that isn't pending ErrNotPending. Each invite
 // is resent at most ResendLimit times: over that, the error is a
 // rate_limited one, which says when to try again. In one transaction,
@@ -437,6 +442,9 @@ func (s *Service) Revoke(ctx context.Context, id string) error {
 func (s *Service) Resend(ctx context.Context, id string) (Invite, error) {
 	if err := s.rbac.CheckPlatform(ctx, rbac.UsersInvite); err != nil {
 		return Invite{}, err
+	}
+	if !s.mailer.Configured() {
+		return Invite{}, mail.ErrNotConfigured
 	}
 	actor, err := s.rbac.Caller(ctx)
 	if err != nil {

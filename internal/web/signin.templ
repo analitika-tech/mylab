@@ -53,16 +53,20 @@ templ signInPage(p page, v signInView) {
 		</section>
 		<section class="max-w-md space-y-4">
 			<h2 class="text-heading-03">With a link by email</h2>
-			<p class="text-muted">Get an email with a link that signs you in. It works once, for 15 minutes.</p>
-			if v.linkFailed != nil {
-				@alertNotice(*v.linkFailed)
+			if v.noEmail {
+				<p class="text-muted">Email isn't set up on this myLab, so it can't send sign-in links. Ask whoever runs it, if you have no other way to sign in.</p>
+			} else {
+				<p class="text-muted">Get an email with a link that signs you in. It works once, for 15 minutes.</p>
+				if v.linkFailed != nil {
+					@alertNotice(*v.linkFailed)
+				}
+				<form method="post" action="/sign-in/link" class="panel space-y-8 p-4">
+					@textField(v.linkEmail)
+					<div class="flex gap-px">
+						<button type="submit" class="btn btn-secondary">Email me a link</button>
+					</div>
+				</form>
 			}
-			<form method="post" action="/sign-in/link" class="panel space-y-8 p-4">
-				@textField(v.linkEmail)
-				<div class="flex gap-px">
-					<button type="submit" class="btn btn-secondary">Email me a link</button>
-				</div>
-			</form>
 		</section>
 	}
 }

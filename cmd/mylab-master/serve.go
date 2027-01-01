@@ -85,6 +85,18 @@ import (
 	"github.com/analitika-tech/mylab/protocol"
 )
 
+// The startup warning of a master without email: what's missing, and what
+// doesn't work without it. docs/site/operations/install.md lists the same, in
+// the same words.
+const emailMissing = "the SMTP settings are missing, so email isn't set up: mylab works, except for what needs email"
+
+var withoutEmail = []string{
+	"inviting users: the first admin stays the only user",
+	"sign-in links: users without a password can't sign in, except through single sign-on",
+	"alerts by email: alerts still show in the web UI, and go to webhooks",
+	"emails about your account, such as an expiring token or a locked MFA sign-in",
+}
+
 // shutdownTimeout bounds the graceful shutdown (DESIGN §4).
 const shutdownTimeout = 30 * time.Second
 
@@ -222,19 +234,28 @@ func serve(ctx context.Context, env environment) error {
 		MaxAge:      cfg.SessionMaxAge,
 		MFARequired: cfg.MFARequired,
 	})
-	smtp, err := mail.NewSMTPSender(mail.SMTPConfig{
-		Host:     cfg.SMTP.Host,
-		Port:     cfg.SMTP.Port,
-		Username: cfg.SMTP.Username,
-		Password: cfg.SMTP.Password,
-		TLS:      mail.TLSMode(cfg.SMTP.TLS),
-		From:     cfg.MailFrom,
-	})
-	if err != nil {
-		log.Error("can't set up the mail sender", "error", err.Error())
-		return exitCode(exitError)
+	// Without mail settings, there's no sender: the master runs without
+	// email, and refuses what needs it.
+	var sender mail.Sender
+	if cfg.EmailConfigured() {
+		smtp, err := mail.NewSMTPSender(mail.SMTPConfig{
+			Host:     cfg.SMTP.Host,
+			Port:     cfg.SMTP.Port,
+			Username: cfg.SMTP.Username,
+			Password: cfg.SMTP.Password,
+			TLS:      mail.TLSMode(cfg.SMTP.TLS),
+			From:     cfg.MailFrom,
+		})
+		if err != nil {
+			log.Error("can't set up the mail sender", "error", err.Error())
+			return exitCode(exitError)
+		}
+		sender = smtp
+	} else {
+		log.Warn(emailMissing, "without_email", withoutEmail,
+			"set_up", cfg.PublicURL.String()+"/docs/current/operations/install#email")
 	}
-	outbox := mail.NewOutbox(db, keyring, auditLog, smtp, log, mail.Config{Development: cfg.Development()})
+	outbox := mail.NewOutbox(db, keyring, auditLog, sender, log, mail.Config{Development: cfg.Development()})
 	renderer, err := mail.NewRenderer(cfg.FrontendURL.String())
 	if err != nil {
 		log.Error("can't load the email templates", "error", err.Error())
@@ -535,6 +556,7 @@ func serve(ctx context.Context, env environment) error {
 		},
 	}, log, services{
 		setup:             setup,
+		emailConfigured:   cfg.EmailConfigured(),
 		auth:              sessions,
 		tokens:            tokens,
 		links:             links,

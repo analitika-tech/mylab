@@ -67,6 +67,8 @@ type MailRenderer interface {
 // queries q.
 type MailOutbox interface {
 	Enqueue(ctx context.Context, q *queries.Queries, m mail.Message) (string, error)
+	// Configured reports whether email is set up.
+	Configured() bool
 }
 
 // notifier is the state of the notifications' sender.
@@ -283,6 +285,9 @@ func (s *Service) post(ctx context.Context, n queries.AlertNotification, payload
 
 // sendEmails sends the emails of the users whose window has ended.
 func (s *Service) sendEmails(ctx context.Context) error {
+	if !s.Outbox.Configured() {
+		return s.discardEmails(ctx)
+	}
 	now := s.now()
 	windows, err := s.DB.Read().ListAlertEmailWindowsEnded(ctx, store.TimeToDB(now.Add(-s.notifier.window)))
 	if err != nil {
@@ -293,6 +298,29 @@ func (s *Service) sendEmails(ctx context.Context) error {
 			return err
 		}
 	}
+	return nil
+}
+
+// discardEmails deletes the changes that wait for an email from before the
+// master ran without email: the rules by email queue none while it does.
+func (s *Service) discardEmails(ctx context.Context) error {
+	waiting, err := s.DB.Read().ListAlertEmailWindowsEnded(ctx, store.TimeToDB(s.now()))
+	if err != nil {
+		return fmt.Errorf("alerts: list the waiting emails: %w", err)
+	}
+	if len(waiting) == 0 {
+		return nil
+	}
+	var n int64
+	err = s.DB.WriteTx(ctx, func(ctx context.Context, q *queries.Queries) error {
+		var err error
+		n, err = q.DeleteQueuedAlertEmails(ctx)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("alerts: drop the waiting emails: %w", err)
+	}
+	s.Log.Warn("deleted the changes of alerts that waited for an email, since email isn't set up", "count", n)
 	return nil
 }
 
@@ -513,7 +541,8 @@ type TestResult struct {
 
 // TestNotification sends a test message of the caller's rule with the ID:
 // an email, into the outbox, or a webhook's POST, at once, whose failure is
-// the rule's last error too.
+// the rule's last error too. A rule by email is mail.ErrNotConfigured while
+// email isn't set up.
 func (s *Service) TestNotification(ctx context.Context, id string) (TestResult, error) {
 	_, userID, err := s.caller(ctx)
 	if err != nil {
@@ -527,6 +556,9 @@ func (s *Service) TestNotification(ctx context.Context, id string) (TestResult, 
 		return TestResult{}, fmt.Errorf("alerts: get the notification rule %s: %w", id, err)
 	}
 	now := s.now()
+	if s.paused(row.Channel) {
+		return TestResult{}, mail.ErrNotConfigured
+	}
 	if row.Channel == ChannelEmail {
 		user, err := s.DB.Read().GetUser(ctx, userID)
 		if err != nil {

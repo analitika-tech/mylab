@@ -76,9 +76,11 @@ func RegisterSignInLinks(a *api.API, s *auth.SignInLinks) {
 				"clients to redeem. The link works once, for 15 minutes, and a newer link of the user supersedes it.\n\n" +
 				"The answer is the same 202 with an empty body whether or not the address is an active user's, and " +
 				"whether or not an email is sent. Each email address gets at most 3 links within 15 minutes, and each " +
-				"client IP address can make 10 requests a minute.",
+				"client IP address can make 10 requests a minute.\n\n" +
+				"On a master without email, every request is a 409 email_not_configured, whatever the address.",
 			Tags:          []string{"Auth"},
 			DefaultStatus: http.StatusAccepted,
+			Errors:        []int{http.StatusConflict},
 		},
 		Permission: api.Public,
 		RateLimits: []api.RateLimit{{Limit: LinkRequestRateLimit, By: api.PerClientIP}},

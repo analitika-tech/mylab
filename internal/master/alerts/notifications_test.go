@@ -3,12 +3,14 @@ package alerts_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,7 +38,10 @@ type sentMail struct {
 type outbox struct {
 	mu   sync.Mutex
 	msgs []sentMail
+	off  atomic.Bool
 }
+
+func (o *outbox) Configured() bool { return !o.off.Load() }
 
 func (o *outbox) Enqueue(_ context.Context, _ *queries.Queries, m mail.Message) (string, error) {
 	o.mu.Lock()
@@ -596,4 +601,51 @@ func TestNotificationCreate(t *testing.T) {
 	if _, err := e.s.CreateNotification(asA, email); !apperr.Is(err, apperr.Conflict) {
 		t.Errorf("a rule beyond the limit: %v", err)
 	}
+}
+
+// Without email, a rule by email can't be made or tested. One from before
+// stays, says why it sends nothing, and drops what it had queued, while a
+// webhook's goes on. Once email is set up again, it sends again, but nothing
+// of an alert that fired meanwhile.
+func TestNotificationWithoutEmail(t *testing.T) {
+	e := newNotifyEnv(t)
+	asA := testworld.As(e.ctx, e.a)
+	n := e.rule(t, e.a, email)
+	alerts.AllowLoopback(e.s, nil)
+	r := newReceiver(t, http.StatusNoContent)
+	e.rule(t, e.a, alerts.NewNotification{Channel: alerts.ChannelWebhook, WebhookURL: r.url(), OnFired: true, OnResolved: true})
+	e.down() // queued, and dropped with email
+	e.mail.off.Store(true)
+	check(t, "the emails that waited", subjects(e.mails(t)))
+
+	_, err := e.s.CreateNotification(asA, email)
+	if !errors.Is(err, mail.ErrNotConfigured) {
+		t.Errorf("a rule by email = %v, want ErrNotConfigured", err)
+	}
+	_, err = e.s.TestNotification(asA, n.ID)
+	if !errors.Is(err, mail.ErrNotConfigured) {
+		t.Errorf("its test = %v, want ErrNotConfigured", err)
+	}
+	const why = "email isn't set up on this master"
+	if got, err := e.s.GetNotification(asA, n.ID); err != nil || got.LastError != why || !got.LastErrorAt.IsZero() {
+		t.Errorf("the rule without email: %+v, %v", got, err)
+	}
+	if list, err := e.s.ListNotifications(asA, "", 10); err != nil || len(list) != 2 || list[0].LastError != why || list[1].LastError != "" {
+		t.Errorf("the rules without email: %+v, %v", list, err)
+	}
+	e.up()
+	e.down()
+	check(t, "the emails without email", subjects(e.mails(t)))
+	if got := len(r.take()); got != 3 {
+		t.Errorf("the webhook got %d changes, want 3", got)
+	}
+
+	e.mail.off.Store(false)
+	if got, err := e.s.GetNotification(asA, n.ID); err != nil || got.LastError != "" {
+		t.Errorf("the rule with email again: %+v, %v", got, err)
+	}
+	e.up()
+	check(t, "the emails of an alert that fired without email", subjects(e.mails(t)))
+	e.down()
+	check(t, "the emails of the next", subjects(e.mails(t)), e.a.Email+" [myLab] Firing: Service shop_web: 0 of 1 tasks run")
 }

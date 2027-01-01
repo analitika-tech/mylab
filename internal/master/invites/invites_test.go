@@ -1494,3 +1494,32 @@ func TestGrantsAreSorted(t *testing.T) {
 		t.Errorf("the acceptance dropped the grants %+v, want all but project-creator", acc.Dropped)
 	}
 }
+
+// On a master without email, an invite is refused, and so is a resend, which
+// leaves the invite's token as it is; a pending one can still be accepted.
+func TestInvitesWithoutEmail(t *testing.T) {
+	f := newFixture(t)
+	admin := f.w.User(t, rbac.AdminRole)
+	grant := invites.GrantSpec{RoleID: role(t, f.w, rbac.ProjectCreatorRole).ID}
+	inv, tok := f.invite(t, admin, "ann@example.com", grant)
+	renderer, err := mail.NewRenderer(frontendURL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.s = invites.New(f.w.DB, f.w.RBAC, f.sessions, f.w.Audit, mailtest.NoEmail(f.w.DB, f.w.Keyring, f.w.Audit), renderer,
+		slog.New(slog.DiscardHandler))
+	invites.SetClock(f.s, f.clock.Now)
+
+	as := testworld.As(t.Context(), admin)
+	_, err = f.s.Create(as, "bob@example.com", []invites.GrantSpec{grant})
+	checkCode(t, "an invite", err, apperr.Conflict, "email_not_configured")
+	_, err = f.s.Resend(as, inv.ID)
+	checkCode(t, "a resend", err, apperr.Conflict, "email_not_configured")
+	// Who may not invite doesn't learn it.
+	_, err = f.s.Create(testworld.As(t.Context(), f.w.User(t)), "bob@example.com", []invites.GrantSpec{grant})
+	checkCode(t, "an invite without the permission", err, apperr.Forbidden, "permission_denied", "permission: users.invite")
+	if list := f.list(t, admin, ""); len(list) != 1 {
+		t.Errorf("%d invites, want only the first", len(list))
+	}
+	f.accept(t, tok)
+}

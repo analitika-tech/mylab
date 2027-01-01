@@ -59,7 +59,7 @@ make lab-use DIR=$PWD           # the lab follows your worktree
 make lab-test AREAS='(41|42)'   # areas 41 and 42, each alone, after make lab-reset
 ```
 
-An area that needs the production deployment, such as the setup areas or 20 to 24, runs in the suite's own environment instead:
+An area that needs the production deployment, such as the setup areas, 20 to 24 or 50, runs in the suite's own environment instead:
 
 ```sh
 make e2e-up                     # builds mylab-platform:e2e, starts the environment

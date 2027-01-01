@@ -12,6 +12,13 @@ WHERE next_attempt_at <= @now
 ORDER BY next_attempt_at, id
 LIMIT @row_limit;
 
+-- name: ListOutboxMessages :many
+-- ListOutboxMessages returns up to row_limit of the messages, due or not.
+SELECT *
+FROM email_outbox
+ORDER BY id
+LIMIT @row_limit;
+
 -- name: DeleteOutboxMessage :execrows
 -- DeleteOutboxMessage deletes the message with the ID.
 DELETE FROM email_outbox

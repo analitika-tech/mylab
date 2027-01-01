@@ -95,6 +95,7 @@ func scenario() []area {
 		{"49-ci-jobs", areaCIJobs},
 		{"20-isolation", areaIsolation},
 		{"21-restart", areaRestart},
+		{"50-without-email", areaWithoutEmail},
 		{"22-secrets", areaSecrets},
 		{"23-clean-up", areaCleanUp},
 		{"48-server-containers", areaServerContainers},

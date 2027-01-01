@@ -4,21 +4,35 @@
 # checks the rules of REL-01 on each merged configuration: no docker.sock, no
 # DOCKER_HOST, no port of the master's, no image without an explicit version,
 # and no no-new-privileges. The smoke test and the suite publish ports on
-# 127.0.0.1 alone. "make compose-check" runs it.
+# 127.0.0.1 alone. It checks each of them without a mail server, as
+# .env.example has none, and with one, and that the SMTP password's file is the
+# empty smtp_password without one, and secrets/smtp_password with one.
+# "make compose-check" runs it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 status=0
-for override in "" compose.previous-kek.yaml smoke/compose.override.yaml ../test/e2e/compose.test.yaml; do
+if [[ ! -f smtp_password || -s smtp_password ]]; then
+	echo "::error::deploy/smtp_password isn't an empty file: it stands in for the password without a mail server"
+	status=1
+fi
+check() {
+	local override="$1" host="$2" args what config want
 	args=(--env-file .env.example -f compose.yaml)
 	if [[ -n "$override" ]]; then
 		args+=(-f "$override")
 	fi
 	what="deploy/compose.yaml${override:+ with $override}"
-	echo "docker compose ${args[*]} config"
-	if ! config="$(docker compose "${args[@]}" config --format json)"; then
+	what+="$([[ -n "$host" ]] && echo ", with a mail server" || echo ", without a mail server")"
+	echo "MYLAB_SMTP_HOST=$host docker compose ${args[*]} config"
+	if ! config="$(MYLAB_SMTP_HOST="$host" docker compose "${args[@]}" config --format json)"; then
 		status=1
-		continue
+		return
+	fi
+	want="$PWD/${host:+secrets/}smtp_password"
+	if [[ "$(jq -r .secrets.smtp_password.file <<<"$config")" != "$want" ]]; then
+		echo "::error::$what doesn't take the SMTP password from $want"
+		status=1
 	fi
 	if grep -q 'docker\.sock' <<<"$config"; then
 		echo "::error::$what mounts docker.sock"
@@ -45,5 +59,9 @@ for override in "" compose.previous-kek.yaml smoke/compose.override.yaml ../test
 		echo "::error::$what publishes a port beyond 127.0.0.1"
 		status=1
 	fi
+}
+for override in "" compose.previous-kek.yaml smoke/compose.override.yaml ../test/e2e/compose.test.yaml; do
+	check "$override" ""
+	check "$override" smtp.example.com
 done
 exit "$status"

@@ -61,7 +61,7 @@ The dev lab of the [quick start](#quick-start) runs everything in containers: th
 
 ### Install it on a server
 
-You need a Linux server with Docker Engine and Compose, a domain whose DNS points at it, ports 80 and 443 open, and an SMTP account for the emails. `deploy/` is the whole deployment, and `/opt/mylab` its directory. Paste each block on its own: a command that may ask you something, such as `sudo` or the password, ends its block, so that it never takes the next lines as your answer.
+You need a Linux server with Docker Engine and Compose, a domain whose DNS points at it, and ports 80 and 443 open. An SMTP account is optional: without one, mylab works, but can't invite users, or send sign-in links and alerts by email ([Email](docs/site/operations/install.md#email)). `deploy/` is the whole deployment, and `/opt/mylab` its directory. Paste each block on its own: a command that may ask you something, such as `sudo` or the password, ends its block, so that it never takes the next lines as your answer.
 
 There's no release yet, so this copies `main`'s `deploy/`. Once there are releases, add `--branch` and the tag of the one that you install, so that `deploy/` matches its image:
 
@@ -70,7 +70,7 @@ git clone https://github.com/analitika-tech/mylab.git /tmp/mylab
 sudo mkdir -p /opt/mylab && sudo cp -R /tmp/mylab/deploy/. /opt/mylab/ && sudo chown -R "$USER" /opt/mylab
 ```
 
-The secrets go in the deployment's `secrets/`, where Compose reads them: a new key-encryption key (KEK), then the SMTP password, which the second block asks for without showing what you type:
+The secrets go in the deployment's `secrets/`, where Compose reads them: a new key-encryption key (KEK), then the SMTP password, which the second block asks for without showing what you type. Skip that block if you have no SMTP account:
 
 ```sh
 cd /opt/mylab
@@ -81,13 +81,13 @@ mkdir -m 0700 secrets && (umask 077 && openssl rand -base64 32 >secrets/mylab_ke
 (umask 077; trap 'stty echo; echo' EXIT; trap 'exit 130' INT; stty -echo; printf 'SMTP password: '; IFS= read -r password && printf '%s\n' "$password" >secrets/smtp_password)
 ```
 
-Give them to uid 10001, the master's, and check them: `ls -l` shows both as `-rw-------`, owned by `10001 10001`.
+Give them to uid 10001, the master's, and check them: `ls -l` shows each as `-rw-------`, owned by `10001 10001`.
 
 ```sh
 sudo chown 10001:10001 secrets/* && ls -l secrets/
 ```
 
-Fill in `.env`, with the version, the domain and the mail server, in your editor, or nano when `EDITOR` names none, and start it:
+Fill in `.env`, with the version, the domain and, if you have one, the mail server, in your editor, or nano when `EDITOR` names none, and start it:
 
 ```sh
 cp .env.example .env && ${EDITOR:-nano} .env

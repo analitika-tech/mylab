@@ -708,8 +708,12 @@ func (m *MFA) recordFailedIn(ctx context.Context, q *queries.Queries, userID, re
 }
 
 // enqueue renders the email of the kind to the address with the data, and
-// enqueues it in q.
+// enqueues it in q. While email isn't set up, it does nothing: the emails of
+// MFA only tell a user what the audit log records too.
 func (m *MFA) enqueue(ctx context.Context, q *queries.Queries, kind mail.Kind, to string, data mail.Data) error {
+	if !m.mailer.Configured() {
+		return nil
+	}
 	msg, err := m.renderer.Render(kind, to, data)
 	if err != nil {
 		return err

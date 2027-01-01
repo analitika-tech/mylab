@@ -224,10 +224,10 @@ func TestServeSetup(t *testing.T) {
 		// want is in the response's body.
 		want string
 	}{
-		{http.MethodGet, "/setup", nil, http.StatusOK, `{"open":true}`},
+		{http.MethodGet, "/setup", nil, http.StatusOK, `{"open":true,"email_configured":true}`},
 		{http.MethodPost, "/setup/admin", admin(string(wrong.Reveal())), http.StatusUnauthorized, `"code":"invalid_setup_token"`},
 		{http.MethodPost, "/setup/admin", admin(tok), http.StatusCreated, `"email":"admin@example.com"`},
-		{http.MethodGet, "/setup", nil, http.StatusOK, `{"open":false}`},
+		{http.MethodGet, "/setup", nil, http.StatusOK, `{"open":false,"email_configured":true}`},
 		{http.MethodPost, "/setup/admin", admin(tok), http.StatusConflict, `"code":"setup_closed"`},
 	} {
 		status, body := call(t, step.method, apiURL+step.path, step.body)
@@ -264,6 +264,47 @@ func TestServeSetup(t *testing.T) {
 	}
 	if log := logs.String(); strings.Contains(log, "setup is open") || strings.Contains(log, "mlb_") {
 		t.Errorf("with setup closed, the master logged a setup line:\n%s", log)
+	}
+}
+
+// A master without mail settings starts, and is ready; its one warning about
+// it lists what doesn't work; and it refuses a sign-in link.
+func TestServeWithoutEmail(t *testing.T) {
+	vars := devVars(t)
+	for _, name := range []string{"MYLAB_SMTP_HOST", "MYLAB_SMTP_TLS", "MYLAB_MAIL_FROM"} {
+		delete(vars, name)
+	}
+	logs, apiURL, stop := startMaster(t, vars)
+	for _, step := range []struct {
+		method, path string
+		body         any
+		status       int
+		want         string
+	}{
+		{http.MethodGet, "/setup", nil, http.StatusOK, `{"open":true,"email_configured":false}`},
+		{http.MethodPost, "/auth/sign-in-links", map[string]string{"email": "ada@example.com"}, http.StatusConflict, `"code":"email_not_configured"`},
+	} {
+		status, body := call(t, step.method, apiURL+step.path, step.body)
+		if status != step.status || !strings.Contains(body, step.want) {
+			t.Errorf("%s %s = %d %s, want %d with %s", step.method, step.path, status, body, step.status, step.want)
+		}
+	}
+	if code := stop(); code != exitOK {
+		t.Errorf("the master exited with %d; its log:\n%s", code, logs)
+	}
+	var warned int
+	for _, l := range logs.lines(t) {
+		if l["msg"] != emailMissing {
+			continue
+		}
+		warned++
+		if list, _ := l["without_email"].([]any); l["level"] != "WARN" || len(list) != len(withoutEmail) ||
+			l["set_up"] != "http://127.0.0.1:8080/docs/current/operations/install#email" {
+			t.Errorf("the warning is %v", l)
+		}
+	}
+	if warned != 1 {
+		t.Errorf("%d warnings that email isn't set up, want 1; the log:\n%s", warned, logs)
 	}
 }
 

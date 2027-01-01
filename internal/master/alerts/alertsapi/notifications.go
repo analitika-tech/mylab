@@ -41,7 +41,7 @@ type AlertNotification struct {
 	MinSeverity string     `json:"min_severity" enum:"warning,critical" doc:"The lowest severity of the alerts that it sends: warning sends every one, critical only the critical ones."`
 	On          []string   `json:"on" nullable:"false" enum:"fired,resolved" doc:"What it sends: fired, an alert that fires, or whose severity goes up, and resolved, one that resolves."`
 	LastSentAt  *time.Time `json:"last_sent_at" doc:"When a message last went: a webhook's POST that got a 2xx answer, an email into the outbox. null when none did."`
-	LastError   *string    `json:"last_error" doc:"Why a webhook's POST last failed, in the master's words, never what the server answered, such as HTTP 404; null when none did. An email's failures are the outbox's: the audit log's mail.failed."`
+	LastError   *string    `json:"last_error" doc:"Why a webhook's POST last failed, in the master's words, never what the server answered, such as HTTP 404; null when none did. An email's failures are the outbox's: the audit log's mail.failed. But on a master without email, a rule by email sends nothing, and this says so."`
 	LastErrorAt *time.Time `json:"last_error_at" doc:"When a webhook's POST last failed, or null."`
 	CreatedAt   time.Time  `json:"created_at" doc:"When it was created."`
 }
@@ -162,7 +162,9 @@ func RegisterNotifications(a *api.API, s *alerts.Service) {
 				"up to 30 min, 10 times at most. Your emails wait a minute from the first change: up to 10 " +
 				"changes then go one email each, and more go as one email. An alert that fired while one of " +
 				"your silences matched it is sent when the silence ends, if it still fires, and its resolution " +
-				"isn't sent if it never was. A project that you may not read is a 404. You may have 100 rules." + own,
+				"isn't sent if it never was. A project that you may not read is a 404. You may have 100 rules. On a master " +
+				"without email, a rule by email is a 409 email_not_configured, and those from before send nothing until " +
+				"email is set up." + own,
 			Tags:   []string{"Alerts"},
 			Errors: []int{http.StatusNotFound, http.StatusConflict},
 		},
@@ -231,9 +233,10 @@ func RegisterNotifications(a *api.API, s *alerts.Service) {
 			Description: "Sends a test message of your notification rule: an email to your address, through the " +
 				"outbox, or a webhook's POST of {\"change\": \"test\", \"alert\": null, \"text\"}, at once, whose " +
 				"failure becomes the rule's last_error too. Another user's is a 404 alert_notification_not_found. " +
-				"You may test 10 times a minute.",
+				"You may test 10 times a minute. On a master without email, a rule by email is a 409 " +
+				"email_not_configured.",
 			Tags:   []string{"Alerts"},
-			Errors: []int{http.StatusNotFound},
+			Errors: []int{http.StatusNotFound, http.StatusConflict},
 		},
 		Permission:  api.Authenticated,
 		SessionOnly: true,

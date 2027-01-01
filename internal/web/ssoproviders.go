@@ -262,7 +262,7 @@ func (s *server) ssoProviderList(w http.ResponseWriter, r *http.Request, v *view
 		s.failPage(w, r, v, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, ssoProviderListPage(s.newPage(r, v, "Single sign-on"), list, v.perms.can("settings.manage")))
+	s.render(w, r, http.StatusOK, ssoProviderListPage(s.newPage(r, v, "Single sign-on"), list, v.perms.can("settings.manage"), s.emailOff(r)))
 }
 
 // newSSOProvider serves GET /admin/sso/new: the form that adds a provider.

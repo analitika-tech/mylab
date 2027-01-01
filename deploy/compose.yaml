@@ -6,6 +6,9 @@
 # and Caddy read: never a secret. The secrets are files in ./secrets, owned
 # by uid 10001 with mode 0600.
 #
+# Email is optional: without MYLAB_SMTP_HOST and the other mail settings, the
+# master runs without it.
+#
 # The master never talks to Docker: no docker.sock, no DOCKER_HOST. It
 # publishes no port; Caddy does.
 
@@ -28,12 +31,15 @@ services:
       # Caddy's address, which sets X-Forwarded-For.
       MYLAB_TRUSTED_PROXIES: ${MYLAB_SUBNET:-172.30.0.0/24}
       MYLAB_KEK_FILE: /run/secrets/mylab_kek
-      MYLAB_SMTP_HOST: ${MYLAB_SMTP_HOST:?set MYLAB_SMTP_HOST in .env}
-      MYLAB_SMTP_PORT: ${MYLAB_SMTP_PORT:-587}
+      # The mail server. The defaults and the password come with the host: the
+      # master refuses to start with only some of the mail settings, so that a
+      # typo never turns email off.
+      MYLAB_SMTP_HOST: ${MYLAB_SMTP_HOST:-}
+      MYLAB_SMTP_PORT: ${MYLAB_SMTP_PORT:-${MYLAB_SMTP_HOST:+587}}
       MYLAB_SMTP_USERNAME: ${MYLAB_SMTP_USERNAME:-}
-      MYLAB_SMTP_PASSWORD_FILE: /run/secrets/smtp_password
-      MYLAB_SMTP_TLS: ${MYLAB_SMTP_TLS:-starttls}
-      MYLAB_MAIL_FROM: ${MYLAB_MAIL_FROM:?set MYLAB_MAIL_FROM in .env}
+      MYLAB_SMTP_PASSWORD_FILE: ${MYLAB_SMTP_HOST:+/run/secrets/smtp_password}
+      MYLAB_SMTP_TLS: ${MYLAB_SMTP_TLS:-${MYLAB_SMTP_HOST:+starttls}}
+      MYLAB_MAIL_FROM: ${MYLAB_MAIL_FROM:-}
     secrets: [mylab_kek, smtp_password]
     volumes:
       - mylab-data:/var/lib/mylab
@@ -79,8 +85,12 @@ secrets:
   # A key-encryption key: 32 random bytes, in base64.
   mylab_kek:
     file: ./secrets/mylab_kek
+  # ./secrets/smtp_password with a mail server, and without one the empty
+  # ./smtp_password beside this file, which the master doesn't read: Compose
+  # has no optional secrets, and starts nothing when a secret's file is
+  # missing.
   smtp_password:
-    file: ./secrets/smtp_password
+    file: ./${MYLAB_SMTP_HOST:+secrets/}smtp_password
 
 volumes:
   mylab-data:

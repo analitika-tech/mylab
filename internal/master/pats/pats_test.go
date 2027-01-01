@@ -34,7 +34,10 @@ import (
 type outbox struct {
 	mu   sync.Mutex
 	sent []mail.Message
+	off  bool
 }
+
+func (o *outbox) Configured() bool { return !o.off }
 
 func (o *outbox) Enqueue(_ context.Context, _ *queries.Queries, m mail.Message) (string, error) {
 	o.mu.Lock()
@@ -485,6 +488,27 @@ func TestPresetsAreOfTheCatalog(t *testing.T) {
 			if _, ok := rbac.Lookup(rbac.Permission(name)); !ok {
 				t.Errorf("%s: %s isn't a permission of the catalog", p.Name, name)
 			}
+		}
+	}
+}
+
+// Without email, no token is marked as told of, so that its user is once
+// email is set up.
+func TestExpiryNoticeWithoutEmail(t *testing.T) {
+	e := newEnv(t)
+	owner := e.w.User(t)
+	e.w.Project(t, owner)
+	e.create(t, owner, pats.NewToken{Name: "long", Permissions: []string{"servers.read"},
+		ExpiresAt: e.now().Add(10 * 24 * time.Hour)})
+	e.advance(4 * 24 * time.Hour)
+	for _, off := range []bool{true, false} {
+		e.mail.off = off
+		want := 1
+		if off {
+			want = 0
+		}
+		if n, err := e.s.NotifyExpiring(t.Context()); err != nil || n != want {
+			t.Errorf("without email %t: %d notices, %v, want %d", off, n, err, want)
 		}
 	}
 }

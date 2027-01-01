@@ -412,6 +412,8 @@ or one of the two (`--on`).
   changes then go one email each, and more go as one email that lists them,
   so that an outage doesn't flood your inbox. Two rules that match one
   change send one email.
+  On a master [without email](../operations/install.md#email), you can't add
+  such a rule, and those from before are paused.
 - **Webhooks** get one POST for each change, at once. One that fails, or
   doesn't answer with a 2xx within 10 seconds, is tried again as the
   outbox tries an email: after 30 seconds, then twice as long each time, up

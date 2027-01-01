@@ -104,3 +104,9 @@ func NewOutbox(tb testing.TB, db *store.DB, keyring *encryption.Keyring, recorde
 	})
 	return outbox, sender
 }
+
+// NoEmail returns the outbox of a master without email, in db, as NewOutbox
+// does.
+func NoEmail(db *store.DB, keyring *encryption.Keyring, recorder *audit.Recorder) *mail.Outbox {
+	return mail.NewOutbox(db, keyring, recorder, nil, slog.New(slog.DiscardHandler), mail.Config{})
+}
