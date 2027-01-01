@@ -47,10 +47,11 @@ workload's pods ([The cluster](cluster.md)).
 
 #### [Web UI](#tab/ui)
 
-1. On the Cluster page, under **Stacks**, choose **Logs** in the service's
-   row; or choose the service's name, then **Logs** under the name, in its
-   drawer: both open the same page. It shows the latest 200 lines of each of
-   the service's tasks, and follows the new ones.
+1. On the Cluster page, under **Stacks**, open the service's stack, and
+   choose **Logs** in the service's row; or choose the service's name, then
+   **Logs** under the name, in its drawer: both open the same page. It shows
+   the latest 200 lines of each of the service's tasks, and follows the new
+   ones.
 2. Change **Lines**, **Since**, **Until**, **Follow** or **Streams**, and
    choose **Show logs**: the view is a link. **Pause**, **Resume** and
    **Scroll to end** control the viewer.
@@ -165,7 +166,8 @@ is the line `[mylab] warning: <why>`.
 
 #### [Web UI](#tab/ui)
 
-1. On the Cluster page, choose the service's name: its drawer opens.
+1. On the Cluster page, open the service's stack, and choose the service's
+   name: its drawer opens.
 2. Choose **Terminal**, under the service's name, for a container of one of
    its running tasks; or **Terminal** in a running task's row, under
    **Tasks**, for that task's container. The page opens a session with
@@ -213,9 +215,10 @@ those built from `scratch`, have no shell at all. A terminal is a
 
 #### [Web UI](#tab/ui)
 
-1. On the Cluster page, choose the pod's workload, then the pod's name in
-   the workload's drawer; or, for a pod of no workload, its name under
-   **Pods of no workload**. The pod's drawer opens.
+1. On the Cluster page, open the pod's namespace, and choose the pod's
+   workload, then the pod's name in the workload's drawer; or, for a pod of
+   no workload, its name under **Pods of no workload**. The pod's drawer
+   opens.
 2. Choose **Logs** under the container. The page follows the container's
    lines, 200 at first. A pod of no workload also has **Logs** in its row
    on the Cluster page, which opens its first container's.
@@ -275,10 +278,10 @@ last one ended.
 
 #### [Web UI](#tab/ui)
 
-On the Cluster page, choose **Logs** at the end of the workload's row; or
-choose the workload's name, then **Logs of all pods** in its drawer: both
-open the same page. Each line shows its pod and container;
-**Container** keeps one container's lines.
+On the Cluster page, open the workload's namespace, and choose **Logs** at
+the end of the workload's row; or choose the workload's name, then **Logs of
+all pods** in its drawer: both open the same page. Each line shows its pod
+and container; **Container** keeps one container's lines.
 
 #### [labctl](#tab/cli)
 
@@ -324,9 +327,9 @@ previous container's.
 
 #### [Web UI](#tab/ui)
 
-1. On the Cluster page, choose the pod's workload, then the pod's name in
-   the workload's drawer, or the pod's name under **Pods of no workload**:
-   the pod's drawer opens.
+1. On the Cluster page, open the pod's namespace, and choose the pod's
+   workload, then the pod's name in the workload's drawer, or the pod's name
+   under **Pods of no workload**: the pod's drawer opens.
 2. Choose **Terminal** under a running container, or under a running init
    container. The page opens a session with `/bin/sh`; **Command** runs
    another, and **Open terminal** opens it.

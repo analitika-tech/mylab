@@ -246,6 +246,11 @@ func (c *apiClient) serviceTasks(projectID, id string, history bool) (apiCluster
 func (p apiProject) clusterPath() string       { return projectPath(p.ID) + "/cluster" }
 func (p apiProject) clusterEventsPath() string { return projectPath(p.ID) + "/monitoring/events" }
 
+// clusterStore returns the key under which the browser remembers which
+// groups of the project's Cluster page, its stacks or its namespaces, the
+// user left open (keep-open.js).
+func (p apiProject) clusterStore() string { return "mylab.cluster." + p.ID }
+
 // stackAnchorPath returns the path of the Cluster page, at the stack
 // named stack.
 func (p apiProject) stackAnchorPath(stack string) string {

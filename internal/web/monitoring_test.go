@@ -52,7 +52,7 @@ func TestClusterPage(t *testing.T) {
 
 	// The live region, which the overview stream refreshes, rendered first
 	// from the cluster's views: the resources wait for the first snapshot;
-	// each stack, open, with its services, each linking to its drawer and,
+	// each stack, closed, with its services, each linking to its drawer and,
 	// at the end of its row, to its logs (UI-56), and its definition; each
 	// node's card, with its role, its Swarm address, and links to its server
 	// and worker. Cluster is current in Monitoring, whose live overview is
@@ -64,9 +64,9 @@ func TestClusterPage(t *testing.T) {
 		`<a href="`+clusterURL(lab)+`" class="sidenav-link" aria-current="page">`,
 		`<div hx-ext="sse" sse-connect="/projects/`+lab.id+`/monitoring/events" sse-close="ended">`,
 		`<div id="cluster" sse-swap="snapshot" class="space-y-12">`,
-		`<keep-open name="stacks" class="block space-y-2">`,
-		`<details id="stack-hello" data-key="stack-hello" class="filters panel group" open>`,
-		`<details id="stack-legacy" data-key="stack-legacy" class="filters panel group" open>`,
+		`<keep-open name="stacks" store="mylab.cluster.`+lab.id+`" class="block space-y-2">`,
+		`<details id="stack-hello" data-key="stack-hello" class="filters panel group">`,
+		`<details id="stack-legacy" data-key="stack-legacy" class="filters panel group">`,
 		`<a href="`+servicesURL(lab)+`/`+svc.id+`" class="link">hello_web</a>`,
 		`<th scope="col">Update</th><th scope="col"><span class="sr-only">Actions</span></th>`,
 		`<td class="py-0 text-right whitespace-nowrap"><a href="`+servicesURL(lab)+`/`+svc.id+`/logs" class="btn btn-sm btn-ghost">`+
@@ -196,7 +196,7 @@ func TestClusterStream(t *testing.T) {
 		`<span id="resources-storage-label">Storage of 3 filesystems</span>`, "388 GiB of 528 GiB (140 GiB free)",
 		"Over the connected workers that have reported their vitals: 2 of 3 workers. Storage counts each node&#39;s " +
 			"filesystems once per device: its root, Docker&#39;s data root, and its disks under /mnt, /media and /srv.",
-		`<details id="stack-hello" data-key="stack-hello" class="filters panel group" open>`,
+		`<details id="stack-hello" data-key="stack-hello" class="filters panel group">`,
 		`<article id="node-node-vm-1"`, "37 % of 4 cores", "3.1 GiB of 8 GiB (39 %)",
 		`<span id="node-node-vm-1-fs-0-label" class="font-mono text-code-02 wrap-anywhere">/</span>`,
 		"16 GiB of 64 GiB (48 GiB free)", "/dev/sda1 · ext4 · Docker&#39;s data root",

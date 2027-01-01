@@ -80,7 +80,10 @@ func TestKubeClusterPage(t *testing.T) {
 			"or interfaces before the first snapshot", n)
 	}
 	checkHTML(t, "GET the Kubernetes Cluster page", rec,
-		`<details id="ns-shop" data-key="ns-shop" class="filters panel group" open>`,
+		// Every namespace is closed, the managed ones too, and the browser
+		// remembers those that the user opens, by project.
+		`<keep-open name="namespaces" store="mylab.cluster.`+shop.id+`" class="block space-y-2">`,
+		`<details id="ns-shop" data-key="ns-shop" class="filters panel group">`,
 		`<details id="ns-kube-system" data-key="ns-kube-system" class="filters panel group">`,
 		// Each namespace's summary: its name, whether myLab manages it, and
 		// one status; then its facts.
@@ -359,7 +362,7 @@ func TestKubeClusterStream(t *testing.T) {
 		"Over each node&#39;s metrics: its worker&#39;s vitals, or else metrics-server&#39;s figures: 1 of 2 nodes. " +
 			"Storage counts the filesystems that the nodes&#39; workers report, once per device: each one&#39;s root, " +
 			"and its disks under /mnt, /media and /srv, on 1 of 2 nodes.",
-		`<details id="ns-shop" data-key="ns-shop" class="filters panel group" open>`,
+		`<details id="ns-shop" data-key="ns-shop" class="filters panel group">`,
 		// vm-5's one block of metrics is its worker's, with a bar for each
 		// filesystem, by its path, with its device and type, none of them
 		// Docker's data root (#216); its host's interfaces follow its

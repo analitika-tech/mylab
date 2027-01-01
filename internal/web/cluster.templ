@@ -5,8 +5,8 @@ import "strconv"
 // clusterPageView is the Cluster page (UI-28): its live region, which the
 // overview stream's snapshots replace whole, rendered first from the
 // cluster's views alone, and the drawer of a service, when one is open,
-// over it. keep-open.js keeps the stacks that the user closed closed
-// across the snapshots.
+// over it. keep-open.js keeps the stacks that the user opened open across
+// the snapshots, and the browser remembers them.
 templ clusterPageView(p page, d clusterData, drawer *serviceDrawer) {
 	@layout(p) {
 		if drawer != nil {
@@ -65,8 +65,8 @@ templ resourcesSection(res *resources, none string) {
 	</section>
 }
 
-// stacksSection is the cluster's stacks, each a disclosure, open unless
-// the user closed it, with its health, its services and its replicas, its
+// stacksSection is the cluster's stacks, each a disclosure, closed unless
+// the user opened it, with its health, its services and its replicas, its
 // definition, and its services; then the services of no stack; or why the
 // cluster couldn't answer.
 templ stacksSection(d clusterData) {
@@ -79,7 +79,7 @@ templ stacksSection(d clusterData) {
 		} else if groups := d.stackGroups(); len(groups) == 0 {
 			<p class="text-muted">The cluster has no stacks, and no services.</p>
 		} else {
-			<keep-open name="stacks" class="block space-y-2">
+			<keep-open name="stacks" store={ d.project.clusterStore() } class="block space-y-2">
 				for _, g := range groups {
 					@stackDisclosure(d, g)
 				}
@@ -93,7 +93,7 @@ templ stacksSection(d clusterData) {
 // health, which open its services, each with Logs at the end of its row,
 // for those who may read them (UI-56).
 templ stackDisclosure(d clusterData, g stackGroup) {
-	<details id={ g.key() } data-key={ g.key() } class="filters panel group" open>
+	<details id={ g.key() } data-key={ g.key() } class="filters panel group">
 		<summary>
 			@icon(iconChevronDown, "size-4 shrink-0 -rotate-90 group-open:rotate-0")
 			if g.stack != nil {
