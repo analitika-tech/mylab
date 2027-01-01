@@ -43,7 +43,7 @@ Nothing that you or your workers did is lost, since nobody reaches mylab until t
 | Ctrl-C once the new version is healthy | mylab is updated |
 | The server goes down, or the script is killed | mylab may stay down. Run the same command again: it first goes back to the old version, then ends, and you can start over |
 
-[Troubleshooting](troubleshooting.md) has its messages.
+[An update stops, or went back](troubleshooting.md#an-update-stops-or-went-back) has its messages.
 
 ### A file that you edited
 
