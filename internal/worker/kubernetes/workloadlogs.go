@@ -3,6 +3,7 @@ package kubernetes
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -32,8 +33,12 @@ var workloadKinds = map[string]string{"deployment": "Deployment", "statefulset":
 // workload, each with its pod and container, as k8s.logs streams one
 // pod's, and, following, those of the pods that start, which it finds by
 // looking at the pod cache every workloadLogsEvery: no list of the API
-// server per pod. It follows at most protocol.MaxWorkloadLogPods pods, and
-// counts as one of the worker's logbatch.MaxStreams.
+// server per pod. Without a container, it streams the app containers' lines,
+// as kubectl does; an init container is only read by its name (#29), and a
+// name that neither a pod nor the workload's template has is bad_request, as
+// the API server answers k8s.logs. It follows at most
+// protocol.MaxWorkloadLogPods pods, and counts as one of the worker's
+// logbatch.MaxStreams.
 func (d *Driver) workloadLogs(ctx context.Context, req protocol.KubeWorkloadLogsRequest,
 	items mux.Items[protocol.LogBatch]) (protocol.LogsEnd, error) {
 	clients, c, _, mask, err := d.current()
@@ -54,9 +59,12 @@ func (d *Driver) workloadLogs(ctx context.Context, req protocol.KubeWorkloadLogs
 	if req.Tail != nil && *req.Tail < 0 {
 		return protocol.LogsEnd{}, protocol.Errorf(protocol.CodeBadRequest, "the tail is negative")
 	}
-	uid, err := workloadUID(c, kind, req.Namespace, req.Name)
+	uid, tmpl, err := findWorkload(c, kind, req.Namespace, req.Name)
 	if err != nil {
 		return protocol.LogsEnd{}, err
+	}
+	if err := checkContainer(workloadPods(c, kind, uid), tmpl, req.Container); err != nil {
+		return protocol.LogsEnd{}, protocol.Errorf(protocol.CodeBadRequest, "%s %s/%s: %s", kind, req.Namespace, req.Name, err)
 	}
 	if n := d.logStreams.Add(1); n > logbatch.MaxStreams {
 		d.logStreams.Add(-1)
@@ -111,7 +119,7 @@ func (d *Driver) workloadLogs(ctx context.Context, req protocol.KubeWorkloadLogs
 			if !pods[p.Name] && len(pods) >= protocol.MaxWorkloadLogPods {
 				continue
 			}
-			for _, name := range containerNames(p, req.Container) {
+			for _, name := range containerNames(&p.Spec, req.Container) {
 				key := p.Name + "/" + name
 				if started[key] || !containerStarted(p, name) {
 					continue
@@ -150,31 +158,67 @@ func (d *Driver) workloadLogs(ctx context.Context, req protocol.KubeWorkloadLogs
 	return b.Totals(), nil
 }
 
-// workloadUID returns the UID of the workload of the kind, from the
-// caches, or not_found.
-func workloadUID(c *cache, kind, ns, name string) (types.UID, error) {
+// findWorkload returns the UID of the workload of the kind, and its pod
+// template's spec, from the caches, or not_found.
+func findWorkload(c *cache, kind, ns, name string) (types.UID, *corev1.PodSpec, error) {
 	var (
-		obj metav1.Object
-		err error
+		uid  types.UID
+		tmpl *corev1.PodSpec
+		err  error
 	)
 	switch kind {
 	case "Deployment":
-		obj, err = c.deployments.Deployments(ns).Get(name)
+		var o *appsv1.Deployment
+		if o, err = c.deployments.Deployments(ns).Get(name); err == nil {
+			uid, tmpl = o.UID, &o.Spec.Template.Spec
+		}
 	case "StatefulSet":
-		obj, err = c.statefulSets.StatefulSets(ns).Get(name)
+		var o *appsv1.StatefulSet
+		if o, err = c.statefulSets.StatefulSets(ns).Get(name); err == nil {
+			uid, tmpl = o.UID, &o.Spec.Template.Spec
+		}
 	case "DaemonSet":
-		obj, err = c.daemonSets.DaemonSets(ns).Get(name)
+		var o *appsv1.DaemonSet
+		if o, err = c.daemonSets.DaemonSets(ns).Get(name); err == nil {
+			uid, tmpl = o.UID, &o.Spec.Template.Spec
+		}
 	case "ReplicaSet":
-		obj, err = c.replicaSets.ReplicaSets(ns).Get(name)
+		var o *appsv1.ReplicaSet
+		if o, err = c.replicaSets.ReplicaSets(ns).Get(name); err == nil {
+			uid, tmpl = o.UID, &o.Spec.Template.Spec
+		}
 	case "Job":
-		obj, err = c.jobs.Jobs(ns).Get(name)
+		var o *batchv1.Job
+		if o, err = c.jobs.Jobs(ns).Get(name); err == nil {
+			uid, tmpl = o.UID, &o.Spec.Template.Spec
+		}
 	case "CronJob":
-		obj, err = c.cronJobs.CronJobs(ns).Get(name)
+		var o *batchv1.CronJob
+		if o, err = c.cronJobs.CronJobs(ns).Get(name); err == nil {
+			uid, tmpl = o.UID, &o.Spec.JobTemplate.Spec.Template.Spec
+		}
 	}
-	if err != nil || obj == nil {
-		return "", protocol.Errorf(protocol.CodeNotFound, "the cluster has no %s %s/%s", kind, ns, name)
+	if err != nil || tmpl == nil {
+		return "", nil, protocol.Errorf(protocol.CodeNotFound, "the cluster has no %s %s/%s", kind, ns, name)
 	}
-	return obj.GetUID(), nil
+	return uid, tmpl, nil
+}
+
+// checkContainer returns an error when a container is named that none of the
+// workload's pods has, nor its template, whose pods may still come, as those
+// of a workload scaled to 0 or of a rollout that starts. A pod may have one
+// that the template hasn't: an older revision's, or one that an admission
+// webhook or kubectl debug added.
+func checkContainer(pods []*corev1.Pod, tmpl *corev1.PodSpec, name string) error {
+	if name == "" || len(containerNames(tmpl, name)) > 0 ||
+		slices.ContainsFunc(pods, func(p *corev1.Pod) bool { return len(containerNames(&p.Spec, name)) > 0 }) {
+		return nil
+	}
+	has := containerNames(tmpl, "")
+	for _, ct := range tmpl.InitContainers {
+		has = append(has, ct.Name)
+	}
+	return fmt.Errorf("no pod has a container %q; the template's are %s", name, strings.Join(has, ", "))
 }
 
 // workloadPods returns the workload's pods, from the caches' owner
@@ -197,22 +241,31 @@ func workloadPods(c *cache, kind string, uid types.UID) []*corev1.Pod {
 	return out
 }
 
-// containerNames returns the pod's containers' names, or only the one
-// named, when the pod has it.
-func containerNames(p *corev1.Pod, only string) []string {
+// containerNames returns the names of the pod's app containers, or only the
+// one named, when the pod has it: an init container, native sidecars
+// included, and an ephemeral one too.
+func containerNames(spec *corev1.PodSpec, only string) []string {
 	var out []string
-	for _, ct := range p.Spec.Containers {
+	for _, ct := range spec.Containers {
 		if only == "" || ct.Name == only {
 			out = append(out, ct.Name)
 		}
 	}
-	return out
+	if only == "" || len(out) > 0 {
+		return out
+	}
+	if slices.ContainsFunc(spec.InitContainers, func(ct corev1.Container) bool { return ct.Name == only }) ||
+		slices.ContainsFunc(spec.EphemeralContainers, func(ct corev1.EphemeralContainer) bool { return ct.Name == only }) {
+		return []string{only}
+	}
+	return nil
 }
 
-// containerStarted reports whether the pod's container has a log to read:
-// it runs, or ran.
+// containerStarted reports whether the pod's container, of any kind, has a
+// log to read: it runs, or ran.
 func containerStarted(p *corev1.Pod, name string) bool {
-	for _, st := range p.Status.ContainerStatuses {
+	for _, st := range slices.Concat(p.Status.ContainerStatuses, p.Status.InitContainerStatuses,
+		p.Status.EphemeralContainerStatuses) {
 		if st.Name == name {
 			return st.State.Running != nil || st.State.Terminated != nil || st.LastTerminationState.Terminated != nil
 		}

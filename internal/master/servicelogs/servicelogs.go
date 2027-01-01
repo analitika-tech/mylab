@@ -365,7 +365,7 @@ func (s *Service) OpenPod(ctx context.Context, projectID, namespace, pod, contai
 }
 
 // OpenWorkload opens the log stream of every pod of a workload, of every
-// container or the one named, as OpenPod opens a pod's, through
+// app container or the one named, as OpenPod opens a pod's, through
 // k8s.workload_logs, which follows the pods that start, at most
 // protocol.MaxWorkloadLogPods; each line has its pod and container.
 func (s *Service) OpenWorkload(ctx context.Context, projectID, namespace, kind, name, container string,

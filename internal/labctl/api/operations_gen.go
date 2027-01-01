@@ -3830,7 +3830,7 @@ var Operations = []Operation{
 		ID: "stream-workload-logs", Method: "GET", Path: "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/logs",
 		Summary: "Stream a workload's logs",
 		Query: []Field{
-			{Name: "container", Type: "string", Doc: "Only this container's lines, of the pods that have it; every container's when it's not given"},
+			{Name: "container", Type: "string", Doc: "Only this container's lines, of the pods that have it, an init container's too; every app container's when it's not given"},
 			{Name: "tail", Type: "integer", Doc: "How many of each container's latest lines"},
 			{Name: "since", Type: "string", Doc: "Only the lines from then: an RFC 3339 time, or a duration, such as 1h, for that long ago"},
 			{Name: "follow", Type: "boolean", Doc: "Streams the new lines too, and those of the pods that start"},

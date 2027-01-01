@@ -153,7 +153,7 @@ func newKubeLogsView(proj apiProject, f kubeLogFilter, errs map[string]string, p
 	case len(containers) == 0:
 		hint := "Optional: the container's name, which a pod of several containers needs."
 		if !pod {
-			hint = "Optional: only this container's lines, of the pods that have it; every container's when it's empty."
+			hint = "Optional: only this container's lines, of the pods that have it, an init container's too; every app container's when it's empty."
 		}
 		v.containerT = &formField{id: "container", name: "container", label: "Container", kind: "text", value: f.container,
 			autocomplete: "off", verbatim: true, hint: hint}

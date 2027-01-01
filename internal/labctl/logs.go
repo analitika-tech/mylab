@@ -43,7 +43,8 @@ line is a batch of lines, as the API streams them.
 In a Kubernetes project, pod/<pod> prints a pod's container's logs, -c naming
 the container of a pod of several, and deployment/<name>, statefulset/,
 daemonset/, replicaset/, job/ or cronjob/ every pod's of the workload, each
-line after its <pod>/<container>, with the pods that start too with --follow.
+line after its <pod>/<container>, with the pods that start too with --follow;
+an init container's only when -c names it.
 Both need --namespace. Kubernetes keeps a container's stdout and stderr as one
 log, which goes to stdout.`,
 		flags: func(fs *flag.FlagSet) {
