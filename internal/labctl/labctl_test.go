@@ -1084,7 +1084,9 @@ func TestKubernetesLogsAndExec(t *testing.T) {
 	u.check(3, []string{"logs", "pod/ticker-a"}, "pod/ticker-a needs --namespace")
 	u.check(3, []string{"logs", "deployment/ticker", "--namespace", "shop", "--previous"}, "--previous is a pod's")
 	u.check(3, []string{"logs", "service/ticker", "--namespace", "shop"}, "neither a service nor <kind>/<name>")
-	u.check(3, []string{"exec", "deployment/ticker", "--namespace", "shop"}, "labctl exec runs in a pod")
+	u.check(3, []string{"exec", "job/ticker", "--namespace", "shop"}, "labctl exec runs in a pod")
+	u.check(3, []string{"exec", "deployment/ticker"}, "deployment/ticker needs --namespace")
+	u.check(3, []string{"exec", "deployment/ticker", "--namespace", "shop", "--task", "x"}, "has no --task, --user or --workdir")
 	u.check(3, []string{"exec", "pod/ticker-a", "--namespace", "shop", "--user", "root"}, "has no --task, --user or --workdir")
 
 	var opened string
@@ -1108,6 +1110,95 @@ func TestKubernetesLogsAndExec(t *testing.T) {
 	if opened != `{"command":["sh","-c","exit 7"],"tty":false,"type":"open"}` {
 		t.Errorf("the pod's session opened with %s", opened)
 	}
+}
+
+// exec deployment/<name> runs in the workload's first ready pod by name, as
+// pod/<pod> does, never one that's being deleted, and names it on stderr
+// alone, with a TTY too (#30).
+func TestExecWorkload(t *testing.T) {
+	m := newFakeMaster(t)
+	u := loggedIn(t, m)
+	base := "GET /projects/" + projectID + "/cluster/namespaces/shop"
+	pod := func(name, phase string, ready int) string {
+		return fmt.Sprintf(`{"name":%q,"phase":%q,"ready":%d,"containers":2}`, name, phase, ready)
+	}
+	tree := func(truncated bool, pods ...string) {
+		m.json(base, fmt.Sprintf(`{"namespace":"shop","truncated":%t,"workloads":[
+			{"kind":"StatefulSet","name":"web","pods":[%s]},{"kind":"Deployment","name":"web","pods":[%s]}]}`,
+			truncated, pod("web-0", "Running", 2), strings.Join(pods, ",")))
+	}
+	object := func(name, metadata, ready string) {
+		b, err := json.Marshal(map[string]string{"yaml": "metadata:\n  name: " + name + "\n" + metadata +
+			"status:\n  conditions:\n  - status: \"True\"\n    type: Initialized\n  - status: \"" + ready + "\"\n    type: Ready\n"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.json(base+"/objects/Pod/"+name, string(b))
+	}
+	var query string
+	session := func(name string) {
+		m.handle(base+"/pods/"+name+"/session", func(w http.ResponseWriter, r *http.Request) {
+			query = r.URL.RawQuery
+			conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"mylab.session.v1"}})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer func() { _ = conn.CloseNow() }()
+			_, _, _ = conn.Read(r.Context())
+			_ = conn.Write(r.Context(), websocket.MessageBinary, []byte("\x01out\n"))
+			_ = conn.Write(r.Context(), websocket.MessageText, []byte(`{"type":"end","reason":"exited","exit_code":7}`))
+			_, _, _ = conn.Read(r.Context())
+		})
+	}
+	// Out of order, and before web-e by name: one that isn't ready, one
+	// that's being deleted, one whose readiness gate fails, and one that went
+	// away since.
+	tree(false, pod("web-f", "Running", 2), pod("web-e", "Running", 2), pod("web-d", "Running", 2),
+		pod("web-c", "Running", 2), pod("web-b", "Running", 2), pod("web-a", "Running", 1))
+	object("web-b", "  deletionTimestamp: \"2026-12-31T10:00:00Z\"\n", "True")
+	object("web-c", "", "False")
+	object("web-e", "", "True")
+	object("web-f", "", "True")
+	object("web-0", "", "True")
+	session("web-e")
+	session("web-0")
+	args := []string{"exec", "deployment/web", "--namespace", "shop", "-c", "app", "-o", "json", "--", "true"}
+	u.env.Stdin = strings.NewReader("")
+	u.check(7, args)
+	if u.out.String() != "out\n" || u.err.String() != "Running in pod/web-e, of deployment/web.\n" || query != "container=app" {
+		t.Errorf("exec deployment/web printed %q and %q, with the query %q", u.out.String(), u.err.String(), query)
+	}
+	u.env.Stdin, u.env.Terminal = strings.NewReader(""), terminal{}
+	u.check(7, []string{"exec", "statefulset/web", "--namespace", "shop"})
+	if u.out.String() != "out\n" || u.err.String() != "Running in pod/web-0, of statefulset/web.\n" {
+		t.Errorf("with a terminal, exec statefulset/web printed %q and %q", u.out.String(), u.err.String())
+	}
+	u.env.Terminal = nil
+
+	// The pod goes away between the look-up and the session: no other is
+	// tried.
+	m.handle(base+"/pods/web-e/session", func(w http.ResponseWriter, _ *http.Request) {
+		problem(w, http.StatusNotFound, "not_found", "there's no pod shop/web-e", "")
+	})
+	u.check(3, args, "pod/web-e, of deployment/web, went away before the session opened, so nothing ran: run the command again: not_found")
+	if n := len(m.callsTo(base + "/pods/web-f/session")); n != 0 {
+		t.Errorf("labctl tried another pod %d times", n)
+	}
+
+	// No such workload, none of its kind, and no ready pod.
+	u.check(3, []string{"exec", "deployment/nope", "--namespace", "shop"}, `there's no deployment "nope" in the namespace shop`)
+	u.check(3, []string{"exec", "daemonset/web", "--namespace", "shop"}, `there's no daemonset "web" in the namespace shop`)
+	tree(false, pod("web-a", "Running", 1), pod("web-b", "Running", 2))
+	u.check(3, args, "deployment/web has no ready pod: labctl cluster tree --namespace shop lists its pods")
+	tree(true)
+	u.check(3, args, "deployment/web has no ready pod in the part of the namespace")
+
+	// Without monitoring.read, pod/<pod> is the way.
+	m.handle(base, func(w http.ResponseWriter, _ *http.Request) {
+		problem(w, http.StatusForbidden, "permission_denied", "you need monitoring.read", "")
+	})
+	u.check(3, args, "finding a pod of deployment/web takes monitoring.read, which pod/<pod> doesn't: permission_denied")
 }
 
 // webhook revoke prints that it's done to stdout, of a service's webhook

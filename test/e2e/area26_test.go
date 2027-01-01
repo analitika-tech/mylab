@@ -586,6 +586,7 @@ func logsAndTerminals(t *testing.T, s *suite) {
 	coredns := find(toObjs(get("cluster", "tree", "--namespace", "kube-system").get("workloads")), "name", "coredns")
 	s.labRefused(t, admin, "namespace_not_managed", withProject([]string{"exec", "pod/" + toObjs(coredns.get("pods"))[0].str("name"),
 		"--namespace", "kube-system", "--", "true"}, "e2e-k8s")...)
+	execWorkload(t, s, pod)
 	var session obj
 	for _, it := range get("container-session", "list").items() {
 		if it.str("pod.name") == pod && it.str("program") == "sh" {
@@ -627,6 +628,16 @@ func logsAndTerminals(t *testing.T, s *suite) {
 	}
 	b.interrupt()
 	b.wait(t, 30*time.Second)
+	// exec in the workload never chooses the pod that's being deleted: only
+	// the other, once it's ready.
+	waitFor(t, time.Minute, "exec in deployment/ticker, in its new pod", func() (bool, string) {
+		res := s.run(t, call{user: admin, poll: true, args: withProject([]string{"exec", "deployment/ticker", "--namespace", "shop",
+			"-c", "ticker", "--", "hostname"}, "e2e-k8s")})
+		if strings.Contains(res.stderr, pod) {
+			t.Fatalf("exec deployment/ticker chose %s, which is being deleted: %s", pod, res.stderr)
+		}
+		return res.exit == 0 && res.stdout != pod+"\n", res.stdout + res.stderr
+	})
 	// The deleted pod goes, after its grace period: area 18 uses the other.
 	waitFor(t, time.Minute, "ticker's one pod", func() (bool, string) {
 		pods := tickerPods(t, s)
@@ -656,6 +667,32 @@ func initContainerLogs(t *testing.T, s *suite, pod string) {
 	res := s.labRefused(t, admin, "validation_failed", logs("deployment/waiter", "-c", "nope")...)
 	mustContain(t, "logs deployment/waiter -c nope", res.stderr, `"nope"`, "app, proxy, wait")
 	s.labRefused(t, admin, "validation_failed", logs("pod/"+pod, "-c", "nope")...)
+}
+
+// execWorkload: a command in ticker, by deployment/ticker (#30), runs in its
+// one pod, with its own output and exit code, and the pod's name on stderr;
+// without -c, it's container_required, as for the pod. A workload that shop
+// hasn't, a kind that exec doesn't take, and a namespace that mylab doesn't
+// manage are refused; one without a ready pod is, in initContainerTerminals.
+func execWorkload(t *testing.T, s *suite, pod string) {
+	t.Helper()
+	admin := s.user(t, "admin")
+	exec := func(want int, code, target, namespace string, rest ...string) result {
+		t.Helper()
+		return s.run(t, call{user: admin, want: want, code: code, args: withProject(slices.Concat([]string{"exec", target,
+			"--namespace", namespace}, rest), "e2e-k8s")})
+	}
+	chosen := "Running in pod/" + pod + ", of deployment/ticker.\n"
+	res := exec(0, "", "deployment/ticker", "shop", "-c", "ticker", "--", "hostname")
+	mustEqual(t, "exec deployment/ticker: hostname", res.stdout, pod+"\n")
+	mustEqual(t, "exec deployment/ticker: stderr", res.stderr, chosen)
+	res = exec(7, "", "deployment/ticker", "shop", "-c", "ticker", "--", "sh", "-c", "exit 7")
+	mustEqual(t, "exec deployment/ticker, exit 7: stdout", res.stdout, "")
+	exec(3, "container_required", "deployment/ticker", "shop", "--", "true")
+	mustContain(t, "exec in a Deployment that shop hasn't", exec(3, "", "deployment/nope", "shop", "--", "true").stderr,
+		`there's no deployment "nope" in the namespace shop`)
+	mustContain(t, "exec in a Job", exec(3, "", "job/ticker", "shop", "--", "true").stderr, "labctl exec runs in a pod")
+	exec(3, "namespace_not_managed", "deployment/coredns", "kube-system", "--", "true")
 }
 
 // clusterAddresses: the cluster's internal addresses (UI-54), with
@@ -801,6 +838,9 @@ func initContainerTerminals(t *testing.T, s *suite) {
 		hex.EncodeToString(sum[:])+"  /tmp/data\n")
 	mustEqual(t, "exec in the native sidecar proxy: hostname", exec(0, "", "", "proxy", "hostname").stdout, pod+"\n")
 	exec(3, "container_not_running", "", "app", "true")
+	mustContain(t, "exec in deployment/waiter, without a ready pod", s.labExit(t, admin, 3, withProject([]string{"exec",
+		"deployment/waiter", "--namespace", "shop", "-c", "wait", "--", "true"}, "e2e-k8s")...).stderr,
+		"deployment/waiter has no ready pod")
 
 	initContainerLogs(t, s, pod)
 

@@ -26,6 +26,7 @@ sessions](#container-sessions) are as the others.
 |---|---|
 | read a service's, a pod's or a workload's logs | `logs.read`, which `owner`, `maintainer` and `operator` have |
 | open a terminal in a service's or a pod's container | `container_sessions.create`, which `owner`, `maintainer` and `operator` have |
+| open one by its workload, with `labctl exec deployment/<name>` | `monitoring.read` too, which the same roles have |
 | see and end everyone's terminals | `container_sessions.manage`, which `owner` and `maintainer` have |
 
 In a Swarm project, a manager's worker serves a service's logs: a worker of
@@ -368,6 +369,12 @@ labctl exec pod/forgejo-6f9c8d7b5-k3m2x --namespace shop -c wait --no-tty -- sh 
 labctl exec pod/forgejo-6f9c8d7b5-k3m2x --namespace shop -c wait -- touch /data/.ready
 ```
 
+In a workload's ready pod, without looking up the pod's name:
+
+```sh
+labctl exec deployment/web --namespace shop -- ./manage migrate
+```
+
 ---
 
 `labctl exec` runs a command in a running container of the pod, `/bin/sh`
@@ -379,6 +386,15 @@ A pod of several containers needs `-c`. A program that the image doesn't
 have ends the session with `validation_failed: the command can't start in
 the container`, and the container runtime's reason: many images, such as
 distroless ones, have no shell at all.
+
+With `deployment/<name>`, `statefulset/<name>` or `daemonset/<name>`, the
+command runs in one pod of the workload: the first by name that's ready and
+isn't being deleted. `labctl` prints that pod's name on stderr, so a script
+that reads the command's output gets the output alone. A workload without a
+ready pod is refused; for a pod that isn't ready, such as one in `Init`, name
+it as `pod/<pod>`. If the pod goes away before the terminal opens, nothing
+ran, and `labctl` says to run the command again. Finding the pod takes
+`monitoring.read`, which `pod/<pod>` doesn't.
 
 `-c` names an init container too, while it runs, as `kubectl exec -c` does:
 a native sidecar, one with `restartPolicy: Always`, or one that holds the
