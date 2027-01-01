@@ -33,7 +33,7 @@ keep=5
 # How long a start may take, in seconds, migrations included.
 patience=600
 
-stage='' work='' staged='' before='' why='' locked='' log=/dev/null
+stage='' work='' staged='' before='' why='' cut='' locked='' log=/dev/null
 # How the user runs a command as root.
 as_user=${SUDO_USER:+sudo }
 guide=$repo/blob/v$version/docs/site/operations
@@ -215,7 +215,7 @@ go_on() {
 	left=$(sed -n 1p "$work/stage")
 	before=$(sed -n 2p "$work/stage")
 	step "An earlier run was cut off, so that's ended first"
-	why="it was cut off"
+	cut="was cut off"
 	load_backup
 	master=$(containers master | head -n 1)
 	[ -n "$old" ] || old=$(label "$master" org.opencontainers.image.version)
@@ -532,9 +532,10 @@ keep_log() {
 # go_back puts back the backup that the switch made, and starts it.
 go_back() {
 	load_backup
-	failure=$why
+	failure="mylab $target didn't start: $why"
+	[ -z "$cut" ] || failure="the $(get_env "$before/manifest" kind) to $target $cut"
 	keep_log
-	printf '\n%sError:%s mylab %s didn'\''t start: %s.\n' "$bold" "$plain" "$target" "$failure"
+	printf '\n%sError:%s %s.\n' "$bold" "$plain" "$failure"
 	for id in $(containers master); do
 		docker logs --tail 15 "$id" 2>&1 | hide_token
 	done
@@ -550,8 +551,8 @@ go_back() {
 		mv "$before/manifest.new" "$before/manifest"
 		cp "$log" "$before/log"
 		stage=
-		say "mylab $old runs again, with its data as it was before. mylab $target didn't start: $failure.
-Its log is in $before/log"
+		say "mylab $old runs again, with its data as it was before: $failure.
+The log is in $before/log"
 		return 0
 	fi
 	failure=$why
@@ -568,7 +569,7 @@ The log is in $before/log"
 clean_up() {
 	status=$?
 	set +e
-	trap '' INT TERM HUP
+	trap '' INT QUIT TERM HUP
 	trap - EXIT
 	[ -n "$locked" ] || exit "$status"
 	if [ -n "$stage" ]; then
@@ -582,17 +583,17 @@ clean_up() {
 		fi
 	fi
 	case "$status" in
-	129 | 130 | 143) why="it was interrupted" ;;
+	129 | 130 | 143) cut="was interrupted" ;;
 	esac
 	why=${why:-something went wrong}
 	case "$stage" in
 	stopped)
-		failure=$why
+		failure=${cut:-failed: $why}
 		step "Nothing has changed yet, so mylab $old starts again"
 		if start_master "$old" && start_rest; then
 			stage=
 			rm -rf "${before:?}"
-			printf '\n%sError:%s the %s ended before it changed anything, and mylab %s runs again: %s.\n' "$bold" "$plain" "${kind:-update}" "$old" "$failure"
+			printf '\n%sError:%s the %s %s. Nothing was changed, and mylab %s runs again.\n' "$bold" "$plain" "$kind" "$failure" "$old"
 		else
 			printf '\n%sError:%s mylab %s was stopped, and didn'\''t start again: %s. Nothing was changed. Its log: cd %s && %sdocker compose logs\n' \
 				"$bold" "$plain" "$old" "$why" "$dir" "$as_user"
@@ -824,7 +825,7 @@ main() {
 	*) die "The only option is --rollback." ;;
 	esac
 	trap clean_up EXIT
-	trap 'exit 130' INT
+	trap 'exit 130' INT QUIT
 	trap 'exit 143' TERM
 	trap 'exit 129' HUP
 	compose='' old='' from='' remove='' https_before=no https_error=''

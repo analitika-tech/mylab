@@ -6,10 +6,10 @@ FROM ${BASE}
 RUN set -eu; \
     if command -v apt-get; then \
         apt-get update; \
-        apt-get install -y --no-install-recommends ca-certificates curl iproute2 openssl sudo; \
+        apt-get install -y --no-install-recommends ca-certificates curl diffutils iproute2 openssl procps sudo; \
         rm -rf /var/lib/apt/lists/*; \
     else \
-        dnf install -y findutils gawk iproute openssl sudo tar; \
+        dnf install -y diffutils findutils gawk iproute openssl procps-ng sudo tar; \
         command -v curl; \
         dnf clean all; \
     fi

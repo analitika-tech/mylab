@@ -32,7 +32,7 @@ main() {
 		exec sh -c "$text" update.sh "$@"
 	fi
 	if ! command -v sudo >/dev/null 2>&1; then
-		echo >&2 "Error: you aren't root, and sudo isn't installed. Run this again as root."
+		echo >&2 "Error: You aren't root, and sudo isn't installed. Run this again as root."
 		exit 1
 	fi
 	echo "The update runs as root, so sudo may ask for your password."

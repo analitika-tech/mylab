@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The installer's checks ("make installer-check", CI's job installer):
 #
-# - shellcheck, on install.sh as build/installer.sh makes it;
+# - shellcheck, on install.sh and update.sh as build/installer.sh makes them;
 # - its warning about the missing SMTP credentials has the words of
 #   docs/site/operations/install.md;
 # - the tests of this directory (installer_test.go), in a container of each
@@ -28,9 +28,15 @@ trap 'rm -rf "$work"' EXIT
 
 build/installer.sh 9.8.7 "$work/release"
 echo "installer: shellcheck"
-docker run --rm -i --network none "$shellcheck" --shell=sh - <"$work/release/install.sh"
-if grep -q "127.0.0.1" "$work/release/install.sh"; then
-	echo >&2 "installer: the release's script names the tests' server"
+for script in install.sh update.sh; do
+	docker run --rm -i --network none "$shellcheck" --shell=sh - <"$work/release/$script"
+done
+# The program that update.sh runs as root, which to it is a text. It doesn't
+# call all of common.sh.
+awk "/<<'END_OF_PROGRAM'\$/ { inside = 1; next } /^END_OF_PROGRAM\$/ { inside = 0 } inside" "$work/release/update.sh" >"$work/program"
+docker run --rm -i --network none "$shellcheck" --shell=sh --exclude=SC2329 - <"$work/program"
+if grep -q "127.0.0.1:18080" "$work/release/install.sh" "$work/release/update.sh"; then
+	echo >&2 "installer: the release's scripts name the tests' server"
 	exit 1
 fi
 
@@ -45,6 +51,12 @@ if [[ -z "$page" || "$page" != "$script" ]]; then
 fi
 
 INSTALLER_URL=http://127.0.0.1:18080 build/installer.sh 9.8.7 "$work/dist"
+# An install by hand, with the files of a release, and of a commit of main
+# before it, for the tests of update.sh.
+for name in earlier:v0.9.1 between:a7d799a; do
+	mkdir "$work/${name%%:*}"
+	git archive "${name#*:}" deploy | tar -x -C "$work/${name%%:*}" --strip-components 1
+done
 arch="$(docker version --format '{{.Server.Arch}}')"
 CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go test -c -o "$work/installer.test" ./test/installer
 for system in "${systems[@]}"; do
@@ -56,8 +68,10 @@ for system in "${systems[@]}"; do
 	docker run --rm --init --cap-add NET_ADMIN --sysctl net.ipv6.conf.all.disable_ipv6=0 \
 		-e MYLAB_TEST_INSTALLER=9.8.7 \
 		-v "$work/dist:/release:ro" -v "$work/installer.test:/installer.test:ro" \
-		-v "$PWD/test/installer/testdata/docker:/stand-in:ro" \
-		"$image" sh -c 'mkdir /installer && cp /release/* /installer/ && install -m 0755 /stand-in /usr/bin/docker &&
+		-v "$work/earlier:/earlier:ro" -v "$work/between:/between:ro" \
+		-v "$PWD/test/installer/testdata:/stand-in:ro" \
+		"$image" sh -c 'mkdir /installer && cp /release/* /installer/ && install -m 0755 /stand-in/docker /usr/bin/docker &&
+			install -m 0755 /stand-in/docker-deployment /usr/local/lib/ &&
 			exec /installer.test -test.count=1 -test.timeout=10m -test.failfast -test.skip ^TestReal -test.run "$0"' "${1:-.}"
 done
 echo "installer: passed"
