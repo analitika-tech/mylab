@@ -3,7 +3,8 @@
 # file /tmp/go, which a terminal in it creates, as an init container that
 # waits for data before an app's first start does. proxy, before it, is a
 # native sidecar, an init container with restartPolicy: Always, which runs
-# while wait does, and beside the app container app after. The scripts exit
+# while wait does, and beside the app container app after. Both print a line
+# when they start, for the workload's logs (#29). The scripts exit
 # on SIGTERM, which a shell as PID 1 ignores otherwise.
 apiVersion: apps/v1
 kind: Deployment
@@ -25,14 +26,14 @@ spec:
         - name: proxy
           image: registry:5000/busybox:1.38.0
           restartPolicy: Always
-          command: [sh, -c, 'trap "exit 143" TERM; while true; do sleep 1; done']
+          command: [sh, -c, 'echo "proxy started"; trap "exit 143" TERM; while true; do sleep 1; done']
           resources:
             requests:
               cpu: 10m
               memory: 16Mi
         - name: wait
           image: registry:5000/busybox:1.38.0
-          command: [sh, -c, 'until [ -f /tmp/go ]; do sleep 2; done']
+          command: [sh, -c, 'echo "wait started"; until [ -f /tmp/go ]; do sleep 2; done']
           resources:
             requests:
               cpu: 10m

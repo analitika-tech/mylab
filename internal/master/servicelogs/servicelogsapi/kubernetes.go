@@ -54,7 +54,7 @@ type workloadLogsInput struct {
 	Namespace   string `path:"namespace" doc:"The workload's namespace."`
 	Kind        string `path:"kind" enum:"deployment,statefulset,daemonset,replicaset,job,cronjob" doc:"The workload's kind, in lower case."`
 	Name        string `path:"name" doc:"The workload's name."`
-	Container   string `query:"container" doc:"Only this container's lines, of the pods that have it; every container's when it's not given."`
+	Container   string `query:"container" doc:"Only this container's lines, of the pods that have it, an init container's too; every app container's when it's not given."`
 	Tail        int    `query:"tail" default:"200" minimum:"0" maximum:"10000" doc:"How many of each container's latest lines."`
 	Since       string `query:"since" doc:"Only the lines from then: an RFC 3339 time, or a duration, such as 1h, for that long ago."`
 	Follow      bool   `query:"follow" default:"true" doc:"Streams the new lines too, and those of the pods that start."`
@@ -172,9 +172,11 @@ func RegisterKubernetesLogs(a *api.API, s *servicelogs.Service) {
 			Path:        WorkloadLogsPath,
 			Summary:     "Stream a workload's logs",
 			Description: kubeLogsDoc("the logs of every pod of a workload, a Deployment's, StatefulSet's, "+
-				"DaemonSet's, ReplicaSet's, Job's or CronJob's,") + fmt.Sprintf(" Every container's, or the one "+
-				"named; following, the pods that start are picked up as the worker's pod cache sees them, at most "+
-				"%d pods. A pod whose log can't be read, as one that went, is left out; the others go on.",
+				"DaemonSet's, ReplicaSet's, Job's or CronJob's,") + fmt.Sprintf(" Every app container's, or the one "+
+				"named, which may be an init container: a name that neither a pod nor the workload's pod template has "+
+				"is a 422 validation_failed. Following, the pods that start are picked up as the worker's pod cache "+
+				"sees them, at most %d pods. A pod whose log can't be read, as one that went, is left out; the others "+
+				"go on.",
 				protocol.MaxWorkloadLogPods),
 			Tags:   []string{"Cluster"},
 			Errors: errs,

@@ -39099,7 +39099,7 @@
     },
     "/api/v1/projects/{project_id}/cluster/namespaces/{namespace}/workloads/{kind}/{name}/logs": {
       "get": {
-        "description": "Streams the logs of every pod of a workload, a Deployment's, StatefulSet's, DaemonSet's, ReplicaSet's, Job's or CronJob's, as server-sent events, as a service's logs stream: the same events, limits, masking with the project's secrets and the platform's, origin check and errors, through any worker of the project with Kubernetes credentials, which reads them from the API server; nothing is stored. Each line has its pod and container, and the stream is combined: Kubernetes keeps a container's stdout and stderr as one log. The response starts once the worker accepted the stream: until then, a pod or workload that the cluster hasn't is a 404 not_found, no worker with credentials a 503 cluster_unavailable. A user may have 5 log streams open at once, live and downloads together. ?format=text answers the latest lines as plain text, and never follows. Every container's, or the one named; following, the pods that start are picked up as the worker's pod cache sees them, at most 50 pods. A pod whose log can't be read, as one that went, is left out; the others go on.",
+        "description": "Streams the logs of every pod of a workload, a Deployment's, StatefulSet's, DaemonSet's, ReplicaSet's, Job's or CronJob's, as server-sent events, as a service's logs stream: the same events, limits, masking with the project's secrets and the platform's, origin check and errors, through any worker of the project with Kubernetes credentials, which reads them from the API server; nothing is stored. Each line has its pod and container, and the stream is combined: Kubernetes keeps a container's stdout and stderr as one log. The response starts once the worker accepted the stream: until then, a pod or workload that the cluster hasn't is a 404 not_found, no worker with credentials a 503 cluster_unavailable. A user may have 5 log streams open at once, live and downloads together. ?format=text answers the latest lines as plain text, and never follows. Every app container's, or the one named, which may be an init container: a name that neither a pod nor the workload's pod template has is a 422 validation_failed. Following, the pods that start are picked up as the worker's pod cache sees them, at most 50 pods. A pod whose log can't be read, as one that went, is left out; the others go on.",
         "operationId": "stream-workload-logs",
         "parameters": [
           {
@@ -39151,12 +39151,12 @@
             }
           },
           {
-            "description": "Only this container's lines, of the pods that have it; every container's when it's not given.",
+            "description": "Only this container's lines, of the pods that have it, an init container's too; every app container's when it's not given.",
             "explode": false,
             "in": "query",
             "name": "container",
             "schema": {
-              "description": "Only this container's lines, of the pods that have it; every container's when it's not given.",
+              "description": "Only this container's lines, of the pods that have it, an init container's too; every app container's when it's not given.",
               "type": "string"
             }
           },

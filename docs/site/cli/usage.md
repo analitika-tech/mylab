@@ -281,7 +281,7 @@ labctl exec hello_web --task <task> -- sh -c 'exit 7'
 
 In the web UI, a service's logs open from **Logs** in its row on the project's Cluster page, or from its drawer, and its terminals from its drawer. [Logs and terminals](../monitoring/logs-and-terminals.md#a-services-logs) says the rest, with a crashed task's logs and the downloads, and [The cluster](../monitoring/cluster.md#a-swarm-projects-cluster) the stacks, the services and their tasks.
 
-In a Kubernetes project, `logs` and `exec` take a pod, `pod/<pod>`, and `logs` a workload too, `deployment/<name>`, `statefulset/`, `daemonset/`, `replicaset/`, `job/` or `cronjob/`, each with `--namespace`. `-c` names the container of a pod of several, and `--previous` reads the container before its restart. A workload's logs are every pod's, each line after `<pod>/<container>`:
+In a Kubernetes project, `logs` and `exec` take a pod, `pod/<pod>`, and `logs` a workload too, `deployment/<name>`, `statefulset/`, `daemonset/`, `replicaset/`, `job/` or `cronjob/`, each with `--namespace`. `-c` names the container of a pod of several, and `--previous` reads the container before its restart. A workload's logs are every pod's, each line after `<pod>/<container>`, and those of an init container only when `-c` names it:
 
 ```sh
 labctl logs pod/<pod> --namespace shop -c web --since 10m

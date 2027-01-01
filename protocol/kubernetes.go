@@ -769,8 +769,10 @@ const MaxWorkloadLogPods = 50
 
 // KubeWorkloadLogsRequest asks for a workload's pods' log lines: a
 // Deployment's, StatefulSet's, DaemonSet's, ReplicaSet's, Job's or
-// CronJob's, by its kind and name, of every container, or the one named,
-// with KubeLogsRequest's options, following the pods that start.
+// CronJob's, by its kind and name, of every app container, or the one named,
+// an init container too, with KubeLogsRequest's options, following the pods
+// that start. A container that neither a pod nor the workload's template has
+// is bad_request.
 type KubeWorkloadLogsRequest struct {
 	Namespace  string     `json:"namespace"`
 	Kind       string     `json:"kind"`

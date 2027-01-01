@@ -634,6 +634,30 @@ func logsAndTerminals(t *testing.T, s *suite) {
 	})
 }
 
+// initContainerLogs: the logs of waiter's init containers through the
+// workload, while its pod waits in Init (#29): wait's and the native sidecar
+// proxy's by their names, as through the pod, none without a name, where app
+// hasn't started, and a container that waiter hasn't refused, through the
+// pod too.
+func initContainerLogs(t *testing.T, s *suite, pod string) {
+	admin := s.user(t, "admin")
+	logs := func(target string, args ...string) []string {
+		return withProject(append([]string{"logs", target, "--namespace", "shop"}, args...), "e2e-k8s")
+	}
+	for _, container := range []string{"wait", "proxy"} {
+		line := container + " started"
+		waitFor(t, time.Minute, container+"'s line in waiter's logs", func() (bool, string) {
+			out := s.lab(t, admin, logs("deployment/waiter", "-c", container)...)
+			return out == pod+"/"+container+" "+line+"\n", out
+		})
+		mustEqual(t, "logs pod/ -c "+container, s.lab(t, admin, logs("pod/"+pod, "-c", container)...), line+"\n")
+	}
+	mustEqual(t, "logs deployment/waiter, without -c", s.lab(t, admin, logs("deployment/waiter")...), "")
+	res := s.labRefused(t, admin, "validation_failed", logs("deployment/waiter", "-c", "nope")...)
+	mustContain(t, "logs deployment/waiter -c nope", res.stderr, `"nope"`, "app, proxy, wait")
+	s.labRefused(t, admin, "validation_failed", logs("pod/"+pod, "-c", "nope")...)
+}
+
 // clusterAddresses: the cluster's internal addresses (UI-54), with
 // addresses.yaml's echo: labctl cluster tree has the cluster's DNS domain,
 // k3s's, which the worker reads from CoreDNS's configuration, and shows
@@ -777,6 +801,8 @@ func initContainerTerminals(t *testing.T, s *suite) {
 		hex.EncodeToString(sum[:])+"  /tmp/data\n")
 	mustEqual(t, "exec in the native sidecar proxy: hostname", exec(0, "", "", "proxy", "hostname").stdout, pod+"\n")
 	exec(3, "container_not_running", "", "app", "true")
+
+	initContainerLogs(t, s, pod)
 
 	// /tmp/go ends wait: the pod starts, and the deploy succeeds.
 	exec(0, "", "", "wait", "touch", "/tmp/go")

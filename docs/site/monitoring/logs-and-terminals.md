@@ -294,11 +294,24 @@ labctl logs statefulset/db --namespace shop -c postgres --since 1h
 
 A workload's logs are every one of its pods' at once: a Deployment's,
 StatefulSet's, DaemonSet's, ReplicaSet's, Job's or CronJob's, each line
-after its `<pod>/<container>`. Every container's lines come, or only the
-one that `-c` names. With `--follow`, the pods that start, as a rollout's
+after its `<pod>/<container>`. Every app container's lines come, or only
+those of the one that `-c`, or **Container**, names. With `--follow`, the pods that start, as a rollout's
 or a crashed pod's replacement, join as the worker's cache sees them; a pod
 whose log can't be read, as one that went, is left out while the others go
 on. mylab follows 50 of a workload's pods at most.
+
+An init container's log, the one to read when a pod doesn't start, comes
+only when it's named, a native sidecar's too, one with
+`restartPolicy: Always`:
+
+```sh
+labctl logs deployment/forgejo --namespace shop -c wait
+```
+
+A name that neither a pod nor the workload's pod template has is refused
+with `422 validation_failed`, which lists the template's containers. An
+empty answer means that the container hasn't started or logged anything, or
+that the workload has no pods, as when it's scaled to 0.
 
 ## Downloads
 
