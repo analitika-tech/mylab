@@ -12,15 +12,17 @@
 #    earlier minor release (REL-04), checks them, and pushes the image to the
 #    candidate repository, platform-candidate, never the platform's.
 # 4. isolation runs the playbook runner's isolation test in the candidate's
-#    image, and e2e (e2e.yml) the end-to-end suite on it, which keeps the
-#    master's /version as version.json.
+#    image, e2e (e2e.yml) the end-to-end suite on it, which keeps the
+#    master's /version as version.json, and installer installs it with
+#    install.sh, in a VM (test/installer/smoke.sh).
 # 5. publish copies the candidate, by its digest, to the platform's
 #    repository under the release's tags, and to Docker Hub's, once checks,
-#    build, isolation and e2e have all passed: if one fails, nothing is
-#    published or released. It then checks that Docker Hub serves each of
+#    build, isolation, e2e and installer have all passed: if one fails,
+#    nothing is published or released. It then checks that Docker Hub serves each of
 #    its tags without a login.
 # 6. release creates the GitHub release, with the worker binaries and labctl
-#    copied out of the published image, SHA256SUMS and version.json: a draft
+#    copied out of the published image, install.sh and the files that it
+#    downloads (build/installer.sh), SHA256SUMS and version.json: a draft
 #    first, which it publishes once every asset is there.
 # 7. cleanup deletes the candidate, whatever the run's outcome: its own
 #    tag, the release's version, and nothing else of the candidate
@@ -236,7 +238,7 @@ jobs:
           }
           # ci.yml's jobs, by their names, in its newest run of the commit,
           # pushed to main, and its newest attempt's.
-          jobs=(lint test authz generate compose vuln public)
+          jobs=(lint test authz generate compose installer vuln public)
           for ((waited = 0; ; waited += 30)); do
             pending=() failed=()
             run="$(github "$API/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&branch=main&per_page=1" |
@@ -356,12 +358,44 @@ jobs:
       image: ${{ needs.build.outputs.image }}
       worker_image: ${{ needs.build.outputs.worker_image }}
 
+  # install.sh installs the candidate's amd64 image for real, in a VM with
+  # Docker Engine, but for a real domain: the same as "make installer-smoke".
+  installer:
+    needs: [prepare, build]
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # The candidate.
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install the candidate
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          docker pull --quiet --platform linux/amd64 "$IMAGE"
+          docker tag "$IMAGE" mylab-platform:installer
+          test/installer/smoke.sh mylab-platform:installer "$VERSION"
+
   # Once everything has passed: the candidate's index, by its digest, under
   # the platform's tags on GHCR and Docker Hub's, and the worker candidate's
   # under the worker's. A copy, not a build: the published image is the one
   # tested, with the same digest.
   publish:
-    needs: [prepare, checks, build, isolation, e2e]
+    needs: [prepare, checks, build, isolation, e2e, installer]
     runs-on: [self-hosted, linux, x64, c1]
     timeout-minutes: 30
     permissions:
@@ -576,6 +610,14 @@ jobs:
             printf '%s  %s\n' "$sum" "$asset" >>assets/SHA256SUMS
           done <cli-amd64/SHA256SUMS
           (cd assets && sha256sum --check --strict SHA256SUMS)
+      # install.sh, which installs this release, and the files of deploy/ that
+      # it downloads: the README's and the docs' command (packaging/install/).
+      - name: Make the installer
+        run: |
+          build/installer.sh "$VERSION" installer
+          cp installer/* assets/
+          (cd installer && sha256sum install.sh mylab-deploy.tar.gz) >>assets/SHA256SUMS
+          (cd assets && sha256sum --check --strict SHA256SUMS)
       - name: Write the release notes
         run: |
           github() {
@@ -603,6 +645,14 @@ jobs:
               echo
               echo "On Docker Hub too, with the same digest: \`$HUB_WORKER:$VERSION\`."
             fi
+            echo
+            echo '## Install'
+            echo
+            echo "On a new server, this installs $VERSION ([Install the master]($REPO_URL/blob/$TAG/docs/site/operations/install.md)):"
+            echo
+            echo '```sh'
+            echo "curl -fsSL $REPO_URL/releases/download/$TAG/install.sh | sh"
+            echo '```'
           } >notes.md
 
           # The previous release: of a stable release, the previous stable
@@ -676,7 +726,7 @@ jobs:
   # image that didn't pass never stays in the registry, and one that did is
   # the platform's already.
   cleanup:
-    needs: [prepare, build, isolation, e2e, publish, release]
+    needs: [prepare, build, isolation, e2e, installer, publish, release]
     if: always() && needs.prepare.outputs.version != ''
     runs-on: [self-hosted, linux, x64, c1]
     timeout-minutes: 10

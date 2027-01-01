@@ -3,6 +3,25 @@ title: Troubleshooting
 description: What to check when something doesn't work, by what you see, from emails, alerts and git to playbook runs, workers, deploys and Kubernetes.
 ---
 
+## Installing and updating
+
+### The installer stops
+
+[`install.sh`](install.md#install-with-the-script) says what's wrong, and what it left. After you've fixed it, run the same command again. By its message:
+
+- `nothing was changed. Fix this first`: the list below it has each problem, with what to do. `Port 80/tcp is taken` is often a web server such as nginx or Apache: `sudo ss -lntup` shows which.
+- `There's no terminal to ask you through`: log in to the server and run it there, or use `ssh -t`.
+- `mylab's database is here already`: the Docker volume `mylab_mylab-data` is from an earlier install, whose `/opt/mylab` is gone. Put the directory back, with its `secrets/mylab_kek`, or [restore a backup](backup.md). Delete the volume only if you don't need the data.
+- `/opt/mylab isn't empty, and isn't a complete install either`: put the files that it names back, or move the directory away.
+- `Couldn't download`, or `its checksum is wrong`: check that the server reaches `github.com`, also through your proxy, and try again.
+- `Couldn't pull the images`: the lines above it are Docker's. The server must reach `ghcr.io` and Docker Hub.
+- `Another install is running`: wait for it. If there's none, delete `/opt/mylab.installing`.
+- `mylab didn't start`: the end of the master's log is above it. A port that was taken meanwhile, a typo in `.env`, or `Pool overlaps with other one on this address space`, when `MYLAB_SUBNET` overlaps another network of the server's. Correct `/opt/mylab/.env`, and run the command again.
+
+### The domain doesn't open after installing
+
+mylab runs, but Caddy has no certificate yet, or nobody reaches the server. Check that the domain's DNS record points at the server's public address, IPv6 included, and that the ports 80 and 443 are open, also in your provider's firewall. `docker compose logs caddy`, in `/opt/mylab`, has Let's Encrypt's answer. Caddy keeps trying by itself. For a wrong domain, set `MYLAB_DOMAIN` in `.env`, and run `docker compose up -d`.
+
 ## Email and alerts
 
 ### Emails don't arrive
