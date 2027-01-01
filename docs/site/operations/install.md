@@ -3,7 +3,7 @@ title: Install the master
 description: Install the mylab master on a server of its own, behind Caddy, and create its first admin.
 ---
 
-These pages are for whoever runs the master's host. This one installs the master on a server of its own; the next ones keep it running: upgrades, backups, keys, Ansible collections and troubleshooting. The production deployment is [`deploy/`](https://github.com/analitika-tech/mylab/tree/main/deploy): the platform image, which runs the master, behind [Caddy](https://caddyserver.com), which gets a certificate for the master's domain and terminates TLS. The master never talks to Docker, and publishes no port: Caddy does.
+These pages are for whoever runs the master's host. This one installs the master on a server of its own, the next one [upgrades it](upgrade.md), and those of Operating mylab keep it running: [backups](backup.md), [keys](keys.md), [Ansible collections](ansible.md) and [troubleshooting](troubleshooting.md). The production deployment is [`deploy/`](https://github.com/analitika-tech/mylab/tree/main/deploy): the platform image, which runs the master, behind [Caddy](https://caddyserver.com), which gets a certificate for the master's domain and terminates TLS. The master never talks to Docker, and publishes no port: Caddy does.
 
 Every command below runs in the deployment's directory, `/opt/mylab` in the examples, as a user who may run `docker`. The master's settings are the `MYLAB_*` variables of [Configuration](configuration.md).
 

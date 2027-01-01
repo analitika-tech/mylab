@@ -261,7 +261,7 @@ can't connect:
   `worker-install` with `reregister` on.
 - **The host:** `the master refused the host`, with close code 4403: another
   active worker has the host's machine ID or its Docker engine. A host is
-  one worker's. [Troubleshooting](../operations/troubleshooting.md) says
+  one worker's. [Troubleshooting](../operations/troubleshooting.md#a-worker-cant-connect) says
   what to do.
 
 The run is refused before it starts when you lack `join_tokens.manage`, when

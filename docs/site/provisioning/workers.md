@@ -1,6 +1,6 @@
 ---
 title: Workers
-description: The worker on each of a project's servers, what it reports with and without a container runtime or Kubernetes, which disks it watches, its capabilities, the supported Kubernetes versions, and one host's one worker.
+description: "The worker on each of a project's servers: what it reports, with and without Docker or Kubernetes, which disks it watches, its capabilities, and the supported Kubernetes versions."
 ---
 
 A project's **Workers** page, under Provisioning, lists the workers on its
@@ -110,9 +110,9 @@ that holds it. A bar is **High** from 80% full, and **Critical** from 90%.
 - **Resources,** at the top of a Swarm project's Cluster page, sums them in
   one bar, which says what it counts, such as **Storage of 7 filesystems**:
   every filesystem of every node whose worker has reported, each disk once,
-  so a root that holds Docker's data root counts once. A worker older than
-  the disks' (#204), which lists the root's and the data root's whether
-  they're one disk or two, counts with its data root's alone.
+  so a root that holds Docker's data root counts once. An older worker,
+  which lists the root's and the data root's whether they're one disk or
+  two, counts with its data root's alone.
 
 #### [labctl](#tab/cli)
 
@@ -307,5 +307,5 @@ labctl worker revoke <worker>
 - [A bare-metal project's containers](../monitoring/containers.md).
 - [Form a Kubernetes cluster](../guides/k3s-cluster.md), which gives the
   control-plane nodes' workers their credentials.
-- [Troubleshooting](../operations/troubleshooting.md): a worker that can't
+- [Troubleshooting](../operations/troubleshooting.md#workers-and-servers): a worker that can't
   connect, doesn't pick up Docker, or its kubeconfig.

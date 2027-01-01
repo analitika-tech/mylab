@@ -1,6 +1,6 @@
 ---
 title: Alerts
-description: The alerts that mylab raises by itself from the clusters' state, the workers' vitals and failed runs and deployments, from a project's own URL and command checks, and from notes' dates; the built-in rules and their durations, an alert's states and history, who sees which alerts, your own silences, thresholds and saved filters, and how you're told by email or webhook.
+description: "The alerts that mylab raises from clusters, workers, failed runs and deployments, your own checks and notes' dates: their rules and states, your silences and thresholds, and how you're told."
 ---
 
 mylab watches its projects all the time, and raises an **alert** when

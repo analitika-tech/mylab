@@ -78,8 +78,8 @@ their keys alone. A secret doesn't belong in an extra var: keep it in a
 secret variable, which the playbook references as `{{ mylab_vars.NAME }}`,
 and which the run masks in its output.
 
-A job's extra vars are plain text, as every run's are (RUN-12,
-[Runs](runs.md)): one that holds `{{`, `{%` or `{#` is refused when the job
+A job's extra vars are plain text, as every run's are
+([Runs](runs.md)): one that holds `{{`, `{%` or `{#` is refused when the job
 is saved, with `extra_vars_templated`. A job saved before that, whose extra
 vars hold a template, is refused when it fires, with the same code, which
 `job_not_started` reports, and its extra vars stay as they were: change

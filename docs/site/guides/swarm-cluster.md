@@ -225,7 +225,7 @@ echo 'reset_failed_joins: true' | labctl run swarm-cluster --builtin --extra-var
 | `the swarm state is …, neither inactive nor active` | fix the swarm on that server, as `docker info` shows it, then run again |
 | `<server> couldn't join the swarm of <leader>` | Docker's error follows: fix its cause, then run again with `reset_failed_joins` |
 | `<server>: no worker: run worker-install, which installs it` | not a failure: run [`worker-install`](worker-install.md) on it, then `swarm-cluster` again, which gives its worker Docker |
-| `<server>: the worker didn't reconnect`, or `connected, but without Docker`, and `verification_failed` | on the server, `journalctl -u mylab-worker` says why, and `id mylab-worker` lists the `docker` group. [Troubleshooting](../operations/troubleshooting.md) has more |
+| `<server>: the worker didn't reconnect`, or `connected, but without Docker`, and `verification_failed` | on the server, `journalctl -u mylab-worker` says why, and `id mylab-worker` lists the `docker` group. [Troubleshooting](../operations/troubleshooting.md#a-worker-doesnt-pick-up-docker) has more |
 
 The run is refused before it starts when:
 

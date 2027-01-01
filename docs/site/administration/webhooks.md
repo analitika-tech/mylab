@@ -1,6 +1,6 @@
 ---
 title: Webhooks
-description: A secret URL per Swarm service or Kubernetes workload, which a registry or a CI job calls when an image is pushed, so that the service or the workload runs the image that its tag names now; how to create, rotate and revoke one, what each registry sends, and what a trigger does.
+description: A secret URL per Swarm service or Kubernetes workload, which a registry or a CI job calls after a push, so that it runs the image that its tag names now.
 ---
 
 A **webhook** is a secret URL that refreshes one thing when it's called: a

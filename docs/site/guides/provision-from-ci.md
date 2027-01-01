@@ -1,6 +1,6 @@
 ---
 title: Provision servers from CI
-description: A CI job that creates a project's VMs with a platform playbook such as create-vm, adds them as servers, installs their workers and forms their cluster, with a personal access token that stays in CI and never goes onto a VM.
+description: A CI job that creates a project's VMs with a platform playbook, adds them as servers, installs their workers and forms their cluster, with a token that never goes onto a VM.
 ---
 
 A project's servers can come and go without anyone at the web UI: a CI job

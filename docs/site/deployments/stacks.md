@@ -1,6 +1,6 @@
 ---
 title: Stacks
-description: A Swarm project's stacks, Compose files with revisions; variables and $$ in a file and in configs, secrets from variables, validating, previewing, saving and deploying, deployments, safe updates, and what to do after changing a variable.
+description: "A Swarm project's stacks, Compose files with revisions: how to validate, preview, save and deploy them, use variables and secrets, and update their services safely."
 ---
 
 A Swarm project keeps its Compose applications as **stacks**. A stack is a
@@ -428,7 +428,7 @@ revision is the latest.
 
 A failed deployment's last line says why: `[mylab] failed: <code>:
 <message>`, such as `rollout_failed` for tasks that keep failing
-([Troubleshooting](../operations/troubleshooting.md)). Nothing is rolled
+([Troubleshooting](../operations/troubleshooting.md#a-stacks-deploy-fails-with-rollout_failed)). Nothing is rolled
 back, and **the revision that failed stays the latest**: the next deploy
 takes it again, whether you or someone else deploys, or a push to git does.
 Restore the last revision that deployed, which saves it as the latest and

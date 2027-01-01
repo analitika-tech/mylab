@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -252,9 +253,13 @@ func versionLabel(ver apiDocsVersion) string {
 }
 
 // docsIndent returns the class that indents a link of the navigation at
-// depth: 16px at the top, and 16px more for each level below.
+// depth: 16px at the top, as a section's title, and 16px more for each level
+// below, down to the headings of a page at the served docs' deepest, 4. The
+// company docs' folders go deeper: 8px more for each level from there, and
+// no more from 12 on, where half of the column is left for the text.
 func docsIndent(depth int) string {
-	return [...]string{"pl-4", "pl-8", "pl-12", "pl-16"}[min(depth, 3)]
+	px := 16 + 16*min(depth, 4) + 8*max(min(depth, 12)-4, 0)
+	return "pl-" + strconv.Itoa(px/4)
 }
 
 // toc returns the page's ## and ### headings, which "On this page" lists.

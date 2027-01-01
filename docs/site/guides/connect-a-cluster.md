@@ -1,6 +1,6 @@
 ---
 title: Connect an existing cluster
-description: Connect a Kubernetes cluster that exists already, made with kubeadm or RKE2, or run by VKS, EKS, AKS or GKE, to a project, with mylab's worker running inside it; connect it again after an upgrade, and disconnect it.
+description: Connect a Kubernetes cluster that exists already, such as one made with kubeadm or RKE2, or run by EKS, AKS or GKE, to a project, with mylab's worker running inside it.
 ---
 
 A Kubernetes project's cluster is **formed** by mylab, with

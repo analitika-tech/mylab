@@ -72,7 +72,7 @@ Email is optional: with none of these set, the master runs [without it](install.
 | Variable | Default | What it does |
 |---|---|---|
 | `MYLAB_RUNS_DIR` | `/var/lib/mylab-runs` | the runs' workspaces: an absolute path of at most 39 bytes, owned by the master's user, with mode 0711, and preferably a tmpfs, as the deployment's is |
-| `MYLAB_RUNNER_UIDS` | `20001-20004` | the users that runs execute as, one run each at a time, so their number caps the runs at once, of every project together: a project may hold several, one of each playbook (RUN-09), and the others wait, queued: each user that a run frees goes to the next project in turn whose runs wait, and to its run that asked first, so that no project's runs, such as many jobs, hold up another's for long. A range, or a comma-separated list of uids and ranges, of at most 64. Each needs an entry in the image's passwd, which has those of the default |
+| `MYLAB_RUNNER_UIDS` | `20001-20004` | the users that runs execute as, one run each at a time, so their number caps the runs at once, of every project together: a project may hold several, one of each playbook, and the others wait, queued: each user that a run frees goes to the next project in turn whose runs wait, and to its run that asked first, so that no project's runs, such as many jobs, hold up another's for long. A range, or a comma-separated list of uids and ranges, of at most 64. Each needs an entry in the image's passwd, which has those of the default |
 | `MYLAB_RUN_MAX_DURATION` | `2h` | the longest that a run may take, and the timeout of a run that sets none. At least `1m` |
 
 ## Deployments
