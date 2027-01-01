@@ -112,6 +112,22 @@ func (q *Queries) DeferQueuedAlertWebhooks(ctx context.Context, arg DeferQueuedA
 	return err
 }
 
+const deleteQueuedAlertEmails = `-- name: DeleteQueuedAlertEmails :execrows
+DELETE FROM alert_notification_queue
+WHERE channel = 'email'
+`
+
+// DeleteQueuedAlertEmails deletes every queued change of an email, since
+// email isn't set up, and returns how many there were.
+// unscoped: the notifier sends every user's messages.
+func (q *Queries) DeleteQueuedAlertEmails(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteQueuedAlertEmails)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteQueuedAlertNotification = `-- name: DeleteQueuedAlertNotification :execrows
 DELETE FROM alert_notification_queue
 WHERE id = ?1

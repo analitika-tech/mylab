@@ -606,7 +606,7 @@
             "type": "string"
           },
           "last_error": {
-            "description": "Why a webhook's POST last failed, in the master's words, never what the server answered, such as HTTP 404; null when none did. An email's failures are the outbox's: the audit log's mail.failed.",
+            "description": "Why a webhook's POST last failed, in the master's words, never what the server answered, such as HTTP 404; null when none did. An email's failures are the outbox's: the audit log's mail.failed. But on a master without email, a rule by email sends nothing, and this says so.",
             "type": [
               "string",
               "null"
@@ -21161,13 +21161,18 @@
       "SetupStatus": {
         "additionalProperties": false,
         "properties": {
+          "email_configured": {
+            "description": "Whether the master can send email. Without it, invites, sign-in links and notification rules by email are a 409 email_not_configured.",
+            "type": "boolean"
+          },
           "open": {
             "description": "Whether setup is open: true until the first admin is created.",
             "type": "boolean"
           }
         },
         "required": [
-          "open"
+          "open",
+          "email_configured"
         ],
         "type": "object"
       },
@@ -25405,7 +25410,7 @@
     },
     "/api/v1/auth/sign-in-links": {
       "post": {
-        "description": "Emails a sign-in link to the active user who has the email address: MYLAB_FRONTEND_URL/sign-in#token=<token>. The email also shows the token on its own line, for API clients to redeem. The link works once, for 15 minutes, and a newer link of the user supersedes it.\n\nThe answer is the same 202 with an empty body whether or not the address is an active user's, and whether or not an email is sent. Each email address gets at most 3 links within 15 minutes, and each client IP address can make 10 requests a minute.",
+        "description": "Emails a sign-in link to the active user who has the email address: MYLAB_FRONTEND_URL/sign-in#token=<token>. The email also shows the token on its own line, for API clients to redeem. The link works once, for 15 minutes, and a newer link of the user supersedes it.\n\nThe answer is the same 202 with an empty body whether or not the address is an active user's, and whether or not an email is sent. Each email address gets at most 3 links within 15 minutes, and each client IP address can make 10 requests a minute.\n\nOn a master without email, every request is a 409 email_not_configured, whatever the address.",
         "operationId": "request-sign-in-link",
         "requestBody": {
           "content": {
@@ -25427,6 +25432,16 @@
               }
             },
             "description": "Accepted"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -29719,7 +29734,7 @@
         "x-permission": "users.invite"
       },
       "post": {
-        "description": "Invites the email address with roles: project roles, each in a project, platform roles, or both. The invite's email links to MYLAB_FRONTEND_URL/accept-invite#token=<token>, and shows the token on its own line, for API clients. The token works once, for 7 days; the answer never shows it.\n\nThe rules are those of granting the roles yourself. A project that you don't see is a 404 project_not_found, and one in which you lack members.manage a 403 permission_denied. You must hold every permission of each role, in its project or on the platform, or the invite is a 403 escalation_denied, whose errors name those roles: so only an admin invites an admin. A role that doesn't exist is a 404 role_not_found, and one of the wrong scope a 422 role_scope_mismatch.\n\nAn address of an existing user is a 409 user_exists, and one that has a pending invite a 409 invite_pending: resend that one instead.",
+        "description": "Invites the email address with roles: project roles, each in a project, platform roles, or both. The invite's email links to MYLAB_FRONTEND_URL/accept-invite#token=<token>, and shows the token on its own line, for API clients. The token works once, for 7 days; the answer never shows it.\n\nThe rules are those of granting the roles yourself. A project that you don't see is a 404 project_not_found, and one in which you lack members.manage a 403 permission_denied. You must hold every permission of each role, in its project or on the platform, or the invite is a 403 escalation_denied, whose errors name those roles: so only an admin invites an admin. A role that doesn't exist is a 404 role_not_found, and one of the wrong scope a 422 role_scope_mismatch.\n\nAn address of an existing user is a 409 user_exists, and one that has a pending invite a 409 invite_pending: resend that one instead. On a master without email, every invite is a 409 email_not_configured.",
         "operationId": "create-invite",
         "requestBody": {
           "content": {
@@ -30066,7 +30081,7 @@
     },
     "/api/v1/invites/{invite_id}/resend": {
       "post": {
-        "description": "Emails the pending invite again, with a new token that works for 7 days from now: the old token stops working. An invite that isn't pending is a 409 invite_not_pending. Each invite is resent at most 5 times a day: then the answer is a 429 rate_limited, with Retry-After.",
+        "description": "Emails the pending invite again, with a new token that works for 7 days from now: the old token stops working. An invite that isn't pending is a 409 invite_not_pending. Each invite is resent at most 5 times a day: then the answer is a 429 rate_limited, with Retry-After. On a master without email, it's a 409 email_not_configured, and the old token keeps working.",
         "operationId": "resend-invite",
         "parameters": [
           {
@@ -30405,7 +30420,7 @@
         "x-session-only": true
       },
       "post": {
-        "description": "Creates a notification rule of yours, which sends the alerts that match each of its matchers that's given, none needed, and its min_severity, when they fire, resolve, or both: by email, to your address, or by a POST of JSON to webhook_url. A webhook gets one POST for each change, {\"change\": \"firing\" | \"resolved\", \"alert\": …, \"text\": …}, whose alert is as GET /api/v1/alerts/{alert_id} shows it, without its history, and whose text is a line that Slack's and Mattermost's incoming webhooks show, retried as the email outbox retries: 30 s after a failure, then twice as long each time, up to 30 min, 10 times at most. Your emails wait a minute from the first change: up to 10 changes then go one email each, and more go as one email. An alert that fired while one of your silences matched it is sent when the silence ends, if it still fires, and its resolution isn't sent if it never was. A project that you may not read is a 404. You may have 100 rules. Notification rules are your own: none by default, so that you see the alerts only on the home page. A rule sends the alerts that you may read, unless one of your silences matches them; it needs no permission, isn't audited, and goes with your account.",
+        "description": "Creates a notification rule of yours, which sends the alerts that match each of its matchers that's given, none needed, and its min_severity, when they fire, resolve, or both: by email, to your address, or by a POST of JSON to webhook_url. A webhook gets one POST for each change, {\"change\": \"firing\" | \"resolved\", \"alert\": …, \"text\": …}, whose alert is as GET /api/v1/alerts/{alert_id} shows it, without its history, and whose text is a line that Slack's and Mattermost's incoming webhooks show, retried as the email outbox retries: 30 s after a failure, then twice as long each time, up to 30 min, 10 times at most. Your emails wait a minute from the first change: up to 10 changes then go one email each, and more go as one email. An alert that fired while one of your silences matched it is sent when the silence ends, if it still fires, and its resolution isn't sent if it never was. A project that you may not read is a 404. You may have 100 rules. On a master without email, a rule by email is a 409 email_not_configured, and those from before send nothing until email is set up. Notification rules are your own: none by default, so that you see the alerts only on the home page. A rule sends the alerts that you may read, unless one of your silences matches them; it needs no permission, isn't audited, and goes with your account.",
         "operationId": "create-my-alert-notification",
         "requestBody": {
           "content": {
@@ -30677,7 +30692,7 @@
     },
     "/api/v1/me/alert-notifications/{notification_id}/test": {
       "post": {
-        "description": "Sends a test message of your notification rule: an email to your address, through the outbox, or a webhook's POST of {\"change\": \"test\", \"alert\": null, \"text\"}, at once, whose failure becomes the rule's last_error too. Another user's is a 404 alert_notification_not_found. You may test 10 times a minute.",
+        "description": "Sends a test message of your notification rule: an email to your address, through the outbox, or a webhook's POST of {\"change\": \"test\", \"alert\": null, \"text\"}, at once, whose failure becomes the rule's last_error too. Another user's is a 404 alert_notification_not_found. You may test 10 times a minute. On a master without email, a rule by email is a 409 email_not_configured.",
         "operationId": "test-my-alert-notification",
         "parameters": [
           {
@@ -30731,6 +30746,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -58997,7 +59022,7 @@
     },
     "/api/v1/setup": {
       "get": {
-        "description": "Answers whether setup is open: whether POST /api/v1/setup/admin can create the first admin. Setup is open until it does.",
+        "description": "Answers whether setup is open: whether POST /api/v1/setup/admin can create the first admin. Setup is open until it does. It also answers whether email is set up, which a sign-in page needs to know.",
         "operationId": "get-setup",
         "responses": {
           "200": {

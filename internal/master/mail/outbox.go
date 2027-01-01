@@ -57,6 +57,10 @@ type Config struct {
 // returns, sends the messages in the background. It sends each message at
 // least once: if the master stops after the server accepted a message but
 // before the sender deleted it, it sends the message again.
+//
+// Without a Sender, email isn't set up: Configured is false, Enqueue refuses
+// every message, and the component deletes the messages that wait from
+// before, which would be out of date once email is set up again.
 type Outbox struct {
 	db      *store.DB
 	keyring *encryption.Keyring
@@ -74,15 +78,25 @@ type Outbox struct {
 
 // NewOutbox returns the outbox in db, which seals its messages with the
 // platform DEK of keyring, records mail.failed in auditLog, and sends
-// through sender.
+// through sender, or is the outbox of a master without email when sender is
+// nil.
 func NewOutbox(db *store.DB, keyring *encryption.Keyring, auditLog *audit.Recorder, sender Sender, log *slog.Logger, cfg Config) *Outbox {
 	o := &Outbox{
 		db: db, keyring: keyring, audit: auditLog, sender: sender, log: log, cfg: cfg,
 		now: time.Now, sendTimeout: sendTimeout,
 	}
-	o.job = lifecycle.NewPeriodic(log, "mail outbox", sendEvery, o.sendDue)
+	work := o.sendDue
+	if !o.Configured() {
+		work = o.discard
+	}
+	o.job = lifecycle.NewPeriodic(log, "mail outbox", sendEvery, work)
 	return o
 }
+
+// Configured reports whether email is set up. While it isn't, callers refuse
+// what needs an email with ErrNotConfigured, and leave out the emails that
+// only tell a user something.
+func (o *Outbox) Configured() bool { return o.sender != nil }
 
 // SendJob returns the lifecycle component that sends the messages: at
 // startup, every 2s, and as soon as a transaction that enqueued a message
@@ -94,8 +108,12 @@ func (o *Outbox) SendJob() *lifecycle.Periodic {
 // Enqueue stores m in the caller's write transaction, whose queries are q,
 // so that m is sent if and only if the transaction commits, and returns
 // its ID. It seals m with the platform DEK. Once the transaction commits,
-// the sender wakes to send m.
+// the sender wakes to send m. While email isn't set up, it stores nothing,
+// and returns ErrNotConfigured.
 func (o *Outbox) Enqueue(ctx context.Context, q *queries.Queries, m Message) (string, error) {
+	if !o.Configured() {
+		return "", ErrNotConfigured
+	}
 	if err := m.check(); err != nil {
 		return "", err
 	}
@@ -163,6 +181,52 @@ func (o *Outbox) sendDue(ctx context.Context) error {
 	}
 }
 
+// discard deletes every message that waits, whether or not it's due, and
+// records mail.failed for each: email isn't set up any more, and a sign-in
+// link or an alert that went out once it is again would be out of date.
+func (o *Outbox) discard(ctx context.Context) error {
+	for {
+		rows, err := o.db.Read().ListOutboxMessages(ctx, batch)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if err := o.drop(ctx, row, row.Attempts, notConfiguredReason); err != nil {
+				return err
+			}
+			o.log.Warn("deleted an email that was waiting, since email isn't set up", "message_id", row.ID, "kind", row.Kind)
+		}
+		if len(rows) < batch {
+			return nil
+		}
+	}
+}
+
+// notConfiguredReason is the last_error of the messages that discard deletes.
+const notConfiguredReason = "email isn't set up"
+
+// drop deletes the message that row stores, which won't be sent, and records
+// mail.failed with the attempts and the reason, in the same transaction.
+func (o *Outbox) drop(ctx context.Context, row queries.EmailOutbox, attempts int64, reason string) error {
+	err := o.db.WriteTx(ctx, func(ctx context.Context, q *queries.Queries) error {
+		if _, err := q.DeleteOutboxMessage(ctx, row.ID); err != nil {
+			return err
+		}
+		return o.audit.Record(ctx, q, audit.Event{
+			Action:     audit.MailFailed,
+			Outcome:    audit.Failed,
+			Actor:      audit.System,
+			TargetType: targetType,
+			TargetID:   row.ID,
+			Details:    audit.Details{"kind": row.Kind, "attempts": attempts, "last_error": reason},
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("giving up on the email %s: %w", row.ID, err)
+	}
+	return nil
+}
+
 // send sends the message that row stores, and then deletes it, or records
 // the failure. It returns an error only when the database fails, or when
 // ctx ends: a send that shutdown interrupts doesn't count as an attempt.
@@ -228,21 +292,8 @@ func (o *Outbox) failed(ctx context.Context, row queries.EmailOutbox, sendErr er
 	attempts := row.Attempts + 1
 	reason := describe(sendErr)
 	if attempts >= MaxAttempts {
-		err := o.db.WriteTx(ctx, func(ctx context.Context, q *queries.Queries) error {
-			if _, err := q.DeleteOutboxMessage(ctx, row.ID); err != nil {
-				return err
-			}
-			return o.audit.Record(ctx, q, audit.Event{
-				Action:     audit.MailFailed,
-				Outcome:    audit.Failed,
-				Actor:      audit.System,
-				TargetType: targetType,
-				TargetID:   row.ID,
-				Details:    audit.Details{"kind": row.Kind, "attempts": attempts, "last_error": reason},
-			})
-		})
-		if err != nil {
-			return fmt.Errorf("giving up on the email %s: %w", row.ID, err)
+		if err := o.drop(ctx, row, attempts, reason); err != nil {
+			return err
 		}
 		o.log.Error("gave up sending an email", "message_id", row.ID, "kind", row.Kind, "attempts", attempts, "error", reason)
 		return nil

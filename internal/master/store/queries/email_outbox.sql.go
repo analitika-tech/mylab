@@ -94,6 +94,45 @@ func (q *Queries) ListDueOutboxMessages(ctx context.Context, arg ListDueOutboxMe
 	return items, nil
 }
 
+const listOutboxMessages = `-- name: ListOutboxMessages :many
+SELECT id, kind, message, attempts, next_attempt_at, last_error, enqueued_at
+FROM email_outbox
+ORDER BY id
+LIMIT ?1
+`
+
+// ListOutboxMessages returns up to row_limit of the messages, due or not.
+func (q *Queries) ListOutboxMessages(ctx context.Context, rowLimit int64) ([]EmailOutbox, error) {
+	rows, err := q.db.QueryContext(ctx, listOutboxMessages, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EmailOutbox{}
+	for rows.Next() {
+		var i EmailOutbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Message,
+			&i.Attempts,
+			&i.NextAttemptAt,
+			&i.LastError,
+			&i.EnqueuedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordOutboxFailure = `-- name: RecordOutboxFailure :execrows
 UPDATE email_outbox
 SET attempts = ?1,

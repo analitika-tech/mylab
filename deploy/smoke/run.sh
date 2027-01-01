@@ -2,7 +2,7 @@
 # The production deployment's smoke test (REL-01). It lays out a copy of
 # deploy/ as docs/site/operations/install.md does, with deploy/layout.sh, starts it with
 # smoke/compose.override.yaml (the image under test, Caddy with its internal
-# CA for localhost, and a mail server that doesn't exist), and checks,
+# CA for localhost) and without email, as a new install may be, and checks,
 # through Caddy over HTTPS, trusting that CA:
 #
 #   - the master's container turns healthy;
@@ -12,6 +12,8 @@
 #   - /readyz answers 200;
 #   - the admin's setup, with the setup token from the log, and password
 #     sign-in;
+#   - without mail settings, the startup log warns of it, and a sign-in link
+#     is refused; with only some of them, the master refuses to start;
 #   - /api/v1/events sends its first heartbeat within 20s: Caddy flushes
 #     server-sent events;
 #   - the worker downloads' checksums are those of the image's SHA256SUMS;
@@ -96,8 +98,8 @@ cleanup() {
 trap cleanup EXIT
 
 # The deployment's directory, as docs/site/operations/install.md lays it out, with the
-# smoke test's override.
-echo 'the mail server is smtp.invalid' | "$deploy/layout.sh" create "$dir" "$image"
+# smoke test's override, and without email, which is optional.
+"$deploy/layout.sh" create "$dir" "$image" </dev/null
 mkdir "$dir/smoke"
 cp "$here/compose.override.yaml" "$here/Caddyfile" "$dir/smoke/"
 
@@ -205,6 +207,11 @@ compose logs --no-color --no-log-prefix master |
 	fail "the master's startup log doesn't say that runs are isolated"
 log "the startup log says that runs are isolated"
 
+compose logs --no-color --no-log-prefix master |
+	jq -Rce 'fromjson? | select(.level == "WARN" and (.msg | startswith("the SMTP settings are missing")) and (.without_email | length) > 0)' >/dev/null ||
+	fail "the master's startup log doesn't warn that email isn't set up"
+log "without mail settings, the startup log warns that email isn't set up"
+
 wait_ready
 log "/readyz answers 200 through Caddy"
 
@@ -220,6 +227,9 @@ token="$(sign_in)"
 api --fail-with-body -H "Authorization: Bearer $token" "$base/api/v1/me" |
 	jq -e --arg e "$email" '.email == $e' >/dev/null || fail "GET /api/v1/me didn't answer the admin"
 log "the admin is set up, and signs in with the password"
+api -X POST "$base/api/v1/auth/sign-in-links" -H 'Content-Type: application/json' -d "$(jq -n --arg e "$email" '{email: $e}')" |
+	jq -e '.status == 409 and .code == "email_not_configured"' >/dev/null || fail "a sign-in link without email isn't refused with email_not_configured"
+log "a sign-in link is refused, since email isn't set up"
 
 # The stream sends "retry" at once, and its first ": ping" 15s later.
 # Unless Caddy flushes each write, the ping doesn't arrive within 20s.
@@ -317,6 +327,13 @@ compose stop master >/dev/null 2>&1
 code="$(docker inspect --format '{{.State.ExitCode}}' "$(master_container)")"
 [[ "$code" == 0 ]] || fail "the master exited with $code when it stopped"
 log "the master stops cleanly"
+
+# Only some of the mail settings are a mistake, which stops the start.
+if partial="$(MYLAB_MAIL_FROM=mylab@example.com compose run --rm --no-deps -T master serve 2>&1 </dev/null)"; then
+	fail "the master started with a sender and no mail server"
+fi
+grep -q 'MYLAB_SMTP_HOST: required' <<<"$partial" || fail "with a sender and no mail server, the master says: $partial"
+log "with a sender and no mail server, the master refuses to start"
 
 compose down --timeout 45 >/dev/null 2>&1
 compose up --detach --quiet-pull

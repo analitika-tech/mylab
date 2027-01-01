@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -33,10 +34,11 @@ const recipient = "ada@example.com"
 // fixture is an outbox in a database of its own.
 type fixture struct {
 	// dir is the database's directory.
-	dir    string
-	db     *store.DB
-	audit  *audit.Recorder
-	outbox *mail.Outbox
+	dir     string
+	db      *store.DB
+	keyring *encryption.Keyring
+	audit   *audit.Recorder
+	outbox  *mail.Outbox
 	// now is the outbox's time, unless the fixture has the real clock.
 	now time.Time
 }
@@ -78,7 +80,7 @@ func newRealTimeFixture(t *testing.T, sender mail.Sender) *fixture {
 	if err := keyring.Init(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	f.audit = audit.NewRecorder(f.db)
+	f.keyring, f.audit = keyring, audit.NewRecorder(f.db)
 	f.outbox = mail.NewOutbox(f.db, keyring, f.audit, sender, log, mail.Config{})
 	return f
 }
@@ -431,5 +433,58 @@ func TestRender(t *testing.T) {
 	}
 	if _, err := r.Render("no_such_kind", recipient, mail.Data{}); err == nil {
 		t.Error("a kind with no template rendered")
+	}
+}
+
+// Without a sender, email isn't set up: the outbox takes no message, and
+// deletes those that wait from before, due or not, with a mail.failed each,
+// so that they don't go out, out of date, once email is set up again.
+func TestOutboxWithoutEmail(t *testing.T) {
+	sender := &mailtest.Sender{}
+	f := newFixture(t, sender)
+	due := f.enqueue(t, message())
+	sender.Fail(errors.New("refused"))
+	f.sendDue(t) // fails: it's due again later, after one attempt
+	waiting := f.enqueue(t, message())
+	if !f.outbox.Configured() {
+		t.Error("an outbox with a sender says that email isn't set up")
+	}
+
+	off := mailtest.NoEmail(f.db, f.keyring, f.audit)
+	if off.Configured() {
+		t.Error("an outbox without a sender says that email is set up")
+	}
+	err := f.db.WriteTx(t.Context(), func(ctx context.Context, q *queries.Queries) error {
+		_, err := off.Enqueue(ctx, q, message())
+		return err
+	})
+	if !errors.Is(err, mail.ErrNotConfigured) {
+		t.Errorf("Enqueue without email = %v, want ErrNotConfigured", err)
+	}
+	if err := mail.Discard(t.Context(), off); err != nil {
+		t.Fatal(err)
+	}
+	if rows := f.rows(t); len(rows) != 0 {
+		t.Errorf("%d messages are left, want none", len(rows))
+	}
+	events, err := f.audit.List(t.Context(), audit.Filter{ActionPrefix: string(audit.MailFailed)}, "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attempts := map[string]string{}
+	for _, e := range events {
+		var d struct {
+			Attempts int `json:"attempts"`
+		}
+		if err := json.Unmarshal(e.Details, &d); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(e.Details), `"last_error":"email isn't set up"`) {
+			t.Errorf("the event's details are %s", e.Details)
+		}
+		attempts[e.TargetID] = strconv.Itoa(d.Attempts)
+	}
+	if len(events) != 2 || attempts[due] != "1" || attempts[waiting] != "0" {
+		t.Errorf("the mail.failed events by message: %v, want %s after 1 attempt and %s after none", attempts, due, waiting)
 	}
 }

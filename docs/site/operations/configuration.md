@@ -49,13 +49,15 @@ The master reads its settings from environment variables that start with
 
 ## Email
 
+Email is optional: with none of these set, the master runs [without it](install.md#email). With only some of them, such as a sender without a mail server, it refuses to start.
+
 | Variable | Default | What it does |
 |---|---|---|
-| `MYLAB_SMTP_HOST` | required | the mail server: a host name or an IP address, without a scheme or a port |
+| `MYLAB_SMTP_HOST` | required for email | the mail server: a host name or an IP address, without a scheme or a port |
 | `MYLAB_SMTP_PORT` | 587, 465 or 25, by the TLS mode | its port |
 | `MYLAB_SMTP_TLS` | `starttls` | `starttls`, or `tls` for implicit TLS. `none` only in development |
 | `MYLAB_SMTP_USERNAME`, `MYLAB_SMTP_PASSWORD` | — | the credentials, both or neither. Without them, the master doesn't authenticate |
-| `MYLAB_MAIL_FROM` | required | the sender, with or without a name, such as `mylab <noreply@example.com>` |
+| `MYLAB_MAIL_FROM` | required for email | the sender, with or without a name, such as `mylab <noreply@example.com>` |
 
 ## Sessions
 

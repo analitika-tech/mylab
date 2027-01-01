@@ -13,6 +13,7 @@ import (
 	"github.com/analitika-tech/mylab/internal/master/apperr"
 	"github.com/analitika-tech/mylab/internal/master/encryption"
 	"github.com/analitika-tech/mylab/internal/master/ids"
+	"github.com/analitika-tech/mylab/internal/master/mail"
 	"github.com/analitika-tech/mylab/internal/master/rbac"
 	"github.com/analitika-tech/mylab/internal/master/store"
 	"github.com/analitika-tech/mylab/internal/master/store/queries"
@@ -75,7 +76,8 @@ type Notification struct {
 	OnFired, OnResolved bool
 	// LastSentAt is when a message last went: a webhook's answered with
 	// 2xx, an email's into the outbox. LastError is why a webhook's POST
-	// last failed, at LastErrorAt.
+	// last failed, at LastErrorAt. While email isn't set up, an email's
+	// says so, without a time.
 	LastSentAt, LastErrorAt time.Time
 	LastError               string
 	CreatedAt               time.Time
@@ -140,7 +142,8 @@ func invalidNotification(location, problem string) error {
 // CreateNotification creates a notification rule of the caller's, which
 // needs no permission: a project of the matchers must be one whose alerts
 // the caller may read, else rbac.ErrProjectNotFound. A webhook's URL is
-// sealed with the platform DEK.
+// sealed with the platform DEK. A rule by email is mail.ErrNotConfigured
+// while email isn't set up.
 func (s *Service) CreateNotification(ctx context.Context, nn NewNotification) (Notification, error) {
 	e, userID, err := s.caller(ctx)
 	if err != nil {
@@ -176,6 +179,9 @@ func (s *Service) CreateNotification(ctx context.Context, nn NewNotification) (N
 	}
 	if err := apperr.JoinValidation(errs...); err != nil {
 		return Notification{}, err
+	}
+	if s.paused(nn.Channel) {
+		return Notification{}, mail.ErrNotConfigured
 	}
 	if nn.ProjectID != "" {
 		if ok, err := s.readable(ctx, e, nn.ProjectID); err != nil || !ok {
@@ -234,6 +240,22 @@ func notificationOf(row queries.AlertNotification) Notification {
 	}
 }
 
+// paused reports whether the rules of the channel send nothing: those by
+// email, while email isn't set up. They work again once it is.
+func (s *Service) paused(channel string) bool {
+	return channel == ChannelEmail && !s.Outbox.Configured()
+}
+
+// shown returns the rule that a row stores, as its user sees it: one that's
+// paused says why as its last error.
+func (s *Service) shown(row queries.AlertNotification) Notification {
+	n := notificationOf(row)
+	if s.paused(n.Channel) {
+		n.LastError, n.LastErrorAt = "email isn't set up on this master", time.Time{}
+	}
+	return n
+}
+
 // ListNotifications returns up to limit of the caller's rules, in the order
 // of their IDs, from the one after the ID after, or from the first when
 // it's "".
@@ -250,7 +272,7 @@ func (s *Service) ListNotifications(ctx context.Context, after string, limit int
 	}
 	out := make([]Notification, len(rows))
 	for i, row := range rows {
-		out[i] = notificationOf(row)
+		out[i] = s.shown(row)
 	}
 	return out, nil
 }
@@ -269,7 +291,7 @@ func (s *Service) GetNotification(ctx context.Context, id string) (Notification,
 	if err != nil {
 		return Notification{}, fmt.Errorf("alerts: get the notification rule %s: %w", id, err)
 	}
-	return notificationOf(row), nil
+	return s.shown(row), nil
 }
 
 // DeleteNotification deletes the caller's rule with the ID, with what it
@@ -464,8 +486,10 @@ func (f *fan) change(ctx context.Context, n Notification, c Change, a Alert, end
 		return err
 	}
 	// A threshold of the user's that hides the alert (ALR-05) holds it
-	// back as a silence does.
-	if hidden || Silenced(sils, a, at) {
+	// back as a silence does, and so does a rule by email while email isn't
+	// set up: its user isn't told later that an alert resolved of which they
+	// never heard.
+	if hidden || f.s.paused(n.Channel) || Silenced(sils, a, at) {
 		if c == ChangeFiring {
 			return f.q.SuppressAlertNotification(ctx, queries.SuppressAlertNotificationParams{
 				NotificationID: n.ID, AlertID: a.ID,
@@ -555,7 +579,7 @@ func (s *Service) release(ctx context.Context, q *queries.Queries, userIDs ...st
 			if err != nil {
 				return err
 			}
-			if ok && (hidden || Silenced(sils, a, now)) {
+			if ok && (hidden || s.paused(n.Channel) || Silenced(sils, a, now)) {
 				continue
 			}
 			err = q.UnsuppressAlertNotification(ctx, queries.UnsuppressAlertNotificationParams{

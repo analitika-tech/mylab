@@ -183,6 +183,8 @@ const CodeProjectInvalid = "token_project_invalid"
 // Mailer enqueues emails in the caller's transaction: the outbox.
 type Mailer interface {
 	Enqueue(ctx context.Context, q *queries.Queries, m mail.Message) (string, error)
+	// Configured reports whether email is set up.
+	Configured() bool
 }
 
 // Renderer renders the emails.
@@ -773,8 +775,12 @@ func (s *Service) caller(ctx context.Context) (request.Principal, error) {
 // NotifyExpiring emails the users of the active tokens that expire within
 // NoticeBefore, once for each token, in a transaction each, and returns how
 // many it emailed. A token created with less than NoticeBefore to live
-// gets none.
+// gets none. While email isn't set up, it emails no one and marks no token,
+// so that a token that still expires soon once it is gets its email then.
 func (s *Service) NotifyExpiring(ctx context.Context) (int, error) {
+	if !s.mailer.Configured() {
+		return 0, nil
+	}
 	var total int
 	for {
 		now := s.now()

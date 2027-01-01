@@ -33,8 +33,10 @@ func validEnv(t *testing.T) map[string]string {
 }
 
 // The SMTP settings default to STARTTLS without signing in, the port
-// defaults to the TLS mode's, and TLS none is a problem in production. No
-// problem quotes the password.
+// defaults to the TLS mode's, and TLS none is a problem in production. With
+// none of them, email isn't set up, and with only some, such as one that an
+// empty host leaves over, the master doesn't start. No problem quotes the
+// password.
 func TestLoadSMTP(t *testing.T) {
 	const password = "hunter2-hunter2"
 	tests := []struct {
@@ -63,10 +65,31 @@ func TestLoadSMTP(t *testing.T) {
 			problems: []string{"MYLAB_SMTP_TLS: none sends email in plain text, which only MYLAB_ENV=development allows"},
 		},
 		{env: map[string]string{"MYLAB_SMTP_TLS": "ssl"}, problems: []string{`MYLAB_SMTP_TLS: invalid value "ssl"`}},
+		{env: map[string]string{"MYLAB_SMTP_HOST": "", "MYLAB_MAIL_FROM": ""}, want: "no email"},
+		{env: map[string]string{"MYLAB_SMTP_HOST": ""}, problems: []string{"MYLAB_SMTP_HOST: required"}},
+		{env: map[string]string{"MYLAB_MAIL_FROM": ""}, problems: []string{"MYLAB_MAIL_FROM: required"}},
 		{
-			env: map[string]string{"MYLAB_SMTP_HOST": "", "MYLAB_MAIL_FROM": ""},
+			env:      map[string]string{"MYLAB_SMTP_HOST": "", "MYLAB_MAIL_FROM": "", "MYLAB_SMTP_PORT": "587"},
+			problems: []string{"MYLAB_SMTP_HOST: required", "MYLAB_MAIL_FROM: required"},
+		},
+		{
+			env:      map[string]string{"MYLAB_SMTP_HOST": "", "MYLAB_MAIL_FROM": "", "MYLAB_SMTP_TLS": "tls"},
+			problems: []string{"MYLAB_SMTP_HOST: required", "MYLAB_MAIL_FROM: required"},
+		},
+		{
+			env: map[string]string{"MYLAB_SMTP_HOST": "", "MYLAB_MAIL_FROM": "", "MYLAB_SMTP_USERNAME": "mylab"},
 			problems: []string{
 				"MYLAB_SMTP_HOST: required",
+				"MYLAB_SMTP_PASSWORD: required when MYLAB_SMTP_USERNAME is set",
+				"MYLAB_MAIL_FROM: required",
+			},
+		},
+		{
+			env: map[string]string{"MYLAB_SMTP_HOST": "", "MYLAB_MAIL_FROM": "", "MYLAB_SMTP_PASSWORD_FILE": "/nonexistent/smtp"},
+			problems: []string{
+				"MYLAB_SMTP_HOST: required",
+				"MYLAB_SMTP_PASSWORD_FILE: open /nonexistent/smtp",
+				"MYLAB_SMTP_USERNAME: required when MYLAB_SMTP_PASSWORD is set",
 				"MYLAB_MAIL_FROM: required",
 			},
 		},
@@ -94,6 +117,12 @@ func TestLoadSMTP(t *testing.T) {
 		},
 	}
 	format := func(c *config.Config) string {
+		if !c.EmailConfigured() {
+			if c.SMTP.Port != 0 || c.SMTP.TLS != "" || c.MailFrom != "" {
+				return fmt.Sprintf("no email, but %s:%d %s from %s", c.SMTP.Host, c.SMTP.Port, c.SMTP.TLS, c.MailFrom)
+			}
+			return "no email"
+		}
 		s := fmt.Sprintf("%s:%d %s from %s", c.SMTP.Host, c.SMTP.Port, c.SMTP.TLS, c.MailFrom)
 		if c.SMTP.Username != "" || len(c.SMTP.Password.Reveal()) != 0 {
 			s += fmt.Sprintf(" as %s:%s", c.SMTP.Username, c.SMTP.Password.Reveal())

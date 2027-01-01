@@ -17,6 +17,9 @@ const invitesPath = "/admin/invites"
 // which say what they take.
 const invitesNotAllowed = "Seeing and sending invites requires the permission users.invite."
 
+// inviteNeedsEmail says why no one can be invited on a master without email.
+const inviteNeedsEmail = "An invite is an email, so you can't invite anyone until it is."
+
 // The statuses of invites: a pending invite waits for the person it
 // invites, until it expires; an accepted one created their user; and a
 // revoked one was withdrawn. Only a pending invite can be resent or
@@ -212,6 +215,8 @@ func inviteListPath(status string) string {
 type inviteListView struct {
 	status  string
 	invites []apiInvite
+	// noEmail says that the master can't email an invite.
+	noEmail bool
 	// failed is what a row's button failed with, or nil.
 	failed *alert
 }
@@ -281,6 +286,9 @@ type inviteForm struct {
 	projects []projectGrants
 	// rolesErr is what's wrong with the roles that were chosen, or "".
 	rolesErr string
+	// noEmail says that the master can't email an invite, so that the page
+	// has no form.
+	noEmail bool
 	// failed is what the form's post failed with, or nil.
 	failed *alert
 }
@@ -391,7 +399,9 @@ func (s *server) loadInviteForm(w http.ResponseWriter, r *http.Request, v *viewe
 		s.failPage(w, r, v, err)
 		return inviteForm{}, false
 	}
-	return newInviteForm(email, platformRoles, projectRoles, projects, chosen), true
+	f = newInviteForm(email, platformRoles, projectRoles, projects, chosen)
+	f.noEmail = s.emailOff(r)
+	return f, true
 }
 
 // grantableProjects returns the projects that v may grant roles in, as an
@@ -499,7 +509,7 @@ func (s *server) renderInviteList(w http.ResponseWriter, r *http.Request, v *vie
 		s.failPage(w, r, v, err)
 		return
 	}
-	lv.invites = invites
+	lv.invites, lv.noEmail = invites, s.emailOff(r)
 	p := s.newPage(r, v, "Invites")
 	p.path = inviteListPath(lv.status)
 	s.render(w, r, status, inviteListPage(p, lv))
@@ -653,7 +663,7 @@ func newAcceptView(v *viewer) acceptView {
 
 // offerSignIn makes av the page of a link that doesn't work, with failed,
 // and the request for a sign-in link, for someone who accepted the invite
-// already.
+// already. renderAccept takes the request away when the master can't email one.
 func (av *acceptView) offerSignIn(failed alert) {
 	av.failed, av.invite = &failed, nil
 	av.linkEmail = &formField{id: "link-email", name: "email", label: "Email", kind: "email", autocomplete: "email", required: true}
@@ -721,7 +731,7 @@ func (s *server) acceptInvite(w http.ResponseWriter, r *http.Request, v *viewer)
 	res, err := s.api(r, "").acceptInvite(av.token, av.displayName.value)
 	if err == nil {
 		s.startSession(w, r, res.signInResponse)
-		s.setFlash(w, acceptedNotice(res.DroppedGrants))
+		s.setFlash(w, acceptedNotice(res.DroppedGrants, s.emailOff(r)))
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
@@ -752,6 +762,13 @@ func (s *server) acceptInvite(w http.ResponseWriter, r *http.Request, v *viewer)
 // Its posts render it too, at their paths, which have no page: the theme
 // switch sends the browser back to GET /accept-invite instead.
 func (s *server) renderAccept(w http.ResponseWriter, r *http.Request, v *viewer, status int, av acceptView) {
+	if av.linkEmail != nil && s.emailOff(r) {
+		av.linkEmail = nil
+		av.failed.message = strings.NewReplacer(
+			", or, if you accepted it, sign in with a link by email below.", ". This myLab can't email a sign-in link: email isn't set up.",
+			"Sign in with a link by email below, or ask an admin, if you can't.", "This myLab can't email you a sign-in link, since email isn't set up: ask an admin.",
+		).Replace(av.failed.message)
+	}
 	p := s.newPage(r, v, "Accept invite")
 	p.path = acceptPath
 	s.render(w, r, status, acceptInvitePage(p, av))
@@ -764,9 +781,12 @@ const maxDroppedListed = 3
 
 // acceptedNotice returns the notice of an invite that was accepted, whose
 // grants dropped the user doesn't hold, since the inviter could no longer
-// give them.
-func acceptedNotice(dropped []inviteGrant) alert {
-	const nextTime = "Next time, sign in with a link by email."
+// give them. noEmail says that the master can't email a sign-in link.
+func acceptedNotice(dropped []inviteGrant, noEmail bool) alert {
+	nextTime := "Next time, sign in with a link by email."
+	if noEmail {
+		nextTime = "Email isn't set up on this myLab, so once you sign out, you can't sign in with a link until it is."
+	}
 	if len(dropped) == 0 {
 		return alert{kind: noticeSuccess, title: "Invite accepted.", message: "You're signed in. " + nextTime}
 	}

@@ -243,6 +243,8 @@ type userListView struct {
 	// canManage says that the viewer may change users, and canInvite that
 	// they may invite them.
 	canManage, canInvite bool
+	// noEmail says that the master can't email an invite.
+	noEmail bool
 }
 
 // intro is the line under the list's title.
@@ -648,7 +650,7 @@ func (s *server) userList(w http.ResponseWriter, r *http.Request, v *viewer) {
 		s.failPage(w, r, v, err)
 		return
 	}
-	lv.users = users
+	lv.users, lv.noEmail = users, lv.canInvite && s.emailOff(r)
 	s.render(w, r, http.StatusOK, userListPage(s.newPage(r, v, "Users"), lv))
 }
 

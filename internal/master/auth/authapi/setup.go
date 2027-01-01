@@ -23,6 +23,8 @@ var SetupRateLimit = ratelimit.Limit{Count: 5, Per: time.Minute}
 // SetupStatus is the answer of GET /api/v1/setup.
 type SetupStatus struct {
 	Open bool `json:"open" doc:"Whether setup is open: true until the first admin is created."`
+	// EmailConfigured is public, since the sign-in page needs it.
+	EmailConfigured bool `json:"email_configured" doc:"Whether the master can send email. Without it, invites, sign-in links and notification rules by email are a 409 email_not_configured."`
 }
 
 type getSetupOutput struct {
@@ -47,9 +49,10 @@ type createAdminOutput struct {
 	Body User
 }
 
-// RegisterSetup registers the setup operations on a, which s serves. s is
-// nil when a serves no requests, as for the OpenAPI document.
-func RegisterSetup(a *api.API, s *auth.Setup) {
+// RegisterSetup registers the setup operations on a, which s serves, on a
+// master that has email set up or not. s is nil when a serves no requests, as
+// for the OpenAPI document.
+func RegisterSetup(a *api.API, s *auth.Setup, emailConfigured bool) {
 	api.Register(a, api.Operation{
 		Operation: huma.Operation{
 			OperationID: "get-setup",
@@ -57,7 +60,7 @@ func RegisterSetup(a *api.API, s *auth.Setup) {
 			Path:        api.BasePath + "/setup",
 			Summary:     "Check whether setup is open",
 			Description: "Answers whether setup is open: whether POST " + SetupAdminPath + " can create the first admin. " +
-				"Setup is open until it does.",
+				"Setup is open until it does. It also answers whether email is set up, which a sign-in page needs to know.",
 			Tags: []string{"Setup"},
 		},
 		Permission: api.Public,
@@ -66,7 +69,7 @@ func RegisterSetup(a *api.API, s *auth.Setup) {
 		if err != nil {
 			return nil, err
 		}
-		return &getSetupOutput{Body: SetupStatus{Open: open}}, nil
+		return &getSetupOutput{Body: SetupStatus{Open: open, EmailConfigured: emailConfigured}}, nil
 	})
 
 	api.Register(a, api.Operation{

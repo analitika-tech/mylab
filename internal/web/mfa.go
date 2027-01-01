@@ -165,8 +165,12 @@ func (s *server) completeSignIn(w http.ResponseWriter, r *http.Request) {
 		s.renderMFAStep(w, r, http.StatusUnprocessableEntity, sv)
 		return
 	case hasCode(err, "mfa_locked"):
+		emailed := ", and you've been emailed"
+		if s.emailOff(r) {
+			emailed = ""
+		}
 		v.failed = &alert{kind: noticeError, title: "Too many wrong codes.",
-			message: "The second step of your sign-in is locked for 15 minutes, and you've been emailed. Try again later, and check that your phone's clock is right."}
+			message: "The second step of your sign-in is locked for 15 minutes" + emailed + ". Try again later, and check that your phone's clock is right."}
 		passRetryAfter(w, err)
 		s.renderSignIn(w, r, http.StatusTooManyRequests, v)
 	case hasCode(err, "invalid_or_expired_challenge"):
@@ -438,8 +442,12 @@ func (s *server) resetUserMFA(w http.ResponseWriter, r *http.Request, v *viewer)
 	}
 	switch {
 	case err == nil:
+		emailed := "and has been emailed"
+		if s.emailOff(r) {
+			emailed = "but hasn't been emailed, since email isn't set up: tell them"
+		}
 		s.setFlash(w, alert{kind: noticeSuccess, title: "MFA reset.",
-			message: "The user signs in without a code now, and has been emailed. They can set up their app again on their account page."})
+			message: "The user signs in without a code now, " + emailed + ". They can set up their app again on their account page."})
 		http.Redirect(w, r, userPath(id), http.StatusSeeOther) //nolint:gosec // G710: userPath escapes the ID, so the path stays below /admin/users/ on this site.
 		return
 	case isUnauthenticated(err):

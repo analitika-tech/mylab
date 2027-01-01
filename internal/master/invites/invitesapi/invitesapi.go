@@ -190,7 +190,8 @@ func RegisterInvites(a *api.API, s *invites.Service) {
 				"escalation_denied, whose errors name those roles: so only an admin invites an admin. A role that " +
 				"doesn't exist is a 404 role_not_found, and one of the wrong scope a 422 role_scope_mismatch.\n\n" +
 				"An address of an existing user is a 409 user_exists, and one that has a pending invite a 409 " +
-				"invite_pending: resend that one instead.",
+				"invite_pending: resend that one instead. On a master without email, every invite is a 409 " +
+				"email_not_configured.",
 			Tags:          []string{"Invites"},
 			DefaultStatus: http.StatusCreated,
 			Errors:        []int{http.StatusNotFound, http.StatusConflict},
@@ -265,7 +266,8 @@ func RegisterInvites(a *api.API, s *invites.Service) {
 			Summary:     "Resend an invite",
 			Description: "Emails the pending invite again, with a new token that works for 7 days from now: the old " +
 				"token stops working. An invite that isn't pending is a 409 invite_not_pending. Each invite is " +
-				"resent at most 5 times a day: then the answer is a 429 rate_limited, with Retry-After.",
+				"resent at most 5 times a day: then the answer is a 429 rate_limited, with Retry-After. On a master " +
+				"without email, it's a 409 email_not_configured, and the old token keeps working.",
 			Tags:   []string{"Invites"},
 			Errors: []int{http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests},
 		},

@@ -181,7 +181,8 @@ type Config struct {
 	// (MYLAB_SETUP_TOKEN). It's the zero Value when the variable is unset:
 	// then the master generates one while setup is open (DESIGN §6.3).
 	SetupToken secret.Value
-	// SMTP is the mail server that sends the master's emails, and MailFrom
+	// SMTP is the mail server that sends the master's emails, zero when
+	// email isn't set up (EmailConfigured), and MailFrom
 	// is the address that they come from, with or without a display name
 	// (MYLAB_MAIL_FROM).
 	SMTP     SMTP
@@ -333,8 +334,7 @@ func Load(lookup Lookup) (*Config, []string, error) {
 
 	c.SetupToken = readSetupToken(r)
 
-	c.SMTP = readSMTP(r, dev)
-	c.MailFrom = readMailFrom(r)
+	c.SMTP, c.MailFrom = readEmail(r, dev)
 
 	c.SessionIdleTimeout = r.Duration("MYLAB_SESSION_IDLE_TIMEOUT", defaultSessionIdleTimeout)
 	c.SessionMaxAge = r.Duration("MYLAB_SESSION_MAX_AGE", defaultSessionMaxAge)
@@ -585,6 +585,31 @@ func readSetupToken(r *Reader) secret.Value {
 	return secret.FromString(v)
 }
 
+// emailVariables are the variables that set up email: with none of them, the
+// master runs without email.
+var emailVariables = []string{
+	"MYLAB_SMTP_HOST", "MYLAB_MAIL_FROM", "MYLAB_SMTP_PORT", "MYLAB_SMTP_TLS", "MYLAB_SMTP_USERNAME", "MYLAB_SMTP_PASSWORD",
+}
+
+// EmailConfigured reports whether the mail server is set up. Without one,
+// the master sends no email, and refuses what needs it.
+func (c *Config) EmailConfigured() bool { return c.SMTP.Host != "" }
+
+// readEmail reads the mail server and the sender of the master's emails.
+// Email is optional: with none of emailVariables set, both are zero. With
+// any of them, the host and the sender are required, so that a typo or a
+// forgotten variable never turns email off silently.
+func readEmail(r *Reader, dev bool) (s SMTP, from string) {
+	if !slices.ContainsFunc(emailVariables, r.IsSet) {
+		return SMTP{}, ""
+	}
+	return readSMTP(r, dev), readMailFrom(r)
+}
+
+// emailRequired ends the problem of a variable that email needs, when
+// others set it up.
+const emailRequired = "; to run without email, unset every MYLAB_SMTP_* variable and MYLAB_MAIL_FROM"
+
 // readSMTP reads the MYLAB_SMTP_* variables, and checks the production rule
 // that email goes over TLS. The problems never quote the password.
 func readSMTP(r *Reader, dev bool) SMTP {
@@ -593,7 +618,7 @@ func readSMTP(r *Reader, dev bool) SMTP {
 	s.Host = r.String(hostName, "")
 	switch {
 	case !r.IsSet(hostName):
-		r.Problemf(hostName, "required: the host name or IP address of the mail server that sends the master's emails")
+		r.Problemf(hostName, "required: the host name or IP address of the mail server that sends the master's emails"+emailRequired)
 	case s.Host != "" && !validHost(s.Host):
 		r.Problemf(hostName, "invalid host %q: want a host name or IP address, such as smtp.example.com, "+
 			"with no scheme or port; set the port in MYLAB_SMTP_PORT", s.Host)
@@ -647,7 +672,7 @@ func readMailFrom(r *Reader) string {
 	from := r.String(name, "")
 	switch {
 	case !r.IsSet(name):
-		r.Problemf(name, "required: the address that the master's emails come from, %s", example)
+		r.Problemf(name, "required: the address that the master's emails come from, %s"+emailRequired, example)
 	case from != "":
 		if _, err := mail.ParseAddress(from); err != nil {
 			r.Problemf(name, "invalid address %q: want one email address, %s", from, example)

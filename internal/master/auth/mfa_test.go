@@ -553,3 +553,32 @@ func TestWrongCodeOfDeletedChallenge(t *testing.T) {
 		t.Errorf("a wrong code of a deleted challenge: %v, want ErrInvalidChallenge", err)
 	}
 }
+
+// On a master without email, a lockout works, and is audited, without an
+// email.
+func TestSecondStepLockoutWithoutEmail(t *testing.T) {
+	f := newMFA(t)
+	u := userWithPassword(t, f.w)
+	seed, _, _ := f.enroll(t, u)
+	f.clock.Advance(time.Minute)
+	n := len(f.sender.Sent())
+	renderer, err := mail.NewRenderer(frontendURL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.mfa = auth.NewMFA(f.s, f.w.Keyring, mailtest.NoEmail(f.w.DB, f.w.Keyring, f.w.Audit), renderer)
+	ch := f.challenge(t, u)
+	for i := range 5 {
+		_, err = f.complete(t, ch, f.code(seed, 5), "")
+		if i < 4 && !errors.Is(err, auth.ErrInvalidMFACode) {
+			t.Fatalf("wrong code %d = %v, want ErrInvalidMFACode", i+1, err)
+		}
+	}
+	if !errors.Is(err, auth.ErrMFALocked) {
+		t.Errorf("the fifth wrong code = %v, want ErrMFALocked", err)
+	}
+	if got := actions(t, f.w, string(audit.AuthMFALocked)); len(got) != 1 {
+		t.Errorf("%d auth.mfa_locked events, want 1", len(got))
+	}
+	f.checkSent(t, n)
+}

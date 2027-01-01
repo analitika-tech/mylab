@@ -100,6 +100,7 @@ type services struct {
 	// connect is what labctl cluster connect needs of the master (K8S-11).
 	connect           workersapi.ConnectConfig
 	setup             *auth.Setup
+	emailConfigured   bool
 	auth              *auth.Service
 	tokens            *pats.Service
 	links             *auth.SignInLinks
@@ -163,7 +164,7 @@ func newAPI(cfg api.Config, log *slog.Logger, svc services) *api.API {
 	}
 	a := api.New(cfg, log)
 	// The tickets that add operations register them here.
-	authapi.RegisterSetup(a, svc.setup)
+	authapi.RegisterSetup(a, svc.setup, svc.emailConfigured)
 	authapi.RegisterAccount(a, svc.auth)
 	patsapi.RegisterTokens(a, svc.tokens)
 	authapi.RegisterSignInLinks(a, svc.links)

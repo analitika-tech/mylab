@@ -457,6 +457,16 @@ templ statusLabel(s status, label string) {
 	</span>
 }
 
+// noEmailNotice says that the master has no email set up, what that means for
+// the page, as a sentence, and how to set it up. It stands in place of what
+// the API would refuse.
+templ noEmailNotice(consequence string) {
+	@notice(noticeWarning, "Email isn't set up.") {
+		{ consequence }{ " " }
+		@docsLink("operations/install#email", "How to set it up")
+	}
+}
+
 // docsLink links a page of the app to a page of the current docs (UI-36):
 // path is the page's path in the docs, such as "guides/deploy-a-stack", with
 // a heading's #id if it names one, and text the link's. Give path as a

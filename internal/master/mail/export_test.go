@@ -33,3 +33,9 @@ func SendDue(ctx context.Context, o *Outbox) error {
 func SetRootCAs(s *SMTPSender, pool *x509.CertPool) {
 	s.rootCAs = pool
 }
+
+// Discard deletes the messages that wait, as each run of the component of an
+// outbox without a sender does.
+func Discard(ctx context.Context, o *Outbox) error {
+	return o.discard(ctx)
+}

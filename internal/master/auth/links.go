@@ -63,6 +63,8 @@ const expiryLayout = "2006-01-02 15:04 MST"
 // *mail.Outbox does.
 type Mailer interface {
 	Enqueue(ctx context.Context, q *queries.Queries, m mail.Message) (string, error)
+	// Configured reports whether email is set up.
+	Configured() bool
 }
 
 // SignInLinks emails sign-in links to users, and signs in the holders of
@@ -98,7 +100,14 @@ func NewSignInLinks(s *Service, mailer Mailer, renderer *mail.Renderer) *SignInL
 // active, do nothing. Request returns nil in all these cases, so that its
 // caller can't tell them apart: only a failure of the database is an
 // error.
+//
+// While email isn't set up, every request is mail.ErrNotConfigured, whatever
+// the address, which Request doesn't look at: so it tells no one who has an
+// account either.
 func (l *SignInLinks) Request(ctx context.Context, email string) error {
+	if !l.mailer.Configured() {
+		return mail.ErrNotConfigured
+	}
 	// No user has an address that isn't valid, so it isn't counted either.
 	normalized, err := users.NormalizeEmail(email)
 	if err != nil {

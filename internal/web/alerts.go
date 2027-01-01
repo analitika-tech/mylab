@@ -901,15 +901,21 @@ type notificationForm struct {
 	channel, projectID, rule, minSeverity string
 	onFired, onResolved                   bool
 	err                                   string
+	// noEmail says that the master can't send email, so that the form
+	// offers only a webhook.
+	noEmail bool
 }
 
 // channelField returns the form's channel choice.
 func (f notificationForm) channelField() radioField {
-	return radioField{id: "rule-channel", name: "channel", label: "Send", value: cmp.Or(f.channel, "email"),
-		choices: []radioChoice{
-			{value: "email", label: "By email", hint: "To your address, from the master's outbox. Up to 10 changes a minute come one email each; more come in one email."},
-			{value: "webhook", label: "To a webhook", hint: "A POST of JSON {change, alert, text} for each change, such as to a Slack or Mattermost incoming webhook."},
-		}}
+	email := radioChoice{value: "email", label: "By email", hint: "To your address, from the master's outbox. Up to 10 changes a minute come one email each; more come in one email."}
+	webhook := radioChoice{value: "webhook", label: "To a webhook", hint: "A POST of JSON {change, alert, text} for each change, such as to a Slack or Mattermost incoming webhook."}
+	field := radioField{id: "rule-channel", name: "channel", label: "Send", value: cmp.Or(f.channel, email.value),
+		choices: []radioChoice{email, webhook}}
+	if f.noEmail {
+		field.value, field.choices = webhook.value, []radioChoice{webhook}
+	}
+	return field
 }
 
 // urlField returns the form's webhook URL.
@@ -975,6 +981,7 @@ func (s *server) renderSettingsAlerts(w http.ResponseWriter, r *http.Request, v 
 	for _, p := range projects {
 		names[p.ID] = p.Name
 	}
+	form.noEmail = s.emailOff(r)
 	view := settingsAlertsView{silences: silences, thresholds: sortedThresholds(thresholds), rules: rules, projects: names,
 		form: form, thresholdForm: tf}
 	s.render(w, r, status, settingsAlertsPage(s.newPage(r, v, "Alert settings"), view, projects))

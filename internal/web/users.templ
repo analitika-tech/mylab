@@ -10,10 +10,13 @@ templ userListPage(p page, v userListView) {
 				<h1 class="text-heading-04">Users</h1>
 				<p class="text-muted">{ v.intro() }</p>
 			</div>
-			if v.canInvite {
+			if v.canInvite && !v.noEmail {
 				<a href="/admin/invites/new" class="btn btn-primary">Invite user</a>
 			}
 		</div>
+		if v.noEmail {
+			@noEmailNotice(inviteNeedsEmail)
+		}
 		@linkSwitch("Status", v.statusLinks())
 		if len(v.users) == 0 {
 			<p class="text-muted">{ v.empty() }</p>
@@ -208,7 +211,7 @@ templ userForms(v userView) {
 	if v.user.MFAEnabled && !v.self && v.user.Status != userRemoved {
 		<section id="mfa" class="max-w-md space-y-4">
 			<h2 class="text-heading-03">Reset MFA</h2>
-			<p class="text-muted">For a user who lost their authenticator app and their recovery codes: they sign in without a code again, and are emailed. Make sure that it's them who asks.</p>
+			<p class="text-muted">For a user who lost their authenticator app and their recovery codes: they sign in without a code again, and are emailed, if email is set up. Make sure that it's them who asks.</p>
 			if v.failedAt(userSectionMFA) != nil {
 				@alertNotice(*v.failedAt(userSectionMFA))
 			}

@@ -13,8 +13,13 @@ templ inviteListPage(p page, v inviteListView) {
 					An invite emails a link that creates the user, with the roles that the invite grants. The link works once, for 7 days. Resending a pending invite emails a new link, which replaces the old one. Once an invite has expired, invite the address again.
 				</p>
 			</div>
-			<a href="/admin/invites/new" class="btn btn-primary">Invite user</a>
+			if !v.noEmail {
+				<a href="/admin/invites/new" class="btn btn-primary">Invite user</a>
+			}
 		</div>
+		if v.noEmail {
+			@noEmailNotice(inviteNeedsEmail)
+		}
 		if v.failed != nil {
 			@alertNotice(*v.failed)
 		}
@@ -49,12 +54,14 @@ templ inviteListPage(p page, v inviteListView) {
 								<td class="py-0 text-right whitespace-nowrap">
 									if inv.pending() {
 										<div class="flex justify-end">
-											<form method="post" action={ templ.SafeURL(inv.resendPath()) }>
-												@inviteListStatus(v.status)
-												<button type="submit" class="btn btn-sm btn-ghost">
-													Resend<span class="sr-only">{ inv.rowName() }</span>
-												</button>
-											</form>
+											if !v.noEmail {
+												<form method="post" action={ templ.SafeURL(inv.resendPath()) }>
+													@inviteListStatus(v.status)
+													<button type="submit" class="btn btn-sm btn-ghost">
+														Resend<span class="sr-only">{ inv.rowName() }</span>
+													</button>
+												</form>
+											}
 											<form method="post" action={ templ.SafeURL(inv.revokePath()) }>
 												@inviteListStatus(v.status)
 												<button type="submit" class="btn btn-sm btn-danger-ghost">
@@ -107,44 +114,48 @@ templ newInvitePage(p page, f inviteForm) {
 				The invite emails the address a link, which creates the user, with the roles that you choose, and signs them in. The link works once, for 7 days.
 			</p>
 		</div>
-		<div class="max-w-md space-y-4">
-			if f.failed != nil {
-				@alertNotice(*f.failed)
-			}
-			<form method="post" action="/admin/invites/new" class="panel space-y-8 p-4">
-				@textField(f.email)
-				@rolesFieldset(inviteRolesHint, f.rolesErr) {
-					<div class="mt-6 space-y-6">
-						<fieldset class="min-w-0">
-							<legend class="text-heading-compact-01">Platform</legend>
-							<div class="mt-3 space-y-3">
-								for _, c := range f.platform {
-									@checkbox(c.field()) {
-										{ c.role.Name }
-									}
-								}
-							</div>
-						</fieldset>
-						for _, g := range f.projects {
+		if f.noEmail {
+			@noEmailNotice(inviteNeedsEmail)
+		} else {
+			<div class="max-w-md space-y-4">
+				if f.failed != nil {
+					@alertNotice(*f.failed)
+				}
+				<form method="post" action="/admin/invites/new" class="panel space-y-8 p-4">
+					@textField(f.email)
+					@rolesFieldset(inviteRolesHint, f.rolesErr) {
+						<div class="mt-6 space-y-6">
 							<fieldset class="min-w-0">
-								<legend class="text-heading-compact-01 wrap-anywhere">{ g.project.Name }</legend>
-								<div class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
-									for _, c := range g.choices {
+								<legend class="text-heading-compact-01">Platform</legend>
+								<div class="mt-3 space-y-3">
+									for _, c := range f.platform {
 										@checkbox(c.field()) {
 											{ c.role.Name }
 										}
 									}
 								</div>
 							</fieldset>
-						}
+							for _, g := range f.projects {
+								<fieldset class="min-w-0">
+									<legend class="text-heading-compact-01 wrap-anywhere">{ g.project.Name }</legend>
+									<div class="mt-3 flex flex-wrap gap-x-6 gap-y-3">
+										for _, c := range g.choices {
+											@checkbox(c.field()) {
+												{ c.role.Name }
+											}
+										}
+									</div>
+								</fieldset>
+							}
+						</div>
+					}
+					<div class="flex gap-px">
+						<a href="/admin/invites" class="btn btn-secondary">Cancel</a>
+						<button type="submit" class="btn btn-primary">Send invite</button>
 					</div>
-				}
-				<div class="flex gap-px">
-					<a href="/admin/invites" class="btn btn-secondary">Cancel</a>
-					<button type="submit" class="btn btn-primary">Send invite</button>
-				</div>
-			</form>
-		</div>
+				</form>
+			</div>
+		}
 	}
 }
 

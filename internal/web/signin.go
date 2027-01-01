@@ -20,13 +20,35 @@ type passwordSignInRequest struct {
 	Password string `json:"password"`
 }
 
+// apiSetup is what anyone may know of how the master is set up.
+type apiSetup struct {
+	Open            bool `json:"open"`
+	EmailConfigured bool `json:"email_configured"`
+}
+
+// setup returns how the master is set up.
+func (c *apiClient) setup() (apiSetup, error) {
+	var st apiSetup
+	err := c.call(http.MethodGet, "/setup", nil, &st)
+	return st, err
+}
+
 // setupOpen returns whether setup is open: whether there's no admin yet.
 func (c *apiClient) setupOpen() (bool, error) {
-	var st struct {
-		Open bool `json:"open"`
-	}
-	err := c.call(http.MethodGet, "/setup", nil, &st)
+	st, err := c.setup()
 	return st.Open, err
+}
+
+// emailOff reports whether the master has no email set up, so that a page
+// says so in place of what needs an email, which the API would refuse. Should
+// the API not say, the page offers it: the API's refusal says the same.
+func (s *server) emailOff(r *http.Request) bool {
+	st, err := s.api(r, "").setup()
+	if err != nil {
+		s.log.Warn("can't tell whether email is set up", "error", err.Error())
+		return false
+	}
+	return !st.EmailConfigured
 }
 
 // createAdmin creates the first admin. It doesn't sign them in.
@@ -204,6 +226,8 @@ type signInView struct {
 	// email and password are the fields of a sign-in with a password, and
 	// linkEmail the field of a request for a link.
 	email, password, linkEmail formField
+	// noEmail says that the master can't email a link.
+	noEmail bool
 	// providers are the providers of single sign-on, and ssoFailed is what
 	// went wrong with one, or nil (UI-53).
 	providers []signInProvider
@@ -247,6 +271,7 @@ func (s *server) renderSignIn(w http.ResponseWriter, r *http.Request, status int
 		// The other ways to sign in still work.
 		s.log.Warn("can't list the single sign-on providers", "error", err.Error())
 	}
+	v.noEmail = s.emailOff(r)
 	p := s.newPage(r, nil, "Sign in")
 	p.path = signInPath(v.next)
 	s.render(w, r, status, signInPage(p, v))

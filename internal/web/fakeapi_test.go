@@ -27,6 +27,8 @@ type fakeAPI struct {
 	// setupToken is setup's token. Setup is open while there are no
 	// users.
 	setupToken string
+	// noEmail makes it a master without email.
+	noEmail bool
 	// users are the users, by email; sessions the sessions, by token; and
 	// links the emails of the sign-in links, by token.
 	users    map[string]fakeUser
@@ -798,7 +800,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch op {
 	case "GET /setup":
-		writeJSON(w, http.StatusOK, map[string]bool{"open": len(f.users) == 0})
+		writeJSON(w, http.StatusOK, map[string]bool{"open": len(f.users) == 0, "email_configured": !f.noEmail})
 	case "POST /setup/admin":
 		f.createAdmin(w, in)
 	case "POST /auth/password":
@@ -815,6 +817,10 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.writeSignIn(w, email)
 		}
 	case "POST /auth/sign-in-links":
+		if f.noEmail {
+			writeProblem(w, http.StatusConflict, "email_not_configured", "email isn't set up on this master")
+			return
+		}
 		email := in["email"]
 		if !strings.Contains(email, "@") {
 			writeProblem(w, http.StatusUnprocessableEntity, "validation_failed", "the request is invalid",

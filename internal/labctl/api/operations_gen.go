@@ -1820,7 +1820,7 @@ var Operations = []Operation{
 		Summary: "Check whether setup is open",
 		Answer:  "json",
 		Response: []string{
-			"open",
+			"email_configured", "open",
 		},
 	},
 	{

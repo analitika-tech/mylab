@@ -150,3 +150,32 @@ func TestSignInLinkRateLimits(t *testing.T) {
 	}
 	checkCode(t, redeemLink(t, h, ip, string(unknown.Reveal())), http.StatusTooManyRequests, "rate_limited")
 }
+
+// On a master without email, every request for a link gets the same refusal,
+// whatever the address, so that it tells no one who has an account.
+func TestRequestSignInLinkWithoutEmail(t *testing.T) {
+	w := testworld.New(t)
+	s := auth.New(w.DB, w.Users, w.Audit, &fakeHasher{}, slog.New(slog.DiscardHandler),
+		auth.Config{IdleTimeout: time.Hour, MaxAge: 24 * time.Hour})
+	renderer, err := mail.NewRenderer("https://lab.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := api.New(api.Config{}, slog.New(slog.DiscardHandler))
+	authapi.RegisterSignInLinks(a, auth.NewSignInLinks(s, mailtest.NoEmail(w.DB, w.Keyring, w.Audit), renderer))
+	disabled := w.User(t)
+	w.SetStatus(t, disabled, users.Disabled)
+	requestID := regexp.MustCompile(`"instance":"[^"]*"`)
+	var first string
+	for i, email := range []string{w.User(t).Email, "nobody@mylab.test", disabled.Email, "not an address", ""} {
+		rec := requestLink(t, a, fmt.Sprintf("192.0.2.%d", i+1), email)
+		body := requestID.ReplaceAllString(rec.Body.String(), "")
+		if first == "" {
+			first = body
+		}
+		if body != first {
+			t.Errorf("the answer for %q is %s, want the others' %s", email, body, first)
+		}
+		checkCode(t, rec, http.StatusConflict, "email_not_configured")
+	}
+}

@@ -760,7 +760,7 @@ func TestAcceptedNotice(t *testing.T) {
 			"You're signed in, but whoever invited you can no longer grant admin on the platform, owner in the project Lab and 2 more, so you don't hold them." + next,
 		},
 	} {
-		got := acceptedNotice(tc.dropped)
+		got := acceptedNotice(tc.dropped, false)
 		if got.kind != tc.kind || got.title != tc.title || got.message != tc.message {
 			t.Errorf("acceptedNotice of %d grants: %s %q %q, want %s %q %q", len(tc.dropped), got.kind.name, got.title, got.message, tc.kind.name, tc.title, tc.message)
 		}

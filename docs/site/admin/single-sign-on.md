@@ -10,6 +10,7 @@ the providers up under **Administration → Single sign-on**.
 
 Signing in never creates a user. [Invite](#who-can-sign-in) people first:
 their account at the provider signs them in once they accepted the invite.
+Invites need [email](../operations/install.md#email) to be set up.
 
 > [!IMPORTANT]
 > The provider decides who signs in as whom: whoever proves an email

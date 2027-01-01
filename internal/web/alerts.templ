@@ -466,6 +466,9 @@ templ settingsAlertsPage(p page, v settingsAlertsView, projects []apiProject) {
 		<section class="space-y-4" aria-labelledby="rules-title">
 			<h2 id="rules-title" class="text-heading-03">Notifications</h2>
 			<p class="max-w-2xl text-muted">Nothing is sent unless you add a rule. A rule sends the alerts that you may read, unless one of your silences matches them, or one of your thresholds hides them.</p>
+			if v.form.noEmail {
+				@noEmailNotice("Alerts go only to webhooks until it is, and rules by email send nothing.")
+			}
 			if len(v.rules) == 0 {
 				<p class="text-muted">You have no notification rules.</p>
 			} else {
@@ -517,9 +520,11 @@ templ settingsAlertsPage(p page, v settingsAlertsView, projects []apiProject) {
 										}
 									</td>
 									<td class="py-0 text-right whitespace-nowrap">
-										<form method="post" action={ templ.SafeURL(rulePath(n.ID) + "/test") } class="inline">
-											<button type="submit" class="btn btn-sm btn-ghost">Test<span class="sr-only">{ " the rule " + n.ID }</span></button>
-										</form>
+										if n.Channel == "webhook" || !v.form.noEmail {
+											<form method="post" action={ templ.SafeURL(rulePath(n.ID) + "/test") } class="inline">
+												<button type="submit" class="btn btn-sm btn-ghost">Test<span class="sr-only">{ " the rule " + n.ID }</span></button>
+											</form>
+										}
 										<form method="post" action={ templ.SafeURL(rulePath(n.ID) + "/delete") } class="inline">
 											<button type="submit" class="btn btn-sm btn-danger-ghost">Delete<span class="sr-only">{ " the rule " + n.ID }</span></button>
 										</form>

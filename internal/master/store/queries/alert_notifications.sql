@@ -159,6 +159,13 @@ FROM alert_notification_queue
 WHERE user_id = @user_id AND channel = 'email' AND queued_at < @before
 ORDER BY queued_at, id;
 
+-- name: DeleteQueuedAlertEmails :execrows
+-- DeleteQueuedAlertEmails deletes every queued change of an email, since
+-- email isn't set up, and returns how many there were.
+-- unscoped: the notifier sends every user's messages.
+DELETE FROM alert_notification_queue
+WHERE channel = 'email';
+
 -- name: DeleteQueuedAlertNotification :execrows
 -- DeleteQueuedAlertNotification deletes a queued change, which was sent,
 -- given up on, or isn't for its user any more.

@@ -32,7 +32,7 @@ func newServer(t *testing.T) (http.Handler, *testworld.World, string) {
 		t.Fatal(err)
 	}
 	a := api.New(api.Config{}, slog.New(slog.DiscardHandler))
-	authapi.RegisterSetup(a, s)
+	authapi.RegisterSetup(a, s, true)
 	return a, w, tok
 }
 
@@ -83,8 +83,8 @@ func checkCode(t *testing.T, rec *httptest.ResponseRecorder, status int, code st
 func checkSetupOpen(t *testing.T, h http.Handler, want bool) {
 	t.Helper()
 	rec := do(t, h, http.MethodGet, api.BasePath+"/setup", "192.0.2.9", nil)
-	if body := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || body != `{"open":`+map[bool]string{true: "true", false: "false"}[want]+`}` {
-		t.Fatalf("GET /api/v1/setup = %d %s, want {\"open\":%v}", rec.Code, body, want)
+	if body := strings.TrimSpace(rec.Body.String()); rec.Code != http.StatusOK || body != `{"open":`+map[bool]string{true: "true", false: "false"}[want]+`,"email_configured":true}` {
+		t.Fatalf("GET /api/v1/setup = %d %s, want {\"open\":%v,\"email_configured\":true}", rec.Code, body, want)
 	}
 }
 
