@@ -302,6 +302,12 @@ A command:
 labctl exec pod/<pod> --namespace shop -c web -- sh -c 'exit 7'
 ```
 
+`exec` takes `deployment/<name>`, `statefulset/<name>` and `daemonset/<name>` too, and runs in the workload's first ready pod by name, which it names on stderr. That takes `monitoring.read`, besides `container_sessions.create`:
+
+```sh
+labctl exec deployment/web --namespace shop -- ./manage migrate
+```
+
 `container-session list` shows a Kubernetes session's namespace, pod and container. [Logs and terminals](../monitoring/logs-and-terminals.md) says the rest.
 
 In a bare-metal project, `container` has the containers of the project's servers: `list`, `get`, `logs`, `restart` and `exec`. A container is named by its name or ID, with `--server` when two servers have one of that name. There's no command that creates, starts, stops or deletes one:
