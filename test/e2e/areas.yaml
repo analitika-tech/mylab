@@ -78,6 +78,7 @@ areas:
   47: {seconds: 7}
   48: {seconds: 15}
   49: {seconds: 2}
+  50: {seconds: 18, needs: [15]}
   51: {seconds: 110, needs: [26]}
 
 # What a change to a file runs: the first path that matches, a regular
@@ -136,7 +137,7 @@ paths:
   - {match: '^internal/master/alerts/(alertsapi/)?thresholds|/queries/alert_thresholds|^internal/web/thresholds', areas: [30], after_setup: true}
   - {match: '^internal/master/alerts/((alertsapi/)?notif)|/queries/alert_notifications', areas: [31], after_setup: true}
   # Invites and sign-in links are emails too.
-  - {match: '^internal/master/mail/|/queries/email_outbox', areas: [31]}
+  - {match: '^internal/master/mail/|/queries/email_outbox', areas: [31, 50]}
   - {match: '^internal/master/alerts/(alertsapi/)?checks|/queries/alert_checks|^internal/web/checks', areas: [32], after_setup: true}
   - {match: '^internal/master/alerts/reminders', areas: [34], after_setup: true}
   # The engine, which every kind of alert goes through.
