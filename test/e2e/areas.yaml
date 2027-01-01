@@ -1,0 +1,185 @@
+# Which areas of the end-to-end suite a pull request runs (E2E-04): ci.yml's
+# jobs areas and e2e read it with dev/tools/e2e-areas, and "make e2e-affected"
+# prints what your branch would run. The nightly run and a release's run the
+# whole suite, whatever this file says.
+#
+# A new area (a line in e2e_test.go's scenario) needs its line in areas, and
+# the paths of its feature in paths; a new Go package needs a path. The
+# tool's tests, which ci.yml's test job runs, say what's missing.
+
+# The pull request's e2e job ends within 15 minutes. What's left of them for
+# the areas after the images, the environment and its setup, with images that
+# build from the runner's cache: the first choice reckons with it. The job
+# itself, once the environment is up, drops what no longer fits in the time
+# that's really left.
+minutes: 15
+areas_seconds: 480
+# The setup areas, 1 to 14, which every run starts with.
+setup_seconds: 275
+# After the suite: removing the environment, and some room.
+reserve_seconds: 60
+
+# What a change to shared code runs, besides the areas that the change
+# affects directly: core_first before them, core_last after them. Signing in
+# and the workers are setup areas.
+core_first: [15, 25]
+core_last: [26]
+
+# The areas that the second runner takes, when a change affects nothing but
+# what paths marks two_runners: they don't fit into one job's time together
+# with the others.
+second_runner: [30, 31]
+
+# The areas after the setup, by their number in e2e_test.go: how long each
+# takes on a runner, in seconds (the nightly run's log has them: "took"), and
+# the areas whose state it continues from, which run too. An area that fails
+# alone, and passes after another, needs that one.
+#
+# worker_image: the area runs the worker's own image in a cluster, which the
+# job builds only then.
+# nightly_only: never on a pull request.
+areas:
+  15: {seconds: 240}
+  16: {seconds: 27, needs: [15]}
+  17: {seconds: 31, needs: [15]}
+  18: {seconds: 256, needs: [15, 26]}
+  19: {seconds: 45, needs: [15]}
+  20: {seconds: 20, needs: [15, 26]}
+  21: {seconds: 7, needs: [15, 26]}
+  22: {seconds: 23, needs: [21]}
+  23: {seconds: 23, needs: [15, 26]}
+  # Checks that the areas covered every command and operation.
+  24: {seconds: 23, nightly_only: true}
+  25: {seconds: 121}
+  26: {seconds: 138, needs: [25]}
+  27: {seconds: 65, worker_image: true}
+  28: {seconds: 8}
+  29: {seconds: 215}
+  30: {seconds: 180}
+  31: {seconds: 227}
+  32: {seconds: 124}
+  33: {seconds: 4}
+  34: {seconds: 206}
+  35: {seconds: 8}
+  36: {seconds: 75}
+  37: {seconds: 9}
+  38: {seconds: 8}
+  39: {seconds: 54, needs: [25]}
+  40: {seconds: 25, needs: [25, 27], worker_image: true}
+  41: {seconds: 77}
+  42: {seconds: 63}
+  43: {seconds: 14}
+  44: {seconds: 146}
+  45: {seconds: 141}
+  46: {seconds: 8}
+  47: {seconds: 7}
+  48: {seconds: 15}
+  49: {seconds: 2}
+  51: {seconds: 110, needs: [26]}
+
+# What a change to a file runs: the first path that matches, a regular
+# expression on the file's path from the repository's root. Either the areas,
+# or one of:
+#
+#   none    nothing: no area can tell the change
+#   setup   the setup areas alone
+#   shared  the core areas: code that every feature stands on
+#
+# A file that no path matches is shared. An area's own test,
+# test/e2e/areaNN_test.go, needs no path: its change runs that area.
+paths:
+  # ---- What no area tests
+  - {match: '^docs/.*\.go$', run: setup}
+  - {match: '^docs/', run: none}
+  - {match: '^[^/]+\.md$|^LICENSE$|^NOTICE$|^\.(gitignore|dockerignore|golangci.*)$|^sqlc\.yaml$', run: none}
+  - {match: '^\.github/(workflows/ci\.yml|scripts/pr-builder\.sh)$', run: shared}
+  - {match: '^\.github/', run: none}
+  - {match: '^test/integration/', run: none}
+  - {match: '^build/(check-public|notice|docs-versions)\.sh$|^deploy/smoke/', run: none}
+  # The parts of the dev lab that the suite's environment is made of.
+  - {match: '^dev/(vm\.Dockerfile$|vm/|dex/|scripts/(lab-seed|lab-secrets)\.sh$)', run: shared}
+  - {match: '^dev/', run: none}
+
+  # ---- The suite itself
+  - {match: '^test/e2e/(areas|coverage)\.yaml$|^test/e2e/(coverage|labseed)_test\.go$', run: none}
+  - {match: '^test/e2e/testdata/(roles|permissions)\.yaml$|^test/e2e/rbacfiles_test\.go$', areas: [18]}
+  - {match: '^test/e2e/', run: shared}
+
+  # ---- Unit tests, and generated files, whose sources are in the same change
+  - {match: '_test\.go$|/testdata/|/(storetest|ssetest|muxtest|mailtest|testworld)/', run: none}
+  - {match: '_templ\.go$|\.sql\.go$|/store/queries/(models|db)\.go$|_gen\.go$|^api/openapi\.json$', run: none}
+
+  # ---- Everything stands on these
+  - {match: '^(go\.(mod|sum)|Makefile)$|^(build|deploy|protocol|api)/', run: shared}
+  - {match: '^cmd/mylab-worker/incluster\.go$', areas: [27, 40]}
+  - {match: '^cmd/', run: shared}
+  - {match: '^internal/master/(api|apperr|audit|config|encryption|events|gateway|health|httpserver|idempotency|ids|lifecycle|rbac|request|streams|workers)/', run: shared}
+  - {match: '^internal/master/store/(migrations/|[^/]+$)|^internal/master/doc\.go$', run: shared}
+  - {match: '^internal/master/store/queries/(doc\.go|encryption_keys|idempotency|instance|audit_events|roles|workers)', run: shared}
+  - {match: '^internal/worker/(agent|client|driver|state|doc\.go)', run: shared}
+  - {match: '^internal/platform/(backoff|logging|redact|secret|wsconn)/', run: shared}
+  - {match: '^internal/labctl/(api|client|config)/|^internal/labctl/(command|labctl|output|input|resolve|files|follow|winch_\w+)\.go$', run: shared}
+  - {match: '^internal/web/(web|api|session|live|flash|failures|websocket|static|markdown)\.go$|^internal/web/(layout|components)\.', run: shared}
+
+  # ---- Alerts
+  - {match: '^internal/master/alerts/(alertsapi/)?silences|/queries/alert_silences|^internal/web/projectalerts', areas: [30]}
+  - {match: '^internal/master/alerts/(alertsapi/)?thresholds|/queries/alert_thresholds|^internal/web/thresholds', areas: [30]}
+  - {match: '^internal/master/alerts/((alertsapi/)?notif)|/queries/(alert_notifications|email_outbox)|^internal/master/mail/', areas: [31]}
+  - {match: '^internal/master/alerts/(alertsapi/)?checks|/queries/alert_checks|^internal/web/checks', areas: [32]}
+  - {match: '^internal/master/alerts/reminders', areas: [34]}
+  # The engine, which every kind of alert goes through.
+  - {match: '^internal/master/alerts/(engine|alerts|rules|sources)\.go$', areas: [29, 30, 31, 32, 51], two_runners: true}
+  - {match: '^internal/master/alerts/|/queries/alerts|^internal/web/alerts|^internal/labctl/alerts', areas: [29, 32]}
+
+  # ---- Notes, GitOps, and CI jobs
+  - {match: '^internal/master/notes/(dates|notesapi/dates)|^internal/web/notedates', areas: [34, 33]}
+  - {match: '^internal/master/notes/|/queries/notes|^internal/web/note|^internal/labctl/notes', areas: [33, 35, 34]}
+  - {match: '^internal/master/(companydocs|store/queries/company_docs)|^internal/web/companydocs', areas: [37]}
+  - {match: '^internal/master/(cijobs|store/queries/ci_jobs)|^internal/web/ci(jobs|connections)|^internal/labctl/cijobs', areas: [49]}
+  - {match: '^internal/master/forge/', areas: [49, 36]}
+  - {match: '^internal/master/gitdeploy/', areas: [39]}
+  - {match: '^internal/master/gitops/|/queries/git\.|^internal/web/git|^internal/labctl/git', areas: [36, 37, 38, 39]}
+
+  # ---- Accounts and access
+  - {match: '^internal/master/oidc/|/queries/oidc|^internal/web/sso', areas: [47]}
+  - {match: '^internal/master/(pats|token)/|/queries/personal_access|^internal/web/tokens|^internal/labctl/tokens|^internal/platform/tokenpresets/', areas: [41]}
+  - {match: '^internal/platform/totp/|/queries/mfa|^internal/web/mfa', areas: [42]}
+  - {match: '^internal/master/auth/', areas: [42, 47, 41]}
+  - {match: '^internal/master/(invites|members|password|ratelimit|sshkeys|useradmin|users|registries|platformvariables|clibin|workerbin|docs)/', run: setup}
+  - {match: '/queries/(device_logins|invites|members|sessions|sign_in_tokens|ssh_keys|users|registries|platform_variables)', run: setup}
+  - {match: '^internal/web/(signin|account|device|users|invites|members|roles|sshkeys|registries|platformvariables|jointokens|cli|docs|styleguide|livedemo|theme|icons|timezones|app\.css|static/|vendor\.sh|codemirror)', run: setup}
+  - {match: '^internal/labctl/(login|docs|version)\.go$|^internal/platform/(buildinfo|cliinstall|docs)/|^packaging/', run: setup}
+
+  # ---- Kubernetes
+  - {match: '^internal/(kubeconnect|worker/incluster)/|^internal/labctl/connect', areas: [27, 40]}
+  - {match: '^internal/worker/kubernetes/|^internal/master/orchestrator/kube', areas: [25, 26, 40]}
+  - {match: '^internal/master/(resources|namespaces)/|/queries/(resources|namespaces)|^internal/web/(kube|namespaces|resources)|^internal/labctl/(kubernetes|workloads|resources)', areas: [25, 26]}
+  - {match: '^internal/web/clusterkinds', areas: [40]}
+
+  # ---- Containers, services and stacks
+  - {match: '^internal/master/containers/|^internal/web/containers\.|^internal/labctl/containers', areas: [48]}
+  - {match: '^internal/master/containersessions/|/queries/container_sessions|^internal/web/(containersessions|terminal)|^internal/labctl/exec', areas: [48, 16]}
+  - {match: '^internal/master/servicelogs/|^internal/web/logs|^internal/labctl/logs|^internal/worker/logbatch/|^internal/master/orchestrator/logs', areas: [16, 26]}
+  - {match: '^internal/master/webhooks/|/queries/webhook|^internal/web/webhooks', areas: [17]}
+  - {match: '^internal/platform/imageref/', areas: [15, 17]}
+  - {match: '^internal/worker/swarm/|^internal/master/orchestrator/(docker|swarm|preview)|^internal/master/(deployments|stacks)/|/queries/(deployments|stacks)|^internal/web/(stack|deployments|restart|diff)|^internal/labctl/(diff|spec)|^internal/platform/linediff/', areas: [15, 16]}
+  - {match: '^internal/master/orchestrator/', areas: [15, 25, 26]}
+  - {match: '^internal/master/variables/|/queries/variables|^internal/web/variables', areas: [15]}
+
+  # ---- Servers, and what's seen of them
+  - {match: '^internal/master/serverexecs/|/queries/server_execs|^internal/web/servercommands|^internal/labctl/serverexec', areas: [28]}
+  - {match: '^internal/master/(inventory|auditlog)/|^internal/web/(inventory|audit)', areas: [19, 46]}
+  - {match: '^internal/master/monitoring/|^internal/worker/(vitals|hostinfo)/|^internal/web/(monitoring|servermetrics|vitals|cluster)|^internal/labctl/cluster', areas: [46, 19, 25]}
+  - {match: '^internal/master/(projects|servers)/|/queries/(projects|servers)|^internal/web/(projects|servers|workers)', areas: [46, 43]}
+
+  # ---- Playbooks and runs
+  - {match: 'postgres-?server', areas: [45]}
+  - {match: 'k3s-?cluster', areas: [25]}
+  - {match: 'swarm-?cluster|worker-?install', run: setup}
+  - {match: '^playbooks/|^internal/master/builtins/|^internal/web/(builtins|params)|^internal/labctl/builtins', areas: [25, 43]}
+  - {match: '^internal/master/platformplaybooks/|/queries/platform_playbooks|^internal/web/platformplaybooks', areas: [38]}
+  - {match: '^internal/master/jobs/|/queries/jobs|^internal/web/jobs|^internal/labctl/jobs', areas: [44]}
+  - {match: '^internal/master/(playbookruns|playbooks)/|/queries/playbook|^internal/web/(runs|playbooks)', areas: [44, 38]}
+  - {match: '^internal/master/(ansible|runner|extravars)/', run: setup}
+  - {match: '^internal/master/output/', areas: [15]}
+  - {match: '^internal/master/egress/', areas: [31, 32, 47]}

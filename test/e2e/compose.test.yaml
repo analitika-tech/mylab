@@ -77,8 +77,8 @@ services:
       # master's version (K8S-11).
       MYLAB_WORKER_IMAGE: mylab-worker
       # The alerts' rules hold for a tenth of their durations, and the
-      # attention items are evaluated every 5 s, so that area 29 needn't
-      # wait them out (ALR-01): service_down fires after 18 s.
+      # attention items are evaluated every 5 s, so that areas 29 and 51
+      # needn't wait them out (ALR-01): service_down fires after 18 s.
       MYLAB_ALERTS_DURATION_SCALE: "0.1"
       MYLAB_ALERTS_INTERVAL: 5s
     volumes:
@@ -122,6 +122,9 @@ services:
   # Compose turns each $$ into a $.
   receiver:
     image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    # httpd ignores SIGTERM as PID 1: without an init, the environment's
+    # removal would wait out the grace period for it.
+    init: true
     entrypoint: [sh, -c]
     command:
       - |

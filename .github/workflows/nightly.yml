@@ -45,7 +45,7 @@ defaults:
 
 jobs:
   prepare:
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 10
     outputs:
       version: ${{ steps.buildinfo.outputs.VERSION }}
@@ -80,7 +80,7 @@ jobs:
   # Not among report's needs: its failure fails the run, and opens no issue
   # about the suite.
   retention:
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 15
     permissions:
       contents: read
@@ -99,7 +99,7 @@ jobs:
   report:
     needs: [prepare, e2e]
     if: failure()
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 10
     permissions:
       contents: read

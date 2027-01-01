@@ -18,7 +18,8 @@
 #                    its worker binaries and labctl; up needs it
 #   E2E_WORKER_IMAGE the worker's image of that version, which up loads into
 #                    ext-k8s, the customer's cluster (K8S-11);
-#                    mylab-worker:$E2E_VERSION
+#                    mylab-worker:$E2E_VERSION. none loads none: areas 27
+#                    and 40 need it
 #
 # run and down use the image, the version and the ports that up started the
 # environment with, which test/e2e/.work/deploy/.env keeps.
@@ -86,7 +87,8 @@ up() {
 	[[ ! -e "$work" ]] || die "an environment is laid out in $work already: run make e2e-down first"
 	docker image inspect "$image" >/dev/null 2>&1 || die "there's no image $image: make e2e builds it"
 	local worker_image="${E2E_WORKER_IMAGE:-mylab-worker:${E2E_VERSION:-}}"
-	docker image inspect "$worker_image" >/dev/null 2>&1 || die "there's no image $worker_image: make e2e builds it"
+	[[ "$worker_image" == none ]] || docker image inspect "$worker_image" >/dev/null 2>&1 ||
+		die "there's no image $worker_image: make e2e builds it"
 	# A new environment, a new recording.
 	mkdir -p "$out"
 	rm -f "$out"/*.jsonl "$out"/*.log "$out"/version.json "$out"/*-SHA256SUMS
@@ -178,8 +180,10 @@ EOF
 	# The customer's cluster has the worker's image of the version under
 	# test, which no registry has: its containerd imports it, and the
 	# StatefulSet's IfNotPresent finds it.
-	log "loading $worker_image into ext-k8s"
-	docker save "$worker_image" | compose exec -T ext-k8s ctr -n k8s.io images import - >/dev/null
+	if [[ "$worker_image" != none ]]; then
+		log "loading $worker_image into ext-k8s"
+		docker save "$worker_image" | compose exec -T ext-k8s ctr -n k8s.io images import - >/dev/null
+	fi
 
 	# The client trusts only the suite's CA here: a certificate from
 	# anywhere else fails.

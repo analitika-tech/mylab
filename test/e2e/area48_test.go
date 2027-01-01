@@ -13,8 +13,9 @@ import (
 )
 
 // areaServerContainers: the containers of a bare-metal project's servers
-// (P45). vm-4, whose Docker is in no swarm and which the clean-up freed, runs
-// a Compose project and a stopped container. worker-install gives its worker
+// (P45). vm-4, whose Docker is in no swarm and which leaves e2e-b first,
+// unless the clean-up took it out already, runs a Compose project and a
+// stopped container. worker-install gives its worker
 // access to Docker, and doesn't with manage_containers off, when the list
 // says why it has none. Each role does what it may, and no other project
 // reaches the server's containers.
@@ -24,6 +25,13 @@ func areaServerContainers(t *testing.T, s *suite) {
 	// in names the project after the command's two words, before any --.
 	in := func(args ...string) []string {
 		return slices.Concat(args[:2], []string{"--project", name}, args[2:])
+	}
+
+	// Without the clean-up, as on a pull request, e2e-b still has vm-4.
+	projects := s.labObj(t, admin, "project", "list", "--limit", "200").items()
+	if find(projects, "name", "e2e-b") != nil &&
+		find(s.labObj(t, admin, "server", "list", "--project", "e2e-b").items(), "name", "vm-4") != nil {
+		s.lab(t, admin, "server", "delete", "vm-4", "--project", "e2e-b")
 	}
 
 	password, err := os.ReadFile(filepath.Join(s.cfg.work, "secrets", "registry-password"))
