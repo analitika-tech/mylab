@@ -273,6 +273,14 @@ labctl platform-playbook create create-servers -f create-servers.yml --platform-
 Start with a dry run. It asks Hetzner what's in stock, says what it would
 create, and creates nothing.
 
+> [!NOTE]
+> Each run needs the **public** key of `deploy`, which isn't a secret: it only
+> lets mylab in. The private key stays encrypted in mylab. You give the public
+> key with the run, since a project's variable doesn't work here: a playbook
+> that uses a platform-only variable, such as `HCLOUD_TOKEN`, never reads the
+> project's. That
+> [keeps the token safe from the projects](../admin/playbooks.md#a-credential-for-platform-playbooks-only).
+
 #### [Web UI](#tab/ui)
 
 1. In the project `shop`, open **Playbooks**, then **Platform playbooks**,
