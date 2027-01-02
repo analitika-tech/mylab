@@ -25,9 +25,10 @@ snap=mylab-e2e-snapshot
 # The suite's users' sessions end after 7 days without use, and its
 # certificates after 30.
 max_age_days=3
-# What must stay free beside a snapshot, in MB: about 7 GB that the suite
-# adds after the setup, and 3 GB, since the kubelets evict pods at 95%.
-snap_room=10000
+# What must stay free beside a snapshot, in MB: about 3 GB that a pull
+# request's areas add after the setup, and 4 GB, since the kubelets evict pods
+# at 95% of a runner's disk.
+snap_room=7000
 # The services whose containers hold state outside the volumes.
 snap_services=(vm-1 vm-2 vm-3 vm-4 vm-5 vm-6 vm-7 client)
 
