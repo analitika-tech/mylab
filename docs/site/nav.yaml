@@ -24,6 +24,9 @@ sections:
       - first-steps/workers.md
       - first-steps/swarm.md
       - first-steps/deploy.md
+      - first-steps/deploy-from-git.md
+      - first-steps/own-docs.md
+      - first-steps/ci-runner.md
       - first-steps/clean-up.md
   - title: Installing and upgrading
     pages:

@@ -19,7 +19,9 @@
 # - The company's name as a word on its own, such as the README's story of
 #   how myLab came about, in the repository's own paths, on GitHub and on
 #   GHCR, in the skillset's path on GitHub (github.com/analitika-tech/
-#   mylab-skillset), and in the project's public contact address,
+#   mylab-skillset), in the docs' example repository's
+#   (github.com/analitika-tech/mylab-example), and in the project's public
+#   contact address,
 #   support@analitika.tech.
 #   Any other host, domain, path or address of the company's is a real one.
 # - Addresses: examples use the documentation ranges (RFC 5737), or the dev
@@ -79,8 +81,8 @@ rule "a host named after the maintainers' servers" '-vps-' \
 
 rule "a host, path or address of the company's" 'analitika' \
 	'analitika' \
-	'(github\.com|ghcr\.io)/analitika-tech/mylab(?![a-z0-9_-])|github\.com/analitika-tech/mylab-skillset(?![a-z0-9_-])|support@analitika\.tech(?![a-z0-9-]|\.[a-z0-9])|(?<![a-z0-9_.@/-])analitika(?![a-z0-9_-]|\.[a-z0-9])' \
-	'the name on its own, github.com/analitika-tech/mylab, github.com/analitika-tech/mylab-skillset, ghcr.io/analitika-tech/mylab and support@analitika.tech are allowed: use "Example Co" or example-org in examples'
+	'(github\.com|ghcr\.io)/analitika-tech/mylab(?![a-z0-9_-])|github\.com/analitika-tech/mylab-(skillset|example)(?![a-z0-9_-])|support@analitika\.tech(?![a-z0-9-]|\.[a-z0-9])|(?<![a-z0-9_.@/-])analitika(?![a-z0-9_-]|\.[a-z0-9])' \
+	'the name on its own, github.com/analitika-tech/mylab, github.com/analitika-tech/mylab-skillset, github.com/analitika-tech/mylab-example, ghcr.io/analitika-tech/mylab and support@analitika.tech are allowed: use "Example Co" or example-org in examples'
 
 rule "the maintainers' VPN" 'netbird' \
 	'netbird' '' \
