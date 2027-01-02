@@ -32,30 +32,31 @@ If the servers are gone already, add `--forget`.
 
 In Hetzner's console:
 
-1. Under **Servers**, delete `shop-1`, `shop-2` and `shop-3`. Leave
-   `mylab-master`, if you want to keep mylab.
-2. Under **Firewalls**, delete the one whose name starts with `mylab-`.
-3. Under **Security → SSH keys**, delete the one whose name starts with
+1. Under **Servers**, delete `shop-1`, `shop-2`, `shop-3` and `runner-1`.
+   Leave `mylab-master`, if you want to keep mylab.
+2. Under **Firewalls**, delete those whose names start with `mylab-`.
+3. Under **Security → SSH keys**, delete those whose names start with
    `mylab-`.
 4. If you won't create servers with mylab again, delete the token under
    **Security → API tokens** too.
 
-**Check it:** **Servers** lists none of the three.
+**Check it:** **Servers** lists none of the four.
 
-## 3. Delete the project in mylab
+## 3. Delete the projects in mylab
 
-This deletes all that the project has in mylab: its servers, SSH key, stacks
-and their history.
+This deletes all that a project has in mylab: its servers, SSH key, stacks
+and their history. Do it for `shop`, and for `ci` if you made it.
 
 #### [Web UI](#tab/ui)
 
 In the project, open **Administration → Settings**, choose **Delete
-project**, type `shop` to confirm, and choose **Delete project**.
+project**, type its name to confirm, and choose **Delete project**.
 
 #### [labctl](#tab/cli)
 
 ```sh
 labctl project delete shop --confirm shop
+labctl project delete ci --confirm ci
 ```
 
 ---
@@ -78,19 +79,39 @@ labctl platform-variable delete HCLOUD_TOKEN
 
 ---
 
-To give up mylab itself as well, delete `mylab-master` at Hetzner, and the
+## 4. Disconnect the repository
+
+Skip this if you keep the repository for your next project. Once `shop` is
+deleted:
+
+#### [Web UI](#tab/ui)
+
+Open **Operations → Git**, then the repository. Under **Company docs**, choose
+**Delete binding**, then choose **Delete repository**.
+
+#### [labctl](#tab/cli)
+
+```sh
+labctl git docs-binding delete
+labctl git repo delete mylab-example
+```
+
+---
+
+On GitHub, delete the webhook of each repository under **Settings →
+Webhooks**, and the runner under **Settings → Actions → Runners**.
+
+## 5. Delete mylab itself
+
+To give up mylab as well, delete `mylab-master` at Hetzner, and the
 DNS record of its domain.
 
 ## What next
 
 - **Understand the parts:** [Concepts](../getting-started/concepts.md).
-- **Deploy from git:** [GitOps](../guides/gitops.md) deploys a stack when
-  you push to its repository.
 - **Use Kubernetes instead:** [Form a k3s cluster](../guides/k3s-cluster.md)
   on servers like these, then
   [deploy to it](../guides/deploy-to-kubernetes.md).
-- **See your CI jobs:** [Connect GitHub and
-  Forgejo](../guides/connect-ci-jobs.md).
 - **Keep mylab safe:** set up [backups](../operations/backup.md), and turn
   on [MFA](../account/mfa.md) for your account.
 - **Invite others:** that takes [email](../operations/install.md#email).

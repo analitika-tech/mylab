@@ -164,5 +164,6 @@ five seconds.
 
 ## Next
 
-You've gone from an empty server to a running app. [Clean up](clean-up.md)
-when you no longer need the servers, and see there where to go next.
+You've gone from an empty server to a running app. Next, let a push
+[deploy it from git](deploy-from-git.md). Or [clean up](clean-up.md), if you
+no longer need the servers.

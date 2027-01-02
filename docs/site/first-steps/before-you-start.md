@@ -20,8 +20,12 @@ set of those servers, and what runs on them.
 5. [A Docker Swarm](swarm.md) across the three.
 6. [A small website, `hello`](deploy.md), which every one of them serves,
    and which you change without downtime.
+7. [Deployments from git](deploy-from-git.md): you push, and mylab deploys.
+8. [Your own docs](own-docs.md), from the same repository.
+9. [A runner for your CI jobs](ci-runner.md), on a fourth server.
 
-The last page [cleans up](clean-up.md).
+The last page [cleans up](clean-up.md). You can stop after any step, and go
+there.
 
 ## What you need
 
@@ -29,11 +33,12 @@ The last page [cleans up](clean-up.md).
   these pages: the API token that you create later reaches everything in its
   Hetzner project.
 - **A domain** whose DNS records you can change.
+- **A GitHub account,** and `git`, for the steps 7 to 9.
 - **A terminal,** with `ssh` and an SSH key of your own.
 
 > [!IMPORTANT]
 > **The servers cost money until you delete them,** the master's and the
-> three others. Switching one off isn't enough. See
+> four others. Switching one off isn't enough. See
 > [Hetzner's prices](https://www.hetzner.com/cloud/), and delete the servers
 > at the end, as [Clean up](clean-up.md) says.
 
