@@ -6,15 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 )
-
-// alertingFile is the Kubernetes resource of area 29.
-const alertingFile = "/e2e/k8s/alerting.yaml"
 
 // waitAlert polls labctl alert list as u, with the arguments, until an alert
 // that match selects is there, and returns it.
@@ -265,7 +261,8 @@ func (s *suite) dataDisk(t *testing.T, viewer, maintainer *user) {
 // areaAlerts: the alerts (ALR-01), raised by the master itself from the
 // clusters' state, the workers' vitals and failed runs and deployments,
 // with the rules' durations scaled by 0.1 (MYLAB_ALERTS_DURATION_SCALE in
-// compose.test.yaml), and the attention items evaluated every 5 s.
+// compose.test.yaml), and the attention items evaluated every 5 s. Area 51
+// has a Kubernetes project's.
 func areaAlerts(t *testing.T, s *suite) {
 	admin := s.user(t, "admin")
 	maintainer := s.user(t, "maintainer")
@@ -435,41 +432,10 @@ func areaAlerts(t *testing.T, s *suite) {
 	s.lab2(t, maintainer, 0, "run", "alerting", "--server", "vm-1", "--follow")
 	s.waitState(t, viewer, run.str("id"), "resolved", time.Minute)
 
-	// The same in a Kubernetes project: a Deployment whose container exits
-	// fires service_down, which its fix resolves; and a node that isn't
-	// ready fires node_down.
-	k8s := []string{"--project", "e2e-k8s"}
-	s.run(t, call{user: admin, args: append([]string{"resource", "apply", "-f", alertingFile, "--deploy", "--follow"}, k8s...)})
-	raw, err := os.ReadFile("testdata/k8s/alerting.yaml") //nolint:gosec // G304: the suite's own fixture.
-	if err != nil {
-		t.Fatal(err)
-	}
-	brokenPod := strings.Replace(string(raw), `command: [sleep, "86400"]`, `command: [sh, -c, "exit 1"]`, 1)
-	// Its rollout fails, or completes, if the container ran for a moment
-	// first: either way, its pod crashes from then on.
-	s.run(t, call{user: admin, args: append([]string{"resource", "apply", "-f", "-", "--resource", "alerting", "--deploy",
-		"--follow", "--timeout", "1m"}, k8s...), stdin: []byte(brokenPod), poll: true})
-	workload := s.waitAlert(t, admin, 2*time.Minute, "service_down of shop/alerting firing",
-		about("service_down", "shop/alerting", "firing"), append([]string{"--rule", "service_down"}, k8s...)...)
-	mustEqual(t, "the workload's target", workload.str("target.type")+" "+workload.str("target.id"),
-		"workload shop/deployment/alerting")
-	s.run(t, call{user: admin, args: append([]string{"resource", "apply", "-f", alertingFile, "--resource", "alerting",
-		"--deploy", "--follow"}, k8s...)})
-	s.waitState(t, admin, workload.str("id"), "resolved", 2*time.Minute, k8s...)
-
-	s.vm(t, 6, "systemctl", "stop", "k3s-agent")
-	node := s.waitAlert(t, admin, 3*time.Minute, "node_down of vm-6 firing", about("node_down", "vm-6", "firing"),
-		append([]string{"--rule", "node_down"}, k8s...)...)
-	mustEqual(t, "node_down's target", node.str("target.type"), "node")
-	s.vm(t, 6, "systemctl", "start", "k3s-agent")
-	s.waitState(t, admin, node.str("id"), "resolved", 3*time.Minute, k8s...)
-
 	// Clean up what the area deployed.
 	for _, name := range []string{"alerting", "calm"} {
 		s.lab2(t, maintainer, 0, "stack", "undeploy", name, "--confirm", name, "--follow")
 		s.lab2(t, maintainer, 0, "stack", "delete", name)
 	}
 	s.lab2(t, maintainer, 0, "playbook", "delete", "alerting")
-	s.run(t, call{user: admin, args: append([]string{"resource", "undeploy", "alerting", "--confirm", "alerting", "--follow"}, k8s...)})
-	s.run(t, call{user: admin, args: append([]string{"resource", "delete", "alerting"}, k8s...)})
 }

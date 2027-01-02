@@ -75,6 +75,7 @@ func scenario() []area {
 		{"18-permissions", areaPermissions},
 		{"19-inventory-and-audit", areaInventory},
 		{"29-alerts", areaAlerts},
+		{"51-kubernetes-alerts", areaKubernetesAlerts},
 		{"30-silences", areaSilences},
 		{"31-notifications", areaNotifications},
 		{"32-custom-checks", areaCustomChecks},

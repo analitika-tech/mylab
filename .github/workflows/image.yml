@@ -57,7 +57,7 @@ defaults:
 
 jobs:
   prepare:
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 10
     outputs:
       version: ${{ steps.buildinfo.outputs.VERSION }}
@@ -164,7 +164,7 @@ jobs:
 
   summary:
     needs: [prepare, build]
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 10
     steps:
       - name: Write the summary

@@ -106,7 +106,7 @@ N ?= 1
 	lab-secrets lab-up lab-stop lab-down lab-reset lab-restore lab-logs lab-ssh lab-seed lab-bare lab-k8s lab-ext-k8s \
 	lab-use lab-status lab-seed-data lab-snapshot lab-test \
 	installer installer-check installer-smoke \
-	e2e e2e-steps e2e-image e2e-up e2e-up-steps e2e-run e2e-down e2e-coverage
+	e2e e2e-steps e2e-image e2e-up e2e-up-steps e2e-start e2e-restore e2e-snapshot e2e-drop-snapshot e2e-run e2e-down e2e-affected e2e-coverage
 
 help: ## List the targets
 	@echo 'Usage: make <target>'
@@ -202,7 +202,7 @@ notice-check: $(GO_LICENSES) ## Fail if NOTICE is stale, or a module's licence i
 
 # Not in check while the code of conduct's contact address is a placeholder,
 # which fails it on purpose until a maintainer fills it in: CI's public job
-# runs it, and release.yml's gate waits for that job.
+# runs it, for a pull request and for a release.
 public-check: ## Fail if a tracked file names an internal host, address, VPN or account, or holds a placeholder (build/check-public.sh)
 	build/check-public.sh
 
@@ -224,7 +224,7 @@ installer-smoke: docs-versions ## Build the platform image as mylab-platform:ins
 
 # The local checks of the definition of done (DEV-01), under one heavy lock:
 # the whole unit suite, the authorization matrix and lint of everything run
-# on the runners, after a push to main.
+# on the runners, for a pull request.
 check: ## Run the local checks: build, and vet, lint and tests of the changed packages; generated code, NOTICE, compose files, workflows, e2e list, installer
 	@$(HEAVY) $(MAKE) --no-print-directory check-steps
 
@@ -311,8 +311,9 @@ test-isolation: ## Run the playbook runner's isolation test in the platform imag
 #
 # E2E_IMAGE names another image, which isn't built then, and E2E_VERSION the
 # version that its /version must report. E2E_WORKER_IMAGE is the worker's
-# image of that version, which area 27 runs in the customer's cluster
-# (K8S-11): built with E2E_IMAGE, and given with it.
+# image of that version, which areas 27 and 40 run in the customer's cluster
+# (K8S-11): built with E2E_IMAGE, and given with it. E2E_WORKER_IMAGE=none
+# goes without it, and without those areas.
 E2E_IMAGE ?= mylab-platform:e2e
 E2E_VERSION ?= $(VERSION)
 E2E_WORKER_IMAGE ?= mylab-worker:$(E2E_VERSION)
@@ -330,8 +331,10 @@ ifeq ($(origin E2E_IMAGE),file)
 	build/docs-versions.sh '$(VERSION)' $(DOCS_DIST)
 	$(HEAVY) docker buildx build --load -f build/master.Dockerfile -t $(E2E_IMAGE) \
 		--build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILT_AT=$(BUILT_AT) .
+ifneq ($(E2E_WORKER_IMAGE),none)
 	$(HEAVY) docker buildx build --load -f build/master.Dockerfile --target worker -t $(E2E_WORKER_IMAGE) \
 		--build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg BUILT_AT=$(BUILT_AT) .
+endif
 endif
 
 e2e-up: ## Start the end-to-end suite's environment, and wait until it's healthy
@@ -340,6 +343,23 @@ e2e-up: ## Start the end-to-end suite's environment, and wait until it's healthy
 e2e-up-steps: e2e-image
 	$(E2E) up
 
+# The same on images that are built already, as ci.yml's e2e job has them.
+e2e-start:
+	@$(HEAVY) env $(E2E) up
+
+# The environment from the runner's snapshot of it after the setup areas, and
+# taking one (test/e2e/snapshot.sh): ci.yml's e2e job's. KEY is what
+# dev/tools/e2e-areas --key prints. e2e-restore fails when there's no such
+# snapshot.
+e2e-restore:
+	@$(HEAVY) env $(E2E) restore '$(KEY)'
+
+e2e-snapshot:
+	@$(HEAVY) env $(E2E) snapshot '$(KEY)'
+
+e2e-drop-snapshot: ## Delete the machine's snapshot of the end-to-end suite's environment
+	@test/e2e/env.sh drop-snapshot
+
 # They use the image and the version that e2e-up started the environment
 # with.
 e2e-run: ## Run the end-to-end suite against the running environment: E2E_RUN=<regexp> picks the areas
@@ -347,6 +367,12 @@ e2e-run: ## Run the end-to-end suite against the running environment: E2E_RUN=<r
 
 e2e-down: ## Remove the end-to-end suite's environment, volumes included
 	test/e2e/env.sh down
+
+# test/e2e/areas.yaml maps the files to the areas. ci.yml's jobs areas and
+# e2e choose with the same tool.
+e2e-affected: ## Print the end-to-end areas that a pull request of your branch would run, and why: BASE=<ref> compares with another base
+	@{ git diff -z --no-renames --name-only "$$(git merge-base '$(or $(BASE),origin/main)' HEAD)"; \
+		git ls-files -z --others --exclude-standard; } | go run ./dev/tools/e2e-areas
 
 # The list half of the suite's coverage step, without the environment.
 e2e-coverage: bin/labctl ## Check that test/e2e/coverage.yaml lists every labctl command and API operation

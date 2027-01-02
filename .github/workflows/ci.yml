@@ -1,25 +1,34 @@
-# The checks of every commit pushed to main, and of every pull request to
-# main: lint, test, authz, generate (and NOTICE), compose, installer, vuln and
-# public, and on a pull request dco too. Each job has a make target or a script that
-# runs the same check locally (see CONTRIBUTING.md): run "make check" before
-# you push. A release tag doesn't run them again: release.yml waits for this
-# workflow's results on the tagged commit, pushed to main, and publishes
-# nothing unless they passed. The image, its isolation test and the
-# end-to-end suite run on release tags (release.yml), and the suite every
-# night too (nightly.yml).
+# The checks of every pull request to main: lint, test, authz, generate (and
+# NOTICE), compose, installer, vuln, public and dco, and the areas of the end-to-end
+# suite that the change affects. Each of them but the last has a make target
+# or a script that runs the same check locally (see CONTRIBUTING.md): run
+# "make check" before you push. checks-passed sums them up, and is the one
+# check that main requires: it reports on every pull request, also when no
+# area runs.
 #
-# A pull request runs only these checks, with the read-only token of the
-# workflow's permissions, and none of the repository's secrets: GitHub gives
-# a pull_request run from a fork none. Nothing here builds or pushes an
-# image, or publishes anything, and release.yml, image.yml and nightly.yml
-# never run on a pull request. The runners execute the pull request's code,
-# so a run of an outside contributor's waits until a maintainer approves it
-# (the repository's setting "Require approval for all external
-# contributors", CONTRIBUTING.md).
+# A push to main runs nothing: what's merged passed here, on the merge with
+# main. A release tag runs these checks again, but the pull request's own:
+# release.yml calls this workflow, and publishes nothing unless they passed.
+# The image, its isolation test and the whole end-to-end suite run on release
+# tags (release.yml), and the suite every night too (nightly.yml).
 #
-# Every job runs on the organization's self-hosted runners on c1 (labels
-# self-hosted and c1), one job at a time on each: on the runner VM itself,
-# as its user github-runner, with the VM's Docker, and sudo.
+# The end-to-end areas: the job areas maps the changed files to them with
+# test/e2e/areas.yaml, and e2e runs them on an environment of their own,
+# within 15 minutes. What doesn't fit is skipped, and listed, with the
+# reason, in the run's summary. CONTRIBUTING.md says how the map works.
+#
+# A pull request runs with the read-only token of the workflow's permissions,
+# and none of the repository's secrets: GitHub gives a pull_request run from
+# a fork none. Nothing here pushes an image, or publishes anything, and
+# release.yml, image.yml and nightly.yml never run on a pull request. The
+# runners execute the pull request's code, so a run of an outside
+# contributor's waits until a maintainer approves it (the repository's
+# setting "Require approval for all external contributors", CONTRIBUTING.md).
+#
+# The jobs run on the organization's self-hosted runners on c1, one job at a
+# time on each: on the runner VM itself, as its user github-runner, with the
+# VM's Docker, and sudo. The label c1-light names the runners of the small
+# jobs, and c1 those of the heavy ones, which a small job would hold up.
 #
 # Go caching: setup-go's own cache is off in every job, and there's no
 # actions/cache step. The jobs run on the runner VMs themselves, which keep
@@ -29,18 +38,17 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  # release.yml, for the tagged commit: github.event_name is then push, and
+  # the pull request's own jobs, dco, areas and e2e, are skipped.
+  workflow_call:
 
-# One run for each commit pushed to main, none cancelled by a later push: a
-# release tag needs its commit's results (release.yml). release.yml finds
-# the jobs by their names in this workflow's run of the tagged commit: rename
-# a job in both. A pull request's new push cancels the run of its previous
-# one, which nothing needs, to spare the runners.
+# A pull request's new push cancels the run of its previous one, which nothing
+# needs, to spare the runners. Called by release.yml, github.ref is the
+# tag's, and the group isn't release.yml's own, which would deadlock.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -120,7 +128,7 @@ jobs:
   # Its first run on a runner VM builds sqlc, templ and go-licenses from
   # source, sqlc's C parser included.
   generate:
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,7 +146,7 @@ jobs:
         run: make notice-check
 
   compose:
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,6 +176,8 @@ jobs:
       - name: Check the installer
         run: make installer-check
 
+  # Short, but not light: govulncheck loads the whole program, and peaks at
+  # nearly 5 GB. On the c1-light runners, every run of it took the runner down.
   vuln:
     runs-on: [self-hosted, linux, x64, c1]
     timeout-minutes: 15
@@ -186,7 +196,7 @@ jobs:
   # accounts, nor holds a placeholder that a release mustn't carry
   # (build/check-public.sh says what's allowed).
   public:
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -196,11 +206,10 @@ jobs:
         run: make public-check
 
   # Every commit of a pull request is signed off, for the DCO
-  # (CONTRIBUTING.md). The commits pushed to main went through a pull
-  # request, or are the maintainers' own.
+  # (CONTRIBUTING.md).
   dco:
     if: github.event_name == 'pull_request'
-    runs-on: [self-hosted, linux, x64, c1]
+    runs-on: [self-hosted, linux, x64, c1-light]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -214,3 +223,183 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: .github/scripts/check-dco.sh "$BASE" "$HEAD"
+
+  # Which areas of the end-to-end suite the change affects, and whether they
+  # take one runner, two or none. Its log has the first choice, by the
+  # areas' usual times; e2e makes the final one.
+  areas:
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, linux, x64, c1-light]
+    timeout-minutes: 10
+    outputs:
+      runners: ${{ steps.choose.outputs.runners }}
+      worker_image: ${{ steps.choose.outputs.worker_image }}
+      after_setup: ${{ steps.choose.outputs.after_setup }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The pull request's merge with main, and its parents: the first is
+          # main's head.
+          fetch-depth: 2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Choose the end-to-end areas
+        id: choose
+        run: |
+          git diff -z --no-renames --name-only HEAD^1 HEAD |
+            go run ./dev/tools/e2e-areas --output "$GITHUB_OUTPUT" | tee areas.md
+          if grep -qx 'runners=\[\]' "$GITHUB_OUTPUT"; then
+            cat areas.md >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+  # The affected areas of the end-to-end suite, on a fresh environment as
+  # "make e2e" makes it, on images that the job builds and pushes nowhere.
+  # It's meant to end within 15 minutes: once the environment is up, it
+  # chooses the areas again, by the time that's left. Its images come from the
+  # runner VM's own build cache (.github/scripts/pr-builder.sh). A change that
+  # the setup areas don't test starts from the runner's snapshot of the
+  # environment after them (test/e2e/snapshot.sh), when there's one of the
+  # same setup, and else leaves one, when there's time and room.
+  #
+  # The suite runs on the runner VM's own Docker, as e2e.yml's does, which
+  # says why, and how a job removes what an earlier one left.
+  e2e:
+    needs: areas
+    if: needs.areas.outputs.runners != '[]'
+    strategy:
+      # Two runners only for the alerts' engine (test/e2e/areas.yaml).
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(needs.areas.outputs.runners) }}
+    runs-on: [self-hosted, linux, x64, c1]
+    timeout-minutes: 20
+    env:
+      BUILDX_BUILDER: mylab-pr
+      BUILDKIT_PROGRESS: plain
+    steps:
+      - name: Note the start
+        run: echo "STARTED=$(date +%s)" >>"$GITHUB_ENV"
+      - name: Remove what an earlier run left
+        run: |
+          docker compose -p mylab-e2e down --volumes --remove-orphans --timeout 2 2>/dev/null || :
+          sudo rm -rf "$GITHUB_WORKSPACE/test/e2e/.work" "$GITHUB_WORKSPACE/test/e2e/out"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release tags, whose docs the image carries (REL-04), and the
+          # history, which the version comes from.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Show the runner's resources
+        run: |
+          nproc
+          free -m
+          df -h /
+          docker system df
+      - name: Make room
+        run: .github/scripts/pr-builder.sh room 10
+      - name: Start the image builder
+        run: .github/scripts/pr-builder.sh start
+      - name: Build the images
+        env:
+          WORKER_IMAGE: ${{ needs.areas.outputs.worker_image }}
+        run: |
+          if [[ "$WORKER_IMAGE" != true ]]; then
+            echo "E2E_WORKER_IMAGE=none" >>"$GITHUB_ENV"
+            export E2E_WORKER_IMAGE=none
+          fi
+          make e2e-image
+      # A snapshot that can't be restored, whatever the reason, costs only the
+      # time: the environment is then set up anew.
+      - name: Start the environment
+        env:
+          AFTER_SETUP: ${{ needs.areas.outputs.after_setup }}
+        run: |
+          if [[ "$AFTER_SETUP" == true ]]; then
+            key="$(git ls-tree -r -z HEAD | go run ./dev/tools/e2e-areas --key)"
+            echo "SNAPSHOT_KEY=$key" >>"$GITHUB_ENV"
+            if make e2e-restore KEY="$key"; then
+              echo "RESTORED=true" >>"$GITHUB_ENV"
+              exit 0
+            fi
+            echo "No snapshot was restored: the setup areas run."
+            make e2e-drop-snapshot e2e-down
+          fi
+          make e2e-start
+      # Its memory is the suite's now.
+      - name: Stop the image builder
+        run: .github/scripts/pr-builder.sh stop
+      - name: Choose the areas that fit in the time left
+        id: choose
+        env:
+          RUNNER: ${{ matrix.runner }}
+        run: |
+          args=(--runner "$RUNNER" --started "$STARTED" --output "$GITHUB_OUTPUT")
+          if [[ "${E2E_WORKER_IMAGE:-}" == none ]]; then args+=(--no-worker-image); fi
+          if [[ "${RESTORED:-}" == true ]]; then args+=(--restored); fi
+          git diff -z --no-renames --name-only HEAD^1 HEAD |
+            go run ./dev/tools/e2e-areas "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run the areas
+        env:
+          SETUP: ${{ steps.choose.outputs.setup }}
+          AREAS: ${{ steps.choose.outputs.run }}
+          SNAPSHOT: ${{ steps.choose.outputs.snapshot }}
+          NOTICE: ${{ steps.choose.outputs.notice }}
+        run: |
+          echo "::notice title=End-to-end areas::$NOTICE"
+          if [[ "${RESTORED:-}" != true ]]; then
+            make e2e-run E2E_RUN="$SETUP"
+            if [[ "$SNAPSHOT" == true ]]; then make e2e-snapshot KEY="$SNAPSHOT_KEY"; fi
+          fi
+          if [[ -n "$AREAS" ]]; then make e2e-run E2E_RUN="$AREAS"; fi
+      - name: Upload the recording and the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs-${{ matrix.runner }}
+          path: test/e2e/out/
+          if-no-files-found: ignore
+          retention-days: 14
+      # Also when a new push cancelled the run.
+      - name: Remove the environment
+        if: always()
+        run: |
+          docker compose -p mylab-e2e down --volumes --remove-orphans --timeout 2 2>/dev/null || :
+          sudo rm -rf test/e2e/.work
+          .github/scripts/pr-builder.sh stop
+
+  # The one check that main's ruleset requires, by this name: rename it in
+  # both. It runs whatever became of the others, since a required check that
+  # never reports would hold the pull request up. A new job goes into needs;
+  # may_skip has those that a run may leave out.
+  checks-passed:
+    needs: [lint, test, authz, generate, compose, installer, vuln, public, dco, areas, e2e]
+    if: always()
+    runs-on: [self-hosted, linux, x64, c1-light]
+    timeout-minutes: 5
+    steps:
+      - name: Check that every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+        run: |
+          # dco, areas and e2e are a pull request's, and e2e runs only when
+          # an area does.
+          may_skip=()
+          if [[ "$PULL_REQUEST" != true ]]; then may_skip+=(dco areas e2e); fi
+          if [[ "$(jq -r '.areas.outputs.runners // empty' <<<"$RESULTS")" == '[]' ]]; then may_skip+=(e2e); fi
+          failed=0
+          while IFS=' ' read -r job result; do
+            echo "$job: $result"
+            [[ "$result" != success ]] || continue
+            if [[ "$result" == skipped && " ${may_skip[*]} " == *" $job "* ]]; then continue; fi
+            echo "::error::$job: $result"
+            failed=1
+          done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<<"$RESULTS")
+          exit "$failed"

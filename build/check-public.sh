@@ -4,9 +4,8 @@
 # network, the company outside the repository's own paths, and people's email
 # addresses. It also fails while a placeholder that must be filled in before
 # a release is in the tree, such as CODE_OF_CONDUCT.md's contact address.
-# ci.yml's public job runs it, on every push to main and every pull request,
-# and release.yml's gate waits for that job. "make public-check" runs it
-# locally.
+# ci.yml's public job runs it, on every pull request and for every release.
+# "make public-check" runs it locally.
 #
 # Each rule is a pattern, matched without regard to case in every tracked
 # text file but this one, and an allow-list: the matches that are
