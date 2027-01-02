@@ -107,6 +107,8 @@ paths:
   - {match: '^\.github/', run: none}
   - {match: '^test/integration/', run: none}
   - {match: '^build/(check-public|notice|docs-versions)\.sh$|^deploy/smoke/', run: none}
+  # ci.yml's installer job tests these, and release.yml's for real.
+  - {match: '^packaging/install/|^test/installer/|^build/installer\.sh$', run: none}
   # The parts of the dev lab that the suite's environment is made of.
   - {match: '^dev/(vm\.Dockerfile$|vm/|dex/|scripts/(lab-seed|lab-secrets)\.sh$)', run: shared}
   - {match: '^dev/', run: none}
