@@ -7,6 +7,8 @@ These pages are for whoever runs the master's host. This one installs the master
 
 One command [installs it](#install-with-the-script), or you do the same [by hand](#install-by-hand). The deployment's directory is `/opt/mylab` in the examples, and the master's settings are the `MYLAB_*` variables of [Configuration](configuration.md).
 
+New to mylab? [First steps](../first-steps/before-you-start.md) installs it on a new server with screenshots, and goes on to a running app.
+
 An AI agent can do it for you: the `install-master` skill of the [mylab skillset](https://github.com/analitika-tech/mylab-skillset) follows the steps by hand on your server over SSH, and records the installation in a repository of your own.
 
 ## Requirements

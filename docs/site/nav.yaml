@@ -5,8 +5,9 @@
 # Monitoring, which has the pages above the web UI's sections too, such as
 # Alerts, Inventory and Notes, and Administration. A page that describes
 # one of the web UI's is in its section, whatever its path; the Guides are
-# tasks. Installing and upgrading the master comes right after Getting
-# started, and its operator's other pages are in Operating mylab.
+# tasks. First steps, one example to follow in order, comes right after
+# Getting started, then installing and upgrading the master, whose
+# operator's other pages are in Operating mylab.
 format: 1
 title: mylab
 sections:
@@ -14,6 +15,16 @@ sections:
     pages:
       - index.md
       - getting-started/concepts.md
+  - title: First steps
+    pages:
+      - first-steps/before-you-start.md
+      - first-steps/install-mylab.md
+      - first-steps/project.md
+      - first-steps/servers.md
+      - first-steps/workers.md
+      - first-steps/swarm.md
+      - first-steps/deploy.md
+      - first-steps/clean-up.md
   - title: Installing and upgrading
     pages:
       - operations/install.md

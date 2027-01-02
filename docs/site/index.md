@@ -14,9 +14,10 @@ UI** or **labctl** above the steps, and the docs remember your choice.
 
 ## Where to start
 
-- **New to mylab?** [Concepts](getting-started/concepts.md) explains
-  projects, servers, clusters, workers, stacks and playbooks, and how they
-  fit together.
+- **New to mylab?** [First steps](first-steps/before-you-start.md) goes from
+  an empty server to an app in your browser, one step at a time.
+- **Want to know how it fits together?** [Concepts](getting-started/concepts.md) explains
+  projects, servers, clusters, workers, stacks and playbooks.
 - **Setting up a project?** Add its SSH key and its servers, then
   [install its workers](guides/worker-install.md), which need no container
   runtime, and [form its Swarm](guides/swarm-cluster.md). After that, the
@@ -79,6 +80,7 @@ labctl docs index --version 0.1
 | Section | What it has |
 |---|---|
 | Getting started | what mylab is, and its concepts |
+| First steps | one example to follow in order, from an empty server to a running app |
 | Installing and upgrading | installing the master, and upgrading it to a new release, for whoever runs its host |
 | Guides | a task from start to end: when you'd do it, how it works, the steps, and what to do when it fails |
 | Provisioning | each page of a project's Provisioning section: what it is, its fields, and how to create, find, change and delete it |
