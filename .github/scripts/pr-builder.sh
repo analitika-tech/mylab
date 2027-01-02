@@ -15,7 +15,9 @@
 #
 # BuildKit itself keeps the state under MAX, and deletes the oldest first. It
 # deletes more while the disk has less than MIN_FREE left, so that a full disk
-# costs a pull request time, and never fails a job.
+# costs a pull request time, and never fails a job. A build needs about 10 GB
+# there to be of use to the next one: Go's build cache, for every platform of
+# the worker and labctl, takes over 5 GB, and BuildKit drops it whole.
 #
 # To clear both by hand, on the runner VM as the runner's user, while no job
 # runs:
@@ -25,8 +27,8 @@
 #   docker image rm $(docker image ls -q mylab-e2e-snapshot)
 set -euo pipefail
 
-MAX=5GB
-MIN_FREE=8GB
+MAX=11GB
+MIN_FREE=10GB
 name=mylab-pr
 
 # free prints how many GB are free on Docker's disk.
@@ -44,12 +46,26 @@ start)
     maxUsedSpace = "$MAX"
     minFreeSpace = "$MIN_FREE"
 EOT
+	# A builder keeps the limits that it was made with: one of other limits
+	# is made anew.
+	if docker container inspect "buildx_buildkit_${name}0" >/dev/null 2>&1; then
+		made="$(docker cp "buildx_buildkit_${name}0:/etc/buildkit/buildkitd.toml" - | tar -xO)"
+		if [[ ! "$made" =~ maxUsedSpace\ =\ .$MAX. || ! "$made" =~ minFreeSpace\ =\ .$MIN_FREE. ]]; then
+			echo "the builder has other limits: making it anew"
+			docker buildx rm "$name"
+		fi
+	fi
 	if ! docker buildx inspect --bootstrap "$name" >/dev/null 2>&1; then
 		docker buildx create --name "$name" --driver docker-container --buildkitd-config "$config" --bootstrap
 	fi
 	docker buildx du --builder "$name" | tail -n 4
 	;;
 stop)
+	# BuildKit's own clean-up comes a while after a build, and not at all once
+	# it's stopped. Its failure costs room, which the next job looks after.
+	if [[ "$(docker container inspect --format '{{.State.Running}}' "buildx_buildkit_${name}0" 2>/dev/null)" == true ]]; then
+		docker buildx prune --builder "$name" --all --force --max-used-space "$MAX" --min-free-space "$MIN_FREE" | tail -n 1 || true
+	fi
 	docker buildx stop "$name" || true
 	;;
 room)
