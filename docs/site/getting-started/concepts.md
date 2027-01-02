@@ -11,6 +11,10 @@ reports how its host is doing, and runs what the master asks of it against
 the server's container runtime, such as Docker Engine. The master never
 talks to Docker itself.
 
+To see it at work first, follow the
+[First steps](../first-steps/before-you-start.md), from an empty server to a
+running app.
+
 ## Projects
 
 A **project** is a set of servers and what runs on them. It's the unit of
@@ -33,39 +37,8 @@ tasks need. mylab comes with these project roles:
 Admins may change these roles, except `owner`, and create others. An
 **admin**, the platform role, acts as an owner in every project.
 
-The table holds for an install that was upgraded too: when a release gives
-these roles a new permission, the upgrade adds it to them, unless an admin
-took away what it's the counterpart of, such as `stacks.create` for
-`resources.create`. A role that an admin trimmed keeps that choice.
-
-Some permissions are **root-equivalent**, and a refusal of one is in the
-audit log: `servers.exec`, which runs commands on the project's servers as
-root ([Run commands on servers](../guides/server-commands.md)),
-`playbook_runs.execute`, `deployments.create` and `container_sessions.create`
-among them. `owner` and `maintainer` hold `servers.exec`; `operator` and
-`viewer` don't. A master installed before `servers.exec` existed gave it to
-its `maintainer` role only if that role could still create playbooks and run
-them, which runs any command as root already. Whatever the roles, the
-project's `server_exec` setting can limit commands on servers to those that
-don't run as root, or refuse them, and changing it takes `members.manage`.
-In the web UI, **Server commands** shows in a project's side navigation only
-for a holder of `servers.exec`, and the setting, in the project's
-**Settings**, is a choice only for a holder of `members.manage`: the others
-see it as it is.
-
-`notes.read` reads a project's [notes](../guides/notes.md), which every
-project role holds, and `notes.manage` writes them, which `owner`,
-`maintainer` and `operator` hold: everyone who does work on the project. A
-master installed before notes existed gave them to these roles too. The
-platform's notes are the admins': `platform_notes.read` and
-`platform_notes.manage`.
-
-`alerts.checks.manage` creates and deletes a project's
-[custom checks](../monitoring/alerts.md#custom-checks), which `owner` and
-`maintainer` hold. A command check runs its command on the servers too, as
-root unless it says otherwise, so it needs `servers.exec` as well. A master
-installed before custom checks existed gave the permission to its
-`maintainer` role if that role could still read the project's alerts.
+[Permissions in detail](#permissions-in-detail) says which ones amount to root
+on the servers.
 
 ## Servers and SSH keys
 
@@ -278,6 +251,42 @@ Secret's literal values: a worker older than its master may not mask those
 in base64, so upgrade the workers along with the master. Masking is a safety
 net, not a reason to print secrets: keep them out of output, as with
 Ansible's `no_log: true`.
+
+## Permissions in detail
+
+The [table of roles](#projects) holds for an install that was upgraded too: when a release gives
+these roles a new permission, the upgrade adds it to them, unless an admin
+took away what it's the counterpart of, such as `stacks.create` for
+`resources.create`. A role that an admin trimmed keeps that choice.
+
+Some permissions are **root-equivalent**, and a refusal of one is in the
+audit log: `servers.exec`, which runs commands on the project's servers as
+root ([Run commands on servers](../guides/server-commands.md)),
+`playbook_runs.execute`, `deployments.create` and `container_sessions.create`
+among them. `owner` and `maintainer` hold `servers.exec`; `operator` and
+`viewer` don't. A master installed before `servers.exec` existed gave it to
+its `maintainer` role only if that role could still create playbooks and run
+them, which runs any command as root already. Whatever the roles, the
+project's `server_exec` setting can limit commands on servers to those that
+don't run as root, or refuse them, and changing it takes `members.manage`.
+In the web UI, **Server commands** shows in a project's side navigation only
+for a holder of `servers.exec`, and the setting, in the project's
+**Settings**, is a choice only for a holder of `members.manage`: the others
+see it as it is.
+
+`notes.read` reads a project's [notes](../guides/notes.md), which every
+project role holds, and `notes.manage` writes them, which `owner`,
+`maintainer` and `operator` hold: everyone who does work on the project. A
+master installed before notes existed gave them to these roles too. The
+platform's notes are the admins': `platform_notes.read` and
+`platform_notes.manage`.
+
+`alerts.checks.manage` creates and deletes a project's
+[custom checks](../monitoring/alerts.md#custom-checks), which `owner` and
+`maintainer` hold. A command check runs its command on the servers too, as
+root unless it says otherwise, so it needs `servers.exec` as well. A master
+installed before custom checks existed gave the permission to its
+`maintainer` role if that role could still read the project's alerts.
 
 ## The audit log
 

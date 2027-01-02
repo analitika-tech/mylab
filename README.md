@@ -62,7 +62,7 @@ labctl login https://<your domain>
 labctl project create web
 ```
 
-From there, [Concepts](docs/site/getting-started/concepts.md) explains projects, servers, clusters and stacks, and the guides take you from new servers to a deployed stack.
+From there, [First steps](docs/site/first-steps/before-you-start.md) goes from an empty server to a running app, with screenshots. [Concepts](docs/site/getting-started/concepts.md) explains projects, servers, clusters and stacks, and the guides take you from new servers to a deployed stack.
 
 ## Development
 
