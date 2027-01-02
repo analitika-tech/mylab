@@ -3,7 +3,27 @@ title: Clean up, and what next
 description: Delete the servers of the First steps so that they stop costing money, remove the project, and find where to read on.
 ---
 
-## 1. Delete the servers at Hetzner
+## 1. Remove the app
+
+mylab refuses to delete a project while a stack of it is deployed, so remove
+`hello` from the swarm first.
+
+#### [Web UI](#tab/ui)
+
+On the page of the stack `hello`, choose **Remove from the cluster**, and
+confirm it.
+
+#### [labctl](#tab/cli)
+
+```sh
+labctl stack undeploy hello --confirm hello --follow --project shop
+```
+
+If the servers are gone already, add `--forget`.
+
+---
+
+## 2. Delete the servers at Hetzner
 
 > [!CAUTION]
 > This deletes the servers and everything on them, for good. Deleting a
@@ -22,7 +42,7 @@ In Hetzner's console:
 
 **Check it:** **Servers** lists none of the three.
 
-## 2. Delete the project in mylab
+## 3. Delete the project in mylab
 
 This deletes all that the project has in mylab: its servers, SSH key, stacks
 and their history.
