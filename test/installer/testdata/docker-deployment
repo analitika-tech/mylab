@@ -21,8 +21,12 @@ refuse() {
 }
 step() {
 	if [ -e "$fake/$1-waits" ]; then
-		touch "$fake/$1-reached"
-		/bin/sleep 60
+		# In one process, which this one waits for already: dash can lose a
+		# Ctrl-C that comes while it starts a command.
+		(
+			touch "$fake/$1-reached"
+			exec /bin/sleep 60
+		)
 	fi
 	[ ! -e "$fake/$1-fails" ] || refuse "$1 failed, as the test has it"
 }
